@@ -423,3 +423,17 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .wd-sim .wd-hud{min-height:44px}
 .wd-miss-l{margin:6px 0;font-size:var(--fs-md);font-weight:800;color:var(--pri)}
 #wd-on.wd-warn{color:var(--pri-d);font-weight:700}
+/* 實戰模擬：💡 展開（讀音、羅馬字、中文、口音說明、逐詞＋字卡）、店員設定列 */
+.wd-peeked{display:flex;flex-direction:column;gap:2px}
+.wd-an{font-style:normal;font-size:var(--fs-xs);color:var(--acc-d)}
+.wd-wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center}
+.wd-w{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:999px;padding:2px 4px 2px 10px;font-size:var(--fs-sm)}
+.wd-w small{color:var(--muted)}
+.wd-sim-who{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:var(--fs-sm);color:var(--muted)}
+/* 情境任務：到店流程排序 */
+.m-steps{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.m-step .t-aid,.choice .t-aid{font-size:var(--fs-xs);color:var(--muted)}
+#mPane.t-noaid .t-aid{display:none}
+#mPane:not(.t-noaid) .choice .t-aid{display:block}
+.m-done{margin:6px 0 0;padding-left:1.4em;font-size:var(--fs-sm)}
+#gAid.on{background:var(--pri);color:var(--on-pri)}

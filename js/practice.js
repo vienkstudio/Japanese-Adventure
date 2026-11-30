@@ -416,35 +416,50 @@
 
   function renderMenu(el, params) {
     params = params || {};
-    { const host = el; el = document.createElement('div'); host.appendChild(el); }   // 換頁時舊計時器能偵測到自己已脫離畫面
+    if (window.Accent === undefined || window.MENU_CULTURE === undefined) {   // 店員口音（js/accent.js）、流程與習俗（data/menus-culture.js）：第一次進來才載入
+      el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+      const ld = src => App.loadScript(src).catch(() => { });
+      Promise.all([window.Accent === undefined ? ld('js/accent.js') : 0, window.MENU_CULTURE === undefined ? ld('data/menus-culture.js') : 0]).then(() => {
+        if (window.Accent === undefined) window.Accent = null;
+        if (window.MENU_CULTURE === undefined) window.MENU_CULTURE = {};
+        if (el.isConnected) renderMenu(el, params);
+      });
+      return;
+    }
+    { const host = el; host.innerHTML = ''; el = document.createElement('div'); host.appendChild(el); }   // 換頁時舊計時器能偵測到自己已脫離畫面
     const id = params.id, mi = +params.m || 0, ms = menusOf(id), m = ms[mi], sc = findScene(id);
     if (!m || !sc) { el.innerHTML = `<div class="panel center"><h2>🧭 找不到這個情境</h2><button class="btn primary" id="mB">回上一頁</button></div>`; el.querySelector('#mB').onclick = () => App.back(); return; }
     const LV = params.lv || '';
     // 依程度調整：耐心秒數、中文看板、讀音提示、小意外次數
     const DIFF = { N5: { pat: 60, zh: true, aid: true, inc: 1 }, N4: { pat: 50, zh: false, aid: true, inc: 1 }, N3: { pat: 40, zh: false, aid: false, inc: 2 }, N2: { pat: 32, zh: false, aid: false, inc: 2 }, N1: { pat: 26, zh: false, aid: false, inc: 3 } }[LV] || { pat: 45, zh: GOPT.zh, aid: App.profile().assist !== 'none', inc: 1 };
-    if (LV) GOPT.zh = DIFF.zh;
+    GOPT.zh = false;   // 全日文：看板中文、讀音收進 💡
+    GOPT.relax = !(App.state.sim && App.state.sim.timer);   // 預設不倒數；「⏳ 限時挑戰」打開才計時
     const back = { label: '回上一頁' };   // 返回＝上一頁（頂列 ←）
     const key = id + ':m' + mi + (LV ? '@' + LV : ''), G_ = window.Game || { sfx() { }, floatText() { }, burst() { }, vibrate() { } };
-    const N = m.type === 'qa' && m.seq ? Math.min(8, m.qs.length) : 5, PAT = DIFF.pat;   // 旅伴人數；依序對答的情境＝每個流程一位
+    const N = m.type === 'qa' && m.seq ? Math.min(8, m.qs.length) : 5, PAT = DIFF.pat;
+    // 最後加兩輪：到店流程（排順序）、當地習俗（這時候該怎麼做）
+    const CULT = (window.MENU_CULTURE || {})[id] || null, XR = CULT ? Math.min(2, FRIENDS.length - N) : 0, CR = CULT ? ['steps', 'custom'].slice(0, XR) : [];   // 旅伴人數；依序對答的情境＝每個流程一位
     // 真實小意外：每局必出一次（店員講太快要請他重說／品項賣完）
     const INCS = App.sample([...Array(N).keys()], Math.min(N, DIFF.inc)).map(r => ({ r, type: m.type === 'order' && Math.random() < 0.5 ? 'soldout' : 'fast', done: false }));
     const CONF = [{ jp: 'え？', kana: 'え？', zh: '咦？' }, { jp: 'すみません、もう一度お願いできますか。', kana: 'すみません、もういちどおねがいできますか', zh: '不好意思，可以再說一次嗎？' }, { jp: '…はい？', kana: 'はい？', zh: '……什麼？' }];
     const isInc = t => INCS.find(x => !x.done && x.r === S.r && x.type === t) || null;
     const S = { r: 0, hearts: 3, score: 0, combo: 0, best: 0, ok: 0, tot: 0, wrong: [], pat: PAT, timer: null, busy: false };
-    const friends = App.sample(FRIENDS, N);
+    const friends = App.sample(FRIENDS, N + XR);
+    const AC = window.Accent || null, voiced = l => AC && l ? AC.line(l) : l, clerkSay = (l, r) => { if (!l) return; if (AC) AC.say(l, null, r); else App.speak(l.kana || l.jp, r); };
     el.innerHTML = `<div class="g-hud">
         <button class="btn sm" id="gX">✕</button>
         <div class="g-ttl"><b>${esc(m.icon || '')} ${esc(m.name)}</b><small>${esc(sc.name)}・${esc(m.board)}</small></div>
         <button class="btn sm" id="gHelp" title="怎麼玩">❓</button>
         <div class="g-st"><span id="gH"></span><span id="gS">💯 0</span></div></div>
       <div class="g-queue" id="gQ"></div>
-      <div class="g-pat"><span>⏳</span><div class="g-patb"><div id="gP"></div></div><span id="gC"></span></div>
-      <div class="g-opt"${LV ? ' style="display:none"' : ''}><label class="t-aidsw"><input type="checkbox" id="gRelax"${GOPT.relax ? ' checked' : ''}> 🐢 慢慢來（不計時）</label><label class="t-aidsw"><input type="checkbox" id="gZh"${GOPT.zh ? ' checked' : ''}> 看板顯示中文</label></div>
-      <div class="panel${GOPT.zh ? '' : ' m-noz'}${DIFF.aid ? '' : ' t-noaid'}" id="mPane" style="margin-top:6px"></div>`;
+      <div class="g-pat"${GOPT.relax ? ' hidden' : ''}><span>⏳</span><div class="g-patb"><div id="gP"></div></div><span id="gC"></span></div>
+      <div class="g-opt"><label class="t-aidsw"><input type="checkbox" id="gTimer"${GOPT.relax ? '' : ' checked'}> ⏳ 限時挑戰</label><button type="button" class="btn sm" id="gAid" aria-pressed="false">💡 看中文與讀音</button>${AC ? `<button type="button" class="btn sm" id="gWho">${esc(AC.label())}</button>` : ''}</div>
+      <div class="panel m-noz t-noaid" id="mPane" style="margin-top:6px"></div>`;
     const $ = s => el.querySelector(s), pane = $('#mPane');
     $('#gX').onclick = () => App.modal('<h2>要離開嗎？</h2><p>這一關的進度不會保存。</p>', [{ label: '繼續玩', cls: 'primary' }, { label: '離開', onClick: () => App.back() }]);
-    $('#gRelax').onchange = e => { GOPT.relax = e.target.checked; hud(); };
-    $('#gZh').onchange = e => { GOPT.zh = e.target.checked; pane.classList.toggle('m-noz', !GOPT.zh); };
+    $('#gTimer').onchange = e => { GOPT.relax = !e.target.checked; if (!App.state.sim) App.state.sim = {}; App.state.sim.timer = e.target.checked; App.save(); el.querySelector('.g-pat').hidden = GOPT.relax; S.pat = PAT; hud(); };
+    $('#gAid').onclick = () => { const on = pane.classList.toggle('m-noz'); pane.classList.toggle('t-noaid', on); $('#gAid').setAttribute('aria-pressed', String(!on)); $('#gAid').classList.toggle('on', !on); };
+    const gw = $('#gWho'); if (gw) gw.onclick = () => { App.modal('<h2>🗣️ 店員設定</h2>' + AC.pickerHTML(), [{ label: '完成', cls: 'primary', onClick: () => { gw.textContent = AC.label(); } }]); const md = document.querySelector('.modal'); if (md) AC.bindPicker(md); };
     $('#gHelp').onclick = () => guide(true);
     function guide(force) {
       if (!App.state.guide) App.state.guide = {};
@@ -488,11 +503,12 @@
       return false;
     };
     const npc = (host, line, blur) => {
+      line = voiced(line);
       const b = document.createElement('div'); b.className = 'bubble npc';
-      b.innerHTML = `<div class="who">${esc(m.npc.emoji)} ${esc(m.npc.who)}</div><div class="j jp" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(line.jp)}</span><button class="speak">🔊</button></div>${line.kana && line.kana !== line.jp ? `<div class="t-aid jp">${esc(line.kana)}</div>` : ''}${line.zh && !blur ? `<div class="t-aid">🀄 ${esc(line.zh)}</div>` : ''}`;
-      b.querySelector('.speak').onclick = () => App.speak(line.kana || line.jp);
+      b.innerHTML = `<div class="who">${esc(m.npc.emoji)} ${esc(m.npc.who)}</div><div class="j jp" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(line.jp)}</span><button class="speak">🔊</button></div>${line.kana && line.kana !== line.jp ? `<div class="t-aid jp">${esc(line.kana)}</div>` : ''}${line.zh && !blur ? `<div class="t-aid">🀄 ${esc(line.zh)}</div>` : ''}${line.note ? `<div class="t-aid">🗣️ ${esc(line.note)}</div>` : ''}${App.trackBtn && !blur ? `<div class="t-aid">${App.trackBtn(App.wordItem({ jp: line.jp, kana: line.kana, zh: line.zh || '' }, sc.name, 'phrase'), true)}</div>` : ''}`;
+      b.querySelector('.speak').onclick = () => clerkSay(line);
       if (blur) b.querySelectorAll('.j span,.t-aid').forEach(x => x.style.filter = 'blur(7px)');
-      host.appendChild(b); App.speak(line.kana || line.jp); return b;
+      host.appendChild(b); clerkSay(line); return b;
     };
     const meSay = (jp) => { const me = document.createElement('div'); me.className = 'bubble me'; me.innerHTML = `<div class="who">🧳 我</div><div class="j jp">${esc(jp)}</div>`; pane.querySelector('#mChat').appendChild(me); };
     const react = (txt, ok) => { const a = pane.querySelector('.g-ask'); if (!a) return; let r = a.querySelector('.g-react'); if (!r) { r = document.createElement('div'); r.className = 'g-react'; a.querySelector('.g-say').appendChild(r); } r.style.color = ok ? 'var(--acc-d)' : 'var(--pri)'; r.textContent = `💬 ${friends[S.r][1]}：「${txt}」`; };
@@ -507,7 +523,8 @@
     function next() { S.r++; round(); }
 
     function round() {
-      if (S.r >= N) return finish(true);
+      if (S.r >= N + XR) return finish(true);
+      if (S.r >= N) { S.busy = true; hud(); return CR[S.r - N] === 'steps' ? stepsRound() : customRound(); }
       S.pat = PAT; S.busy = false; hud();
       if (m.type === 'qa') qaRound();
       else if (m.type === 'kenbaiki') kenRound();
@@ -535,7 +552,7 @@
         menu.innerHTML = `<div class="m-head">${esc(m.board)}</div>
           ${m.tabs ? `<div class="m-tabs">${m.tabs.map(t => `<button data-t="${esc(t)}" class="${t === tab ? 'on' : ''}">${esc(t)}${m.items.some((it, i) => it.cat === t && qty[i]) ? ' •' : ''}</button>`).join('')}</div>` : ''}
           <div class="m-rows">${list.map(({ it, i }) => `<div class="m-row${qty[i] ? ' sel' : ''}">
-            <div class="m-nm">${m.type === 'request' && it.emoji ? `<span class="m-e">${esc(it.emoji)}</span>` : ''}<b class="jp">${esc(it.jp)}</b>${hasKanji(it.jp) ? `<small class="jp">${esc(it.kana)}</small>` : ''}<small class="z">${esc(it.zh)}</small></div>
+            <div class="m-nm">${m.type === 'request' && it.emoji ? `<span class="m-e">${esc(it.emoji)}</span>` : ''}<b class="jp">${esc(it.jp)}</b>${hasKanji(it.jp) ? `<small class="jp t-aid">${esc(it.kana)}</small>` : ''}<small class="z">${esc(it.zh)}</small></div>
             ${it.price ? `<div class="m-pr">${it.tx ? `${yen(it.tx)}<small>（税込${yen(it.price)}）</small>` : yen(it.price)}${(it.min || 1) > 1 ? '<small>二本から</small>' : m.items.some(x => x.min > 1) ? '<small>一本OK</small>' : ''}</div>` : ''}
             <div class="m-q"><button data-d="-1" data-i="${i}" aria-label="減少">−</button><span>${qty[i] || 0}</span><button data-d="1" data-i="${i}" aria-label="增加">＋</button></div></div>`).join('')}</div>`;
         menu.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; drawMenu(); });
@@ -679,21 +696,21 @@
       });
     }
     // 聽力：聽懂店員的回答
-    function listenStep(line, opts, right, title) {
+    function listenStep(line, opts, right, title, zhR) {
       const fb = pane.querySelector('#mFb');
       const fi = isInc('fast'), fast = !!fi; if (fi) fi.done = true;
       const bub = npc(pane.querySelector('#mChat'), line, true);
-      if (fast) { App.speak(line.kana || line.jp, 1.45); App.toast('💨 店員講好快！'); }
+      if (fast) { clerkSay(line, 1.45); App.toast('💨 店員講好快！'); }
       const box = document.createElement('div');
       box.innerHTML = `<div class="sec-t" style="margin-top:6px">🎧 ${esc(title)}</div>
         <div class="center">${fast ? '<button class="btn sm primary" id="mRep">🙏 もう一度お願いします</button>' : '<button class="btn sm" id="mRe">🔊 再聽一次</button>'}</div><div class="choices">${opts.map((o, k) => `<button class="choice" data-k="${k}" style="font-size:1em">${esc(o)}</button>`).join('')}</div>`;
       pane.insertBefore(box, fb);
-      const re = box.querySelector('#mRe'); if (re) re.onclick = () => App.speak(line.kana || line.jp);
+      const re = box.querySelector('#mRe'); if (re) re.onclick = () => clerkSay(line);
       const rp = box.querySelector('#mRep');
       if (rp) rp.onclick = () => {
         meSay('もう一度お願いします'); S.score += 30; hud();
         rp.outerHTML = '<button class="btn sm" id="mRe2">🔊 再聽一次</button>';
-        box.querySelector('#mRe2').onclick = () => App.speak(line.kana || line.jp, 0.7);
+        box.querySelector('#mRe2').onclick = () => clerkSay(line, 0.7);
         setTimeout(() => { if (el.isConnected) { npc(pane.querySelector('#mChat'), { jp: 'はい、' + line.jp, kana: 'はい、' + (line.kana || line.jp) }, true); App.speak('はい、' + (line.kana || line.jp), 0.7); } }, 700);
       };
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
@@ -703,7 +720,7 @@
         stopT();
         let over = false;
         if (ok) { gain(b, 120); const tb = Math.round(Math.max(0, S.pat) * (GOPT.relax ? 0 : 4)); if (tb) { S.score += tb; hud(); App.toast(`⏱️ 速度獎勵 +${tb}`, 'xp'); } fb.innerHTML = ''; react('謝啦！', true); }
-        else { b.classList.add('ng'); addWrong(App.wordItem({ jp: line.jp, kana: line.kana, zh: right, hint: '聽力：' + m.name }, sc.name, 'phrase')); over = miss(b); react('嗯…好像不是這樣？'); fb.innerHTML = `<span class="t-fb-ng">店員說的是：${esc(right)}</span>`; }
+        else { b.classList.add('ng'); addWrong(App.wordItem({ jp: line.jp, kana: line.kana, zh: zhR || right, hint: '聽力：' + m.name }, sc.name, 'phrase')); over = miss(b); react('嗯…好像不是這樣？'); fb.innerHTML = `<span class="t-fb-ng">店員說的是：${esc(right)}</span>`; }
         if (over) return;
         fb.innerHTML += `<div class="jp muted">${esc(line.jp)}${line.kana && line.kana !== line.jp ? `（${esc(line.kana)}）` : ''}</div>`;
         nextBtn(fb);
@@ -716,8 +733,9 @@
         return listenStep({ jp: `全部で${total.toLocaleString('ja-JP')}円です。`, kana: `ぜんぶで${yomi(total)}です` }, yenOpts(total, [100, -100, 1000, -10, 10, 200, -200, 500]), yen(total), '總共多少錢？');
       }
       const rep = App.sample(m.replies || OKR, 1)[0];
-      const pool = (m.replies || []).filter(r => r !== rep).map(r => r.zh).concat(['我不知道。', '今天公休。', '請再說一次。']);
-      listenStep(rep, App.shuffle([rep.zh].concat(App.sample([...new Set(pool)].filter(z => z !== rep.zh), 3))), rep.zh, esc(m.npc.who) + '說了什麼？');
+      // 選項是日文：聽完選出店員說的那一句
+      const r0 = voiced(rep), pool = (m.replies || []).filter(r => r !== rep).map(r => voiced(r).jp).concat(['申し訳ありません、本日は終了しました。', 'こちらは使えません。', '少々お待ちください。']);
+      listenStep(rep, App.shuffle([r0.jp].concat(App.sample([...new Set(pool)].filter(z => z !== r0.jp), 3))), r0.jp, esc(m.npc.who) + '說的是哪一句？', rep.zh);
     }
 
     /* ---- 對答（qa）：店員先問，或依情境主動開口 ---- */
@@ -748,7 +766,7 @@
       let bal = 0, tix = [], tries = 0;
       pane.innerHTML = friendBox(`「幫我買」<ul class="m-list">${task.map(t => `<li><b class="jp">${esc(t.it.jp)}</b> ×1<span class="z">（${esc(t.it.zh)}）</span></li>`).join('')}</ul>`)
         + `<div class="k-mac" id="kMac"><div class="k-top">券売機</div><div class="k-disp">投入金額 <b id="kBal">¥0</b></div>
-          <div class="k-btns">${m.items.map((it, i) => `<button class="k-b${it.cat === 'main' ? ' main' : ''}" data-i="${i}"><span class="jp">${esc(it.jp)}</span><small class="jp">${hasKanji(it.jp) ? esc(it.kana) : ''}</small><small class="z">${esc(it.zh)}</small><b>${yen(it.price)}</b></button>`).join('')}</div>
+          <div class="k-btns">${m.items.map((it, i) => `<button class="k-b${it.cat === 'main' ? ' main' : ''}" data-i="${i}"><span class="jp">${esc(it.jp)}</span><small class="jp t-aid">${hasKanji(it.jp) ? esc(it.kana) : ''}</small><small class="z">${esc(it.zh)}</small><b>${yen(it.price)}</b></button>`).join('')}</div>
           <div class="k-money"><button data-y="1000">💴 ¥1000</button><button data-y="500">¥500 硬幣</button><button data-y="100">¥100 硬幣</button></div>
           <div class="k-tix" id="kTix"></div><button class="btn primary block" id="kRet">💰 おつり（找零・結束購買）</button></div>
         <div class="chat" id="mChat"></div><div class="feedback" id="mFb"></div>`;
@@ -841,14 +859,43 @@
         });
         sayStep(App.shuffle(cs.slice(0, 4)), () => App.wordItem({ jp: cs[0].jp, kana: cs[0].kana, zh: want.map(x => x.zh).join('、'), hint: '家系拉麵：說出喜好' }, sc.name, 'phrase'), () => {
           const conf = p => ({ jp: `はい、${m.axes.map((ax, a) => ax.key + p[a].jp).join('、')}ですね。`, kana: `はい、${m.axes.map((ax, a) => ax.kk + p[a].kana).join('、')}ですね` });
-          const zhOf = p => p.map(x => x.zh).join('、');
+          const zhOf = p => p.map(x => x.zh).join('、'), jpOf = p => m.axes.map((ax, a) => ax.key + p[a].jp).join('、');
           const others = [];
-          while (others.length < 3) { const p = m.axes.map(ax => App.sample(ax.opts, 1)[0]); const z = zhOf(p); if (z !== zhOf(want) && !others.includes(z)) others.push(z); }
-          listenStep(conf(want), App.shuffle([zhOf(want)].concat(others)), zhOf(want), '師傅確認的是哪一種？');
+          let guard = 0;
+          while (others.length < 3 && guard++ < 50) { const p = m.axes.map(ax => App.sample(ax.opts, 1)[0]); const z = jpOf(p); if (z !== jpOf(want) && !others.includes(z)) others.push(z); }
+          listenStep(conf(want), App.shuffle([jpOf(want)].concat(others)), jpOf(want), '師傅確認的是哪一種？', zhOf(want));
         });
       };
     }
 
+    /* ---- 到店流程：把打亂的步驟照順序點一遍（日文；💡 看中文） ---- */
+    function stepsRound() {
+      const steps = CULT.steps, order = App.shuffle(steps.map((x, i) => i)), fb = () => pane.querySelector('#mFb');
+      let k = 0, wrong = 0;
+      pane.innerHTML = `${friendBox('<b>到店流程</b>：照順序點一遍，從進門到離開。')}<div class="m-steps" id="mSteps">${order.map(i => `<button type="button" class="choice m-step" data-s="${i}"><span class="jp" lang="ja">${esc(steps[i].jp)}</span><span class="t-aid">${esc(steps[i].kana)}・${esc(steps[i].zh)}</span></button>`).join('')}</div><ol class="m-done" id="mDone"></ol><div id="mFb"></div>`;
+      pane.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+        const i = +b.dataset.s;
+        if (i !== k) { wrong++; b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 500); if (wrong === 1 && miss(b)) return; fb().innerHTML = `<span class="t-fb-ng">下一步不是這個（💡 可以看中文）</span>`; return; }
+        b.disabled = true; b.classList.add('ok'); fb().innerHTML = '';
+        pane.querySelector('#mDone').insertAdjacentHTML('beforeend', `<li><span class="jp" lang="ja">${esc(steps[i].jp)}</span> <small class="muted">${esc(steps[i].zh)}</small></li>`);
+        k++;
+        if (k >= steps.length) { if (!wrong) gain(b, 150); else soso(); react(wrong ? '順序記住了吧！' : '流程很熟喔！', !wrong); nextBtn(fb()); }
+      });
+    }
+    /* ---- 當地習俗：情境（中文目標）→ 選日文的做法或說法 → 中文說明 ---- */
+    function customRound() {
+      const c = App.sample(CULT.customs, 1)[0], opts = App.shuffle(c.opts);
+      pane.innerHTML = `${friendBox(`<b>這時候該怎麼做？</b><br>${esc(c.q)}`)}<div class="choices">${opts.map((o, i) => `<button type="button" class="choice" data-c="${i}"><span class="jp" lang="ja">${esc(o.jp)}</span><span class="t-aid">${esc(o.kana)}・${esc(o.zh)}</span></button>`).join('')}</div><div id="mFb"></div>`;
+      pane.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+        const o = opts[+b.dataset.c], fb = pane.querySelector('#mFb');
+        pane.querySelectorAll('[data-c]').forEach(x => { x.disabled = true; if (opts[+x.dataset.c].ok) x.classList.add('ok'); });
+        if (o.ok) { gain(b, 120); react('原來如此！', true); }
+        else { b.classList.add('ng'); if (miss(b)) return; react('咦，好像不是這樣？'); }
+        const right = opts.find(x => x.ok);
+        fb.innerHTML = `<p class="${o.ok ? 't-fb-ok' : 't-fb-ng'}">${esc(right.fb || o.fb || '')}</p><p class="jp muted">${esc(right.jp)}（${esc(right.kana)}）${App.trackBtn ? App.trackBtn(App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase'), true) : ''}</p>`;
+        nextBtn(fb);
+      });
+    }
     function finish(alive) {
       stopT();
       const acc = S.tot ? S.ok / S.tot : 0;

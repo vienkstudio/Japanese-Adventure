@@ -220,17 +220,28 @@
     return v;
   }
   const jaVoices = () => { try { return speechSynthesis.getVoices().filter(v => /^ja|jpn|japan/i.test(v.lang + ' ' + v.name)); } catch (e) { return []; } };
-  // 依語音包挑語音：指定語音 > 同性別 > 任何日文語音（性別不符時用音調模擬）
+  // 依語音包挑語音：指定語音 > 同性別 > 任何日文語音。找不到同性別的就照實標 missing（不用音調假裝男聲／女聲）
   function pickVoice(pk, uri) {
     const all = jaVoices();
-    if (uri) { const v = all.find(x => x.voiceURI === uri); if (v) return { voice: v, sim: false }; }
-    if (!pk.g) return { voice: all[0] || null, sim: false };
+    if (uri) { const v = all.find(x => x.voiceURI === uri); if (v) return { voice: v, missing: false }; }
+    if (!pk.g) return { voice: all[0] || null, missing: false };
     const m = all.find(x => vGender(x) === pk.g);
-    return m ? { voice: m, sim: false } : { voice: all[0] || null, sim: all.length > 0 };
+    return m ? { voice: m, missing: false } : { voice: all[0] || null, missing: all.length > 0 };
+  }
+  // 這台裝置有沒有真的日文男聲／女聲
+  const hasGender = g => jaVoices().some(v => vGender(v) === g);
+  const MALE_TIP = '這台裝置沒有日文男聲。Windows：設定 › 時間與語言 › 語音 › 新增「日本語」（內含男聲 Ichiro）；Edge 瀏覽器內建男聲 Keita；iPhone：設定 › 輔助使用 › 朗讀內容 › 聲音 › 日文，下載 Otoya';
+  // 店員等角色用：指定性別挑真的語音（不調音調冒充）；rate／pitch 是角色的小幅倍率，最後再乘使用者微調
+  function voiceFor(o) {
+    o = o || {};
+    const c = vcfg(), all = jaVoices(), g = o.g === 'm' ? 'm' : 'f';
+    const pref = c.voiceURI && all.find(x => x.voiceURI === c.voiceURI && vGender(x) === g);
+    const v = pref || all.find(x => vGender(x) === g) || null;
+    return { voice: v || all[0] || null, missing: !v, g, rate: clampN((o.rate || 0.85) * c.rate, 0.1, 3, 0.85), pitch: clampN((o.pitch || 1) * c.pitch, 0, 2, 1) };
   }
   function voicePacks() {
     const c = vcfg();
-    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, simulated: pickVoice(p, '').sim }));
+    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, missing: pickVoice(p, '').missing }));
   }
   function setVoice(patch) {
     const c = vcfg();
@@ -242,15 +253,15 @@
   // 給自己建 SpeechSynthesisUtterance 的模組用：u.voice = t.voice; u.rate = 原本速度 × t.rate; u.pitch = t.pitch
   function ttsVoice(baseRate) {
     const c = vcfg(), pk = VOICE_PACKS.find(p => p.id === c.pack), r = pickVoice(pk, c.voiceURI);
-    let pitch = pk.pitch * c.pitch;
-    if (r.sim) pitch *= pk.g === 'm' ? 0.7 : 1.2;
-    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), simulated: r.sim, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
+    const pitch = pk.pitch * c.pitch;
+    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
   }
-  function speakJP(text, rate) {
+  // opts：{g:'f'|'m', pitch}＝指定角色聲音（店員）；不給就用使用者的語音包
+  function speakJP(text, rate, opts) {
     if (!text) return;
     if (voiceOK() === false) { voiceWarn(); return; }
     speechSynthesis.cancel();
-    const t = ttsVoice(rate || 0.85);
+    const t = opts && opts.g ? Object.assign({ chunk: false, caption: false }, voiceFor({ g: opts.g, rate: rate || 0.85, pitch: opts.pitch })) : ttsVoice(rate || 0.85);
     // 慢速／長輩：在標點處切成短句逐句念，停頓更明顯
     const parts = t.chunk ? String(text).split(/(?<=[、。！？!?，,…\n])/).map(s => s.trim()).filter(Boolean) : [String(text)];
     parts.forEach(s => {
@@ -766,7 +777,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

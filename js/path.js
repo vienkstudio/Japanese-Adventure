@@ -73,8 +73,12 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
   }
   function setRegion(r) { if (!RG[r]) return; const S = App.state; S.path = Object.assign({}, S.path, { region: r }); App.save(); }
   const packOf = id => PACKS.find(p => p.id === id || p.id === 'tr-' + id);
+  // 實戰地點：場景頁自選的特色地點（App.state.path.place[包id]＝店 id）優先，其次依地區
+  function setPlace(packId, shop) { const S = App.state; S.path = Object.assign({}, S.path); S.path.place = Object.assign({}, S.path.place, { [packId]: shop }); App.save(); }
   function shopFor(pack, rg) {
     pack = typeof pack === 'string' ? packOf(pack) : pack; if (!pack) return null;
+    const pl = ((App.state.path || {}).place || {})[pack.id];
+    if (!rg && pl && pack.shops.includes(pl)) return pl;
     rg = rg || region();
     return (rg && pack.shops.find(s => REGION(s) === rg)) || pack.shops[0];
   }
@@ -627,9 +631,11 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       const ps = list.filter(x => x.pack === u.pack);
       if (ps.length > 1) sibs = `<h2 class="pa-h">這個場景的全部內容 <small>${ps.filter(x => x.complete).length}／${ps.length}</small></h2><div class="pa-grid pa-sib">${ps.map(x => card(x, false).replace('class="pa-card', 'class="pa-card' + (x.id === u.id ? ' cur' : ''))).join('')}</div>`;
     }
-    if (u.kind === 'travel' && u.hasShop && new Set(u.shops.map(REGION)).size > 1) {   // 只有一個地區時副標已寫實戰地點
-      const rs = [...new Set(u.shops.map(REGION))];
-      shops = `<div class="pa-rg"><span>實戰地點</span>${rs.length > 1 ? rs.map(r => `<button type="button" class="btn sm${REGION(u.shop) === r ? ' on' : ''}" data-rg="${r}" aria-pressed="${REGION(u.shop) === r}">${esc(RG[r])}</button>`).join('') : ''}<small>${esc(shopLabel(u.shop))}</small></div>`;
+    if (u.kind === 'travel' && u.hasShop) {   // 實戰地點：每間店一張特色地點卡；下面是店員設定（方言、店員、聲音、語速）
+      const W = window.WORLD, feat = id => { const s = W && W.shops && W.shops[id]; return s && s.desc ? String(s.desc).split(/[。；]/)[0].slice(0, 24) : ''; };
+      shops = `<details class="pa-more-d pa-place"${st ? '' : ' open'}><summary>🏪 實戰地點與店員 <small>${esc(shopLabel(u.shop))}・${window.Accent ? esc(Accent.label()) : ''}</small></summary>
+        ${u.shops.length > 1 ? `<div class="pa-places">${u.shops.map(id => `<button type="button" class="pa-pl${id === u.shop ? ' on' : ''}" data-place="${esc(id)}" aria-pressed="${id === u.shop}"><b>${esc(shopLabel(id))}</b>${feat(id) ? `<small>${esc(feat(id))}</small>` : ''}</button>`).join('')}</div>` : ''}
+        ${window.Accent ? Accent.pickerHTML() : '<p class="muted">⏳ 載入店員設定…</p>'}</details>`;
     }
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="${st} 星">${starTxt(st)}</span>` : ''}</div>
@@ -647,9 +653,13 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     const root = el.querySelector('.pa-unit');
     if (window.KanaPrep) KanaPrep.bind(root, u.id, () => drawUnit(el, u));   // 初學者：先講義、訓練表
     root.querySelector('#pa-start').onclick = () => start(u, nxt, complete);
+    if (u.kind === 'travel' && u.hasShop) {   // 店員設定：口音模組第一次才載入
+      if (window.Accent) Accent.bindPicker(root, () => { const sm = root.querySelector('.pa-place summary small'); if (sm) sm.textContent = shopLabel(u.shop) + '・' + Accent.label(); });
+      else App.loadScript('js/accent.js').then(() => { if (el.isConnected) drawUnit(el, u); }).catch(() => { });
+    }
     root.addEventListener('click', e => {
       const s = e.target.closest('[data-ks]'); if (s) { App.speak(s.dataset.ks); return; }
-      const r = e.target.closest('[data-rg]'); if (r) { setRegion(r.dataset.rg); loadUnit(u.id).then(v => { if (el.isConnected) drawUnit(el, v); }); return; }
+      const pl = e.target.closest('[data-place]'); if (pl) { setPlace(u.pack, pl.dataset.place); loadUnit(u.id).then(v => { if (el.isConnected) drawUnit(el, v); }); return; }
       const z = e.target.closest('[data-biz]'); if (z) { App.go('biz-unit', { id: z.dataset.biz, sec: 'dlg' }); return; }
       const n = e.target.closest('.pa-next[data-u]'); if (n) { if (nxt && nxt.route) App.go(nxt.route, nxt.params || {}); else App.go('path-unit', { id: n.dataset.u }); return; }
       const c = e.target.closest('.pa-card[data-u]'); if (c && c.dataset.u !== u.id) App.go('path-unit', { id: c.dataset.u });

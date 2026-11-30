@@ -35,9 +35,10 @@
     return { lv: LVS.includes(p.lv) ? p.lv : 'zero', assist: ['full', 'some', 'none'].includes(p.assist) ? p.assist : 'full' };
   }
   const lv = () => prof().lv, li = () => LVS.indexOf(lv()), assist = () => prof().assist;
-  const showKana = () => assist() !== 'none', showZh = () => assist() === 'full';
-  // 零基礎：日文一律附讀音＋羅馬字＋中文
-  const zero = () => lv() === 'zero' || assist() === 'full';
+  // 實戰模擬（SIM）：只有任務目標是中文；店員話、選項、品項只顯示日文，讀音／中文／羅馬字收進「💡」
+  const showKana = () => !SIM && assist() !== 'none', showZh = () => !SIM && assist() === 'full';
+  // 零基礎：日文一律附讀音＋羅馬字＋中文（實戰模擬除外）
+  const zero = () => !SIM && (lv() === 'zero' || assist() === 'full');
   const roma = (k, jp) => (window.Phrase && Phrase.romaji ? Phrase.romaji(k, jp) : '');
   const KANA_ONLY = /^[぀-ヿー、。？！!?・\s〜]+$/;
   const romaOf = o => { const src = o && (o.kana && KANA_ONLY.test(o.kana) ? o.kana : KANA_ONLY.test(o.jp || '') ? o.jp : ''); return src ? roma(src, o.jp) : ''; };
@@ -63,13 +64,16 @@
     if (zero()) { const r = romaOf(o); if (r) h += `<i class="wd-r">${esc(r)}</i>`; }
     if (o.zh && sz) h += `<i class="wd-z">${esc(o.zh)}</i>`;
     if (sz && window.Loan) { const og = Loan.textHTML(o.jp, 'wd-og'); if (og) h += og; }
-    if ((k && !sk) || (o.zh && !sz)) h += `<button type="button" class="wd-peek" data-k="${k && !sk ? esc(o.kana) : ''}" data-z="${!sz ? esc(o.zh || '') : ''}">💡 提示</button>`;
+    if ((k && !sk) || (o.zh && !sz) || SIM) h += `<button type="button" class="wd-peek" data-k="${k && !sk ? esc(o.kana) : ''}" data-z="${!sz ? esc(o.zh || '') : ''}" data-r="${SIM ? esc(romaOf(o)) : ''}" data-n="${esc(o.note || '')}" data-jp="${SIM ? esc(o.jp) : ''}">💡</button>`;
     return `<span class="wd-tx">${h}</span>`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.wd-peek'); if (!b) return;
     e.stopPropagation();
-    b.outerHTML = (b.dataset.k ? `<i class="wd-k" lang="ja">${esc(b.dataset.k)}</i>` : '') + (b.dataset.z ? `<i class="wd-z">${esc(b.dataset.z)}</i>` : '');
+    const jp = b.dataset.jp, wrap = document.createElement('span'); wrap.className = 'wd-peeked';
+    wrap.innerHTML = (b.dataset.k ? `<i class="wd-k" lang="ja">${esc(b.dataset.k)}</i>` : '') + (b.dataset.r ? `<i class="wd-r">${esc(b.dataset.r)}</i>` : '') + (b.dataset.z ? `<i class="wd-z">${esc(b.dataset.z)}</i>` : '') + (b.dataset.n ? `<i class="wd-an">🗣️ ${esc(b.dataset.n)}</i>` : '') + (jp ? '<span class="wd-words"></span>' : '');
+    b.replaceWith(wrap);
+    if (jp) words(wrap.querySelector('.wd-words'), { jp, kana: b.dataset.k, zh: b.dataset.z });
   });
   const item = (o, src, kind) => App.wordItem({ jp: o.jp, kana: o.kana, zh: o.zh, emoji: o.emoji || '' }, src, kind || 'word');
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -361,7 +365,7 @@
   let pending = null;
   // 只有「繼續」的店員台詞（いらっしゃいませ、お会計は…）不單獨佔一步：先記著，併進下一個需要回應的步驟
   let LEAD = [];
-  const lead = (npc, line, extra) => { LEAD.push({ npc, line, extra: extra || '' }); };
+  const lead = (npc, line, extra) => { LEAD.push({ npc, line: SIM && window.Accent ? Accent.line(line) : line, extra: extra || '' }); };
   // SIM：shopSim 模式（活動框架的 shop 活動）；null = 自由逛
   let SIM = null;
   const mistake = () => { if (SIM) SIM.miss++; Q.mistake(); };
@@ -426,12 +430,12 @@
   // 一個需要玩家回應的步驟；面板被關掉或換成別的就中止整段流程
   function step(html, bind, opt) {
     const ld = LEAD; LEAD = [];
-    if (ld.length) { html = `<div class="wd-lead">${ld.map(l => bubble(l.npc, l.line, 'wd-lead1') + l.extra).join('')}</div>` + html; App.speak(ld.map(l => l.line.jp).join('')); }
+    if (ld.length) { html = `<div class="wd-lead">${ld.map(l => bubble(l.npc, l.line, 'wd-lead1') + l.extra).join('')}</div>` + html; if (SIM && window.Accent) Accent.say({ jp: ld.map(l => l.line.jp).join(''), kana: ld.map(l => l.line.kana || l.line.jp).join('') }); else App.speak(ld.map(l => l.line.jp).join('')); }
     return new Promise((res, rej) => {
       const el = sheet(html, opt);
       pending = rej;
       bind(el, v => { if (pending === rej) pending = null; res(v); });
-      el.querySelectorAll('.wd-lead1 [data-spk]').forEach((b, i) => { b.onclick = () => App.speak(ld[i].line.jp); });
+      el.querySelectorAll('.wd-lead1 [data-spk]').forEach((b, i) => { b.onclick = () => (SIM && window.Accent ? Accent.say(ld[i].line) : App.speak(ld[i].line.jp)); });
     });
   }
   const flow = fn => (...a) => Promise.resolve().then(() => { LEAD = []; return fn(...a); }).catch(e => { if (e !== ABORT) { console.error(e); App.toast('😵 發生錯誤：' + esc(e.message || e)); } });
@@ -441,6 +445,21 @@
     b.hidden = !h; b.innerHTML = h;
   }
 
+  /* ---------------- 💡 逐詞＋字卡：整句一顆、每個詞一顆（JPText 斷詞，第一次才載入） ---------------- */
+  let JPT = null;
+  const needJPText = () => JPT || (JPT = (window.JPText ? Promise.resolve() : App.loadScript('js/jp-text.js')).then(() => window.JPText && JPText.ready ? JPText.ready() : null).catch(() => null));
+  function words(host, line) {
+    if (!host) return;
+    const whole = App.trackBtn ? App.trackBtn(item({ jp: line.jp, kana: line.kana || '', zh: line.zh || '' }, S ? S.name : '實戰模擬', 'phrase'), true) : '';
+    host.innerHTML = `<span class="wd-wl">${whole}<small class="muted">⏳ 斷詞中…</small></span>`;
+    needJPText().then(() => {
+      if (!host.isConnected) return;
+      let toks = [];
+      try { toks = (JPText.tokenize(line.jp) || []).filter(t => !t.sym && t.zh && (/[一-鿿ァ-ヶ]/.test(t.s) || (t.s.length >= 2 && (t.base || t.s) === t.s))); } catch (e) { toks = []; }   // 純平假名只收辭書形完全相同的（方言詞常被誤切，寧缺勿錯）
+      const seen = new Set(), list = toks.filter(t => { const k = t.base || t.s; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+      host.innerHTML = `<span class="wd-wl">${whole}${list.map(t => `<span class="wd-w"><b lang="ja">${esc(t.base || t.s)}</b><small>${esc(String(t.zh).split(/[；;，,]/)[0])}</small>${App.trackBtn ? App.trackBtn(item({ jp: t.base || t.s, kana: t.kana || '', zh: String(t.zh).split(/[；;]/)[0] }, S ? S.name : '實戰模擬', 'vocab'), true) : ''}</span>`).join('')}</span>`;
+    });
+  }
   /* ---------------- 店員表情 ---------------- */
   let moodT = 0;
   function mood(m, say) {
@@ -452,11 +471,14 @@
 
   /* ---------------- 共用互動元件 ---------------- */
   const faceHTML = npc => npc && npc.clerk && S ? `<span class="wd-face pt">${clerkSVG(bgOf(S), S.id + npc.who, npc, true)}</span>` : `<span class="wd-face">${esc((npc && npc.emoji) || '🧑')}</span>`;
+  const voiced = l => SIM && window.Accent && l ? Accent.line(l) : l;   // 實戰模擬：店員台詞依使用者選的方言、店員類型改寫
+  const clerkSay = l => { if (!l) return; if (SIM && window.Accent) Accent.say(l); else App.speak(l.jp); };
   const bubble = (npc, line, cls) => `<div class="wd-npc ${cls || ''}">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${tx(line)}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>`;
-  const bindSpk = (el, line) => el.querySelectorAll('[data-spk]').forEach(b => b.onclick = () => App.speak(line.jp));
+  const bindSpk = (el, line) => el.querySelectorAll('[data-spk]').forEach(b => b.onclick = () => clerkSay(line));
   function npcSay(npc, line, extra) {
+    line = voiced(line);
     return step(`${bubble(npc, line)}${extra || ''}<div class="wd-acts"><button type="button" class="btn primary" id="wd-ok">繼續 ➜</button></div>`, (el, done) => {
-      App.speak(line.jp); bindSpk(el, line);
+      clerkSay(line); bindSpk(el, line);
       el.querySelector('#wd-ok').onclick = () => done();
     });
   }
@@ -469,7 +491,7 @@
     const btn = (x, i) => `<button type="button" data-i="${i}">${render(x)}</button>`;
     return step(`<h3 class="wd-h">${title}</h3><div class="wd-pick ${cls || ''}">${list.map(btn).join('')}</div>
       ${more && more.list && more.list.length ? `<div class="wd-acts wd-more"><button type="button" class="btn" id="wd-more">${esc(more.label)}（${more.list.length}）</button></div><div class="wd-pick ${cls || ''}" id="wd-morebox" hidden>${more.list.map((x, j) => btn(x, list.length + j)).join('')}</div>` : ''}`, (el, done) => {
-      el.querySelectorAll('[data-i]').forEach(b => b.onclick = e => { if (e.target.closest('.wd-peek')) return; done(all[+b.dataset.i]); });
+      el.querySelectorAll('[data-i]').forEach(b => b.onclick = e => { if (e.target.closest('.wd-peek, .wd-peeked')) return; done(all[+b.dataset.i]); });
       const mb = el.querySelector('#wd-more'); if (mb) mb.onclick = () => { el.querySelector('#wd-morebox').hidden = false; mb.parentNode.hidden = true; };
     });
   }
@@ -586,7 +608,7 @@
     return { jp: a.v[Math.min(n - 1, r)][0], kana: a.v[Math.min(n - 1, r)][1], zh: a.zh };
   }
   function askQ(a, want, npc) {
-    const line = variant(a);
+    const line = voiced(variant(a));
     // shopSim：剛學的單元句優先當正解（例：温めてください 取代 はい、お願いします）
     const alt = SIM && SIM.alt && SIM.alt[a.id];
     const ans = alt ? a.a.map(x => x.val === alt.val ? Object.assign({}, x, alt.line) : x) : a.a;
@@ -596,14 +618,14 @@
     const taught = new Set(((SIM && SIM.items) || []).map(i => strip(i && i.jp)));
     const fresh = !!SIM && !alt && !ans.some(x => taught.has(strip(x.jp))) && !(SIM.seen || (SIM.seen = new Set())).has(a.id);
     if (fresh) SIM.seen.add(a.id);
-    const T = o => tx(o, fresh);
-    return step(`${fresh ? '<p class="wd-new">🆕 還沒學過的句子：先看中文和讀音再選</p>' : ''}<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${T(Object.assign({}, line, { zh: line.zh || a.zh }))}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>${wantA ? `<p class="wd-need">📋 旅伴想要：<b>${esc(wantA.brief)}</b></p>` : ''}
+    const T = o => tx(o, fresh && !SIM);
+    return step(`${fresh ? `<p class="wd-new">🆕 還沒學過的句子${SIM ? '：看不懂就點 💡' : '：先看中文和讀音再選'}</p>` : ''}<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${T(Object.assign({}, line, { zh: line.zh || a.zh }))}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>${wantA ? `<p class="wd-need">📋 旅伴想要：<b>${esc(wantA.brief)}</b></p>` : ''}
       <div class="wd-opts">${opts.map((o, i) => `<button type="button" class="wd-opt" data-i="${i}">${T(o)}</button>`).join('')}</div><p class="wd-fb" role="status"></p>`, (el, done) => {
-      App.speak(line.jp); bindSpk(el, line);
+      clerkSay(line); bindSpk(el, line);
       const fb = el.querySelector('.wd-fb');
       let wrong = 0;
       el.querySelectorAll('.wd-opt').forEach(b => b.onclick = e => {
-        if (e.target.closest('.wd-peek')) return;
+        if (e.target.closest('.wd-peek, .wd-peeked')) return;
         const o = opts[+b.dataset.i];
         if (!o.ok) {
           wrong++;
@@ -623,12 +645,13 @@
   }
   /* ---- 聽店員回答，選出意思 ---- */
   function hear(npc, line, opts, title) {
+    line = voiced(line);
     const list = App.shuffle(opts.map((t, i) => ({ t, ok: i === 0 })));
-    const hide = assist() === 'none' || li() >= 3;
+    const hide = !!SIM || assist() === 'none' || li() >= 3;
     return step(`<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small><span class="wd-hid" ${hide ? '' : 'hidden'}>🔊 仔細聽…</span><span class="wd-shown" ${hide ? 'hidden' : ''}>${tx({ jp: line.jp, kana: line.kana })}</span><button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>
       <p class="wd-goal">${esc(title || '店員說了什麼？')}</p>
       <div class="wd-opts">${list.map((o, i) => `<button type="button" class="wd-opt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div><p class="wd-fb" role="status"></p>`, (el, done) => {
-      App.speak(line.jp); bindSpk(el, line);
+      clerkSay(line); bindSpk(el, line);
       const show = () => { el.querySelector('.wd-hid').hidden = true; el.querySelector('.wd-shown').hidden = false; };
       el.querySelectorAll('.wd-opt').forEach(b => b.onclick = () => {
         const o = list[+b.dataset.i];
@@ -775,7 +798,7 @@
     const eat = S.kind === 'eat' && z.type === 'menu';
     const el = sheet(`${tabs && tabs.length > 1 ? `<div class="wd-tabs">${tabs.map(k => `<button type="button" data-tab="${esc(k)}" class="${k === key ? 'on' : ''}">${esc(zone(k).icon)} <span lang="ja">${esc(zone(k).jp)}</span></button>`).join('')}</div>` : ''}
       <div class="wd-zh"><span class="wd-zi">${esc(z.icon || '')}</span>${tx(z)}<button type="button" class="wd-spk" id="wd-zs" aria-label="聽">🔊</button></div>
-      <div class="wd-items">${list.map((it, i) => `<button type="button" class="wd-it${it.soldOut ? ' sold' : ''}" data-i="${i}"><span class="e">${esc(it.emoji)}</span><b class="jp" lang="ja">${esc(it.jp)}</b>${showKana() && it.kana !== it.jp ? `<i lang="ja">${esc(it.kana)}</i>` : ''}${zero() && romaOf(it) ? `<i class="wd-r">${esc(romaOf(it))}</i>` : ''}<i class="z">${esc(it.zh)}</i><span class="p">${it.soldOut ? '<s>' + yen(it.price) + '</s> <b lang="ja">売り切れ</b>' : it.price ? yen(it.price) : '無料'}</span><em hidden></em></button>`).join('')}</div>
+      <div class="wd-items">${list.map((it, i) => `<button type="button" class="wd-it${it.soldOut ? ' sold' : ''}" data-i="${i}"><span class="e">${esc(it.emoji)}</span><b class="jp" lang="ja">${esc(it.jp)}</b>${showKana() && it.kana !== it.jp ? `<i lang="ja">${esc(it.kana)}</i>` : ''}${zero() && romaOf(it) ? `<i class="wd-r">${esc(romaOf(it))}</i>` : ''}${SIM ? "" : `<i class="z">${esc(it.zh)}</i>`}<span class="p">${it.soldOut ? '<s>' + yen(it.price) + '</s> <b lang="ja">売り切れ</b>' : it.price ? yen(it.price) : '無料'}</span><em hidden></em></button>`).join('')}</div>
       <div class="wd-foot"><div class="wd-sel" hidden></div>
       <div class="wd-acts wd-order"><span id="wd-on"></span>${eat ? `<button type="button" class="btn primary" id="wd-call">🙋 すみません！<small>叫店員點餐</small></button>` : z.type === 'shelf' ? `<button type="button" class="btn primary" id="wd-pay">🧾 去結帳</button>` : ''}</div></div>`);
     el.querySelector('#wd-zs').onclick = () => App.speak(z.jp);
@@ -795,7 +818,7 @@
         box.innerHTML = `<div class="wd-sel-t"><span class="e">${esc(it.emoji)}</span><div>${tx(line, true)}</div></div>`;
         App.speak(line.jp); return;
       }
-      box.innerHTML = `<div class="wd-sel-t"><span class="e">${esc(it.emoji)}</span><div>${tx(it, true)}</div>${SIM ? '' : App.trackBtn(item(it, S.name), true)}</div>
+      box.innerHTML = `<div class="wd-sel-t"><span class="e">${esc(it.emoji)}</span><div>${tx(it, !SIM)}</div>${SIM ? '' : App.trackBtn(item(it, S.name), true)}</div>
         <div class="wd-sel-a"><button type="button" class="wd-qb" data-q="-1" aria-label="減少">−</button><span class="wd-qn"><b lang="ja">${esc(cnt.jp)}</b><i lang="ja">${esc(cnt.kana)}</i>${zero() ? `<i class="wd-r">${esc(roma(cnt.kana, cnt.jp))}</i>` : ''}</span><button type="button" class="wd-qb" data-q="1" aria-label="增加">＋</button>
         <button type="button" class="btn primary" id="wd-add">${KIND_BTN[z.type] || '選這個'}</button></div>`;
       box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { if (+b.dataset.q > 0 && n >= (it.max || 5)) return App.toast(lim(it)); n = Math.max(1, Math.min(it.max || 5, n + +b.dataset.q)); show(); App.speak(Phrase.count(it.c, n).kana); });
@@ -1104,7 +1127,7 @@
       <h3 class="wd-h">🎌 這種店的規矩</h3><ul class="wd-tips">${S.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       <h3 class="wd-h">🗺️ 店內有什麼 <small>點一下過去看看</small></h3><div class="wd-legend">${Object.keys(S.zones).filter(k => !['deco', 'menu'].includes(S.zones[k].type)).map(k => `<button type="button" data-z="${esc(k)}">${S.zones[k].type === 'sign' ? signHTML(S.zones[k], 'mini') : `<span>${zIcon(S.zones[k])}</span>`}${tx(S.zones[k], true)}</button>`).join('')}</div>
 `);
-    el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { if (e.target.closest('.wd-peek')) return; openZone(b.dataset.z); });
+    el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { if (e.target.closest('.wd-peek, .wd-peeked')) return; openZone(b.dataset.z); });
   }
   function renderShop(el, shop, d) {
     S = shop; D = d;
@@ -1279,19 +1302,21 @@
   }
   function simHome() {
     if (!SIM || !S || !STAGE || !STAGE.isConnected || SIM.done) return;
-    const g = SIM.goal, nx = simNext(false), greet = !RUN.greeted, line = greetLine();
+    const g = SIM.goal, nx = simNext(false), greet = !RUN.greeted, line = voiced(greetLine());
     const tg = new Set(g.needs.flatMap(n => n.it.tags || []));   // 只列這次清單會被問到的條件（漫畫不會被問要不要加熱）
     const briefs = S.asks.filter(a => g.prefs[a.id] != null && (a.when === 'always' || g.checkin || tg.has(String(a.when).slice(4)))).map(a => a.a.find(x => x.val === String(g.prefs[a.id]))).filter(Boolean);
     const chip = (t, ok) => `<span class="wd-chip${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${t}</span>`;
-    const jpOnly = assist() === 'none' && g.jpMsg;
+    const jpOnly = false;   // 任務目標一律中文（店員話、品項才是日文）
     const el = sheet(`${greet ? bubble(staff(), line) : ''}
+      ${window.Accent ? `<p class="wd-sim-who"><span>${esc(Accent.label())}</span><button type="button" class="btn sm" id="wd-who">換店員</button></p>${Accent.voiceNote() ? `<p class="ac-warn">⚠️ ${esc(Accent.voiceNote())}</p>` : ''}` : ''}
       <div class="wd-sim-goal"><p class="wd-sim-t">${g.icon} <b>${esc(g.title)}</b></p>
         ${jpOnly ? `<p class="wd-sim-m">${tx(g.jpMsg)}</p>` : g.msg ? `<p class="wd-sim-m">${esc(g.msg)}</p>` : ''}
         ${g.needs.length ? `<div class="wd-chips">${g.needs.map(n => chip(`${esc(n.it.emoji)} <span lang="ja">${esc(n.it.jp)}</span> ×${n.n}`, simHave(n) || (SIM.got.get(n.it) || 0) + inB(n.it) >= n.n)).join('')}</div>` : ''}
         ${briefs.length ? `<p class="wd-sub">店員問的時候，旅伴想要：</p><div class="wd-chips">${briefs.map(b => chip(esc(b.brief))).join('')}</div>` : ''}
         ${g.checkin ? `<div class="wd-chips">${chip('辦好手續', SIM.checked)}</div>` : ''}</div>
       ${nx ? `<div class="wd-acts"><button type="button" class="btn primary wd-sim-go" id="wd-sim-go"><span>${nx[0]}</span> ${esc(nx[1])} ➜</button></div>` : ''}`, { home: 1 });
-    if (greet) { RUN.greeted = true; App.speak(line.jp); bindSpk(el, line); }
+    if (greet) { RUN.greeted = true; clerkSay(line); bindSpk(el, line); }
+    const wb = el.querySelector('#wd-who'); if (wb) wb.onclick = () => { App.modal('<h2>🗣️ 店員設定</h2>' + Accent.pickerHTML(), [{ label: '完成', cls: 'primary', onClick: () => simHome() }]); const m = document.querySelector('.modal'); if (m) Accent.bindPicker(m); };
     const b = el.querySelector('#wd-sim-go'); if (b) b.onclick = () => simNext();
   }
   function shopSim(el, opt) {

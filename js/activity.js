@@ -23,7 +23,7 @@
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   // shop 步驟需要的冒險腳本（同 index.html 的 WD 組）
-  const WD = ['js/phrase.js', 'data/loan.js'].concat(SC, ['data/world/index.js', 'js/world-art.js', 'js/world.js', 'js/world-quest.js']);
+  const WD = ['js/phrase.js', 'data/loan.js'].concat(SC, ['data/world/index.js', 'js/world-art.js', 'js/world.js', 'js/world-quest.js', 'js/accent.js']);   // accent：實戰模擬的店員口音
   const load = src => App.loadScript(src).catch(e => { console.warn('activity load', src, e); });
   const loadAll = list => list.reduce((p, s) => p.then(() => load(s)), Promise.resolve());
 

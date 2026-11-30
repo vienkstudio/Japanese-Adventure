@@ -541,3 +541,18 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 [data-fs=xl] .hm{gap:var(--sp-2)}
 .hm-tile.hot{box-shadow:inset 0 0 0 2px var(--pri),var(--shadow)}
 .hm-badge{display:inline-block;min-width:1.5em;padding:0 6px;border-radius:999px;background:var(--pri);color:var(--on-pri);font-style:normal;font-size:var(--fs-xs);text-align:center;vertical-align:middle}
+/* 店員設定（js/accent.js）：方言、店員、聲音、語速 */
+.ac-picker{display:flex;flex-direction:column;gap:6px;margin:var(--sp-2) 0}
+.ac-pl{margin:6px 0 0;font-size:var(--fs-sm);color:var(--muted);font-weight:700}
+.ac-pk{display:flex;flex-wrap:wrap;gap:6px}
+.ac-pkb{border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:999px;padding:6px 12px;min-height:40px;font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.ac-pkb.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.ac-rate{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm)}
+.ac-rate input{width:100%}
+.ac-warn{margin:4px 0;padding:8px 10px;border-radius:var(--r-m);background:var(--pri-t);font-size:var(--fs-sm);line-height:1.5}
+/* 場景頁：特色地點 */
+.pa-places{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:var(--sp-2) 0}
+.pa-pl{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:var(--r-m);padding:8px 10px;font:inherit;cursor:pointer;min-height:48px}
+.pa-pl small{color:var(--muted);font-size:var(--fs-xs);line-height:1.4}
+.pa-pl.on{border:2px solid var(--pri);background:var(--pri-t)}
+.pa-place summary small{display:block;color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
