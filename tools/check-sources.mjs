@@ -47,7 +47,7 @@ for (const f of dataFiles) {
 }
 
 // 3) vendor 授權檔
-for (const f of fs.readdirSync(path.join(ROOT, 'vendor')).filter(f => /\.js$/.test(f))) {
+for (const f of (fs.existsSync(path.join(ROOT, 'vendor')) ? fs.readdirSync(path.join(ROOT, 'vendor')) : []).filter(f => /\.js$/.test(f))) {
   const base = f.replace(/(\.min)?\.js$/, '');
   if (!fs.existsSync(path.join(ROOT, 'vendor', base + '.LICENSE'))) bad(`vendor/${f}：缺授權檔 vendor/${base}.LICENSE`);
 }

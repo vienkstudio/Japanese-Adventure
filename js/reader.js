@@ -337,6 +337,7 @@
     ctx = ctx || {};
     const base = t.base || t.s, bk = t.bkana || t.kana || '';
     const item = App.wordItem({ jp: base, kana: bk, romaji: JPText.romaji(bk), zh: (t.zh || '（自填）') + (window.Loan && Loan.label(base) ? '（' + Loan.label(base) + '）' : ''), hint: ctx.title ? `出自《${ctx.title}》：${ctx.sentence || ''}` : (ctx.sentence || ''), ex: ctx.sentence || '', exz: ctx.zh || '', exw: t.s || '', from: ctx.title || '' }, ctx.source || '📖 閱讀', 'word');
+    if(t.catalogId)item.id=t.catalogId;
     const sent = ctx.sentence && ctx.sentence.length <= 60 ? App.wordItem({ jp: ctx.sentence, kana: '', zh: ctx.zh || '（整句）', hint: ctx.title ? `出自《${ctx.title}》` : '' }, ctx.source || '📖 閱讀', 'phrase') : null;
     const form = t.form && JPText.FORM_ZH[t.form] ? `・${JPText.FORM_ZH[t.form]}` : '';
     const html = `<div class="rd-card">
@@ -401,18 +402,24 @@
 
   async function articleView(el, params) {
     el.innerHTML = '<p class="center muted rd-load">📖 準備字典中…</p>';
+    const loading=el.firstElementChild;
     const A = await loadArticle(params);
+    if(!loading.isConnected)return;
     if (!A) { el.innerHTML = '<div class="panel center"><p>找不到這篇文章（可能已刪除）。</p><button class="btn primary" type="button">回閱讀</button></div>'; el.querySelector('button').onclick = () => App.go('read'); return; }
     await JPText.ready();
-    if (!el.isConnected) return;
+    if (!loading.isConnected) return;
     const S = { A, tokens: [], tapped: 0, quiz: null, full: false };
     tokenizeAll(S);
     draw(el, S);
+    const article=el.firstElementChild;
     // 文章有字典裡沒有的漢字詞 → 再載 N2/N1 詞庫重算
-    if (S.tokens.some(t => JPText.hasUnknown(t))) {
-      JPText.ready(true).then(() => { if (!el.isConnected) return; tokenizeAll(S); drawBody(el, S); });
+    if (JPText.needsEnrich([A.title,...A.paras.map(p=>p.jp)].join('\n'))) {
+      JPText.enrich([A.title,...A.paras.map(p=>p.jp)].join('\n')).then(() => {
+        if(!article.isConnected)return;
+        tokenizeAll(S);drawBody(el,S);drawExtras(el,S);
+      });
     }
-    JPText.ensureGrammar().then(() => { if (el.isConnected) drawExtras(el, S); });
+    JPText.ensureGrammar().then(() => { if (article.isConnected) drawExtras(el, S); });
   }
   function tokenizeAll(S) {
     S.tokens = S.A.paras.map(tokenizeFuri);

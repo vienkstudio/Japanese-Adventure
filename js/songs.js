@@ -392,8 +392,8 @@
     const V = { s, P, tokens: s.lines.map(l => JPText.tokenize(l.jp)), cur: -1, mode: 'sing', rate: 1, A: null, B: null, mark: 0, recs: [], rec: null, dict: null, dictBest: 0, listened: false, dirty: false };
     const prof = (App.profile && App.profile()) || {};
     V.lv = prof.lv || 'zero'; V.assist = prof.assist || 'full';
-    if (s.lines.some(l => JPText.hasUnknown && JPText.hasUnknown(JPText.tokenize(l.jp)))) {
-      JPText.ready(true).then(() => { if (!V.root || !V.root.isConnected) return; V.tokens = s.lines.map(l => JPText.tokenize(l.jp)); drawLines(V); drawVocab(V); });
+    if (JPText.needsEnrich(s.lines.map(l=>l.jp).join('\n'))) {
+      JPText.enrich(s.lines.map(l=>l.jp).join('\n')).then(() => { if (!V.root || !V.root.isConnected) return; V.tokens = s.lines.map(l => JPText.tokenize(l.jp)); drawLines(V); drawVocab(V); });
     }
     const hasRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     el.innerHTML = `<div class="sg-page">

@@ -1,0 +1,50 @@
+// Deterministic, sharded dictionary export; importing this module does not write files.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+export const normalize = s => String(s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\s・'’]/g,'');
+export const bucket = s => (normalize(s).codePointAt(0) % 256).toString(16).padStart(2,'0');
+export function exportCatalog(db, output) {
+  const content=db.prepare("SELECT id,payload FROM learning_contents WHERE code='dict:catalog'").get();
+  if (!content) return {files:0,words:0};
+  const rows=Array.from({length:256},()=>[]), indexes=Array.from({length:256},()=>[]);
+  const senses=db.prepare("SELECT zh,sense_set FROM vocabulary_senses WHERE vocabulary_id=? ORDER BY CASE sense_set WHEN 'site' THEN 0 WHEN 'news' THEN 1 WHEN 'fill' THEN 2 WHEN 'big' THEN 3 ELSE 4 END,ord");
+  let count=0;
+  for (const r of db.prepare("SELECT v.id,v.headword jp,v.reading kana,v.jlpt lv,v.verb_group grp,v.learn_id,p.code pos FROM content_items i JOIN vocabulary v ON v.id=i.item_id JOIN categories p ON p.id=v.pos_id WHERE i.content_id=? AND v.review_status<>'停用' ORDER BY i.sort").iterate(content.id)) {
+    const meanings=senses.all(r.id), first=meanings[0]?.sense_set;
+    const zh=meanings.filter(x=>x.sense_set===first).map(x=>x.zh).join('；');
+    const b=parseInt(bucket(r.jp),16), n=rows[b].length;
+    rows[b].push([r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id]);
+    const keys=new Map([[normalize(r.jp),0]]);
+    if(!keys.has(normalize(r.kana)))keys.set(normalize(r.kana),1);
+    if(r.pos==='v' && r.jp.length>2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
+    for(const meaning of zh.split(/[；;，,／/（()）]/).map(x=>x.trim()).filter(x=>x.length>=2 && x.length<=32)) if(!keys.has(normalize(meaning))) keys.set(normalize(meaning),2);
+    for(const [key,type] of keys) if(key) indexes[parseInt(bucket(key),16)].push([key,b,n,type]);
+    count++;
+  }
+  const directory=path.join(output,'data/dictionary');
+  fs.mkdirSync(directory,{recursive:true});
+  let bytes=0;
+  const hashes={};
+  for(let i=0;i<256;i++) {
+    const id=i.toString(16).padStart(2,'0');
+    for(const [prefix,value] of [['words',rows[i]],['index',indexes[i]]]) {
+      const file=prefix+'-'+id+'.json', text=JSON.stringify(value)+'\n';
+      const target=path.join(directory,file);
+      if(!fs.existsSync(target)||fs.readFileSync(target,'utf8')!==text)fs.writeFileSync(target,text);
+      bytes+=Buffer.byteLength(text);hashes[file]=crypto.createHash('sha256').update(text).digest('hex');
+    }
+  }
+  const manifest={format:1,words:count,bytes,source:JSON.parse(content.payload),license:'CC-BY-SA-4.0',attribution:'JMdict © EDRDG; Traditional Chinese glosses © Y1Z / Tomoshi',sources:['https://www.edrdg.org/edrdg/licence.html','https://github.com/tomoshi-app/tomoshi-dict-data'],files:hashes};
+  fs.writeFileSync(path.join(directory,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
+  fs.writeFileSync(path.join(directory,'README.md'),'# 延伸日中詞典\n\n由內容資料庫產生，請勿手改 JSON。字面、讀音來自 [JMdict © EDRDG](https://www.edrdg.org/jmdict/j_jmdict.html)；繁體中文來自 [Tomoshi dict data © Y1Z](https://github.com/tomoshi-app/tomoshi-dict-data)。資料與改作依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 釋出。來源與雜湊詳見 manifest.json。\n\n依首字索引延遲載入，查詢、閱讀補詞不會一次載入整套詞庫。無可靠 JLPT 標記的詞保持級外，沒有自行推定為 N1。\n');
+  return {files:514,words:count,bytes};
+}
+if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+  const arg=k=>process.argv[process.argv.indexOf(k)+1];
+  const db=new DatabaseSync(path.resolve(root,process.argv.includes('--db')?arg('--db'):'db/japanese.sqlite'),{readOnly:true});
+  try {console.log(JSON.stringify(exportCatalog(db,path.resolve(root,process.argv.includes('--out')?arg('--out'):'.'))));} finally{db.close();}
+}

@@ -10,6 +10,35 @@
   const SCN = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const UI = { q: '' };
+  let CATALOG = {q:'',rows:[],busy:false,error:false};
+  let catalogRequest=0;
+  function searchCatalog(value, refresh) {
+    const q=value.trim(), request=++catalogRequest;
+    CATALOG={q,rows:[],busy:!!q,error:false};
+    if(!q)return;
+    App.loadScript('js/dict-catalog.js').then(()=>DictCatalog.search(q)).then(rows=>{
+      if(request!==catalogRequest)return;
+      CATALOG={q,rows,busy:false,error:false};refresh();
+    }).catch(()=>{
+      if(request!==catalogRequest)return;
+      CATALOG={q,rows:[],busy:false,error:true};refresh();
+    });
+  }
+  function catalogHTML(raw) {
+    if(CATALOG.q!==raw)return '';
+    const rows=CATALOG.rows;
+    return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。'}</p>`}</section>`;
+  }
+  function catalogCard(w) {
+    if(!w)return;
+    const item={...w,source:'延伸詞典・JMdict／Tomoshi',hint:'JMdict / Tomoshi © EDRDG / Y1Z, CC BY-SA 4.0'};
+    App.modal(`<h2 lang="ja">${esc(w.jp)}</h2><p lang="ja">${esc(w.kana)}</p><p>${esc(w.zh)}</p>
+      <div>${lvB(w.lv)}${App.trackBtn(item)}</div>
+      <p class="muted">來源：JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
+      [{label:'🔊 聽讀音',onClick:()=>App.speak(w.kana)},{label:'關閉'}]);
+  }
 
   /* ---------- 載入（同一檔只載一次；失敗不擋搜尋） ---------- */
   const P = {};
@@ -344,6 +373,7 @@
     let h = '';
     if (ws.length) h += `<h2 class="lk-h">📘 單字</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kb="${esc(w.id)}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
+    h += catalogHTML(raw);
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
@@ -381,6 +411,7 @@
     };
     const refresh = () => { if (box.isConnected && UI.q.trim()) paint(true); };
     const kick = () => {
+      searchCatalog(UI.q,refresh);
       if (!UI.q.trim()) return;
       const p = loadMore(() => { clearTimeout(t); t = setTimeout(refresh, 60); });
       p.then(() => { p.done = true; refresh(); });
@@ -388,12 +419,13 @@
     const keepQ = () => { if (App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };
     inp.oninput = () => { UI.q = inp.value; clearTimeout(t); t = setTimeout(() => { paint(); kick(); keepQ(); }, 150); };
     inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); } };
-    x.onclick = () => { UI.q = ''; inp.value = ''; paint(true); keepQ(); inp.focus(); };
+    x.onclick = () => { UI.q = ''; inp.value = ''; catalogRequest++; CATALOG={q:'',rows:[],busy:false,error:false}; paint(true); keepQ(); inp.focus(); };
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
       if (d.big != null) { const w = KEYS[+d.big]; if (!w) return; const pb = PB(); if (pb && pb.showBig) pb.showBig(w); else App.speak(w.kana || w.jp); }
       else if (d.say != null) { const w = KEYS[+d.say]; if (w) App.speak(w.jp); }
+      else if (d.catalog != null) catalogCard(KEYS[+d.catalog]);
       else if (d.nv) { const N = NV(); if (N) N.go(N.byId(d.nv), d.last && (App.state.nav || {}).last); }
       else if (d.kb) App.go('kb-page', { id: d.kb });
       else if (d.pbq) App.go('phrasebook', { q: UI.q });

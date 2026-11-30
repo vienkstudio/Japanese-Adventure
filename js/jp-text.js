@@ -676,6 +676,32 @@
     return gramP || (gramP = (window.MIND && MIND.gram && MIND.gram.length ? Promise.resolve() : App.loadScript(MIND_SRC + 'grammar.js')).then(buildGram).catch(() => { gramP = null; }));
   }
 
+  function expansionSpans(text) {
+    const spans=tokenize(text).filter(t=>!t.known && !t.sym && /[㐀-鿿々ぁ-ゖァ-ヺA-Za-z]/.test(t.s));
+    // An unknown compound may already be split into several known words.
+    for(const m of String(text).matchAll(/[㐀-鿿々]{2,}|[ァ-ヺー]{3,}/g)) {
+      if(!BYBASE.has(m[0]))spans.push({i:m.index,s:m[0]});
+    }
+    return spans;
+  }
+  // Rare/technical words are loaded only when this text contains unknown spans or compounds.
+  async function enrich(text) {
+    await ready(true);
+    const unknown=expansionSpans(text);
+    if(!unknown.length)return 0;
+    try {
+      await App.loadScript('js/dict-catalog.js');
+      const words=await DictCatalog.forText(text,unknown);
+      let added=0;
+      for(const w of words){
+        if(BYBASE.has(w.jp))continue;
+        addEntry({jp:w.jp,raw:w.jp,kana:w.kana,zh:w.zh,pos:w.pos,grp:w.grp,lv:w.lv || 'x',ext:1,noKana:true,catalogId:w.id},1.3);
+        added++;
+      }
+      return added;
+    } catch(e) { return 0; } // Existing offline dictionary remains available.
+  }
+
   /* ---------------- 數字＋量詞 ---------------- */
   const DIG = '０１２３４５６７８９';
   const toAsciiNum = s => s.replace(/[０-９]/g, c => DIG.indexOf(c)).replace(/[，,]/g, '');
@@ -963,7 +989,7 @@
     if (info.t === 'w') {
       const c = info.c, e = c.e;
       const tk = {
-        s, base: e.jp, kana: isKanaStr(s) ? s : toHira(c.r), bkana: toHira(e.kana || e.jp), romaji: '', zh: e.zh, pos: e.pos, lv: e.lv === 'x' ? (LVOF.get(e.jp) || null) : e.lv, i, known: true, viaKana: !!c.kana || (hasKanji(e.jp) && !hasKanji(s)),
+        s, base: e.jp, catalogId:e.catalogId, kana: isKanaStr(s) ? s : toHira(c.r), bkana: toHira(e.kana || e.jp), romaji: '', zh: e.zh, pos: e.pos, lv: e.lv === 'x' ? (LVOF.get(e.jp) || null) : e.lv, i, known: true, viaKana: !!c.kana || (hasKanji(e.jp) && !hasKanji(s)),
         form: c.form && c.form !== 'dict' ? c.form : '', alts: info.all.filter((x, k, A) => x.e !== e && !(x.e.jp === e.jp && x.e.zh === e.zh) && A.findIndex(y => y.e.jp === x.e.jp && y.e.zh === x.e.zh) === k).map(x => ({ jp: x.e.jp, kana: x.e.kana, zh: x.e.zh, lv: x.e.lv })).slice(0, 3)
       };
       if (/^suru:/.test(tk.form)) { tk.base = e.jp + 'する'; tk.bkana = toHira(e.kana || e.jp) + 'する'; tk.pos = 'v'; tk.form = tk.form.slice(5); }
@@ -1254,7 +1280,7 @@
   }
   window.JPText = {
     isFunc,
-    ready, ensureGrammar, tokenize, ruby, rubyText, lookup, romaji: R2, toHira, hasKanji, sentences, findGrammar, findPhrases, setUser, userLv, lvRank, lvKeep,
+    ready, enrich, needsEnrich:text=>expansionSpans(text).length>0, ensureGrammar, tokenize, ruby, rubyText, lookup, romaji: R2, toHira, hasKanji, sentences, findGrammar, findPhrases, setUser, userLv, lvRank, lvKeep,
     POS_ZH, FORM_ZH, esc, numRead, gloss, senses, kanji,
     get size() { return DICT.size; },
     get levels() { return [...builtLv]; },
