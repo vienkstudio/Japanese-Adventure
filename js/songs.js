@@ -684,7 +684,7 @@
   }
   function markTracked(V) {
     if (!V.root.isConnected) return;
-    V.root.querySelectorAll('.rd-w[data-k]').forEach(w => { const [li, k] = w.dataset.k.split(':').map(Number); const t = (V.tokens[li] || [])[k]; if (t) w.classList.toggle('tk', Tracker.has('word:' + t.base)); });
+    V.root.querySelectorAll('.rd-w[data-k]').forEach(w => { const [li, k] = w.dataset.k.split(':').map(Number); const t = (V.tokens[li] || [])[k]; if (t) w.classList.toggle('tk', Tracker.has(t.catalogId || 'word:' + t.base)); });
     Reader.syncTrackBtns(V.root);
   }
 

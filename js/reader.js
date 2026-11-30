@@ -315,7 +315,7 @@
     return tokens.map((t, k) => {
       if (t.sym) return t.s === '\n' ? '<br>' : esc(t.s);
       const lv = t.lv ? ' l-' + t.lv.toLowerCase() : '';
-      const tracked = Tracker.has('word:' + t.base) ? ' tk' : '';
+      const tracked = Tracker.has(t.catalogId || 'word:' + t.base) ? ' tk' : '';
       // 逐詞中文：辭書形意思＋活用語意（JPText.gloss：忘れられない→忘記不了、会いたかった→好想見面）
       const g0 = t.zh ? (JPText.gloss ? JPText.gloss(t) : String(t.zh).split(/[；;，,（(]/)[0].slice(0, 8)) : '';
       // 否定形：「見えない」顯示「不 看得見」；字典沒有的漢字詞顯示「未收錄」（整詞保留）
@@ -480,7 +480,7 @@
     el.querySelectorAll('.rd-w[data-k]').forEach(w => {
       const [key, k] = w.dataset.k.split(':');
       const t = key === 't' ? S.titleTk[+k] : (S.tokens[+key] || [])[+k];
-      if (t) w.classList.toggle('tk', Tracker.has('word:' + t.base));
+      if (t) w.classList.toggle('tk', Tracker.has(t.catalogId || 'word:' + t.base));
     });
     syncTrackBtns(el);
   }
@@ -496,17 +496,17 @@
       if (!t.known && !(t.src && t.kana)) return;
       if (t.known && !t.zh) return;
       if (t.s.length < 2 && !JPText.hasKanji(t.s)) return;
-      const base = t.base || t.s, k = base;
+      const base = t.base || t.s, k = t.catalogId || base;
       const o = seen.get(k);
       if (o) { o.n++; return; }
       const kana = t.bkana || t.kana || '';
-      seen.set(k, { base, kana, romaji: JPText.romaji(kana), zh: t.zh || '', lv: t.lv || '', n: 1, s: t.s, sent: sentenceOf(texts[r] || '', t.i) });
+      seen.set(k, { base, kana, catalogId:t.catalogId, romaji: JPText.romaji(kana), zh: t.zh || '', lv: t.lv || '', n: 1, s: t.s, sent: sentenceOf(texts[r] || '', t.i) });
     }));
     // 依使用者程度：N3 以上不列 N5／N4；自己的等級排最前，再來更難的，沒有等級的（未收錄）放最後
     const u = JPText.userLv ? JPText.userLv() : 0;
     const rank = lv => !LVR[lv] ? 30 : JPText.lvRank ? JPText.lvRank(lv, u) : LVR[lv];
     const list = [...seen.values()].filter(v => !JPText.lvKeep || JPText.lvKeep(v.lv, u)).sort((a, b) => rank(a.lv) - rank(b.lv) || b.n - a.n).slice(0, max || 60);
-    const items = list.map(v => App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'));
+    const items = list.map(v => { const item = App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'); if(v.catalogId)item.id=v.catalogId; return item; });
     return { list, items };
   }
   function vocabHTML(voc) {
