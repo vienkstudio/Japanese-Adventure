@@ -158,13 +158,20 @@
     ['📝', '日檢', 'N5–N1 單字與文法', 'path', { tab: 'exam' }], ['💼', '商務', '敬語、電話、Email、開會', 'path', { tab: 'work' }],
     ['📚', '閱讀', '短文、新聞、匯入文章', 'read', {}], ['🎵', '歌曲', '熱門歌跟唱、看懂歌詞', 'songs', {}],
     ['🔍', '查單字', '日文、假名、羅馬字、中文', 'lookup', {}], ['🔁', '複習', '', 'review', {}]];   // 複習＝到期佇列（字卡牌組在「我的」）
+  // 功能格順序（紅隊 v2 P0-1）：依目的排（NAV.goalOrder：零基礎五十音第一、其他人最後）；查單字、複習固定最後一列
+  const TILE_GOAL = ['kana', 'travel', 'exam', 'work', 'fun', 'song'];
+  function tileOrder(p) {
+    const ord = window.NAV && NAV.goalOrder ? NAV.goalOrder(p) : TILE_GOAL;
+    return ord.map(g => TILE_GOAL.indexOf(g)).filter(i => i >= 0).concat([6, 7]);
+  }
   let lvOpen = false;
   function render(el) {
     const p = App.profile();
     if (!p.placed) return onboard(el);
     const g = goalInfo(p), d = dayRec(), dueAll = dueAllNow();
     let goalHTML;
-    if (!g) goalHTML = `<button type="button" class="hm-cont hm-setgoal" id="hm-set"><span class="ic" aria-hidden="true">🎯</span><span><b>設定學習目標</b><small>設好字詞量和截止日，才會每天排今日練習</small></span><span aria-hidden="true">›</span></button>`;
+    const funOnly = (p.goals || []).length && (p.goals || []).every(x => x === 'fun' || x === 'song');   // 歌曲、閱讀不算進度：不提示設目標
+    if (!g) goalHTML = funOnly ? '' : `<button type="button" class="hm-setgoal1" id="hm-set"><span aria-hidden="true">🎯</span> 設定學習目標，每天自動排練習 <span aria-hidden="true">›</span></button>`;
     else {
       const km = kanaMode(p), goal = curGoal(p), g2 = km ? 'kana' : goal;
       const pl = plan(g2, p.lv, dueAll, freshFor(g2, p.lv, dueAll)), n = pl.n, due = pl.due;
@@ -182,7 +189,7 @@
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度">${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
       ${goalHTML}
       ${contHTML()}
-      <div class="hm-tiles">${TILES.map(([ic, n, ds, r], i) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
+      <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
       <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 新開始</button></div>
     </section>`;
     const q = s => el.querySelector(s), on = (s, f) => { const x = q(s); if (x) x.onclick = f; };
@@ -547,7 +554,7 @@
     if (!App.voicePacks) return '';
     const c = App.state.voice || {}, list = App.jaVoices ? App.jaVoices() : [];
     const rng = (id, lbl, v) => `<label class="st-rng"><span>${lbl}<b id="${id}-v">×${(+v).toFixed(2)}</b></span><input type="range" id="${id}" min="0.5" max="1.5" step="0.05" value="${v}"></label>`;
-    return `<div class="st-box st-voice"><h2>🔊 語音</h2>${App.voiceHTML()}
+    return `<div class="st-box st-voice" id="st-voice"><h2>🔊 語音</h2>${App.voiceHTML()}
         <p class="st-lbl">語音包</p>
         <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"${k.missing && k.gender === 'm' ? ' disabled' : ''}><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.gender === 'm' ? '沒有男聲' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
         ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">${esc(App.MALE_TIP)}</p>` : ''}
@@ -610,17 +617,18 @@
     const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${n}</button>`).join('')}</div>`;
     el.innerHTML = `<section class="st">
       <h1>⚙️ 設定</h1>
+      <nav class="st-jump" aria-label="跳到">${[['st-daily', '🎯 目標'], ['st-lv', '📶 程度'], ['st-goal', '🧭 目的'], ['st-look', '🎨 字級・外觀'], ['st-voice', '🔊 語音']].map(([id, n]) => `<button type="button" data-jump="${id}">${n}</button>`).join('')}</nav>
       ${targetBox(p)}
-      <div class="st-box st-lv"><h2>📶 我的程度</h2>
+      <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
         <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
         <p class="st-lbl">提示（讀音、中文、答案提示）</p>${seg('assist', p.assist, [['full', '全部顯示'], ['some', '只給讀音'], ['none', '不要提示']])}
         <p class="st-note">改程度只會換內容與提示，進度、星星、XP 都保留。</p>
         <button type="button" class="btn block" id="st-quiz">🤔 重新做定位測驗</button>
       </div>
-      <div class="st-box"><h2>🎯 學日文的目的</h2><p class="st-note">可複選，首頁會依這個推薦</p>
+      <div class="st-box" id="st-goal"><h2>🎯 學日文的目的</h2><p class="st-note">可複選，首頁會依這個推薦</p>
         <div class="ob-list">${goalList(p.goals)}</div>
       </div>
-      <div class="st-box"><h2>🎨 外觀</h2>
+      <div class="st-box" id="st-look"><h2>🎨 字級・外觀</h2>
         <p class="st-lbl">主題色</p>
         <div class="st-dots">${App.PALETTES.map(k => `<button type="button" class="st-dot${u.palette === k ? ' on' : ''}" data-pal="${k}" aria-pressed="${u.palette === k}"><i></i>${PAL_NAMES[k]}</button>`).join('')}</div>
         <p class="st-lbl">淺色／深色</p>${seg('theme', u.theme, [['system', '跟隨系統'], ['light', '☀️ 淺色'], ['dark', '🌙 深色']])}
@@ -650,7 +658,10 @@
       App.setProfile({ goals: g }); settings(el);
     });
     q('#st-quiz').onclick = () => quiz(el, 0);
-    if (params && params.focus === 'daily') { const x = q('#st-daily'); if (x) setTimeout(() => x.scrollIntoView({ block: 'start' }), 50); }
+    const jump = id => { const x = q('#' + id); if (x) setTimeout(() => x.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); };
+    el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => jump(b.dataset.jump));
+    if (params && params.focus === 'daily') jump('st-daily');
+    if (params && params.sec) jump({ look: 'st-look', lv: 'st-lv', goal: 'st-goal', voice: 'st-voice', daily: 'st-daily' }[params.sec] || 'st-look');
     bindVoice(el);
     const sf =q('#st-sfx'); if (sf) sf.onclick = () => { G.toggleSfx(); settings(el); };
     q('#st-av').onclick = () => {

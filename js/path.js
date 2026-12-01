@@ -576,6 +576,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
       const doneN = lessons.filter(u => u.complete).length;
       html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label>
+        <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 模擬考</button>` : ''}</div>
         <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
         ${grid(w.shown, nx)}${w.more}${grid([mock], null, true)}
         <div class="pa-x"></div>`;
@@ -633,15 +634,15 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     }
     if (u.kind === 'travel' && u.hasShop) {   // 實戰地點：每間店一張特色地點卡；下面是店員設定（方言、店員、聲音、語速）
       const W = window.WORLD, feat = id => { const s = W && W.shops && W.shops[id]; return s && s.desc ? String(s.desc).split(/[。；]/)[0].slice(0, 24) : ''; };
-      shops = `<details class="pa-more-d pa-place"${st ? '' : ' open'}><summary>🏪 實戰地點與店員 <small>${esc(shopLabel(u.shop))}・${window.Accent ? esc(Accent.label()) : ''}</small></summary>
+      shops = `<details class="pa-more-d pa-place"><summary>⚙️ 換地點・店員 <small>${esc(shopLabel(u.shop))}・${window.Accent ? esc(Accent.label()) : ''}</small></summary>
         ${u.shops.length > 1 ? `<div class="pa-places">${u.shops.map(id => `<button type="button" class="pa-pl${id === u.shop ? ' on' : ''}" data-place="${esc(id)}" aria-pressed="${id === u.shop}"><b>${esc(shopLabel(id))}</b>${feat(id) ? `<small>${esc(feat(id))}</small>` : ''}</button>`).join('')}</div>` : ''}
         ${window.Accent ? Accent.pickerHTML() : '<p class="muted">⏳ 載入店員設定…</p>'}</details>`;
     }
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="${st} 星">${starTxt(st)}</span>` : ''}</div>
+      <button type="button" class="btn primary block pa-start" id="pa-start">${complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
       <div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>
       ${shops}
-      <button type="button" class="btn primary block pa-start" id="pa-start">${complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
       ${u.kind === 'travel' ? '<div class="pa-x"></div>' : ''}
       ${u.intro ? `<div class="pa-intro">${u.intro}</div>` : ''}
       ${u.more ? `<details class="pa-more-d"><summary>📘 ${esc(u.more.title)}</summary><div class="kn">${u.more.html}</div></details>` : ''}

@@ -249,10 +249,12 @@
     // 緊急：號碼卡與求救句置頂，必備句放最後
     const seenE = new Set(EMER.map(w => bare(w.jp)));
     const emerH = cat[0] === 'emer' ? `<h2>🆘 緊急電話</h2>${telCard()}<h2>🆘 求救</h2>${EMER.map(w => row(w, '🆘 緊急')).join('')}` : '';
-    return (emerH || mustH) + spotH +
-      cat[2].map(sceneOf).filter(Boolean).map(sc => `<h2>${esc(sc.icon || '')} ${esc(sc.name)}</h2>
+    // 緊急：只顯示號碼與求救句；醫療、求助的其他句子收進一列（紅隊 v2 P2：不再開成整本手冊）
+    const sceneH = cat[2].map(sceneOf).filter(Boolean).map(sc => `<h2>${esc(sc.icon || '')} ${esc(sc.name)}</h2>
       ${(sc.phrases || []).filter(w => !emerH || !seenE.has(bare(w.jp))).map(w => row(w, sc.name)).join('')}
-      <details><summary>📚 常用單字 ${(sc.vocab || []).length} 個</summary><div class="pb-voc">${(sc.vocab || []).map(vocab).join('')}</div></details>`).join('') + (emerH ? mustH : '');
+      <details><summary>📚 常用單字 ${(sc.vocab || []).length} 個</summary><div class="pb-voc">${(sc.vocab || []).map(vocab).join('')}</div></details>`).join('');
+    if (emerH) return emerH + `<details class="pb-more"><summary>🏥 更多：看病、藥局、求助的句子</summary>${sceneH}</details>`;
+    return mustH + spotH + sceneH;
   }
 
   function showBig(w) {

@@ -40,9 +40,10 @@
     T('dict', 'lookup', '📘', '辭典', 'N5–N1 單字、文法、敬語、活用；相依樹', ['辭典', '字典', '词典', '單字', '单词', '生字', 'dictionary', 'vocab', '知識庫', '資料庫', '百科', 'database', '文法', '句型', '语法', '接續', 'grammar', '敬語', '敬语', '尊敬語', '謙讓語', '丁寧語', 'keigo', '心智圖', '相依', '先修', '樹狀', 'mindmap', '關聯圖'], { route: 'kb',
       sub: [{ name: '單字', desc: 'N5–N1 單字：讀音、意思、例句', route: 'kb', params: { p: 'db', kind: 'word' }, kw: ['字典', '辭典', '词典', '單字', '单词', '生字', 'dictionary', 'vocab'] }, { name: '文法句型', desc: '依級數查文法：接續、例句、相似文法', route: 'kb', params: { p: 'db', kind: 'gram' }, kw: ['文法', '句型', '语法', '接續', 'grammar'] },
         { name: '敬語', desc: '尊敬語、謙讓語、丁寧語對照', route: 'lookup', params: { view: 'keigo' }, kw: ['敬語', '敬语', '尊敬語', '謙讓語', '丁寧語', 'keigo'] }, { name: '相依樹', route: 'tree', kw: ['心智圖', '思維導圖', '相依', '先修', '樹狀', 'mindmap', '關聯圖'] }] }),
-    T('phrasebook', 'lookup', '📖', '旅遊手冊', '點餐、購物、交通、住宿、緊急；大字給店員看', ['手冊', '旅遊手冊', '常用句', '旅遊句', '給店員看', '大字', '出示', 'phrase', '会话', '緊急', '急救', '救命', '求救', '警察', '醫院', '医院', '生病', '受傷', '救護車', '110', '119', 'help', 'sos'], { route: 'phrasebook', params: { cat: 'must' },
+    T('phrasebook', 'lookup', '📖', '旅遊手冊', '點餐、購物、交通、住宿、緊急；大字給店員看', ['手冊', '旅遊手冊', '點餐', '常用句', '旅遊句', '給店員看', '大字', '出示', 'phrase', '会话', '緊急', '急救', '救命', '求救', '警察', '醫院', '医院', '生病', '受傷', '救護車', '110', '119', 'help', 'sos'], { route: 'phrasebook', params: { cat: 'must' },
       sub: [{ name: '緊急求助', icon: '🆘', route: 'phrasebook', params: { cat: 'emer' }, kw: ['緊急', '急救', '救命', '求救', '警察', '醫院', '医院', '生病', '受傷', '救護車', '110', '119', 'help', 'sos'] }] }),
-    T('settings', 'me', '⚙️', '設定', '程度、目的、字級、深色、語音', ['設定', '设置', '字太小', '字太大', '字級', '大字', '深色', '夜間', '暗色', '黑色', '語音', '聲音', '音效', '程度', '目的', 'settings', 'dark'], { route: 'settings' }),
+    T('settings', 'me', '⚙️', '設定', '程度、目的、字級、深色、語音', ['設定', '设置', '字太小', '字太大', '字級', '大字', '深色', '夜間', '暗色', '黑色', '語音', '聲音', '音效', '程度', '目的', 'settings', 'dark'], { route: 'settings',
+      sub: [{ name: '字級・深色', desc: '字太小、深色模式、主題色', route: 'settings', params: { sec: 'look' }, kw: ['字太小', '字太大', '字級', '大字', '字體', '深色', '夜間', '暗色', '黑色', 'dark', '外觀'] }] }),
     T('backup', 'me', '💾', '備份／還原', '換手機、雲端存檔', ['備份', '备份', '還原', '換手機', '換電腦', '存檔', '雲端', 'backup'], { run: () => App.backup() }),
     T('goshuin', 'me', '🖋️', '御朱印帳', '冒險時蓋到的店家印章', ['御朱印', '印章', '蓋章', '集章', 'stamp'], { run: () => { if (window.World && World.goshuin) return World.goshuin(); if (window.Home && Home.need) { App.toast('⏳ 載入御朱印帳…'); Home.need('play').then(() => { if (window.World && World.goshuin) World.goshuin(); }).catch(() => App.toast('載入失敗，請稍後再試')); } } })
   ];
@@ -110,7 +111,7 @@
   // 一條分類軸＝底部 4 鈕：首頁／學習（5 個目的分頁）／查／我的。tools 都是 NAV.TOOLS 的 id，每個工具只在一個地方。
   const GOALS = [
     { id: 'kana', group: 'kana', tools: ['kana-guide', 'kana-test'] },
-    { id: 'travel', group: 'packsFlat', tools: ['play'] },   // 聽力特訓在各場景的「練習」裡   // 對話、情境任務在各場景的「練習」裡   // 評審 v18：場景包不再多摺一層（找觀光 5→4 步）
+    { id: 'travel', group: 'packsFlat', tools: ['play', 'boot'] },   // 紅隊 v2：聽力特訓要有固定入口   // 聽力特訓在各場景的「練習」裡   // 對話、情境任務在各場景的「練習」裡   // 評審 v18：場景包不再多摺一層（找觀光 5→4 步）
     { id: 'exam', group: 'levels', tools: ['chal'] },
     { id: 'work', group: 'biz', tools: ['dict~2'] },   // 評審 v18：商務底下直接有敬語、商務文章
     { id: 'song', tools: [] },   // 歌曲、閱讀分頁本身就是功能入口，不再重複列「跟唱」「文章・新聞」
@@ -227,10 +228,11 @@
     };
     return `<div class="nv-head"><b>🗂️ 全部內容</b><button type="button" class="nv-x" data-x aria-label="關閉選單">✕</button></div>
       <nav class="nv-tree" aria-label="全部內容">${SECTIONS.map(sec => {
-        const open = OPEN.has(sec.id) || hs === sec.id;
+        if (sec.id === 'home') return `<div class="nv-sec">${nodeBtn({ route: 'home', icon: '🏠', name: '首頁' }, hs === 'home')}</div>`;
+        const open = OPEN.has(sec.id) || hs === sec.id || (sec.id === 'learn' && !OPEN.has('learn:closed'));   // 學習預設展開（6 個目的）
         const head = sec.id === 'learn' ? '' : nodeBtn({ route: sec.route, icon: sec.id === 'me' ? '📊' : sec.id === 'home' ? '🏠' : '🔍', name: sec.id === 'me' ? '學習紀錄' : sec.id === 'home' ? '首頁' : '搜尋' }, curName === sec.route && !(here && here.tool) && !(curP && (curP.view || curP.pick)));
         return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span aria-hidden="true">${sec.icon}</span>${esc(sec.name)}</summary>
-          ${head}${sec.goals ? sec.goals.map(goalHTML).join('') : tools(sec.tools)}</details>`;
+          ${head}${sec.goals ? sec.goals.map(goalHTML).join('') : tools(sec.tools)}${sec.id === 'lookup' ? nodeBtn({ route: 'phrasebook', params: { cat: 'emer' }, icon: '🆘', name: '緊急求助' }, curName === 'phrasebook' && curP.cat === 'emer') : ''}</details>`;
       }).join('')}</nav>`;
   }
   function paintTree() {
@@ -246,7 +248,7 @@
     drawer.addEventListener('toggle', e => {
       const d = e.target; if (!d.dataset) return;
       const k = d.dataset.s || d.dataset.g; if (!k) return;
-      if (!painting) { if (d.open) OPEN.add(k); else OPEN.delete(k); }
+      if (!painting) { if (d.open) OPEN.add(k); else OPEN.delete(k); if (k === 'learn') { if (d.open) OPEN.delete('learn:closed'); else OPEN.add('learn:closed'); } }
       if (d.open && d.dataset.lazy === 'kana' && !(window.Path && Path.units)) {
         App.loadScript('js/classic.js').then(() => App.loadScript('js/path.js')).then(() => Path.load('kana')).then(paintTree).catch(() => { });
       } else if (d.open && d.dataset.lazy === 'kana' && window.Path && Path.load && d.querySelector('.nv-load')) Path.load('kana').then(paintTree).catch(() => { });
@@ -308,5 +310,13 @@
   // 頁面自己換分頁（學習頁的分頁鈕）時更新麵包屑與側邊樹
   function refresh(name, p) { curName = name; curP = p || {}; try { topBar(); } catch (e) { } if (drawer && (isWide() || document.body.classList.contains('nv-open'))) paintTree(); }
 
-  window.NAV = { TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
+  // 目的排序（首頁功能格、查頁首頁共用）：所選目的依 goals 順序在前，其他目的在後；零基礎五十音最前，其他人五十音最後
+  function goalOrder(p) {
+    p = p || App.profile();
+    const all = ['travel', 'exam', 'work', 'fun', 'song'], gs = (p.goals || []).filter(g => all.includes(g));
+    const mid = gs.concat(all.filter(g => !gs.includes(g)));
+    return p.lv === 'zero' ? ['kana'].concat(mid) : mid.concat(['kana']);
+  }
+  window.NAV = {
+    goalOrder, TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
 })();

@@ -95,3 +95,6 @@
 .pa-more-d .pa-items{padding-bottom:var(--sp-2)}
 /* 手機：學習分頁 5 個一排放得下，不用橫向捲動 */
 @media (max-width:520px){.pa-tabs{gap:4px}.pa-tabs button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.82em;display:flex;flex-direction:column;align-items:center;line-height:1.15}}
+
+.pa-chal{display:flex;gap:6px;margin:var(--sp-2) 0}
+.pa-chal .btn{flex:1;min-height:44px}

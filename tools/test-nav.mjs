@@ -47,7 +47,7 @@ const homes = {};
 N.SECTIONS.forEach(sec => (sec.tools || []).concat(...(sec.goals || []).map(g => g.tools)).forEach(id => { homes[id] = (homes[id] || 0) + 1; }));
 // 不放側邊樹的工具：今日課（首頁大按鈕）、對話／情境任務（場景單元的練習）、御朱印帳（冒險地圖）
 // 跟唱、文章・新聞：由「學習 › 歌曲／閱讀」分頁本身代表，不在樹裡重複列
-const OFF_TREE = ['today', 'goshuin', 'songs', 'read', 'boot'];   // boot：聽力特訓在場景練習裡
+const OFF_TREE = ['today', 'goshuin', 'songs', 'read'];   // 紅隊 v2：聽力特訓在旅遊底下有固定入口
 N.TOOLS.forEach(t => ok(homes[t.id] === (OFF_TREE.includes(t.id) ? undefined : 1), `${t.id}：側邊樹裡出現 ${homes[t.id] || 0} 次（應${OFF_TREE.includes(t.id) ? '不出現' : '剛好 1 次'}）`));
 const names = N.TOOLS.concat(N.PLACES).map(t => t.name), icons = N.TOOLS.concat(N.PLACES).map(t => t.icon);
 ok(new Set(names).size === names.length, '名稱重複：' + names.filter((x, i) => names.indexOf(x) !== i).join());
@@ -70,13 +70,20 @@ const Q = [
   ['五十音', 'kana'], ['假名表', 'kana'], ['あいうえお', 'kana'], ['aiueo', 'kana'], ['hiragana', 'kana'], ['katakana', 'kana'],
   ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
   ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['JLPT', 'exam'], ['N2', 'exam'],
-  ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings'], ['字太大', 'settings'],
-  ['深色', 'settings'], ['夜間', 'settings'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~3'], ['相依', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
+  ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
+  ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~3'], ['相依', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
   ['複習', 'today~0'], ['忘記了', 'today~0'], ['我想看五十音表', 'kana'], ['御朱印', 'goshuin'], ['特訓', 'boot'], ['講義', 'kana-guide'], ['零基礎', 'kana-guide'], ['訓練表', 'kana-guide~0'], ['書寫', 'kana-guide~0'], ['列印', 'kana-guide~0'],
   ['小考', 'kana-test'], ['戰鬥', 'kana-test'], ['字卡', 'cards'], ['冒險', 'play'], ['商務閱讀', 'read~2']
 ];
 Q.forEach(([q, want]) => { const s = N.search(q), first = (s.top[0] || s.more[0] || {}).id; ok(first === want, `搜「${q}」第一筆 ${first}，預期 ${want}`); });
 ok(N.search('Lemon').top.length === 0, '「Lemon」不該有置頂功能（歌名先出）');
 
+// 紅隊 v2 P0-1：首頁功能格依目的排序（零基礎五十音第一、其他人最後）
+{
+  const ordOf = (lv, goals) => N.goalOrder({ lv, goals });
+  ok(ordOf('zero', ['travel'])[0] === 'kana', '零基礎：五十音第一');
+  ok(ordOf('n1', ['work'])[0] === 'work' && ordOf('n1', ['work']).slice(-1)[0] === 'kana', 'N1 商務：商務第一、五十音最後：' + ordOf('n1', ['work']).join(','));
+  ok(ordOf('n4', ['song', 'fun'])[0] === 'song', '動漫迷：歌曲第一：' + ordOf('n4', ['song', 'fun']).join(','));
+}
 console.log(fail ? `✗ test-nav：${pass} 通過，${fail} 失敗` : `✓ test-nav：${pass} 通過，0 失敗（搜尋 ${Q.length} 條）`);
 process.exit(fail ? 1 : 0);

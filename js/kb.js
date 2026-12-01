@@ -200,7 +200,6 @@
           <button type="button" class="kb-ti${on(lv + '/gram')}" data-nav="db" data-kind="gram" data-lv="${lv}">📗 文法<small>${total(lv, 'gram')}</small></button></div>` : ''}`;
     };
     return `<div class="kb-tree">
-      <button type="button" class="kb-ti${on('home')}" data-nav="home">🏠 學習首頁</button>
       <div class="kb-th">等級</div>${LV.map(lvRow).join('')}
       <div class="kb-th">其他</div>
       <button type="button" class="kb-ti${on('conj')}" data-nav="conj">🔁 動詞變化<small>${CONJ.length}</small></button>
@@ -214,7 +213,7 @@
   let ROOT = null, CUR = null, PEEK = null, LIM = {}, PAGE = 0, SCROLL = {};
   const curKey = p => p.p === 'db' ? (p.lv || 'all') + '/' + p.kind : p.p === 'lv' ? p.lv : (p.p || 'home');
   function crumbs(list) {
-    return `<nav class="kb-crumb" aria-label="位置"><button type="button" class="kb-menu" data-a="drawer" aria-label="目錄">☰</button>${list.map((c, i) =>
+    return `<nav class="kb-crumb" aria-label="位置"><button type="button" class="kb-menu" data-a="drawer" aria-label="辭典目錄">📑 目錄</button>${list.map((c, i) =>
       i < list.length - 1 ? `<button type="button" class="kb-cb" data-go='${esc(JSON.stringify(c[1]))}'>${esc(c[0])}</button><span class="kb-sep">/</span>` : `<span class="kb-cb cur">${esc(c[0])}</span>`).join('')}</nav>`;
   }
   function shell(el, key, crumb) {

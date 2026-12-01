@@ -24,9 +24,10 @@
       CATALOG={q,rows:[],busy:false,error:true};refresh();
     });
   }
-  function catalogHTML(raw) {
+  function catalogHTML(raw, few) {
     if(CATALOG.q!==raw)return '';
-    const rows=CATALOG.rows;
+    if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length)return '';   // 紅隊 v2：沒結果不佔一段
+    const rows=few?CATALOG.rows.slice(0,2):CATALOG.rows;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>
       ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。'}</p>`}</section>`;
@@ -262,21 +263,23 @@
     const p = App.profile(), gs = p.goals && p.goals.length ? p.goals : ['travel'], travel = gs.includes('travel'), N = NV();
     const q = travel ? quick(gs.length > 2 ? 3 : 4) : [];
     const emer = `<button type="button" class="lk-emer${travel ? '' : ' sm'}" data-nv="phrasebook~0"><span class="i" aria-hidden="true">🆘</span><span><b>緊急求助</b><small>110 警察・119 救護車・求救句</small></span><span aria-hidden="true">›</span></button>`;
-    // 查＝先查單字：辭典三個入口在最上面；旅遊的緊急求助、常用句、手冊放在後面
+    // 查頁首頁依目的排序（紅隊 v2 P1-9）：旅遊 🆘→常用句→手冊→辭典；日檢 文法→單字；商務 敬語→單字；三個辭典入口合成一張卡
     const dict = N ? ['dict~0', 'dict~1', 'dict~2'].map(N.byId).filter(Boolean) : [];
-    const pb = N ? N.byId('phrasebook') : null;
-    return (dict.length ? `<h2 class="lk-h">📘 辭典</h2><div class="lk-tools lk-rec">${dict.map(t => navCard(t)).join('')}</div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>')) +
-      (travel ? `<h2 class="lk-h">🧳 旅遊</h2>` + emer : '') +
-      (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '') +
-      (pb ? `<div class="lk-tools lk-rec">${navCard(pb)}</div>` : '') + (travel ? '' : emer);
+    const pb = N ? N.byId('phrasebook') : null, first = gs[0];
+    const dOrd = first === 'exam' ? [1, 0, 2] : first === 'work' ? [2, 0, 1] : [0, 1, 2];
+    const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h"><span aria-hidden="true">📘</span><b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}</div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
+    const travelH = (travel ? emer : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '') + (pb ? `<div class="lk-tools lk-rec">${navCard(pb)}</div>` : '');
+    return (first === 'travel' ? travelH + dictH : dictH + (travel ? travelH : '')) + (travel ? '' : emer);
   }
   // 搜尋結果最上面：功能命中（≤3）；其他功能命中排在內容後面
   function navHits(raw) {
     const N = NV(); if (!N) return { top: '', more: '' };
     const r = N.search(raw);
+    const top = r.top.slice(0, 2), rest = r.top.slice(2).concat(r.more);
     return {
-      top: r.top.length ? `<h2 class="lk-h">🧭 功能</h2><div class="lk-list">${r.top.map(t => navCard(t, 'lk-row')).join('')}</div>` : '',
-      more: r.more.length ? `<h2 class="lk-h">🧭 相關功能</h2><div class="lk-list">${r.more.slice(0, 4).map(t => navCard(t, 'lk-row')).join('')}</div>` : ''
+      pills: top.length ? `<div class="lk-pills" role="group" aria-label="要找的功能"><span>🧭 要找：</span>${top.map(t => `<button type="button" class="lk-pill" data-nv="${esc(t.id)}">${esc(t.icon)} ${esc(t.name)} ›</button>`).join('')}</div>` : '',
+      top: '',
+      more: rest.length ? `<h2 class="lk-h">🧭 相關功能</h2><div class="lk-list">${rest.slice(0, 4).map(t => navCard(t, 'lk-row')).join('')}</div>` : ''
     };
   }
 
@@ -373,7 +376,7 @@
     let h = '';
     if (ws.length) h += `<h2 class="lk-h">📘 單字</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kb="${esc(w.id)}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
-    h += catalogHTML(raw);
+    h += catalogHTML(raw, !!h);   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
@@ -387,7 +390,7 @@
     if (my.length) h += `<h2 class="lk-h">⭐ 我的文章與歌曲</h2><div class="lk-list">${my.map(x => `<button type="button" class="lk-w" data-mine="${x.k}:${esc(x.id)}"><span aria-hidden="true">${x.k === 'song' ? '🎵' : '📄'}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
     const busy = more && !more.done;
     const nv = navHits(raw);
-    h = h + nv.top + nv.more;   // 單字永遠在最前面，功能命中放在內容後面
+    h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;
     return h + (busy ? `<p class="lk-tip">⏳ 還在載入更多資料…</p>` : '');
   }
