@@ -69,9 +69,7 @@
     return out;
   }
   function exam() {
-    return [
-      item('x:chal', '🏆', '日檢挑戰', '分科題組、限時、模擬考', 'challenge', {})
-    ];
+    return [];   // 日檢挑戰、模擬考已在日檢分頁頂端（不重複）
   }
   function list(goal, key) {
     key = String(key || '');

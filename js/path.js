@@ -578,18 +578,18 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label>
         <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 模擬考</button>` : ''}</div>
         <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
-        ${grid(w.shown, nx)}${w.more}${grid([mock], null, true)}
+        ${grid(w.shown, nx)}${w.more}
         <div class="pa-x"></div>`;
     } else if (tab === 'work') {
       const cur = nx ? nx.group : list[0].group, open = UI.bz == null ? cur : UI.bz;
-      html = '';
+      html = '<div class="pa-chal"><button type="button" class="btn sm" data-go="biz">📄 商務閱讀</button></div>';   // 商務閱讀放頂端（紅隊 v2 複測）
       window.BIZ.META.forEach(m => {
         const g = list.filter(u => u.group === m.id); if (!g.length) return;
         const dn = g.filter(u => u.complete).length, isOpen = open === m.id;
         html += `<button type="button" class="pa-grp${isOpen ? ' on' : ''}" data-bz="${esc(m.id)}" aria-expanded="${isOpen}"><span aria-hidden="true">${esc(m.icon)}</span><b>${esc(m.title)}</b><small>${esc(m.lv)}${lvI(m.lv) >= lvI(lvNow()) && cur === m.id ? '・適合你' : ''}・${dn}／${g.length}</small>${window.BIZ.stars(m.id) ? `<span class="pa-st">${starTxt(window.BIZ.stars(m.id))}</span>` : ''}</button>`;
         if (isOpen) html += grid(g, nx);
       });
-      html += '<button type="button" class="btn block pa-free" data-go="biz">📄 商務閱讀</button>';
+
     } else if (tab === 'fun') {
       // 閱讀（歌曲已獨立成「🎶 歌曲」）：想讀就讀，不排進每日進度
       const reads = list.filter(u => u.sec === 'read'), news = list.filter(u => u.sec === 'news');

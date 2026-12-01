@@ -68,7 +68,7 @@ N.SECTIONS.forEach(sec => [[sec, null, sec.tools || []]].concat((sec.goals || []
 // 4) 搜尋：第一筆
 const Q = [
   ['五十音', 'kana'], ['假名表', 'kana'], ['あいうえお', 'kana'], ['aiueo', 'kana'], ['hiragana', 'kana'], ['katakana', 'kana'],
-  ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
+  ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel~2'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
   ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['JLPT', 'exam'], ['N2', 'exam'],
   ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
   ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~3'], ['相依', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
@@ -84,6 +84,10 @@ ok(N.search('Lemon').top.length === 0, '「Lemon」不該有置頂功能（歌�
   ok(ordOf('zero', ['travel'])[0] === 'kana', '零基礎：五十音第一');
   ok(ordOf('n1', ['work'])[0] === 'work' && ordOf('n1', ['work']).slice(-1)[0] === 'kana', 'N1 商務：商務第一、五十音最後：' + ordOf('n1', ['work']).join(','));
   ok(ordOf('n4', ['song', 'fun'])[0] === 'song', '動漫迷：歌曲第一：' + ordOf('n4', ['song', 'fun']).join(','));
+  ok(ordOf('n4', ['fun']).slice(0, 2).join() === 'song,fun', '只選歌曲・閱讀：前兩格是歌曲、閱讀：' + ordOf('n4', ['fun']).join(','));
+  { const r = N.search('拉麵'); ok((r.top[0] || {}).route === 'path-unit' && (r.top[0].params || {}).id === 'tr-ramen', '搜「拉麵」直接到拉麵包：' + JSON.stringify((r.top[0] || {}).params)); }
+  ok(!!N.byId('travel~2') && N.byId('travel~2').params.id === 'tr-ramen', 'byId 找得到分頁的子入口（travel~2）');
+  { const r = N.search('居酒屋'); ok((r.top[0] || {}).params && r.top[0].params.id === 'tr-izakaya', '搜「居酒屋」直接到居酒屋包'); }
 }
 console.log(fail ? `✗ test-nav：${pass} 通過，${fail} 失敗` : `✓ test-nav：${pass} 通過，0 失敗（搜尋 ${Q.length} 條）`);
 process.exit(fail ? 1 : 0);
