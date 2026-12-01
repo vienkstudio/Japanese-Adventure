@@ -3,7 +3,7 @@
 // 斷詞：格子圖最小成本（最長匹配的全域版），查不到時依字種切段；活用形反查辭書形。
 (function () {
   'use strict';
-  const MIND_SRC = 'data/mind/', EXT_SRC = 'data/reading/dict-news.js', FILL_SRC = 'data/reading/dict-fill.js', BIG_SRC = 'data/reading/dict-big.js';   // dict-big：JMdict 常用詞大詞庫（完整模式才載，tools/build-lex-ext.mjs）   // dict-fill：Tomoshi／JMdict 補詞（CC BY-SA 4.0，tools/build-fill.mjs）
+  const MIND_SRC = 'data/mind/', EXT_SRC = 'data/reading/dict-news.js', FILL_SRC = 'data/reading/dict-fill.js', BIG_SRC = [1, 2, 3, 4].map(k => 'data/reading/dict-big-' + k + '.js');   // dict-big：JMdict 常用詞大詞庫，分 4 片（完整模式才載；每片載完就先建好，斷詞可以早點用）   // dict-fill：Tomoshi／JMdict 補詞（CC BY-SA 4.0，tools/build-fill.mjs）
   const BASE_LV = ['N5', 'N4', 'N3'], ALL_LV = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const MAXL = 12;
   const POS_ZH = { v: '動詞', n: '名詞', i: 'い形容詞', na: 'な形容詞', adv: '副詞', pron: '代名詞', pre: '連體詞', int: '感嘆詞', ctr: '量詞', suf: '接尾詞', exp: '慣用語', conj: '連接詞', part: '助詞', aux: '助動詞', cop: '斷定', num: '數字', name: '專有名詞', sym: '符號', unk: '未知' };
@@ -102,7 +102,13 @@
     ['いつも', '', '總是', 'adv', .8], ['ぜひ', '', '務必', 'adv', .8], ['ゆっくり', '', '慢慢地', 'adv', .8], ['ちょうど', '', '剛好', 'adv', .8], ['やっぱり', '', '果然', 'adv', .8], ['とにかく', '', '總之', 'adv', .8], ['なかなか', '', '相當；（不）容易', 'adv', .8],
     ['こちら', '', '這邊；這位', 'pron', .8], ['そちら', '', '那邊', 'pron', .8], ['あちら', '', '那邊（遠）', 'pron', .8], ['これ', '', '這個', 'pron', .8], ['それ', '', '那個', 'pron', .8], ['あれ', '', '那個（遠）', 'pron', .8], ['ここ', '', '這裡', 'pron', .8], ['そこ', '', '那裡', 'pron', .8], ['あそこ', '', '那裡（遠）', 'pron', .8],
     ['この', '', '這個（＋名詞）', 'pre', .8], ['その', '', '那個（＋名詞）', 'pre', .8], ['あの', '', '那個（遠，＋名詞）', 'pre', .9], ['どの', '', '哪個（＋名詞）', 'pre', .8], ['そして', '', '然後', 'conj', .7], ['それから', '', '接著', 'conj', .7], ['でも', '', '但是', 'conj', .9],
-    ['しかし', '', '然而', 'conj', .7], ['だけど', '', '但是', 'conj', .8], ['ところが', '', '沒想到', 'conj', .7], ['ところで', '', '對了', 'conj', .7], ['つまり', '', '也就是說', 'conj', .7], ['また', '', '又；另外', 'adv', .8]
+    ['しかし', '', '然而', 'conj', .7], ['だけど', '', '但是', 'conj', .8], ['ところが', '', '沒想到', 'conj', .7], ['ところで', '', '對了', 'conj', .7], ['つまり', '', '也就是說', 'conj', .7], ['また', '', '又；另外', 'adv', .8],
+    // 歌詞／口語常見（審核 content-songs）
+    ['んだ', '', '（說明語氣）是…的；…嘛', 'aux', .6], ['んです', '', '（說明語氣，禮貌）是…的', 'aux', .6], ['なんて', '', '（強調／輕視）…什麼的；竟然…', 'part', .6], ['なんか', '', '（輕視／舉例）…之類的', 'part', .7],
+    ['ねえ', '', '欸；喂（叫人）', 'int', .5], ['ねぇ', '', '欸；喂（叫人）', 'int', .5], ['ありがと', '', '謝啦', 'exp', .5], ['ありがとね', '', '謝啦', 'exp', .4], ['ごめん', '', '對不起（口語）', 'exp', .5], ['ごめんね', '', '對不起喔', 'exp', .4],
+    ['おやすみ', '', '晚安', 'exp', .5], ['おいで', '', '過來；來吧（親暱）', 'exp', .5], ['ようこそ', '', '歡迎', 'exp', .5], ['でしょ', '', '…吧；對吧（口語）', 'cop', .6], ['さよーなら', '', '再見（拉長音）', 'exp', .5],
+    ['じゃあね', '', '再見；掰', 'exp', .4], ['またね', '', '再見；下次見', 'exp', .4],
+    ['なくちゃ', '', '（〜なくちゃ）不…不行；得…', 'aux', .8], ['なきゃ', '', '（〜なきゃ）不…不行；得…', 'aux', .8]
   ];
   // 補充動詞（假名常寫、或輔助動詞）：[辭書形, 讀音, 中文, 類別]
   const SUPV = [
@@ -400,6 +406,35 @@
 かう||買|v|1
 もつ||拿；帶|v|1
 つく||到達|v|1
+想う|おもう|思念；想（感情）|v|1|nk
+逢う|あう|相逢；見面（多指重要的人）|v|1|nk
+出逢う|であう|相遇|v|1|nk
+出逢い|であい|相遇；邂逅|n||nk
+愛し合う|あいしあう|相愛|v|1
+握りしめる|にぎりしめる|緊緊握住|v|2
+泣き虫|なきむし|愛哭鬼|n|
+片想い|かたおもい|單戀|n|
+両想い|りょうおもい|兩情相悅|n|
+蒼い|あおい|蒼藍的|i||nk
+哀しい|かなしい|悲哀的|i||nk
+何処|どこ|哪裡|pron||nk
+此処|ここ|這裡|pron||nk
+貴女|あなた|妳|pron||nk
+唄|うた|歌；歌謠|n||nk
+傍|そば|身邊；旁邊|n||nk
+何故|なぜ|為什麼|adv||nk
+ふり||（〜ふりをする）假裝|n|
+キス||接吻|n|s
+グッバイ||再見|int|
+ベイビー||寶貝|n|
+ハニー||親愛的；蜂蜜|n|
+イエス||是（yes）；耶穌|int|
+シンデレラ||灰姑娘|name|
+レインボー||彩虹|n|
+メリーゴーランド||旋轉木馬|n|
+ライラック||紫丁香|n|
+エンドロール||片尾字幕|n|
+一人きり|ひとりきり|獨自一人|n|
 `;
 
   /* ---------------- 字典 ---------------- */
@@ -451,32 +486,57 @@
       verbForms(sf + 'する', 3, rd + 'する').forEach(([s, r, form]) => add(s, r, 'suru:' + form, cost));
     }
   }
-  const FORM_ZH = { masu: 'ます形', te: 'て形', ta: '過去', nai: '否定', pot: '可能', pass: '被動', caus: '使役', cpass: '使役被動', vol: '意向', imp: '命令', ba: '假定', tara: 'たら', stem: '連用形', masen: '否定（禮貌）', mashita: '過去（禮貌）', maseNdeshita: '過去否定（禮貌）', mashou: '邀請', tai: '想要', nakatta: '過去否定', nakute: '否定て形', naide: '不要…', nakereba: '如果不', teru: '正在', tari: '又…又', chau: '〜てしまう（口語）', cha: '〜ては（口語）', toku: '〜ておく（口語）', nakunaru: '〜なくなる（不再）' };
+  const FORM_ZH = { masu: 'ます形', te: 'て形', ta: '過去', nai: '否定', pot: '可能', pass: '被動', caus: '使役', cpass: '使役被動', vol: '意向', imp: '命令', ba: '假定', tara: 'たら', stem: '連用形', masen: '否定（禮貌）', mashita: '過去（禮貌）', maseNdeshita: '過去否定（禮貌）', mashou: '邀請', tai: '想要', nakatta: '過去否定', nakute: '否定て形', naide: '不要…', nakereba: '如果不', teru: '正在', tari: '又…又', chau: '〜てしまう（口語）', cha: '〜ては（口語）', toku: '〜ておく（口語）', nakunaru: '〜なくなる（不再）', teku: '〜ていく（口語）' };
   /* 逐詞中文（閱讀、歌詞每個詞底下那一行）：辭書形意思＋活用語意。例：忘れられない→忘記不了、会いたかった→好想見面、優しさ→溫柔 */
   const STATIVE = /^(知る|住む|持つ|似る|結婚する|覚える|分かる|わかる|勤める|太る|痩せる|死ぬ|疲れる|空く|込む|着る|履く)$/;
+  // 取第一義：只在括號外的分隔符切；截短時不留半個括號（審核 content-songs：「（…完、不小心」「那個（遠」）
   function rootZh(z) {
-    const s = String(z || '').replace(/^(?:（[^）]*）|\([^)]*\))+/, '');
-    let g = s.split(/[｜；;，,]/)[0].trim();
+    z = String(z || '');
+    const s = z.replace(/^(?:（[^）]*）|\([^)]*\))+/, '');
+    let g = '', d = 0;
+    for (const c of s) {
+      if (c === '（' || c === '(') d++;
+      else if (c === '）' || c === ')') d = Math.max(0, d - 1);
+      else if (!d && /[｜；;，,]/.test(c)) break;
+      g += c;
+    }
+    g = g.trim();
     const np = g.replace(/（[^）]*）|\([^)]*\)/g, '').trim();
     if (np.length >= 2) g = np;
-    return (g || String(z || '').split(/[；;]/)[0]).slice(0, 7);
+    if (!g) return z.split(/[；;｜]/)[0].trim();   // 整個是括號（しまう＝（…完、不小心…））：保留完整括號
+    if (g.length > 7 && g.includes('／')) g = g.split('／')[0];
+    if (g.length > 7) { g = g.slice(0, 7); const o = g.lastIndexOf('（'); if (o > g.lastIndexOf('）') && o > 0) g = g.slice(0, o); }
+    return g;
   }
   function gloss(t) {
     if (!t || !t.zh) return '';
+    if (t.glx != null) return t.glx;   // postFix 依上下文算好的逐詞中文（補助動詞、〜くなる）
     const v = rootZh(t.zh), s = String(t.s || ''), f = String(t.form || '').replace(/^suru:/, '');
     if (t.pos === 'i' && f === 'adj') {
       const a = v.replace(/的$/, '');
       if (/くな(い|かった)(です)?$|くありません$/.test(s)) return '不' + a;
       if (/くても$/.test(s)) return '即使' + a;
+      if (/くて$/.test(s)) return a;
       if (/ければ$/.test(s)) return '要是' + a;
       if (/くな(る|った|ります|りました)$/.test(s)) return '變' + a;
       if (/そう$/.test(s)) return '好像很' + a;
-      if (/すぎ(る)?$/.test(s)) return '太' + a;
+      if (/すぎ(る|て|た)?$/.test(s)) return '太' + a;
       if (/さ$/.test(s)) return a;
       if (/く$/.test(s)) return a + '地';
       return v;
     }
     const neg = /(な(い|かった|くて|ければ|くても)|ません|ず|ずに|らんない|らんねえ)$/.test(s);
+    // 可能／被動／使役再活用：愛されたい→想被愛、飛べたら→要是能飛、会えなくなっちゃう→再也無法見面、言えなかった→沒能說
+    if (/^(pot|pass|caus)$/.test(f)) {
+      const pre = f === 'pass' ? '被' : f === 'caus' ? '讓' : '能';
+      if (/なくな/.test(s)) return f === 'pot' ? '再也無法' + v : '不再' + pre + v;
+      if (/たくな(い|かった)$/.test(s)) return '不想' + pre + v;
+      if (/たかった$/.test(s)) return '好想' + pre + v;
+      if (/た(い|くて)$/.test(s)) return '想' + pre + v;
+      if (/(たら|れば)$/.test(s)) return '要是' + pre + v;
+      if (f === 'pot' && /なかった$/.test(s)) return '沒能' + v;
+      if (/ずに?$/.test(s)) return (f === 'pot' ? '無法' : '不' + pre) + v;
+    }
     switch (f) {
       case 'tai': return /たくな(い|かった)$/.test(s) ? '不想' + v : /たかった$/.test(s) ? '好想' + v : '想' + v;
       case 'pot': return neg ? v + '不了' : '能' + v;
@@ -485,10 +545,11 @@
       case 'cpass': return '被迫' + v;
       case 'nai': case 'masen': return /くても$/.test(s) ? '即使不' + v : '不' + v;
       case 'nakatta': case 'maseNdeshita': return '沒' + v;
-      case 'nakute': case 'naide': return '不' + v;
+      case 'nakute': return '不' + v;
+      case 'naide': return t.req ? '別' + v : '不' + v;   // 句尾／〜ないでください：請求「別…」
       case 'nakereba': return /(きゃ|くちゃ)$/.test(s) ? '得' + v : '不' + v + '的話';
       case 'nakunaru': return /^不/.test(v) ? v : '不再' + v;
-      case 'ta': case 'mashita': return /了$/.test(v) ? v : v + '了';
+      case 'ta': case 'mashita': return t.adn && !/了$/.test(v) ? v + '的' : /了$/.test(v) ? v : v + '了';   // 修飾名詞（傷ついた心）→受傷的
       case 'te': return /[てで]も$/.test(s) ? '即使' + v : v;
       case 'teru':
         if (/たって$/.test(s)) return '就算' + v;
@@ -498,7 +559,8 @@
       case 'vol': case 'mashou': return v + '吧';
       case 'imp': return v + '！';
       case 'ba': case 'tara': return '要是' + v;
-      case 'chau': return /[っゃ]た$|った$/.test(s) ? v + '了' : v + '掉';
+      case 'chau': return t.base === 'なる' ? (/た$/.test(s) ? '變成了' : '會變成') : /[っゃ]た$|った$/.test(s) ? v + '了' : v + '掉';
+      case 'teku': return /かない(で)?$/.test(s) ? (/で$/.test(s) ? '別' : '不') + v + '走' : /った$/.test(s) ? v + '下去了' : v + '下去';
       case 'toku': return '先' + v;
       case 'tari': return v + '等';
       case 'stem':
@@ -572,7 +634,7 @@
     if (!f || !fr) return [];
     const out = [];
     // ある的否定形是「ない」（助動詞），不登記成「有」
-    const P = (k, s, r) => { if (s && s !== w && !(/^(ある|有る)$/.test(w) && /^な/.test(s))) out.push([s, r || s, k]); };
+    const P = (k, s, r) => { if (s && s !== w && !(/^(ある|有る|在る)$/.test(w) && /^な/.test(s))) out.push([s, r || s, k]); };
     ['masu', 'te', 'ta', 'nai', 'pot', 'pass', 'caus', 'cpass', 'vol', 'imp', 'ba', 'tara'].forEach(k => P(k, f[k], fr[k]));
     const st = f.masu.slice(0, -2), sr = fr.masu.slice(0, -2);
     if (st.length > 1 || hasKanji(st)) P('stem', st, sr);
@@ -584,8 +646,11 @@
     [['nakatta', 'かった'], ['nakute', 'くて'], ['naide', 'いで'], ['nakereba', 'ければ'], ['nakereba', 'きゃ'], ['nakereba', 'くちゃ'], ['nai', 'くても']].forEach(([k, x]) => P(k, nb + x, nr + x));
     [['teru', 'る'], ['teru', 'た'], ['teru', 'ます'], ['te', 'も'], ['te', 'は'], ['teru', 'て'], ['teru', 'ても'], ['teru', 'たら'], ['teru', 'ない'], ['teru', 'なかった'], ['teru', 'たって']].forEach(([k, x]) => P(k, f.te + x, fr.te + x));
     // 〜なくなる（不再…）：見えなくなる、会えなくなった
-    [['nakunaru', 'くなる'], ['nakunaru', 'くなった'], ['nakunaru', 'くなって']].forEach(([k, x]) => P(k, nb + x, nr + x));
+    [['nakunaru', 'くなる'], ['nakunaru', 'くなった'], ['nakunaru', 'くなって'], ['nakunaru', 'くなっちゃう'], ['nakunaru', 'くなっちゃった']].forEach(([k, x]) => P(k, nb + x, nr + x));
     P('tari', f.ta + 'り', fr.ta + 'り');
+    // 〜たって（泣いたって＝就算哭）；〜てく（〜ていく 口語：消えてく、置いてかないで）
+    P('teru', f.ta + 'って', fr.ta + 'って');
+    ['く', 'かない', 'かないで', 'った', 'って', 'こう'].forEach(x => P('teku', f.te + x, fr.te + x));
     // 口語縮約：〜ちゃう／〜ちゃ（てしまう、ては）、〜とく（ておく）、〜らんない（られない）
     const tb = f.te.slice(0, -1), trb = fr.te.slice(0, -1), dz = /で$/.test(f.te);
     const CH = dz ? 'じゃ' : 'ちゃ', TO = dz ? 'ど' : 'と';
@@ -600,14 +665,19 @@
       P(k, g.masu.replace(/ます$/, 'ました'), gr.masu.replace(/ます$/, 'ました'));
       P(k, g.nai.replace(/い$/, 'かった'), gr.nai.replace(/い$/, 'かった'));
       // 会えなくて、忘れられなければ、言われなくても
-      ['くて', 'ければ', 'くても', 'くなる', 'くなった'].forEach(x => P(k, g.nai.replace(/い$/, x), gr.nai.replace(/い$/, x)));
+      ['くて', 'ければ', 'くても', 'くなる', 'くなった', 'くなっちゃう', 'くなっちゃった'].forEach(x => P(k, g.nai.replace(/い$/, x), gr.nai.replace(/い$/, x)));
+      // 愛されたい、飛べたら、飛べれば、知れず
+      const gs = g.masu.slice(0, -2), grs = gr.masu.slice(0, -2);
+      ['たい', 'たくない', 'たかった', 'たくて'].forEach(x => P(k, gs + x, grs + x));
+      P(k, g.tara, gr.tara); P(k, g.ba, gr.ba);
+      P(k, g.nai.slice(0, -2) + 'ず', gr.nai.slice(0, -2) + 'ず');
     });
     return out;
   }
   function adjForms(w, rd) {
     const st = /(いい|良い)$/.test(w) ? w.slice(0, -2) + (w.endsWith('良い') ? '良' : 'よ') : w.slice(0, -1);
     const sr = /(いい|よい)$/.test(rd) ? rd.slice(0, -2) + 'よ' : rd.slice(0, -1);
-    return ['くない', 'かった', 'くなかった', 'くて', 'ければ', 'く', 'くなる', 'くなった', 'くなります', 'くなりました', 'くありません', 'くても', 'さ', 'そう', 'すぎる', 'すぎ', 'くないです', 'かったです']
+    return ['くない', 'かった', 'くなかった', 'くて', 'ければ', 'く', 'くなる', 'くなった', 'くなります', 'くなりました', 'くありません', 'くても', 'さ', 'そう', 'すぎる', 'すぎ', 'すぎて', 'すぎた', 'くないです', 'かったです']
       .map(x => [st + x, sr + x, 'adj']);
   }
 
@@ -615,9 +685,10 @@
     if (supBuilt) return; supBuilt = true;
     SUP.forEach(([s, k, zh, pos, c]) => addEntry({ jp: s, raw: s, kana: k || '', zh, pos, lv: 'x', sup: 1 }, c));
     SUP2.trim().split(/\r?\n/).forEach(l => {
-      const [jp, k, zh, pos, g] = l.split('|');
+      const [jp, k, zh, pos, g, fl] = l.split('|');
       if (!jp || (pos === 'v' && !(window.MIND && MIND.conjugate))) return;
-      addEntry({ jp, raw: jp, kana: k || '', zh, pos, grp: g || '', lv: 'x', sup: 1 }, pos === 'part' ? .6 : .85);
+      // 第 6 欄 nk：只登記漢字寫法（想う、何故…的假名不搶走 思う、なぜ）
+      addEntry({ jp, raw: jp, kana: k || '', zh, pos, grp: g || '', lv: 'x', sup: 1, noKana: fl === 'nk' }, pos === 'part' ? .6 : .85);
     });
     if (window.MIND && MIND.conjugate) SUPV.forEach(([s, k, zh, g]) => addEntry({ jp: s, raw: s, kana: k || '', zh, pos: 'v', grp: g, lv: 'x', sup: 1 }, .9));
     // 場景單字（13 場景）
@@ -670,7 +741,7 @@
         .then(() => { build(); });
     }
     if (!full) return readyP;
-    return fullP || (fullP = readyP.then(() => ['N2', 'N1'].map(l => MIND_SRC + 'lex-' + l.toLowerCase() + '.js').concat([BIG_SRC]).reduce((p, f) => p.then(() => App.loadScript(f).catch(() => { })), Promise.resolve())).then(build));
+    return fullP || (fullP = readyP.then(() => ['N2', 'N1'].map(l => MIND_SRC + 'lex-' + l.toLowerCase() + '.js').concat(BIG_SRC).reduce((p, f) => p.then(() => App.loadScript(f).catch(() => { })).then(() => { if (/dict-big/.test(f)) build(); }), Promise.resolve())).then(build));
   }
   function ensureGrammar() {
     return gramP || (gramP = (window.MIND && MIND.gram && MIND.gram.length ? Promise.resolve() : App.loadScript(MIND_SRC + 'grammar.js')).then(buildGram).catch(() => { gramP = null; }));
@@ -882,10 +953,10 @@
       if (t.s === 'ごと' && out[k + 1] && out[k + 1].s === 'に') Object.assign(t, { zh: '（〜ごとに）每…；各…' });
       // 數量詞＋目：第…（二日目、三回目、一つ目）
       // 「あの日」「いい日」「楽しい日」的 日＝日子、那天（字典第一義是太陽）
-      if (t.s === '日' && t.kana === 'ひ' && (/^(pre|i|na)$/.test(p.pos || '') || /^(の|な|た|だ|る)$/.test(String(p.s || '').slice(-1)))) Object.assign(t, { zh: '日子；（那）天' });
+      if (t.s === '日' && t.kana === 'ひ' && (/^(pre|i|na|v)$/.test(p.pos || '') || /^(の|な|た|だ|る)$/.test(String(p.s || '').slice(-1)))) Object.assign(t, { zh: '日子；（那）天' });
       if (t.s === '目' && (p.pos === 'num' || /[日回人番年つ度杯個軒本枚週]$/.test(p.s))) Object.assign(t, { kana: 'め', bkana: 'め', zh: '（接尾）第…', pos: 'suf' });
       // 動詞連用形＋ねー（認めねー）＝ない的口語
-      if (/^ねぇ?ー?$/.test(t.s) && t.s !== 'ね' && /^(v|aux)$/.test(p.pos || '') && p.form === 'stem') Object.assign(t, { zh: '（口語）＝ない：不…', pos: 'aux' });
+      if (/^ね[ぇえ]?ー?$/.test(t.s) && t.s !== 'ね' && /^(v|aux)$/.test(p.pos || '') && p.form === 'stem') Object.assign(t, { zh: '（口語）＝ない：不…', pos: 'aux' });
       if (t.s === 'と' && t.pos === 'part') {
         const nx = out[k + 1] || {}, nb = nx.base || nx.s || '';
         // 評審 v18：引用的と（〜と発表、「…」と、〜と伝える）、〜となる、動詞／形容詞＋と（條件）
@@ -905,7 +976,56 @@
         if (hit) t.zh = hit[1];
       }
     }
+    lyricFix(out);
     return out;
+  }
+  // 歌詞／口語的上下文修正（審核 content-songs）：需要看前後詞的逐詞中文
+  const QUOTE_V = /^(思う|言う|いう|考える|感じる|聞く|話す|信じる|わかる|分かる|知る|気づく|聞こえる|伝える|叫ぶ|願う|祈る)$/;
+  const AUXV = { 'いく': 'go', '行く': 'go', 'ゆく': 'go', 'くる': 'come', '来る': 'come', 'みる': 'try', 'いる': 'be', 'しまう': 'end', 'おく': 'prep' };
+  function lyricFix(out) {
+    for (let k = 0; k < out.length; k++) {
+      const t = out[k], p = out[k - 1] || {}, nx = out[k + 1], endish = !nx || nx.sym;
+      // 名詞／な形容詞＋なんだ・なんです：な＋んだ（說明語氣），不是「何（什麼）」
+      if (t.s === 'なん' && /^(na|n|pron|name)$/.test(p.pos || '') && nx && /^(だ|です|だった|でした)$/.test(nx.s)) {
+        const a = tokenize('な')[0], b = tokenize('ん' + nx.s)[0]; a.i = t.i; b.i = t.i + 1;
+        if (b.known) { out.splice(k, 2, a, b); continue; }
+      }
+      // 名詞＋だって＋思う／信じる：だ＋って（引用），不是接續詞「可是」
+      if (t.s === 'だって' && /^(n|na|pron|name|unk)$/.test(p.pos || '') && nx && QUOTE_V.test(nx.base || '')) {
+        const a = tokenize('だ')[0], b = tokenize('って')[0]; a.i = t.i; b.i = t.i + 1;
+        out.splice(k, 1, a, b); continue;
+      }
+      // 名詞＋じゃ：＝では（是…的話），不是「那麼」
+      if (t.s === 'じゃ' && t.pos === 'conj' && /^(n|na|pron|name)$/.test(p.pos || '')) Object.assign(t, { zh: '（＝では）是…的話；在…', pos: 'cop' });
+      // 〜みたい：名詞／常體後面是「好像」；只有て形＋みたい才是「想試試」
+      if (t.base === 'みる' && /^みたい/.test(t.s) && t.form === 'tai' && !/[てで]$/.test(p.s || '')) Object.assign(t, { base: 'みたい', bkana: 'みたい', pos: 'aux', form: '', zh: '好像…；像…一樣', neg: false, lv: 'N4', alts: [] });
+      // て形＋補助動詞：いく→…下去、みる→試試、いる→正在、しまう→…掉、おく→事先
+      const ax = AUXV[t.base];
+      if (ax && /^(v|aux)$/.test(p.pos || '') && /[てで]$/.test(p.s || '')) {
+        const f = t.form || '', s = t.s;
+        if (ax === 'go') Object.assign(t, { zh: '（補助動詞）…下去；…去', glx: f === 'vol' ? '…下去吧' : /た$/.test(s) ? '…去了' : '…下去' });
+        else if (ax === 'come') Object.assign(t, { zh: '（補助動詞）…起來；…過來', glx: /た$/.test(s) ? '…過來了' : '…起來' });
+        else if (ax === 'try') Object.assign(t, { zh: '（補助動詞）試著…', glx: f === 'vol' ? '試試看吧' : f === 'tai' ? '想試試' : '試試' });
+        else if (ax === 'be' && !/ても$/.test(s)) Object.assign(t, { zh: '（補助動詞）正在…；一直…', glx: f === 'nai' ? '沒在…' : f === 'tai' ? '想一直…' : /た$/.test(s) ? '（當時一直）' : '（正在）' });
+        else if (ax === 'end') Object.assign(t, { glx: /た$/.test(s) ? '…了' : '…掉' });
+        else if (ax === 'prep') Object.assign(t, { glx: '先…' });
+      }
+      // 〜ないで 在句尾或接 ください／よ／ね：請求「別…」
+      if (t.form === 'naide' && (endish || /^(よ|ね|な|ください|くれ|くれる|ほしい|欲しい|下さい)$/.test(nx.base || nx.s))) t.req = true;
+      // た形修飾名詞：受傷的心
+      if (t.form === 'ta' && t.pos === 'v' && nx && !nx.sym && /^(n|pron)$/.test(nx.pos || '')) t.adn = true;
+      // 句尾の：疑問／說明語氣
+      if (t.s === 'の' && t.pos === 'part' && endish && (/^(v|i|aux|na|cop)$/.test(p.pos || '') || p.s === 'な')) t.zh = '（句尾）…嗎？；…喔（說明、撒嬌）';
+      // いいじゃない（句尾）：反問「不是…嗎」
+      if (t.s === 'じゃない' && /^(i|v)$/.test(p.pos || '') && endish) t.zh = '（反問）不是…嗎';
+      // 夢を見る：做夢
+      if (t.base === '見る' && p.s === 'を' && out[k - 2] && out[k - 2].s === '夢') t.zh = '做夢';
+      // 形容詞く＋なる：強くなれ→變強！（なる 那格留空）
+      if (t.pos === 'i' && t.form === 'adj' && /く$/.test(t.s) && nx && nx.base === 'なる') {
+        const g = gloss(nx), a = rootZh(t.zh).replace(/的$/, '');
+        if (/變成/.test(g)) { t.glx = g.replace('變成', '變' + a); nx.glx = ''; }
+      }
+    }
   }
   /* ---------- 上下文讀音（評審 v15）：第一候選選錯、正解在同一字面的其他候選 ---------- */
   const PRON = /^(こっち|そっち|あっち|どっち|こちら|そちら|あちら|どちら|右|左|前|後ろ|東|西|南|北|上|下|ほか|他|外|内|奥|手前|向こう)$/;
@@ -936,6 +1056,10 @@
       return info;
     }
     if (base === '一日' && /月$/.test(prevS(out, 1))) return want(info, 'ついたち');
+    // 抱く：一般讀だく；夢／希望／疑問…を抱く 才是いだく
+    if (base === '抱く') return /(夢|希望|想い|思い|疑問|不安|憧れ|感情|野望|理想|恐れ|期待)を$/.test(prevS(out, 2)) ? want(info, 'いだく') : want(info, 'だく');
+    // 遠くへ／遠くに：名詞「遠處」，不是形容詞連用形
+    if (s === '遠く' && /^(へ|に|から|の|まで|で|を)/.test(nx)) { const o = info.all.find(c => c.e.jp === '遠く'); if (o) return Object.assign({}, info, { c: o }); }
     if (base === '生' && /^[ァ-ヶー]/.test(nx)) return want(info, 'なま');   // 生＋外來語（生ビール、生クリーム）
     if (base === '辛い') return (HARD.test(prevS(out, 3)) && !FOOD.test(prevS(out, 3))) || /^(思い出|経験|思い|気持ち|日々|時期|過去|別れ|仕事|立場)/.test(nx) ? want(info, 'つらい') : info;
     if (base === '何' && /^(曜日|時|人|回|歳|階|日|月|年|本|枚|個|分|円|番|度|語|色|冊|匹|杯|台|でも|か所)/.test(nx)) return want(info, 'なん');
@@ -950,6 +1074,8 @@
       if (/(一日|一年|一晩|一晩|年|世界|日本|町|家|学校|今日|午前|午後|夜|体)$/.test(p1.s)) return set('じゅう', '（接尾）整個…、…期間一直');
       if (/(会議|授業|仕事|電話|食事|工事|営業|準備|運転|勉強|使用|外出|休憩|今週|今月|来週|来月|今学期|期間|午前)$/.test(p1.s)) return set('ちゅう', '（接尾）…之內；正在…中');
     }
+    // 君の側に／の側で：そば（身邊），不是がわ
+    if (tk.s === '側' && p1.s === 'の' && /^(に|で|を|へ|から|まで)/.test(text.slice(j, j + 2))) return set('そば', '身邊；旁邊');
     // 気をつける：小心、注意（不是「開燈」）
     if (/^(付ける|点ける|着ける|つける)$/.test(tk.base) && /気を$/.test(prevS(out, 2))) return Object.assign(tk, { bkana: 'つける', zh: '（気をつける）小心、注意', base: '気をつける' });
     // 名詞＋用（プレゼント用、子供用）：〜用的
@@ -963,7 +1089,7 @@
     // 動詞＋ように：目的／樣態（文法），不當單字
     if (/^よう/.test(tk.s) && /^(v|aux)$/.test(p1.pos || '') && /^ように?/.test(text.slice(j - tk.s.length, j + 2))) return set(tk.kana || 'よう', '（文法）為了…、像…一樣', { pos: 'aux', gram: true });
   }
-  const FORMAL = /^(ほう|こと|もの|とき|ため|よう|まま|うち|わけ|はず|ところ|とこ|つもり|ごろ|ころ|ほど|だけ|くらい|ぐらい|さえ|すら|あと|まえ|なか|ため|せい|おかげ|かた|ばかり)$/;
+  const FORMAL = /^(ほう|こと|もの|とき|ため|よう|まま|うち|わけ|はず|ところ|とこ|つもり|ごろ|ころ|ほど|だけ|くらい|ぐらい|さえ|すら|あと|まえ|なか|ため|せい|おかげ|かた|ばかり|ふり)$/;
   const HON_ZH = { '様': '敬稱：先生／女士', 'さま': '敬稱：先生／女士', 'さん': '先生／小姐', '氏': '書面敬稱：先生', 'くん': '對男性晚輩', '君': '對男性晚輩', 'ちゃん': '親暱稱呼', '殿': '公文敬稱', '先生': '老師／醫生' };
   const USER_KEYS = new Set(Object.keys(USER));
   const AFFIX = /[人的性化者家店屋円年月日時分秒中内外前後間用型製式率費代料長都道府県市区町村線駅港社省庁局部課室所場館院会員生君様氏側権法案制界産品物類語版号便系層隊団党派州島山川湖寺宮城園橋口目回度位件点歳倍割名台本枚個杯匹冊階番各全新旧元現再非不無未第約総両超大小高低同当毎来今昨翌初最副主諸対反準真半]/;
@@ -1274,7 +1400,7 @@
     if (!t) return false;
     if (t.gram || /^(part|aux|cop)$/.test(t.pos || '') || FUNC_W.test(t.base || t.s)) return true;
     if (!prev) return false;
-    if (/^(しまう|おく|みる|くる|いく|あげる|くれる|もらう|ほしい)$/.test(t.base) && /[てで]$/.test(prev.s)) return true;
+    if (/^(しまう|おく|みる|くる|来る|いく|行く|ゆく|あげる|くれる|もらう|ほしい)$/.test(t.base) && /[てで]$/.test(prev.s)) return true;
     if (/^(すぎる|やすい|にくい|始める|出す|続ける|終わる|合う)$/.test(t.base) && /^(v|i)$/.test(prev.pos || '')) return true;
     return false;
   }

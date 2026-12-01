@@ -1,0 +1,59 @@
+{
+  "url": "https://vienkstudio.github.io/Japanese-Adventure/",
+  "serviceWorker": "blocked (isolated context)",
+  "delayedLexN2": 0,
+  "records": [
+    {
+      "word": "マスコット",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "マスコット\nマスコット\n吉祥物；幸運物\nN1"
+    },
+    {
+      "word": "ファスナー",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "ファスナー\nファスナー\n拉鍊\nN2"
+    },
+    {
+      "word": "カラビナ",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "カラビナ\nからびな\n登山扣；鐵；鐵鎖；彈簧扣"
+    },
+    {
+      "word": "ブランド",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "ブランド\nブランド\n品牌\nN2"
+    },
+    {
+      "word": "マスコット",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "ファスナー",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "カラビナ",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "ブランド",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    }
+  ]
+}

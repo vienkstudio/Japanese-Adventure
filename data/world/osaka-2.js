@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 大阪②：新世界・大阪城（街區）＋串炸店、百圓商店、大阪城天守閣。格式說明見 docs/世界資料格式.md */
 WORLD.pack('osaka', {
   districts: [

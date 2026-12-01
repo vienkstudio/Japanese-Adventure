@@ -186,7 +186,7 @@ SCENES.push(
     { jp:'コーヒー', kana:'こーひー', romaji:'kōhī', zh:'咖啡', hint:'諧音：摳～hi～', emoji:'☕' },
     { jp:'カフェラテ', kana:'かふぇらて', romaji:'kafe rate', zh:'拿鐵', hint:'諧音：卡fe拉貼', emoji:'🥛' },
     { jp:'紅茶', kana:'こうちゃ', romaji:'kōcha', zh:'紅茶', hint:'諧音：摳～恰', emoji:'🫖' },
-    { jp:'抹茶', kana:'まっちゃ', romaji:'maccha', zh:'抹茶', hint:'諧音：媽～恰', emoji:'🍵' },
+    { jp:'抹茶', kana:'まっちゃ', romaji:'matcha', zh:'抹茶', hint:'諧音：媽～恰', emoji:'🍵' },
     { jp:'ケーキ', kana:'けーき', romaji:'kēki', zh:'蛋糕', hint:'諧音：K～ki', emoji:'🍰' },
     { jp:'ホット', kana:'ほっと', romaji:'hotto', zh:'熱的', hint:'諧音：齁～偷', emoji:'♨️' },
     { jp:'アイス', kana:'あいす', romaji:'aisu', zh:'冰的', hint:'諧音：阿伊斯', emoji:'🧊' },
@@ -344,7 +344,7 @@ SCENES.push(
       { speaker:'店員', emoji:'👩‍💼', jp:'こちらの商品、免税になさいますか？', kana:'こちらのしょうひん、めんぜいになさいますか', romaji:'kochira no shōhin, menzei ni nasaimasu ka', zh:'這些商品要辦免稅嗎？',
         choices:[
           { jp:'はい、お願いします', kana:'はい、おねがいします', zh:'好，麻煩了', correct:true, feedback:'要免稅就說「お願いします」。' },
-          { jp:'いいえ、大丈夫です', kana:'いいえ、だいじょうぶです', zh:'不用了', correct:true, feedback:'免稅品會被封袋、出境前不能拆，想馬上用就可以不辦。' },
+          { jp:'いいえ、大丈夫です', kana:'いいえ、だいじょうぶです', zh:'不用了', correct:true, feedback:'現在是先付含稅價、出境時海關確認後退稅；在日本用掉就退不了，想馬上用就可以不辦。' },
           { jp:'いらっしゃいませ', kana:'いらっしゃいませ', zh:'歡迎光臨', correct:false, feedback:'這是店員說的話，不是回答。' }
         ] },
       { speaker:'店員', emoji:'👩‍💼', jp:'パスポートをお見せいただけますか？', kana:'ぱすぽーとをおみせいただけますか', romaji:'pasupōto o omise itadakemasu ka', zh:'可以出示您的護照嗎？',
@@ -353,11 +353,11 @@ SCENES.push(
           { jp:'ポイントカードです', kana:'ぽいんとかーどです', zh:'這是集點卡', correct:false, feedback:'免稅一定要護照，集點卡不能代替。' },
           { jp:'いいえ、けっこうです', kana:'いいえ、けっこうです', zh:'不用了', correct:false, feedback:'不出示護照就無法辦免稅喔。' }
         ] },
-      { speaker:'店員', emoji:'👩‍💼', jp:'免税品は日本国内で開けないでください。', kana:'めんぜいひんはにほんこくないであけないでください', romaji:'menzeihin wa Nihon kokunai de akenaide kudasai', zh:'免稅品請不要在日本境內拆封。',
+      { speaker:'店員', emoji:'👩‍💼', jp:'免税品は日本国内で使わないでください。', kana:'めんぜいひんはにほんこくないでつかわないでください', romaji:'menzeihin wa Nihon kokunai de tsukawanaide kudasai', zh:'免稅品請不要在日本境內使用。',
         choices:[
           { jp:'わかりました', kana:'わかりました', zh:'我知道了', correct:true, feedback:'表示理解規定。' },
           { jp:'はい、気をつけます', kana:'はい、きをつけます', zh:'好，我會注意', correct:true, feedback:'「気をつけます」＝我會小心注意。' },
-          { jp:'今開けてもいいですか？', kana:'いまあけてもいいですか', zh:'現在可以打開嗎？', correct:false, feedback:'店員剛說不能拆，拆了出境時可能要補稅。' }
+          { jp:'今使ってもいいですか？', kana:'いまつかってもいいですか', zh:'現在可以用嗎？', correct:false, feedback:'店員剛說不能用；在日本用掉，出境時就退不了稅。' }
         ] }
     ]}
   ]

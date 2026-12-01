@@ -24,7 +24,7 @@ const App = {
 };
 const ctx = { console, App, setTimeout: (f) => { f(); return 0; }, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, document: { addEventListener() { }, dispatchEvent() { } }, CustomEvent: class { } };
 ctx.window = ctx; vm.createContext(ctx);
-['js/learn.js', 'data/mind/conj.js', 'data/mind/grammar.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'data/reading/daily.js', 'js/jp-text.js', 'js/challenge.js', 'js/path.js'].forEach(load);
+['js/learn.js', 'data/mind/conj.js', 'data/mind/grammar.js', 'data/mind/grammar-ex.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'data/reading/daily.js', 'js/jp-text.js', 'js/challenge.js', 'js/path.js'].forEach(load);
 const { Path, Challenge, MIND } = ctx;
 
 const unesc = s => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

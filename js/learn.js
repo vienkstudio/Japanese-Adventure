@@ -51,8 +51,11 @@
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   function lexRow(lv, i) { const a = window.MIND && MIND.lex && MIND.lex[lv]; return a ? a[+i] || null : null; }
   function gramOfLv(lv, i) { const g = window.MIND && MIND.gram; return g ? g.filter(x => x.lv === lv)[+i] || null : null; }
+  // 學習 ID 別名（data/learn-alias.js，內容資料庫改字面時產生）：舊 id → 新 id
+  const VA = id => { const A = window.LEARN_ALIAS; return (id && A && A[id]) || id; };
+  function idOf(x, type) { return VA(idOf0(x, type)); }
   // 來源物件或舊 id → 新 id；無法解析（例如索引類但詞庫未載入）回傳 null
-  function idOf(x, type) {
+  function idOf0(x, type) {
     if (x == null) return null;
     if (typeof x === 'object') {
       if (type === 'chal') {   // {L, kind:'w'|'g', i}：挑戰舊索引，用當下詞庫查回
@@ -645,12 +648,32 @@
   setTimeout(kick, 2500);
   let kickT = null;
   App.onChange(() => { if (!kickT && !pendBusy && Array.isArray(S().learnPend) && S().learnPend.length) kickT = setTimeout(() => { kickT = null; kick(); }, 2500); });
+  // 學習 ID 別名：閒置時載入（不在首次載入清單），把舊 id 的進度搬到新 id；之後還原、雲端換存檔時再搬一次
+  function migrateAlias() {
+    const A = window.LEARN_ALIAS; if (!A) return 0;
+    const LL = L(); let n = 0;
+    for (const o of Object.keys(A)) {
+      const nw = A[o], e = LL[o]; if (!e || o === nw) continue;
+      const t = LL[nw];
+      if (!t) LL[nw] = e;
+      else {   // 新舊都有：留進度較多的那筆，合併星號、收藏與顯示資料
+        const keep = ST_ORDER[e.s] > ST_ORDER[t.s] || (ST_ORDER[e.s] === ST_ORDER[t.s] && (e.reps || 0) > (t.reps || 0)) ? e : t, other = keep === e ? t : e;
+        if (other.star) keep.star = 1; if (other.fav) keep.fav = 1;
+        keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nw] = keep;
+      }
+      delete LL[o]; n++;
+    }
+    if (n) { App.save(); emit('*', null); }
+    return n;
+  }
+  if (App.loadScript) setTimeout(() => App.loadScript('data/learn-alias.js').then(migrateAlias).catch(() => { }), 3000);
+  if (App.onMigrate) App.onMigrate(() => { if (window.LEARN_ALIAS) migrateAlias(); return false; });
 
   window.Learn = {
     idOf, kbIdOf, jp0, normP, lexForm, vid, rowId,
     record, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
     due, dueCount, dueTomorrow, freshBudget, DUE_CAP, learnedCount, isLearned: id => learnedE(get(id)), queue, prepare, stats, view, views, kanaLearned,
-    mindST, kbItem, resolvePending, migrate, importList,
+    mindST, kbItem, resolvePending, migrate, migrateAlias, importList,
     ORDER: ST_ORDER
   };
 })();

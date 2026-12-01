@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 大阪③：黑門市場（store）。格式說明見 docs/世界資料格式.md */
 WORLD.pack('osaka', {
   shops: [

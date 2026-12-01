@@ -10,7 +10,7 @@ const ctx = { console, localStorage: { getItem: () => null, setItem() { } } };
 ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
 ['data/mind/conj.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'data/mind/grammar.js',
-  'data/reading/dict-news.js', 'data/reading/dict-fill.js', 'data/reading/dict-big.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/cards.js', 'js/jp-text.js',
+  'data/reading/dict-news.js', 'data/reading/dict-fill.js', 'data/reading/dict-big-1.js', 'data/reading/dict-big-2.js', 'data/reading/dict-big-3.js', 'data/reading/dict-big-4.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/cards.js', 'js/jp-text.js',
   'data/reading/senses.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
 const J = ctx.JPText; J._build();
 let pass = 0, fail = 0;

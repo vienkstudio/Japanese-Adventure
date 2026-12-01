@@ -1,0 +1,59 @@
+{
+  "url": "http://127.0.0.1:61188/",
+  "serviceWorker": "blocked (isolated context)",
+  "delayedLexN2": 0,
+  "records": [
+    {
+      "word": "マスコット",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "マスコット\nマスコット\n吉祥物；幸運物\nN1"
+    },
+    {
+      "word": "ファスナー",
+      "entry": "全站查單字：延伸詞典區",
+      "found": false,
+      "meaningVisible": true,
+      "result": "✕\n📘 單字\nファスナー\n拉鍊\nN2\n🌐 外來語\nファスナー\n英語：fastener\n🔊\n🔇 這台裝置沒有日文語音，聽力題會改成看文字。安裝方法：Android「設定→語言→文字轉語音→Google 語音→安裝日文」；iPhone「設定→輔助使用→朗讀內容→聲音→日文」；Windows「設定→時間與語言→語音→新增日文」。"
+    },
+    {
+      "word": "カラビナ",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "カラビナ\nからびな\n登山扣；鐵；鐵鎖；彈簧扣"
+    },
+    {
+      "word": "ブランド",
+      "entry": "全站查單字：延伸詞典區",
+      "found": true,
+      "meaningVisible": true,
+      "result": "ブランド\nブランド\n品牌\nN2"
+    },
+    {
+      "word": "マスコット",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "ファスナー",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "カラビナ",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    },
+    {
+      "word": "ブランド",
+      "entry": "辭典 N4 單字清單",
+      "found": false,
+      "result": "沒有符合的項目。清除篩選"
+    }
+  ]
+}

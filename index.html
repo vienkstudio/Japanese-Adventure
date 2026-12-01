@@ -47,18 +47,18 @@
   L([r('path', '學習', '🧭', { nav: true, navOrder: 2 }), r('path-unit', '學習', '🧭', { navParent: 'path' })], ['js/classic.js', 'js/path.js'], ['css/path.css', 'css/kana.css']);
   L([r('kana-quiz', '假名測驗', '✏️', { navParent: 'path' })], K.concat(['js/kana-lesson.js', 'js/classic.js']), ['css/kana.css']);
   L([r('act', '練習', '▶', { navParent: 'path' })], PH.concat(['js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js']), ['css/activity.css']);
-  L([r('lookup', '查', '🔍', { nav: true, navOrder: 3 })], PH.concat(['js/phrasebook.js', 'js/lookup.js']), ['css/lookup.css']);
+  L([r('lookup', '查', '🔍', { nav: true, navOrder: 3 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'js/lookup.js']), ['css/lookup.css']);
   L([r('me', '我的', '👤', { nav: true, navOrder: 4 })], ['js/me.js'], ['css/lookup.css']);
   // 複習、字卡
   L([r('review', '複習', '📌', { navParent: 'me' })], K.concat(SC, PH, ['js/review.js']));
   L([r('cards', '字卡', '🎴', { navParent: 'me' })], K.concat(SC, ['data/cards.js'], PH, LO, ['js/practice.js']), ['css/world.css']);
   // 手冊、特訓、挑戰
-  L([r('phrasebook', '旅遊手冊', '📖', { navParent: 'lookup' })], SC.concat(PH, ['data/world/index.js', 'js/phrasebook.js']));
+  L([r('phrasebook', '旅遊手冊', '📖', { navParent: 'lookup' })], SC.concat(PH, ['data/world/index.js', 'data/phrasebook-data.js', 'js/phrasebook.js']));
   L([r('boot', '聽力特訓', '🎧', { navParent: 'path' }), r('boot-play', '聽力特訓', '🎧', { navParent: 'path' })], SC.concat(['data/drills.js', 'js/drill.js']));
   L([r('challenge', '日檢挑戰', '🏆', { navParent: 'path' }), r('challenge-play', '日檢挑戰', '🏆', { navParent: 'path' })], ['data/mind/grammar.js', 'js/challenge.js'], ['css/challenge.css']);
   // 知識庫（kb、kb-page）；tree＝相依樹（文法先修、動詞變化來源；舊 mind3d 轉址）
   const MIND = ['data/mind/taxonomy.js', 'data/mind/conj.js', 'data/mind/grammar.js'];
-  L([r('kb', '辭典', '📘', { navParent: 'lookup' }), r('kb-page', '辭典', '📘', { navParent: 'lookup' }), r('mind', '辭典', '📘', { navParent: 'lookup', transient: true })], PH.concat(LO, MIND, ['js/kb.js']), ['css/kb.css']);
+  L([r('kb', '辭典', '📘', { navParent: 'lookup' }), r('kb-page', '辭典', '📘', { navParent: 'lookup' }), r('mind', '辭典', '📘', { navParent: 'lookup', transient: true })], PH.concat(LO, MIND, ['data/mind/grammar-ex.js', 'js/kb.js']), ['css/kb.css']);
   L([r('tree', '相依樹', '🌳', { navParent: 'lookup' }), r('mind3d', '相依樹', '🌳', { navParent: 'lookup', transient: true })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-tree.js'], ['css/kb.css']);
   // 閱讀與歌曲（含商務短文 data/reading/biz.js）
   L([r('read', '文章・新聞', '📄', { navParent: 'lookup' }), r('read-article', '閱讀', '📄', { navParent: 'lookup' }),

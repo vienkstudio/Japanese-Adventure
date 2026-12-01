@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.20.1';
+  const APP_VERSION = '3.21.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -130,7 +130,13 @@
       catch (e) { rej(e); }
     }));
     const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode), rq = fn(t.objectStore('kv')); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); }));
-    return { get: k => tx('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }) };
+    // entries()：全部 key-value（備份用；'save' 是存檔備援本身，不重複放）
+    const entries = () => open().then(db => new Promise((res, rej) => {
+      const out = {}, t = db.transaction('kv', 'readonly'), rq = t.objectStore('kv').openCursor();
+      rq.onsuccess = () => { const c = rq.result; if (c) { if (c.key !== 'save') out[c.key] = c.value; c.continue(); } };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+    })).catch(() => ({}));
+    return { get: k => tx('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }), entries };
   })();
   let idbT = null;
   function save() {
@@ -704,9 +710,18 @@
     const st = App.state, code = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
     const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     const fname = '日語冒險備份-' + stamp + '.json';
-    const json = JSON.stringify({ app: '日語冒險', v: 1, t: Date.now(), state: st });
+    // 檔案／分享備份另含 IndexedDB 裡的資料（自己匯入的文章、歌曲）；備份碼只含進度（避免太長）
+    let IDBALL = {};
+    const json0 = () => JSON.stringify({ app: '日語冒險', v: 2, t: Date.now(), state: st, idb: IDBALL });
+    let json = json0();
+    IDB.entries().then(x => {
+      IDBALL = x || {}; json = json0();
+      const nd = Object.keys(IDBALL).filter(k => /^doc:/.test(k)).length, ns = Object.keys(IDBALL).filter(k => /^song:/.test(k)).length;
+      const el = document.querySelector('#bkIdb'); if (el && (nd || ns)) el.textContent = `檔案與分享備份另含：自己匯入的文章 ${nd} 篇、歌曲 ${ns} 首（備份碼只含進度）`;
+    });
     App.modal(`<h2>💾 備份／還原進度</h2>
       <p class="muted" style="font-size:.85em;margin:.3em 0">目前：Lv.${App.level}・${st.xp} XP・不會清單 ${Tracker.count()} 個</p>
+      <p class="muted" id="bkIdb" style="font-size:.8em;margin:.2em 0"></p>
       <div class="sec-t" style="margin:10px 0 6px">備份</div>
       <div class="bk-g">
         <button class="btn primary" id="bkShare">📤 分享備份<small>選 iCloud 雲碟、Google 雲端、LINE…</small></button>
@@ -759,7 +774,14 @@
     };
     $('#bkCopy').onclick = copy;
     const restore = txt => {
-      try { const o = parseBackup(txt); bg.remove(); App.loadState(o); App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP`, 'ok'); }
+      try {
+        const o = parseBackup(txt); let extra = null;
+        try { const j = JSON.parse(txt); if (j && j.idb && typeof j.idb === 'object') extra = j.idb; } catch (e) { }
+        bg.remove(); App.loadState(o);
+        const n = extra ? Object.keys(extra).filter(k => k !== 'save').length : 0;
+        if (n) Promise.all(Object.entries(extra).filter(([k]) => k !== 'save').map(([k, v]) => IDB.set(k, v))).then(() => App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP，另含文章與歌曲 ${n} 筆`, 'ok'));
+        else App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP`, 'ok');
+      }
       catch (e) { App.toast('❌ 備份內容不正確'); }
     };
     $('#bkFile').onchange = e => {

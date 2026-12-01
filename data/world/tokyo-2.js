@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京②：成田空港（街區）＋機場航廈、SIM・換匯櫃台、機場電車售票處；上野站、上野商務飯店（由 tokyo-1.js 的上野街區引用）。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

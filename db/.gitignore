@@ -1,0 +1,6 @@
+# 內容資料庫：可由 data/*.js 完整重建（node tools/db-import.mjs），不入 git
+*.sqlite
+*.sqlite-*
+backup/
+export/
+.verify/

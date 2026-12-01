@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>日語冒險・內容管理後台</title>
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px}
+  header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0 8px 0 0}
+  nav button{border:0;background:none;padding:8px 12px;border-radius:var(--r-pill);font:inherit;color:var(--muted);cursor:pointer}
+  nav button.on{background:var(--pri-t);color:var(--pri-d);font-weight:700}
+  #status{margin-left:auto;font-size:13px;color:var(--muted)}
+  #status b.warn{color:var(--warn)}
+  main{padding:16px;max-width:1400px;margin:0 auto}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--card);color:var(--text)}
+  textarea{width:100%;min-height:60px;resize:vertical}
+  button.b{font:inherit;padding:7px 14px;border-radius:var(--r-s);border:1px solid var(--line2);background:var(--card);color:var(--text);cursor:pointer}
+  button.p{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+  button:disabled{opacity:.5;cursor:wait}
+  .split{display:grid;grid-template-columns:minmax(300px,1fr) minmax(380px,1.3fr);gap:16px}
+  @media (max-width:900px){.split{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:14px;box-shadow:var(--shadow)}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card)}
+  tr.hit{cursor:pointer} tr.hit:hover{background:var(--chip)} tr.sel{background:var(--pri-t)}
+  .lv{display:inline-block;min-width:26px;text-align:center;border-radius:6px;font-size:12px;color:#fff;padding:0 4px}
+  .lv.N5{background:var(--n5)}.lv.N4{background:var(--n4)}.lv.N3{background:var(--n3)}.lv.N2{background:var(--n2)}.lv.N1{background:var(--n1)}
+  .tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:var(--r-pill);background:var(--chip);color:var(--muted);margin:1px 2px}
+  .tag.warn{background:var(--warn-t);color:var(--warn)} .tag.ok{background:var(--ok-t);color:var(--ok)} .tag.err{background:var(--err-t);color:var(--err)}
+  .muted{color:var(--muted);font-size:13px}
+  .f{display:grid;grid-template-columns:170px 1fr;gap:6px 10px;align-items:center;margin-bottom:12px}
+  .f label{color:var(--muted);font-size:13px}
+  .f input:not([type=checkbox]),.f select{width:100%}
+  .f input.ro{background:var(--chip);color:var(--muted)}
+  .f .dirty{outline:2px solid var(--gold)}
+  pre{white-space:pre-wrap;word-break:break-all;background:var(--chip);padding:10px;border-radius:var(--r-s);font-size:13px;max-height:420px;overflow:auto}
+  details{margin:8px 0} summary{cursor:pointer;font-weight:600}
+  .msg{padding:8px 12px;border-radius:var(--r-s);margin:8px 0;font-size:14px}
+  .msg.warn{background:var(--warn-t);color:var(--warn)} .msg.ok{background:var(--ok-t);color:var(--ok)} .msg.err{background:var(--err-t);color:var(--err)}
+  .scroll{max-height:calc(100vh - 220px);overflow:auto}
+  .hide{display:none}
+  textarea[data-k=items]{min-height:340px;font-family:ui-monospace,Consolas,monospace;font-size:12px} textarea[data-k=tips],textarea[data-k=desc]{min-height:110px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 內容管理後台</h1>
+  <nav id="tabs">
+    <button data-t="search" class="on">搜尋・編輯</button>
+    <button data-t="review">審核清單</button>
+    <button data-t="publish">匯出・測試</button>
+    <button data-t="system">備份・紀錄・來源</button>
+  </nav>
+  <span id="status">載入中…</span>
+</header>
+<main>
+  <!-- 搜尋・編輯 -->
+  <section id="t-search">
+    <div class="row">
+      <input id="q" placeholder="字面、假名、中文、句型…" size="28" autofocus>
+      <select id="qtype"><option value="">全部類型</option><option value="vocabulary">詞彙</option><option value="grammar">文法</option><option value="sentences">例句</option><option value="kanji">漢字</option><option value="loanwords">外來語</option><option value="world">冒險世界</option></select>
+      <select id="qjlpt"><option value="">全部等級</option><option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option></select>
+      <select id="qstatus"><option value="">全部審核狀態</option><option>已審</option><option>待審核</option><option>需修正</option><option>停用</option></select>
+      <select id="qsrc"><option value="">全部來源</option></select>
+      <button class="b p" id="go">搜尋</button>
+      <button class="b" id="newv">＋新增詞彙</button>
+      <button class="b" id="newg">＋新增文法</button>
+    </div>
+    <div class="split">
+      <div class="card scroll"><table><thead><tr><th>類型</th><th>項目</th><th>中文</th><th>狀態</th></tr></thead><tbody id="results"><tr><td colspan="4" class="muted">輸入關鍵字後搜尋</td></tr></tbody></table></div>
+      <div class="card scroll" id="editor"><p class="muted">點左邊一筆開始編輯。</p></div>
+    </div>
+  </section>
+
+  <!-- 審核清單 -->
+  <section id="t-review" class="hide">
+    <div class="row">
+      <select id="rrule"><option value="">全部規則</option></select>
+      <select id="rstatus"><option value="">全部狀態</option></select>
+      <select id="rissue"><option value="">全部類別</option></select>
+      <input id="rq" placeholder="說明裡的字">
+      <input id="reviewer" placeholder="審核人" size="8">
+      <button class="b p" id="rgo">查詢</button>
+      <span class="muted" id="rcount"></span>
+      <button class="b" id="rmore">再載入 100 筆</button>
+    </div>
+    <p class="muted">狀態改了會立即寫進資料庫與 db/reviews.csv（重建資料庫後靠 CSV 套回）。點「對象」可跳到編輯畫面。</p>
+    <div class="card scroll"><table><thead><tr><th>規則</th><th>對象</th><th>說明</th><th>建議</th><th style="width:130px">狀態</th><th style="width:220px">備註</th></tr></thead><tbody id="rrows"></tbody></table></div>
+  </section>
+
+  <!-- 匯出・測試 -->
+  <section id="t-publish" class="hide">
+    <div class="card">
+      <p>流程：在「搜尋・編輯」修改 → <b>驗證</b>（匯出到 db/export 並和 data/ 比對）→ <b>套用到 data/</b>（只寫有變動的檔；匯入後被別人改過的檔不會覆蓋）→ <b>用匯出檔跑測試</b>。</p>
+      <p class="muted">資料庫是唯一來源：詞表、文法、補充字典、多義、漢字、外來語由資料表產生（不要再手改這些 data/ 檔）。場景、世界、旅程、商務、閱讀、字卡仍照原檔輸出：直接改 data/ 檔，再「從 data/ 重建資料庫」收進來。</p>
+      <div class="row">
+        <button class="b" data-job="verify">驗證（比對 data/）</button>
+        <button class="b p" data-job="apply">套用到 data/</button>
+        <button class="b" data-job="test">驗證＋跑 13 支測試（約 1 分鐘）</button>
+        <button class="b" data-job="check">重跑品質檢查</button>
+        <button class="b" data-job="rebuild">從 data/ 重建資料庫</button>
+      </div>
+      <div id="jobmsg"></div>
+      <pre id="jobout" class="hide"></pre>
+    </div>
+  </section>
+
+  <!-- 備份・紀錄・來源 -->
+  <section id="t-system" class="hide">
+    <div class="split">
+      <div class="card">
+        <h3>備份與還原</h3>
+        <div class="row"><button class="b p" data-job="backup">立即備份</button><span class="muted">存到 db/backup/（VACUUM INTO）</span></div>
+        <table><tbody id="backups"></tbody></table>
+        <h3>來源與授權</h3>
+        <table><thead><tr><th>來源</th><th>授權</th><th>狀態</th></tr></thead><tbody id="sources"></tbody></table>
+      </div>
+      <div class="card scroll"><h3>修改紀錄（最近 200 筆）</h3><table><thead><tr><th>時間</th><th>對象</th><th>修改</th></tr></thead><tbody id="changes"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(url, body) {
+  const r = await fetch('/api/' + url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin': '1' }, body: JSON.stringify(body) } : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+const lv = x => x ? `<span class="lv ${esc(x)}">${esc(x)}</span>` : '';
+const stTag = s => s ? `<span class="tag ${s === '已審' || s === '已修正' || s === '維持原樣' ? 'ok' : s === '需修正' ? 'err' : s === '待審核' ? 'warn' : ''}">${esc(s)}</span>` : '';
+const actor = () => $('#reviewer').value.trim() || localStorage.getItem('admin.reviewer') || 'admin';
+
+/* 分頁 */
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('main > section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + b.dataset.t)); if (b.dataset.t === 'review' && !$('#rrows').children.length) loadReviews(); if (b.dataset.t === 'system') loadSystem(); };
+
+/* 狀態列 */
+let STATS = null;
+async function refresh() {
+  STATS = await api('stats'); if (!LISTS) LISTS = await api('lists');
+  const c = STATS.counts;
+  $('#status').innerHTML = `詞彙 ${c.vocabulary}・文法 ${c.grammar}・例句 ${c.sentences}・待審 ${c.open}/${c.reviews}${STATS.pending ? `・<b class="warn">${STATS.pending} 筆修改還沒套用到 data/</b>` : ''}`;
+  if ($('#qsrc').options.length === 1) STATS.sources.forEach(s => $('#qsrc').add(new Option(s.code, s.code)));
+}
+
+/* 搜尋 */
+let SEL = null;
+async function doSearch() {
+  const p = new URLSearchParams({ q: $('#q').value, type: $('#qtype').value, jlpt: $('#qjlpt').value, status: $('#qstatus').value, src: $('#qsrc').value, limit: 60 });
+  const rows = await api('search?' + p);
+  $('#results').innerHTML = rows.length ? rows.map(r => `<tr class="hit" data-t="${r.type}" data-id="${r.id}"><td><span class="tag">${esc(r.label)}</span></td><td><b>${esc(r.title)}</b> ${lv(r.jlpt)}<div class="muted">${esc(r.sub || '')}${r.src ? '・' + esc(r.src) : ''}${r.ov ? ' <span class="tag warn">有覆蓋</span>' : ''}</div></td><td>${esc(r.zh || '')}</td><td>${stTag(r.status)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">沒有結果</td></tr>';
+}
+$('#go').onclick = doSearch; $('#q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('#results').onclick = e => { const tr = e.target.closest('tr.hit'); if (!tr) return; $$('#results tr').forEach(x => x.classList.toggle('sel', x === tr)); openEntity(tr.dataset.t, +tr.dataset.id); };
+
+/* 編輯 */
+async function openEntity(type, id, msg) {
+  const e = await api(`entity/${type}/${id}`); SEL = e;
+  const v = e.values;
+  const field = f => {
+    const val = v[f.k] ?? '';
+    if (f.ro) return `<label>${esc(f.label)}</label><input class="ro" value="${esc(val)}" readonly>`;
+    if (f.t === 'select') return `<label>${esc(f.label)}</label><select data-k="${f.k}">${f.opts.map(([c, n]) => `<option value="${esc(c)}"${String(val) === String(c) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    if (f.t === 'bool') return `<label>${esc(f.label)}</label><input type="checkbox" data-k="${f.k}"${val ? ' checked' : ''}>`;
+    if (f.t === 'area') return `<label>${esc(f.label)}</label><textarea data-k="${f.k}">${esc(val)}</textarea>`;
+    return `<label>${esc(f.label)}</label><input data-k="${f.k}" value="${esc(val)}"${f.t === 'num' ? ' type="number"' : ''}>`;
+  };
+  const ovs = e.usage.filter(u => u.override);
+  $('#editor').innerHTML = `
+    <h3>${esc(e.label)} #${e.id}</h3>${msg || ''}
+    <div class="f">${e.fields.map(field).join('')}</div>
+    <div class="row"><button class="b p" id="save">儲存</button><button class="b" id="reload">放棄修改</button><span class="muted">修改人：${esc(actor())}</span></div>
+    ${ovs.length ? `<div class="msg warn">這一筆在匯出時有「差異覆蓋」（原檔格式和資料表推導不同）：${ovs.map(u => `${esc(u.code)}#${u.sort}：<code>${esc(JSON.stringify(u.override))}</code>`).join('；')}。修改被覆蓋的欄位時，會自動清掉那一欄的覆蓋。</div>` : ''}
+    ${listBox(e)}
+    <details open><summary>出現在哪裡（${e.usage.length}）</summary>${e.usage.map(u => `<span class="tag${u.managed ? ' ok' : ''}" title="${u.managed ? '由資料表產生' : '原樣輸出，改了暫時不會出現在前端'}">${esc(u.code)}・${esc(u.role)}#${u.sort}</span>`).join('') || '<span class="muted">（沒有）</span>'}</details>
+    ${e.senses ? `<details><summary>義項（${e.senses.length}）</summary><table>${e.senses.map(s => `<tr><td>${esc(s.sense_set)}</td><td>${s.ord}</td><td>${esc(s.zh)}</td><td class="muted">${esc(s.src)}</td></tr>`).join('')}</table></details>` : ''}
+    ${e.forms && e.forms.length ? `<details><summary>異表記（${e.forms.length}）</summary>${e.forms.map(f => `<span class="tag">${esc(f.form)}${f.reading ? '（' + esc(f.reading) + '）' : ''}・${esc(f.kind)}</span>`).join('')}</details>` : ''}
+    ${e.levels ? `<details><summary>各來源等級</summary>${e.levels.map(l => `<span class="tag">${esc(l.src)}：${esc(l.jlpt)}</span>`).join('')}</details>` : ''}
+    ${e.examples ? `<details open><summary>例句（${e.examples.length}）</summary><table>${e.examples.map(s => `<tr class="hit" data-t="sentences" data-id="${s.id}"><td>${s.sort}</td><td>${esc(s.jp)}<div class="muted">${esc(s.zh)}</div></td></tr>`).join('')}</table></details>` : ''}
+    ${e.relations ? `<details><summary>相關文法（${e.relations.length}）</summary>${e.relations.map(r => `<span class="tag">${esc(r.kind)}：${esc(r.jlpt)} ${esc(r.pattern)}</span>`).join('')}</details>` : ''}
+    ${e.grammar ? `<details open><summary>屬於文法</summary>${e.grammar.map(g => `<span class="tag">${esc(g.pattern)}・${esc(g.role)}#${g.sort}</span>`).join('') || '<span class="muted">（沒有）</span>'}</details>` : ''}
+    <details${e.reviews.length ? ' open' : ''}><summary>審核（${e.reviews.length}）</summary><table>${e.reviews.map(r => `<tr><td>${esc(r.detected_by.slice(3))}</td><td>${esc(r.detail)}${r.suggested ? `<div class="muted">建議：${esc(r.suggested)}</div>` : ''}</td><td>${stTag(r.status)}</td></tr>`).join('')}</table></details>
+    <details><summary>修改紀錄（${e.changes.length}）</summary><table>${e.changes.map(c => `<tr><td class="muted">${esc(c.at.slice(0, 16).replace('T', ' '))}</td><td>${esc(c.actor)}</td><td><code>${esc(c.before)}</code> → <code>${esc(c.after)}</code></td></tr>`).join('')}</table></details>
+    ${e.raw ? `<details><summary>原始紀錄（${esc(e.raw.file)}）</summary><pre>${esc(e.raw.locator)}\n${esc(e.raw.raw.slice(0, 3000))}</pre></details>` : ''}`;
+  $$('#editor [data-k]').forEach(el => el.oninput = el.onchange = () => el.classList.add('dirty'));
+  $('#save').onclick = save; $('#reload').onclick = () => openEntity(type, id);
+  $$('#editor tr.hit').forEach(tr => tr.onclick = () => openEntity(tr.dataset.t, +tr.dataset.id));
+}
+async function save() {
+  const fields = {}; $$('#editor [data-k].dirty').forEach(el => fields[el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value);
+  if (!Object.keys(fields).length) return;
+  try {
+    const r = await api(`entity/${SEL.type}/${SEL.id}`, { fields, actor: actor() });
+    const m = [`<div class="msg ok">已儲存：${esc(r.changed.join('、') || '（沒有變更）')}。記得到「匯出・測試」套用到 data/。</div>`]
+      .concat((r.warnings || []).map(w => `<div class="msg warn">${esc(w)}</div>`)).concat((r.notes || []).map(w => `<div class="muted">${esc(w)}</div>`)).join('');
+    await openEntity(SEL.type, SEL.id, m); refresh();
+  } catch (err) { $('#editor').insertAdjacentHTML('afterbegin', `<div class="msg err">${esc(err.message)}</div>`); }
+}
+
+/* 詞表：加入、移出、換等級、停用 */
+let LISTS = null;
+function listBox(e) {
+  if (!['vocabulary', 'grammar'].includes(e.type)) return '';
+  const mine = e.usage.map(u => u.code).filter(c => /^(lex:|dict:|gram:list$)/.test(c)), can = (LISTS || {})[e.type] || [];
+  const addable = can.filter(l => !mine.includes(l.code));
+  const lex = can.filter(l => l.code.startsWith('lex:'));
+  return `<div class="card" style="margin:8px 0"><b>${e.type === 'vocabulary' ? '詞表（決定 JLPT 等級）' : '文法清單'}</b>
+    ${mine.map(c => `<div class="row" style="margin:6px 0"><span class="tag ok">${esc(c)}</span>
+      <button class="b" data-lop="remove" data-code="${esc(c)}">移出</button>
+      ${c.startsWith('lex:') ? `<select data-moveto="${esc(c)}"><option value="">換到…</option>${lex.filter(l => l.code !== c && !mine.includes(l.code)).map(l => `<option value="${l.code}">${esc(l.title)}</option>`).join('')}</select>` : ''}</div>`).join('') || '<div class="muted">不在任何清單（前端看不到）</div>'}
+    <div class="row">${addable.length ? `<select id="laddto"><option value="">加入…</option>${addable.map(l => `<option value="${l.code}">${esc(l.title)}</option>`).join('')}</select>` : ''}
+      ${mine.length ? '<button class="b" data-lop="retire">停用（移出全部清單）</button>' : ''}</div></div>`;
+}
+async function listOp(body) {
+  try { const r = await api(`lists/${SEL.type}/${SEL.id}`, { ...body, actor: actor() }); await openEntity(SEL.type, SEL.id, msgs(r, '清單已更新')); refresh(); }
+  catch (err) { $('#editor').insertAdjacentHTML('afterbegin', `<div class="msg err">${esc(err.message)}</div>`); }
+}
+$('#editor').addEventListener('click', e => {
+  const b = e.target.closest('[data-lop]'); if (!b) return;
+  if (b.dataset.lop === 'retire' && !confirm('從所有清單移出並標成「停用」？前端將看不到這一筆。')) return;
+  if (b.dataset.lop === 'remove' && !confirm(`從 ${b.dataset.code} 移出？`)) return;
+  listOp({ op: b.dataset.lop, code: b.dataset.code });
+});
+$('#editor').addEventListener('change', e => {
+  if (e.target.id === 'laddto' && e.target.value) listOp({ op: 'add', code: e.target.value });
+  if (e.target.dataset.moveto && e.target.value) listOp({ op: 'move', code: e.target.dataset.moveto, to: e.target.value });
+});
+const msgs = (r, ok) => [`<div class="msg ok">${esc(ok)}。記得到「匯出・測試」套用到 data/。</div>`].concat((r.warnings || []).map(w => `<div class="msg warn">${esc(w)}</div>`)).concat((r.notes || []).map(w => `<div class="muted">${esc(w)}</div>`)).join('');
+
+/* 新增 */
+function newForm(type) {
+  const opt = sch => '<option value="">（無）</option>' + (STATS.cats[sch] || []).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
+  const F = type === 'vocabulary' ? [
+    ['字面＊', '<input data-n="headword" placeholder="食べる">'], ['讀音（平假名）', '<input data-n="reading" placeholder="たべる（和字面相同可空白）">'],
+    ['中文＊', '<input data-n="zh">'], ['詞性', `<select data-n="pos">${opt('pos')}</select>`],
+    ['活用類', '<select data-n="verb_group"><option value="">（無）</option><option value="1">1 一類</option><option value="2">2 二類</option><option value="3">3 三類</option><option value="s">s サ變</option></select>'],
+    ['人事時地物', `<select data-n="wh">${opt('wh')}</select>`], ['場景（逗號分隔，第一個為主）', '<input data-n="scenes" placeholder="food,shop">'],
+    ['加入詞表＊', `<select data-n="list">${LISTS.vocabulary.map(l => `<option value="${l.code}">${esc(l.title)}</option>`).join('')}</select>`], ['本站常用', '<input type="checkbox" data-n="is_core">'],
+  ] : [
+    ['句型＊', '<input data-n="pattern" placeholder="〜てもいい">'], ['中文＊', '<input data-n="zh">'], ['接續＊', '<textarea data-n="connection"></textarea>'],
+    ['JLPT＊', '<select data-n="jlpt"><option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option></select>'],
+    ['文法類別', `<select data-n="category">${opt('grammar_cat')}</select>`], ['人事時地物', `<select data-n="wh">${opt('wh')}</select>`],
+    ['說明', '<textarea data-n="note"></textarea>'], ['例句（日文）', '<input data-n="ex_jp">'], ['例句（中文）', '<input data-n="ex_zh">'],
+  ];
+  SEL = null; $$('#results tr').forEach(x => x.classList.remove('sel'));
+  $('#editor').innerHTML = `<h3>新增${type === 'vocabulary' ? '詞彙' : '文法'}</h3><div class="f">${F.map(([l, h]) => `<label>${esc(l)}</label>${h}`).join('')}</div>
+    <div class="row"><button class="b p" id="create">新增</button><span class="muted">新增的列接在檔案最後；修改人：${esc(actor())}</span></div>`;
+  $('#create').onclick = async () => {
+    const fields = {}; $$('#editor [data-n]').forEach(el => fields[el.dataset.n] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value);
+    try { const r = await api('create/' + type, { fields, actor: actor() }); await openEntity(type, r.id, msgs(r, '已新增')); refresh(); }
+    catch (err) { $('#editor').insertAdjacentHTML('afterbegin', `<div class="msg err">${esc(err.message)}</div>`); }
+  };
+}
+$('#newv').onclick = () => newForm('vocabulary'); $('#newg').onclick = () => newForm('grammar');
+
+/* 審核清單 */
+let ROFF = 0;
+async function loadReviews(more) {
+  if (!more) ROFF = 0;
+  const p = new URLSearchParams({ rule: $('#rrule').value, status: $('#rstatus').value, issue: $('#rissue').value, q: $('#rq').value, offset: ROFF, limit: 100 });
+  const r = await api('reviews?' + p);
+  if ($('#rrule').options.length === 1) { r.rules.forEach(x => $('#rrule').add(new Option(`${x.rule.slice(3)}（待審 ${x.open}/${x.n}）`, x.rule.slice(3)))); r.statuses.forEach(s => $('#rstatus').add(new Option(s, s))); r.issues.forEach(x => $('#rissue').add(new Option(`${x.issue}（${x.n}）`, x.issue))); }
+  const html = r.rows.map(x => `<tr data-key="${esc(x.review_key)}"><td>${esc(x.detected_by.slice(3))}<div class="muted">${esc(x.issue)}</div></td>
+    <td><a href="#" data-t="${esc(x.entity_type)}" data-id="${x.entity_id}">${esc(x.entity_key.split('|').slice(0, 2).join('｜'))}</a><div class="muted">${esc(x.entity_type)}${x.field ? '・' + esc(x.field) : ''}</div></td>
+    <td>${esc(x.detail)}</td><td class="muted">${esc(x.suggested || '')}</td>
+    <td><select class="rs">${r.statuses.map(s => `<option${s === x.status ? ' selected' : ''}>${s}</option>`).join('')}</select>${x.reviewer ? `<div class="muted">${esc(x.reviewer)}</div>` : ''}</td>
+    <td><input class="rn" value="${esc(x.note || '')}" placeholder="備註" style="width:100%"></td></tr>`).join('');
+  if (more) $('#rrows').insertAdjacentHTML('beforeend', html); else $('#rrows').innerHTML = html;
+  ROFF += r.rows.length; $('#rcount').textContent = `顯示 ${ROFF}/${r.total}`; $('#rmore').disabled = ROFF >= r.total;
+}
+$('#rgo').onclick = () => loadReviews(); $('#rmore').onclick = () => loadReviews(true);
+$('#reviewer').value = localStorage.getItem('admin.reviewer') || ''; $('#reviewer').onchange = () => localStorage.setItem('admin.reviewer', $('#reviewer').value.trim());
+$('#rrows').onchange = async e => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  try { const r = await api('review', { key: tr.dataset.key, status: tr.querySelector('.rs').value, note: tr.querySelector('.rn').value, reviewer: actor(), actor: actor() }); tr.style.background = 'var(--ok-t)'; refresh(); }
+  catch (err) { alert(err.message); }
+};
+$('#rrows').onclick = e => { const a = e.target.closest('a[data-t]'); if (!a) return; e.preventDefault(); if (!['vocabulary', 'grammar', 'sentences', 'kanji', 'loanwords'].includes(a.dataset.t)) return alert('這一類還不能在後台編輯'); $('#tabs [data-t=search]').click(); openEntity(a.dataset.t, +a.dataset.id); };
+
+/* 工作 */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-job]'); if (!b) return;
+  const job = b.dataset.job;
+  if (job === 'rebuild' && STATS.pending && !confirm(`還有 ${STATS.pending} 筆修改沒套用到 data/，重建後會消失。確定要重建？`)) return;
+  if (job === 'apply' && !confirm('把資料庫的修改寫進 data/（只寫有變動的檔）？')) return;
+  $$('[data-job]').forEach(x => x.disabled = true);
+  $('#jobmsg').innerHTML = `<div class="msg warn">執行中：${esc(b.textContent)}…</div>`; $('#jobout').classList.add('hide');
+  try { const r = await api('job/' + job, {}); $('#jobmsg').innerHTML = `<div class="msg ${r.code ? 'err' : 'ok'}">${r.code ? '有錯誤' : '完成'}：${esc(b.textContent)}</div>`; $('#jobout').textContent = r.out; $('#jobout').classList.remove('hide'); if (job === 'backup') loadSystem(); }
+  catch (err) { $('#jobmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  finally { $$('[data-job]').forEach(x => x.disabled = false); refresh(); if (job === 'backup') { $('#tabs [data-t=system]').click(); } }
+});
+
+/* 系統 */
+async function loadSystem() {
+  await refresh();
+  $('#backups').innerHTML = STATS.backups.map(b => `<tr><td>${esc(b.name)}</td><td class="muted">${(b.size / 1048576).toFixed(1)} MB</td><td><button class="b" data-restore="${esc(b.name)}">還原</button></td></tr>`).join('') || '<tr><td class="muted">還沒有備份</td></tr>';
+  $('#sources').innerHTML = STATS.sources.map(s => `<tr><td>${esc(s.name)}<div class="muted">${esc(s.code)}${s.note ? '・' + esc(s.note) : ''}</div></td><td>${esc(s.license)}</td><td>${stTag(s.status)}</td></tr>`).join('');
+  const ch = await api('changes');
+  $('#changes').innerHTML = ch.map(c => `<tr><td class="muted">${esc(c.at.slice(0, 16).replace('T', ' '))}<div>${esc(c.actor || '')}</div></td><td>${esc(c.entity_type)} #${c.entity_id}</td><td><code>${esc(c.before)}</code> → <code>${esc(c.after)}</code></td></tr>`).join('') || '<tr><td class="muted">還沒有修改</td></tr>';
+}
+$('#backups').onclick = async e => { const b = e.target.closest('[data-restore]'); if (!b || !confirm(`還原到 ${b.dataset.restore}？目前的資料庫會先自動備份。`)) return; try { const r = await api('restore', { name: b.dataset.restore }); alert(r.out); loadSystem(); } catch (err) { alert(err.message); } };
+
+refresh().catch(err => $('#status').textContent = '連不上伺服器：' + err.message);
+</script>
+</body>
+</html>

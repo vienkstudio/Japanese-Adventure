@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京④b：新宿（街區）＋燒肉店、電器行、卡拉OK、診所・調劑藥局。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

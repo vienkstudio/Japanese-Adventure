@@ -28,7 +28,7 @@ Home.needSrc([js…], [css…]) -> Promise / Home.loadCSS(href) -> Promise
 | `event` | 同 play ＋ TD | world.css |
 | `review`（nav 5） | K、SC、PH、review.js | — |
 | `cards` | K、SC、data/cards.js、PH、LO、practice.js | world.css |
-| `phrasebook` | K、SC、PH、data/world/index.js、kana-lesson、phrasebook | kana.css |
+| `phrasebook` | K、SC、PH、data/world/index.js、kana-lesson、data/phrasebook-data.js、phrasebook | kana.css |
 | `boot`、`boot-play` | SC、data/drills.js、drill.js | — |
 | `challenge`、`challenge-play` | data/mind/grammar.js、challenge.js | challenge.css |
 | `kb`（nav 4）、`kb-page`、`mind` | PH、LO、data/mind/{taxonomy,conj,grammar}、data/mind/grammar-ex.js、kb.js | kb.css |
@@ -207,6 +207,23 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 使用者自己貼的文字、歌詞、影片網址只存在使用者裝置，不上傳、不散布。
 - 唯一例外（使用者指定保留）：YouTube 嵌入播放與 oEmbed 取標題。
 
+## 內容資料庫（2026-11-26 起，V3.7.1）
+- **唯一來源**：`db/japanese.sqlite`（schema `db/schema.sql`）。`data/mind/lex-n*.js`、`grammar.js`、`data/reading/dict-news.js`、`dict-fill.js`、`dict-big-*.js`、`senses.js`、`kanji.js`、`data/loan.js` 由 `tools/db-export.mjs` 產生，**不要手改**（檔頭寫「自動產生（db/japanese.sqlite → tools/db-export.mjs）」）；手改的檔，套用時會被擋下不覆蓋。
+- 改內容：管理後台 `node tools/admin/server.mjs`（只綁 127.0.0.1:8790，不進網站、不進 sw.js）→「套用到 data/」→ 升版。後台可編輯、新增詞彙／文法、加入／移出／換詞表（＝換 JLPT 等級）、停用、審核，所有修改寫進 `change_log`。
+- 前端格式不變：檔名、全域變數、欄位順序、Learn ID 都和以前相同；後台新增的列接在檔案最後。改詞彙字面會改到 Learn ID（後台會提醒）；文法 Learn ID 凍結。
+- 其他資料檔（場景、旅程、商務、閱讀、字卡、五十音、world/index.js）暫時原樣輸出：照舊直接改 data/，再 `node tools/db-import.mjs` 收進資料庫（有未套用的修改時會拒絕）。
+- 審核清單：`node tools/db-check.mjs` → `db/reviews.csv`（人工決定寫回 CSV，重建後自動套回）。
+- 舊的 `tools/src`、`tools/annot/out`、`tools/loan-src` 與原建置程式已封存（`tools/legacy/`，見 README），不要再改。
+- 發布前：`node tools/db-export.mjs --verify --test`（和 data/ 逐一比對＋3 支 check＋10 支測試）。
+- 第 6、7 階段（V3.8.0）新增的資料檔（格式不得改成破壞性）：
+  - `data/mind/grammar-ex.js`（知識庫文法頁「更多例句」「易混淆比較」、日檢挑戰替代例句優先用本條的其他例句；缺檔照常運作）：`MIND.GEX = {文法 id: [[日文, 中文], …]}`（每條文法 ex 之外的例句，現在每條共 3 句）、`MIND.GCMP = [[文法 id A, 文法 id B, 差別說明], …]`（易混淆比較）。
+  - `data/quiz-bank.js`：`window.QUIZ_BANK = [{id, lv, k, ask, q|say, zh?, opts, ans, ref?, exp?}]`，由 `node tools/quiz-freeze.mjs` 用 `js/challenge.js` 產生後固定（固定亂數種子），供逐題審核；前端不載入。
+  - `data/learn-alias.js`：`window.LEARN_ALIAS = {舊 Learn ID: 新 Learn ID}`。後台改詞彙字面／讀音時自動寫入；`js/learn.js` 啟動 3 秒後載入，把存檔裡舊 ID 的進度搬到新 ID（`Learn.migrateAlias()`），`Learn.idOf` 也會把舊 ID 換成新的。文法別名照舊放 `grammar.js` 的 `GALIAS`。
+  - `data/phrasebook-data.js`：`window.PHRASEBOOK_DATA = {MUST, EMER, SYN}`（旅遊手冊必備句、緊急句、同義詞，從 js/phrasebook.js 移出；`Phrasebook.MUST／SYN` 對外不變）。
+  - `data/reading/dict-big-1..4.js`：大詞庫分 4 片（完整模式依序載入，每片載完就先建好斷詞），4 片依序合起來＝原本的 dict-big.js。
+- 備份（V3.8.0）：檔案／分享備份格式 `{app, v:2, t, state, idb}`，`idb` 是 IndexedDB 裡除存檔備援以外的全部資料（自己匯入的文章、歌曲）；還原時一併寫回。備份碼仍只含 state。
+- 整批加內容：`node tools/db-batch.mjs <檔.jsonl>`（op：gex 文法例句、gcmp 易混淆比較、kanji 漢字字義），寫 change_log，新內容一律待審核；`db-check` 規則 Q26 列出第 6 階段新增、待人工審核的內容。
+
 ## 自我檢核
 1. `node -e "new Function(require('fs').readFileSync(檔案,'utf8'))"` 檢查語法；`node tools/check-sources.mjs` 檢查資料來源。
 2. node 載入資料檔確認筆數與欄位。
@@ -219,11 +236,12 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 全域 `MIND`：`LEVELS`、`WH`（人事時地物＋狀、虛）、`SCENES`（18 個生活場景）、`SUB`（旅遊場景 → 生活場景）、`POS`、`GRP`、`GCAT`、`CONJ`／`conjugate(動詞, 類別)`／`adjForms`、`gram[]`、`GROUPS`、`lex.N5…`。
 - 詞彙列：`[jp, kana(同 jp 時空字串), zh, pos, grp, wh, 'sc1,sc2,…']`，第一個場景是主場景。加入不會清單用 `word:<jp>`。
 - 文法：`{id:'gram:<句型>', pat, lv, ord, zh, conn, ex:[日,中], cat, wh, sc[], conj[], pre[], rel[], note?}`；`pre` 只指向 `ord` 較小的文法。
-- 資料重建與來源：`docs/資料來源.md`。
+- 資料來源與修改方式：`docs/資料來源.md`、本檔「內容資料庫」（lex／grammar 由資料庫產生，勿手改）。
 
 ## 冒險世界（路由 `play`、`event`；首頁改由 home.js，`World.home` 不再使用）
 日本地圖（5 地區，蓋御朱印解鎖：東京 0、京都 4、大阪 8、北海道 12、沖繩 16）→ 街區格子地圖（點了自動走過去）→ 店內格子地圖。全部由資料驅動。
 - 資料：`data/world/index.js`（`WORLD.LEVELS`、`WORLD.regions[{id,x,y,need,files,order}]`、`WORLD.pack(region,{districts,shops})`）；各地區檔 `data/world/*.js`。格式見 `docs/世界資料格式.md`，改完跑 `node tools/check-world.mjs`（0 錯誤才算完成）。
+- **第 8 階段起（V3.8.0）**：`data/world/` 的各地區資料包（index.js 以外）由內容資料庫產生，**不要手改**；在管理後台「冒險世界」改店家與街區（名稱、說明、小提示、商品），再「套用到 data/」，套用時會自動跑 `check-world`，0 錯誤才算完成。匯出只重寫真正改過的值，其餘原文（註解、排版）照舊。新增或刪除店家、街區，以及 `index.js`（地區、等級）目前仍要手改後執行 `node tools/db-import.mjs` 收回資料庫。
 - 引擎：`js/world.js`（地圖、店內流程：store 拿商品→收銀台；eat 入座→菜單→叫店員→上菜→櫃台結帳；service 櫃台辦手續；自由對話組句）、`js/phrase.js`（`Phrase.make/check/count/yen/spoken/INTENTS`，依程度 N5–N1 換禮貌層級）、`js/world-quest.js`（委託板、問路、狀況題、日本地圖 `World.japan(el)`、首頁 `World.home(el)`、御朱印 `World.goshuin()`）。
 - 對外：`window.World = { st, lv, li, showKana, showZh, loadRegion, loadEvents, regionOf, pickLevel, Q, tx, item, X, japan, goshuin, home, stampCount, missionsOf, progress }`。
 - 存檔 `App.state.world`：`lv` 程度（N5–N1）、`stamps[店id]={r,i,n,t}` 御朱印、`dex[店id]=[商品索引]` 圖鑑、`zones[店id]='A,B'` 走過的區域、`pos[街區id]=[x,y]`、`spots['街區:key']=1` 打卡、`last[地區]=街區id`、`at={r,d,s,label}` 繼續冒險位置。

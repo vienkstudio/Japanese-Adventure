@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京⑤：橫濱（街區）＋家系拉麵、居酒屋、中華街點心店、港未來摩天輪售票處。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

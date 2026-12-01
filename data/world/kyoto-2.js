@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 京都②：四條河原町的店（市巴士・地鐵案內所、錦市場）。街區在 kyoto.js */
 WORLD.pack('kyoto', {
   shops: [

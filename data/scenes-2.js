@@ -9,7 +9,7 @@ SCENES.push(
   tips: [
     '問路前先說「すみません」（不好意思）叫住對方，日本人通常會很熱心地帶路，甚至直接陪你走過去。',
     '找不到路時可以去「交番」（派出所），警察會幫忙指路，這在日本非常普遍。',
-    '日本很多街道沒有路名，指路時常用「信號（紅綠燈）」「角（轉角）」「コンビニ」當地標，例如「二つ目の信号を右」＝第二個紅綠燈右轉。'
+    '日本很多街道沒有路名，指路時常用「信号（紅綠燈）」「角（轉角）」「コンビニ」當地標，例如「二つ目の信号を右」＝第二個紅綠燈右轉。'
   ],
   vocab: [
     { jp:'駅', kana:'えき', romaji:'eki', zh:'車站', hint:'諧音：欸奇', emoji:'🚉' },
@@ -284,7 +284,7 @@ SCENES.push(
           { jp:'チェックインお願いします', kana:'ちぇっくいんおねがいします', zh:'麻煩辦理入住', correct:false, feedback:'這是飯店櫃台用的' },
           { jp:'乗り換えはどこですか', kana:'のりかえはどこですか', zh:'轉乘在哪裡？', correct:false, feedback:'這是在車站問轉乘的' }
         ] },
-      { speaker:'巫女', emoji:'👘', jp:'健康守と交通安全守がありますが、どちらにしますか？', kana:'けんこうまもりとこうつうあんぜんまもりがありますが、どちらにしますか', romaji:'kenkou mamori to koutsuu anzen mamori ga arimasu ga, dochira ni shimasu ka', zh:'有健康御守和交通安全御守，您要哪一個？',
+      { speaker:'巫女', emoji:'👘', jp:'健康守と交通安全守がございますが、どちらになさいますか？', kana:'けんこうまもりとこうつうあんぜんまもりがございますが、どちらになさいますか', romaji:'kenkou mamori to koutsuu anzen mamori ga gozaimasu ga, dochira ni nasaimasu ka', zh:'有健康御守和交通安全御守，您要哪一個？',
         choices:[
           { jp:'健康守をお願いします', kana:'けんこうまもりをおねがいします', zh:'麻煩給我健康御守', correct:true, feedback:'「〜をお願いします」選擇想要的' },
           { jp:'交通安全守をください', kana:'こうつうあんぜんまもりをください', zh:'請給我交通安全御守', correct:true, feedback:'選交通安全也很棒，旅途平安' },
@@ -298,7 +298,7 @@ SCENES.push(
         ] }
     ]},
     { title:'請人幫忙拍照', steps:[
-      { speaker:'觀光客', emoji:'🧑', jp:'何か困っていますか？', kana:'なにかこまっていますか', romaji:'nanika komatte imasu ka', zh:'有什麼困擾嗎？',
+      { speaker:'觀光客', emoji:'🧑', jp:'何かお困りですか？', kana:'なにかおこまりですか', romaji:'nanika okomari desu ka', zh:'有什麼困擾嗎？',
         choices:[
           { jp:'写真を撮ってもらえますか', kana:'しゃしんをとってもらえますか', zh:'可以幫我拍照嗎？', correct:true, feedback:'「〜てもらえますか」禮貌地請人幫忙' },
           { jp:'救急車を呼んでください', kana:'きゅうきゅうしゃをよんでください', zh:'請叫救護車', correct:false, feedback:'這是緊急狀況才說的，會嚇到對方' },
@@ -326,7 +326,7 @@ SCENES.push(
   desc: '報到、選座位、入境審查一路通關，第一步就從機場開始。',
   tips: [
     '出發前在「Visit Japan Web」登錄入境與海關資料，抵達時出示 QR Code 可加快通關。',
-    '日本商店的免稅（Tax-free）要在購物時出示護照本人；化妝品、食品等消耗品會封袋，出國前不能拆開。',
+    '日本商店的免稅（Tax-free）要在購物時出示護照本人；2026 年 11 月起改為先付含稅價、出境時在海關確認後退稅，免稅品要帶出境、不能在日本用掉。',
     '行動電源（モバイルバッテリー）和打火機不能托運，要放手提行李；手提液體每瓶限 100ml。'
   ],
   vocab: [
@@ -476,7 +476,7 @@ SCENES.push(
           { jp:'大丈夫です、ありがとう', kana:'だいじょうぶです、ありがとう', zh:'沒事，謝謝', correct:false, feedback:'朋友昏倒時千萬別客氣說沒事' },
           { jp:'お会計お願いします', kana:'おかいけいおねがいします', zh:'麻煩結帳', correct:false, feedback:'這是在店裡結帳說的' }
         ] },
-      { speaker:'路人', emoji:'👨', jp:'わかりました、119番に電話します！意識はありますか？', kana:'わかりました、ひゃくじゅうきゅうばんにでんわします！いしきはありますか', romaji:'wakarimashita, hyakujuukyuu ban ni denwa shimasu! ishiki wa arimasu ka', zh:'好，我打119！他有意識嗎？',
+      { speaker:'路人', emoji:'👨', jp:'わかりました、119番に電話します！意識はありますか？', kana:'わかりました、いちいちきゅうばんにでんわします！いしきはありますか', romaji:'wakarimashita, ichiichikyuu ban ni denwa shimasu! ishiki wa arimasu ka', zh:'好，我打119！他有意識嗎？',
         choices:[
           { jp:'はい、でも話せません', kana:'はい、でもはなせません', zh:'有，但不能說話', correct:true, feedback:'清楚回答意識狀態' },
           { jp:'いいえ、ありません', kana:'いいえ、ありません', zh:'沒有', correct:true, feedback:'失去意識也要如實告知' },
@@ -560,7 +560,7 @@ SCENES.push({
           { jp:'QRコードをください', kana:'きゅーあーるこーどをください', zh:'請給我 QR 碼', correct:false, feedback:'QR 碼已經貼在桌上了' },
           { jp:'ごちそうさまでした', kana:'ごちそうさまでした', zh:'謝謝招待', correct:false, feedback:'這是吃完要走時說的' }
         ] },
-      { speaker:'店員', emoji:'🧑‍🍳', jp:'タンは塩とタレ、どちらにしますか。', kana:'たんはしおとたれ、どちらにしますか', romaji:'tan wa shio to tare, dochira ni shimasu ka', zh:'牛舌要鹽味還是醬汁？',
+      { speaker:'店員', emoji:'🧑‍🍳', jp:'タンは塩とタレ、どちらになさいますか。', kana:'たんはしおとたれ、どちらになさいますか', romaji:'tan wa shio to tare, dochira ni nasaimasu ka', zh:'牛舌要鹽味還是醬汁？',
         choices:[
           { jp:'塩でお願いします', kana:'しおでおねがいします', zh:'鹽味', correct:true, feedback:'「〜でお願いします」表示選擇' },
           { jp:'タレでお願いします', kana:'たれでおねがいします', zh:'醬汁', correct:true, feedback:'「〜でお願いします」表示選擇' },

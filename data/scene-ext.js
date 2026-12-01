@@ -21,7 +21,7 @@ window.SCENE_EXT = {
       { jp:'コピー機', kana:'こぴーき', romaji:'kopīki', zh:'影印機', hint:'諧音：摳匹～ki', emoji:'🖨️' },
       { jp:'ATM', kana:'えーてぃーえむ', romaji:'ē tī emu', zh:'提款機', hint:'諧音：欸～踢～欸姆', emoji:'🏧' },
       { jp:'小銭', kana:'こぜに', romaji:'kozeni', zh:'零錢', hint:'諧音：摳賊尼', emoji:'🪙' },
-      { jp:'賞味期限', kana:'しょうみきげん', romaji:'shōmi kigen', zh:'賞味期限（保存期限）', hint:'諧音：休～咪 ki給恩', emoji:'📅' },
+      { jp:'賞味期限', kana:'しょうみきげん', romaji:'shōmi kigen', zh:'賞味期限（最佳食用期限）', hint:'諧音：休～咪 ki給恩', emoji:'📅' },
       { jp:'新商品', kana:'しんしょうひん', romaji:'shin shōhin', zh:'新商品', hint:'諧音：心 休～hin', emoji:'✨' }
     ],
     phrases: [
@@ -80,7 +80,7 @@ window.SCENE_EXT = {
       { jp:'美味しかったです', kana:'おいしかったです', romaji:'oishikatta desu', zh:'很好吃', hint:'諧音：歐伊西卡他爹斯', use:'離開時對店員說' },
       { jp:'いらっしゃいませ！何名様ですか', kana:'いらっしゃいませ！なんめいさまですか', romaji:'irasshaimase! nanmei-sama desu ka', zh:'歡迎光臨！幾位？', hint:'諧音：伊拉峽伊媽賊 南妹薩媽爹斯卡', use:'聽到店員說（進門時）' },
       { jp:'食券をお預かりします', kana:'しょっけんをおあずかりします', romaji:'shokken o oazukari shimasu', zh:'收您的餐券', hint:'諧音：休開恩歐 歐阿茲卡哩西媽斯', use:'聽到店員說（入座後）' },
-      { jp:'麺の硬さはどうしますか', kana:'めんのかたさはどうしますか', romaji:'men no katasa wa dō shimasu ka', zh:'麵要多硬？', hint:'諧音：面諾 卡他薩哇 兜～西媽斯卡', use:'聽到店員問' },
+      { jp:'麺の硬さはどうなさいますか', kana:'めんのかたさはどうなさいますか', romaji:'men no katasa wa dō nasaimasu ka', zh:'麵要多硬？', hint:'諧音：面諾 卡他薩哇 兜～西媽斯卡', use:'聽到店員問' },
       { jp:'味の濃さはどうされますか', kana:'あじのこさはどうされますか', romaji:'aji no kosa wa dō saremasu ka', zh:'味道要濃還是淡？', hint:'諧音：阿基諾摳薩哇 兜～薩勒媽斯卡', use:'聽到店員問' },
       { jp:'空いているお席へどうぞ', kana:'あいているおせきへどうぞ', romaji:'aite iru oseki e dōzo', zh:'請坐空位', hint:'諧音：阿伊貼伊嚕 歐誰ki欸 兜～走', use:'聽到店員說' },
       { jp:'ニンニク入れますか', kana:'にんにくいれますか', romaji:'ninniku iremasu ka', zh:'要加大蒜嗎？', hint:'諧音：您尼哭 伊勒媽斯卡', use:'聽到店員問（二郎系拉麵）' }
@@ -101,7 +101,7 @@ window.SCENE_EXT = {
       { jp:'パンケーキ', kana:'ぱんけーき', romaji:'pankēki', zh:'鬆餅', hint:'諧音：胖ke～ki', emoji:'🥞' },
       { jp:'セット', kana:'せっと', romaji:'setto', zh:'套餐', hint:'諧音：誰偷', emoji:'🍽️' },
       { jp:'デカフェ', kana:'でかふぇ', romaji:'dekafe', zh:'低咖啡因', hint:'諧音：爹卡ㄈㄟ', emoji:'😴' },
-      { jp:'豆乳', kana:'とうにゅう', romaji:'tōnyū', zh:'豆奶', hint:'諧音：偷～妞～', emoji:'🥛' },
+      { jp:'豆乳', kana:'とうにゅう', romaji:'tōnyū', zh:'豆漿', hint:'諧音：偷～妞～', emoji:'🥛' },
       { jp:'シロップ', kana:'しろっぷ', romaji:'shiroppu', zh:'糖漿', hint:'諧音：西囉噗', emoji:'🍯' },
       { jp:'ストロー', kana:'すとろー', romaji:'sutorō', zh:'吸管', hint:'諧音：斯偷囉～', emoji:'🥤' },
       { jp:'蓋', kana:'ふた', romaji:'futa', zh:'杯蓋', hint:'諧音：夫他', emoji:'🧢' },
@@ -113,7 +113,7 @@ window.SCENE_EXT = {
     phrases: [
       { jp:'アイスラテをひとつください', kana:'あいすらてをひとつください', romaji:'aisu rate o hitotsu kudasai', zh:'請給我一杯冰拿鐵', hint:'諧音：阿伊斯拉貼歐 hi偷此 哭搭賽', use:'點飲料時' },
       { jp:'このセットにします', kana:'このせっとにします', romaji:'kono setto ni shimasu', zh:'我要這個套餐', hint:'諧音：摳諾 誰偷尼 西媽斯', use:'指著菜單點套餐時' },
-      { jp:'豆乳に変更できますか', kana:'とうにゅうにへんこうできますか', romaji:'tōnyū ni henkō dekimasu ka', zh:'可以換成豆奶嗎？', hint:'諧音：偷～妞～尼 嘿恩摳～ 爹ki媽斯卡', use:'不喝牛奶時' },
+      { jp:'豆乳に変更できますか', kana:'とうにゅうにへんこうできますか', romaji:'tōnyū ni henkō dekimasu ka', zh:'可以換成豆漿嗎？', hint:'諧音：偷～妞～尼 嘿恩摳～ 爹ki媽斯卡', use:'不喝牛奶時' },
       { jp:'甘さ控えめにできますか', kana:'あまさひかえめにできますか', romaji:'amasa hikaeme ni dekimasu ka', zh:'可以少甜嗎？', hint:'諧音：阿媽薩 hi卡欸妹尼 爹ki媽斯卡', use:'怕太甜時' },
       { jp:'モーニングは何時までですか', kana:'もーにんぐはなんじまでですか', romaji:'mōningu wa nanji made desu ka', zh:'早餐套餐供應到幾點？', hint:'諧音：摸～寧古哇 南基媽爹 爹斯卡', use:'早上想點早餐套餐時' },
       { jp:'席は空いていますか', kana:'せきはあいていますか', romaji:'seki wa aite imasu ka', zh:'有空位嗎？', hint:'諧音：誰ki哇 阿伊貼 伊媽斯卡', use:'進門找座位時' },
@@ -191,7 +191,7 @@ window.SCENE_EXT = {
       { jp:'タッチパネル', kana:'たっちぱねる', romaji:'tatchi paneru', zh:'點餐平板', hint:'諧音：他吃 趴內嚕', emoji:'📲' },
       { jp:'ラストオーダー', kana:'らすとおーだー', romaji:'rasuto ōdā', zh:'最後點餐', hint:'諧音：拉斯偷 歐～搭～', emoji:'⏰' },
       { jp:'席料', kana:'せきりょう', romaji:'sekiryō', zh:'座位費', hint:'諧音：誰ki溜～', emoji:'💴' },
-      { jp:'割り勘', kana:'わりかん', romaji:'warikan', zh:'平分付帳', hint:'諧音：哇哩看', emoji:'🤝' },
+      { jp:'割り勘', kana:'わりかん', romaji:'warikan', zh:'平均分攤（各付各的）', hint:'諧音：哇哩看', emoji:'🤝' },
       { jp:'未成年', kana:'みせいねん', romaji:'miseinen', zh:'未成年', hint:'諧音：咪誰～內恩', emoji:'🔞' }
     ],
     phrases: [
@@ -480,7 +480,7 @@ window.SCENE_EXT = {
   emergency: {
     vocab: [
       { jp:'110番', kana:'ひゃくとおばん', romaji:'hyakutōban', zh:'報警電話 110', hint:'諧音：hya哭偷～棒', emoji:'👮' },
-      { jp:'119番', kana:'ひゃくじゅうきゅうばん', romaji:'hyakujūkyūban', zh:'消防、救護車電話 119', hint:'諧音：hya哭啾～Q～棒', emoji:'🚑' },
+      { jp:'119番', kana:'いちいちきゅうばん', romaji:'ichiichikyūban', zh:'消防、救護車電話 119', hint:'諧音：伊吃伊吃Q～棒', emoji:'🚑' },
       { jp:'消防車', kana:'しょうぼうしゃ', romaji:'shōbōsha', zh:'消防車', hint:'諧音：休～玻～峽', emoji:'🚒' },
       { jp:'火事', kana:'かじ', romaji:'kaji', zh:'火災', hint:'諧音：卡基', emoji:'🔥' },
       { jp:'地震', kana:'じしん', romaji:'jishin', zh:'地震', hint:'諧音：基心', emoji:'🏚️' },

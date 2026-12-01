@@ -2,3 +2,6 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# 審查暫存（截圖、草稿；Codex 審查輸出）
+.tmp-review/

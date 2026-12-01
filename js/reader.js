@@ -509,10 +509,10 @@
     const items = list.map(v => { const item = App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'); if(v.catalogId)item.id=v.catalogId; return item; });
     return { list, items };
   }
-  function vocabHTML(voc) {
+  function vocabHTML(voc, label) {
     const { list, items } = voc;
     return `<section class="rd-sec">
-        <div class="rd-sech"><h3>📚 本文單字 <small class="muted">${list.length}</small></h3>${list.length ? '<button type="button" class="btn sm" data-all="v">全部加入</button>' : ''}</div>
+        <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? '<button type="button" class="btn sm" data-all="v">全部加入</button>' : ''}</div>
         ${list.length ? list.map((v, k) => `<div class="rd-li">
           <div class="rd-lih"><b lang="ja">${JPText.ruby(v.base, v.kana)}</b>${lvBadge(v.lv)}${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
           <div class="rd-lik" lang="ja">${esc(v.kana)}${v.romaji ? ' ・ ' + esc(v.romaji) : ''}</div>

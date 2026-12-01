@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 沖繩：那霸（街區）＋租車櫃台、沖繩麵食堂、牧志公設市場。格式說明見 docs/世界資料格式.md */
 WORLD.pack('okinawa', {
   districts: [

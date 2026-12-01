@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 北海道②：新雪谷 雪具租借店＋纜車票櫃台（由 hokkaido.js 的 niseko 街區引用）。格式說明見 docs/世界資料格式.md */
 WORLD.pack('hokkaido', {
   shops: [

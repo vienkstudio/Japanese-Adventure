@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 京都③：四條河原町的湯豆腐料亭 */
 WORLD.pack('kyoto', {
   shops: [

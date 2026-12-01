@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京⑧：新宿診所（emergency）、橫濱港未來摩天輪售票處。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   shops: [

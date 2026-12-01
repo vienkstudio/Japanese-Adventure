@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京③：淺草（街區）＋淺草寺、仲見世通、和服租借、文化觀光中心。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

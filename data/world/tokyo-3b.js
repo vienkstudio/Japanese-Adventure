@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京③b：原宿・表參道（街區）＋咖啡廳、服飾店、迴轉壽司。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

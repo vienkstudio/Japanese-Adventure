@@ -53,7 +53,7 @@ for (const f of (fs.existsSync(path.join(ROOT, 'vendor')) ? fs.readdirSync(path.
 }
 
 // 4) CC BY-SA 匯入檔要在檔頭寫來源與授權
-for (const f of ['data/reading/dict-fill.js', 'data/reading/dict-big.js', 'data/reading/senses.js', 'data/reading/kanji.js']) {
+for (const f of ['data/reading/dict-fill.js', 'data/reading/dict-big-1.js', 'data/reading/dict-big-2.js', 'data/reading/dict-big-3.js', 'data/reading/dict-big-4.js', 'data/reading/senses.js', 'data/reading/kanji.js']) {
   if (!fs.existsSync(path.join(ROOT, f))) continue;
   const head = rd(f).slice(0, 1500);
   if (!/CC BY-SA 4\.0/.test(head) || !/EDRDG|Electronic Dictionary Research/.test(head)) bad(`${f}：檔頭缺來源或授權標示`);

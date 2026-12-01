@@ -16,7 +16,7 @@
     lines: [
       ['朝が来た 来た 太陽が 笑う', '早晨來了來了，太陽在笑'],
       ['小鳥も歌う チュン チュン チュン', '小鳥也在唱，啾啾啾'],
-      ['顔を洗って ご飯を食べて', '洗洗臉，吃早飯'],
+      ['顔を洗って ご飯を食べて', '洗洗臉，吃早餐'],
       ['行ってきます 元気に歩こう', '我出門了，精神飽滿地走吧'],
       ['道の花が 風に揺れる', '路邊的花在風中搖曳'],
       ['友達見つけて おはようと言おう', '看到朋友，說聲早安吧'],
@@ -291,7 +291,7 @@
     const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.src.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1${origin ? '&origin=' + encodeURIComponent(origin) : ''}`;
     const off = navigator.onLine === false;
     box.innerHTML = `<div class="sg-yt">${off ? '' : `<iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
-      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞、查詞、填空仍可使用；按句號旁 🔊 可用語音朗讀。' : ''}</p>`;
+      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞與查詞仍可使用；按句號旁 🔊 可用語音朗讀。' : ''}</p>`;
     const fr = box.querySelector('iframe'), note = box.querySelector('.sg-note');
     let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0;
     const post = o => { try { fr && fr.contentWindow && fr.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) { } };
@@ -315,7 +315,7 @@
         const code = typeof info === 'number' ? info : 0, ban = code === 101 || code === 150 || code === 153;
         note.hidden = false;
         note.innerHTML = (ban ? '😵 這部影片（多半是官方 MV）不允許在其他網站播放。' : '😵 這部影片暫時無法播放。')
-          + '<br>可以：① <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞跟唱；② 改貼 lyric video 或翻唱影片的網址；③ 按 🔊 用語音朗讀。';
+          + '<br>可以：① <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞跟唱；② 改貼歌詞影片或翻唱影片的網址；③ 按 🔊 用語音朗讀。';
       }
       onState && onState();
     };
@@ -376,7 +376,7 @@
     const loading = el.firstElementChild;
     let s = await getSong(id);
     if (!loading.isConnected) return;
-    // 路線／首頁點到還沒匯入的公有領域歌曲：自動從維基文庫匯入再開
+    // 路線／首頁點到還沒匯入的熱門精選歌曲：自動從 LRCLIB 匯入再開
     if (!s && hotRow(id)) {
       loading.textContent = '🎵 第一次開這首，匯入歌詞中…';
       try { await importHotX(id); } catch (e) { console.warn('importHot', e); }
@@ -389,9 +389,7 @@
     if (!loading.isConnected) return;
     const hasLyrics = s.lines.length > 0;
     const P = pref();
-    const V = { s, P, tokens: s.lines.map(l => JPText.tokenize(l.jp)), cur: -1, mode: 'sing', rate: 1, A: null, B: null, mark: 0, recs: [], rec: null, dict: null, dictBest: 0, listened: false, dirty: false };
-    const prof = (App.profile && App.profile()) || {};
-    V.lv = prof.lv || 'zero'; V.assist = prof.assist || 'full';
+    const V = { s, P, tokens: s.lines.map(l => JPText.tokenize(l.jp)), cur: -1, mode: 'sing', rate: 1, A: null, B: null, mark: 0, recs: [], rec: null, looked: false, listened: false, dirty: false };
     if (JPText.needsEnrich(s.lines.map(l=>l.jp).join('\n'))) {
       JPText.enrich(s.lines.map(l=>l.jp).join('\n')).then(() => { if (!V.root || !V.root.isConnected) return; V.tokens = s.lines.map(l => JPText.tokenize(l.jp)); drawLines(V); drawVocab(V); });
     }
@@ -409,7 +407,7 @@
       <div class="rd-tg sg-tg" role="group" aria-label="顯示" ${hasLyrics ? '' : 'hidden'}>
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
-        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button>
+        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">${s.lines.some(l => l.zh) ? '中文' : '逐詞中文'}</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
       </div>
       <div class="sg-help muted rd-tip"></div>
@@ -418,7 +416,6 @@
       <div class="sg-vocab"></div>
       <div class="sg-recs"></div>
       <div class="sg-ctl" role="toolbar" aria-label="播放控制">
-        <div class="sg-dictbar" hidden><button type="button" class="btn" id="sgReDict">🔀 換一組</button><button type="button" class="btn primary" id="sgCheck">對答案</button></div>
         <div class="sg-ctl-row">
           <button type="button" class="sg-b sg-play" aria-label="播放">▶</button>
           <span class="sg-time" aria-live="off">${s.src.type === 'tts' ? '' : '0:00.0'}</span>
@@ -470,8 +467,6 @@
     V.root.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => setAB(V, b.dataset.ab));
     if ($('.sg-recb')) $('.sg-recb').onclick = () => toggleRec(V);
     $('.sg-markb').onclick = () => markNow(V);
-    $('#sgReDict').onclick = () => { V.dict = makeDict(V, true); drawLines(V); };
-    $('#sgCheck').onclick = () => checkDict(V);
     $('.sg-finish').onclick = () => finish(V);
     $('.sg-lyr').addEventListener('click', e => onLyrClick(V, e));
     if ($('.sg-find')) $('.sg-find').onclick = async () => {
@@ -560,7 +555,7 @@
       const lt = L && L.timed ? L.lines[L.lines.length - 1].t : null;
       if (L && L.timed && lt != null && lt <= d + 1 && (!s.lrc || L.id !== s.lrc.id) && LinkImport.sameSong(L.track, g.track)) {
         retime(s, L.lines); s.lrc = { id: L.id, dur: L.dur };
-        V.tokens = s.lines.map(l => JPText.tokenize(l.jp)); V.dict = null;
+        V.tokens = s.lines.map(l => JPText.tokenize(l.jp));
         drawLines(V); drawVocab(V);
         toast('⏱ 已依影片長度換成相符的時間軸', 'ok');
         bad = timeWarn(s);
@@ -587,15 +582,14 @@
     V.cur = i;
     const rows = V.root.querySelectorAll('.sg-line');
     rows.forEach((r, k) => { r.classList.toggle('on', k === i); r.classList.toggle('past', i >= 0 && k < i); });
-    if (i >= 0 && rows[i] && V.P.follow !== false && V.mode !== 'dict') {
+    if (i >= 0 && rows[i] && V.P.follow !== false) {
       try { rows[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { }
     }
   }
 
   const HELP = {
     sing: '點句首號碼跳到那一句；點任何一個詞看意思、加入不會清單。A／B 設定循環範圍，🔁 單句循環，🎤 錄自己唱這句。',
-    mark: '先按 ▶ 播放，每一句「開始唱」的瞬間按下方大按鈕。按錯可以用每句旁的 −／＋ 微調 0.2 秒，或點句號從那句重來。',
-    dict: '聽歌，把空格裡的詞用假名填進去，再按「對答案」。填錯的詞會自動加入不會清單。'
+    mark: '先按 ▶ 播放，每一句「開始唱」的瞬間按下方大按鈕。按錯可以用每句旁的 −／＋ 微調 0.2 秒，或點句號從那句重來。'
   };
   function setMode(V, m, ok) {
     if (m === 'mark' && !V.P2.timed) m = 'sing';
@@ -608,10 +602,8 @@
     V.root.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
     V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：先到「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '') + (V.s.lines.some(l => l.zh) ? '' : '　※ 字下面的中文是逐詞參考，不是整句翻譯；可按 ✏️ 編輯貼上中文歌詞。');
     V.$('.sg-markb').hidden = m !== 'mark';
-    V.$('.sg-dictbar').hidden = m !== 'dict';
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }
-    if (m === 'dict' && !V.dict) V.dict = makeDict(V, false);
     drawLines(V);
   }
 
@@ -620,22 +612,15 @@
     const box = V.$('.sg-lyr'); if (!box) return;
     const s = V.s;
     box.innerHTML = s.lines.map((l, i) => {
-      const body = V.mode === 'dict' ? dictLine(V, i) : Reader.tokensHTML(V.tokens[i], i);
+      const body = Reader.tokensHTML(V.tokens[i], i);
       const tm = V.mode === 'mark' ? `<span class="sg-adj"><button type="button" class="sg-mini" data-adj="${i}:-0.2" aria-label="提早 0.2 秒">−</button><span class="sg-t">${fmt(l.t)}</span><button type="button" class="sg-mini" data-adj="${i}:0.2" aria-label="延後 0.2 秒">＋</button></span>` : '';
       return `<div class="sg-line${i === V.cur ? ' on' : ''}${V.mode === 'mark' && i === V.mark ? ' next' : ''}${l.zh ? '' : ' nozh'}" data-i="${i}">
         <button type="button" class="sg-no" data-jump="${i}" aria-label="第 ${i + 1} 句">${i + 1}</button>
         <div class="sg-tx"><div class="sg-jp">${body}</div>${l.zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh)}</div>` : ''}${tm}</div>
-        <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${V.mode === 'dict' ? '' : App.trackBtn(lineItem(V, i), true)}</span>
+        <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${App.trackBtn(lineItem(V, i), true)}</span>
       </div>`;
     }).join('');
     if (V.mode === 'mark') updMarkBtn(V);
-    if (V.mode === 'dict') {
-      box.querySelectorAll('.sg-in').forEach(inp => inp.addEventListener('keydown', e => {
-        if (e.key !== 'Enter') return; e.preventDefault();
-        const all = [...box.querySelectorAll('.sg-in')], k = all.indexOf(inp);
-        if (all[k + 1]) all[k + 1].focus(); else checkDict(V);
-      }));
-    }
   }
 
   function onLyrClick(V, e) {
@@ -652,12 +637,12 @@
       if (V.P2.timed) { V.P2.seek(l.t); if (!V.P2.playing()) V.P2.play(); }
       return;
     }
-    if (V.mode === 'dict') return;
     const w = e.target.closest('.rd-w'); if (!w) return;
     const [li, k] = w.dataset.k.split(':').map(Number);
     const t = (V.tokens[li] || [])[k]; if (!t) return;
     V.root.querySelectorAll('.rd-w.sel').forEach(x => x.classList.remove('sel'));
     w.classList.add('sel');
+    V.looked = true;
     const line = V.s.lines[li];
     // 查詞時先暫停音樂（歌詞也就不會在背後一直捲），關掉再接著播
     let wasOn = V.P2.playing();
@@ -666,14 +651,14 @@
   }
   function lineItem(V, i) {
     const l = V.s.lines[i];
-    return App.wordItem({ jp: l.jp, kana: '', zh: l.zh || '（歌詞整句）', hint: `出自《${V.s.title}》第 ${i + 1} 句` }, '🎵 歌曲', 'phrase');
+    return App.wordItem({ jp: l.jp, kana: '', zh: l.zh || '（尚無翻譯，可自填）', hint: `出自《${V.s.title}》第 ${i + 1} 句` }, '🎵 歌曲', 'phrase');
   }
   // 本曲單字（與閱讀共用 Reader.vocabList）
   function drawVocab(V) {
     const box = V.$('.sg-vocab'); if (!box || !V.s.lines.length || !Reader.vocabList) return;
     const voc = Reader.vocabList(V.tokens, V.s.lines.map(l => l.jp), V.s.title, '🎵 歌曲', 50);
     V.vItems = voc.items;
-    box.innerHTML = `<details class="rd-box sg-vdet"><summary>📚 本曲單字 ${voc.list.length} 個（可加入不會清單）</summary>${Reader.vocabHTML(voc)}</details>`;
+    box.innerHTML = `<details class="rd-box sg-vdet"><summary>📚 本曲單字 ${voc.list.length} 個（可加入不會清單）</summary>${Reader.vocabHTML(voc, '本曲單字')}</details>`;
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
     const all = box.querySelector('[data-all="v"]');
     if (all) all.onclick = () => {
@@ -736,52 +721,6 @@
     else if (V.A != null && V.P2.kind === 'tts') { V.P2.seekLine(V.A); V.P2.play(); }
   }
 
-  /* ---------- 填空聽寫 ---------- */
-  const DICT_POS = /^(n|v|i|na|adv)$/;
-  function makeDict(V, shuffle) {
-    const low = /^(zero|n5)$/.test(V.lv), per = low ? 1 : 2;
-    return V.tokens.map((tk, li) => {
-      let c = tk.map((t, k) => ({ t, k })).filter(({ t }) => !t.sym && t.known && DICT_POS.test(t.pos) && (t.kana || t.s) && (t.s.length >= 2 || JPText.hasKanji(t.s)));
-      if (low) { const e = c.filter(({ t }) => t.lv === 'N5' || t.lv === 'N4'); if (e.length) c = e; }
-      if (!c.length) return [];
-      if (shuffle) c = App.shuffle(c);
-      else c = c.slice().sort((a, b) => ((a.k * 7 + li * 3) % 5) - ((b.k * 7 + li * 3) % 5));
-      return c.slice(0, per).map(x => x.k).sort((a, b) => a - b);
-    });
-  }
-  function dictLine(V, i) {
-    const pick = V.dict[i] || [], tk = V.tokens[i];
-    return tk.map((t, k) => {
-      if (pick.indexOf(k) < 0) return t.sym ? esc(t.s) : `<span class="sg-plain">${JPText.ruby(t.s, V.P.y ? t.kana : '')}</span>`;
-      const ans = JPText.toHira(t.kana || t.s);
-      const hint = V.assist === 'none' ? '' : '＿'.repeat(Math.min(ans.length, 8));
-      return `<input class="sg-in" data-a="${i}:${k}" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" size="${Math.max(3, ans.length + 1)}" placeholder="${hint}" aria-label="第 ${i + 1} 句空格">`;
-    }).join('');
-  }
-  function checkDict(V) {
-    const ins = [...V.root.querySelectorAll('.sg-in')];
-    if (!ins.length) { toast('這首歌沒有可挖空的詞'); return; }
-    let ok = 0, blank = 0;
-    const norm = x => JPText.toHira(String(x || '').replace(/[\s　]/g, ''));
-    ins.forEach(inp => {
-      const [li, k] = inp.dataset.a.split(':').map(Number), t = V.tokens[li][k];
-      const v = norm(inp.value);
-      // 沒填的格子：不算錯、不加入不會清單
-      if (!v) { blank++; inp.classList.remove('ok', 'ng'); return; }
-      const good = v === norm(t.kana) || v === norm(t.s);
-      inp.classList.toggle('ok', good); inp.classList.toggle('ng', !good);
-      if (good) ok++;
-      else {
-        Tracker.add(App.wordItem({ jp: t.base || t.s, kana: t.bkana || t.kana, romaji: JPText.romaji(t.bkana || t.kana || ''), zh: t.zh || '', hint: `出自《${V.s.title}》：${V.s.lines[li].jp}`, ex: V.s.lines[li].jp, exz: V.s.lines[li].zh || '', exw: t.s, from: V.s.title }, '🎵 歌曲', 'word'), true);
-        if (!inp.nextElementSibling || !inp.nextElementSibling.classList.contains('sg-ans')) inp.insertAdjacentHTML('afterend', `<span class="sg-ans">${esc(t.s)}${t.kana && t.kana !== t.s ? '（' + esc(t.kana) + '）' : ''}</span>`);
-      }
-    });
-    const done = ins.length - blank;
-    if (!done) { toast('還沒有填任何格子喔'); return; }
-    V.dictBest = Math.max(V.dictBest, ok / ins.length); V.dictDone = true;   // 按過對答案就算做過填空（全錯也能練完）
-    toast(`答對 ${ok} / ${done}${ok < done ? '・答錯的已加入不會清單' : ' 🎉'}${blank ? `（${blank} 格未作答，不算錯）` : ''}`, ok === done ? 'ok' : '');
-  }
-
   /* ---------- 錄音跟唱 ---------- */
   async function toggleRec(V) {
     if (V.rec) { stopRec(V); return; }
@@ -837,17 +776,18 @@
 
   /* ---------- 練完 ---------- */
   function finish(V) {
-    if (!V.listened && !V.recs.length && !V.dictBest && !V.dictDone) { toast('先按 ▶ 聽一次，或做一下填空吧'); return; }
-    const stars = Math.min(3, 1 + (V.recs.length ? 1 : 0) + (V.dictBest >= 0.7 ? 1 : 0));
+    if (!V.listened && !V.recs.length) { toast('先按 ▶ 聽一次吧'); return; }
+    // 星數：聽過＋錄音跟唱＋點詞查意思（填空已在 V3.6.0 拿掉）
+    const stars = Math.min(3, 1 + (V.recs.length ? 1 : 0) + (V.looked ? 1 : 0));
     const r = App.reward('song:' + V.s.id, stars, '歌曲跟唱');
     const tips = [], d = App.state.today;
     // 今日課的「用出來」來這裡唱：結果彈窗給「回今日課」
     const fromToday = !!(d && d.date === App.today() && d.applyAt && d.apGoal === 'fun');
     if (!V.recs.length) tips.push('用 🎤 錄一句跟唱');
-    if (V.dictBest < 0.7) tips.push('填空答對 7 成以上');
+    if (!V.looked) tips.push('點一個詞看意思');
     App.showResult({
       title: '練完了！', stars, gained: r && r.gained,
-      note: tips.length ? `<span class="muted">想拿更多星：${tips.join('、')}。</span>` : '<span class="muted">聽、唱、寫都完成了，很棒！</span>',
+      note: tips.length ? `<span class="muted">想拿更多星：${tips.join('、')}。</span>` : '<span class="muted">聽、唱、查詞都完成了，很棒！</span>',
       back: { label: '歌曲清單', route: 'songs' }, ok: '繼續練',
       next: fromToday ? { label: '回今日練習 ▶', route: 'today', params: { goal: 'fun' } } : null
     });

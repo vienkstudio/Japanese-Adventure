@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京①：上野（街區）＋便利商店、定食屋。這個檔案同時是資料格式的範例，說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

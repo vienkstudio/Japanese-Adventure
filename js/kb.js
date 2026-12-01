@@ -1,5 +1,5 @@
 // 知識庫（路由 kb、kb-page；舊 mind 轉址）：Notion 式資料庫，資料源 data/mind/*.js
-// 依賴：data/mind/{taxonomy,conj,grammar}.js；詞彙 data/mind/lex-n*.js 用到才載入
+// 依賴：data/mind/{taxonomy,conj,grammar}.js（＋grammar-ex.js：更多例句、易混淆比較，選用）；詞彙 data/mind/lex-n*.js 用到才載入
 (function () {
   'use strict';
   const M = window.MIND, esc = App.esc;
@@ -442,6 +442,11 @@
       main = `<dl class="kb-dl"><dt>意思</dt><dd>${esc(it.zh)}</dd>${r.conn ? `<dt>接續</dt><dd class="jp">${esc(r.conn)}</dd>` : ''}</dl>`;
       if (r.ex && r.ex[0]) main += `<div class="kb-ex"><div class="kb-exj jp">${esc(r.ex[0])}${sayB(r.ex[0], 1)}</div><div class="muted">${esc(r.ex[1] || '')}</div></div>`;
       if (r.note) main += `<div class="kb-note">💡 ${esc(r.note)}</div>`;
+      // grammar-ex.js：更多例句（GEX）、易混淆比較（GCMP）
+      const gx = (M.GEX && M.GEX[it.id]) || [];
+      if (gx.length) main += tog('gex', `📝 更多例句（${gx.length}）`, gx.map(e => `<div class="kb-ex"><div class="kb-exj jp">${esc(e[0])}${sayB(e[0], 1)}</div><div class="muted">${esc(e[1] || '')}</div></div>`).join(''), true);
+      const cmp = (M.GCMP || []).filter(c => c[0] === it.id || c[1] === it.id);
+      if (cmp.length) more += tog('cmp', `⚖️ 易混淆比較（${cmp.length}）`, cmp.map(c => `<div class="kb-rels">${relChip(c[0] === it.id ? c[1] : c[0])}</div><div class="kb-note">${esc(c[2])}</div>`).join(''), true);
       const post = POST.get(it.id) || [];
       main += `<div class="kb-steps">
         <div class="kb-step"><div class="kb-relh">⬅ 先學${preLeft(r) ? `<small class="kb-left">還差 ${preLeft(r)} 條</small>` : ''}</div><div class="kb-rels">${r.pre.length ? r.pre.map(relChip).join('') : '<span class="muted">無（可直接學）</span>'}</div></div>

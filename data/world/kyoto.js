@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 京都：東山（旅館、清水寺、甘味處）＋四條河原町（巴士・地鐵案內所、錦市場、湯豆腐料亭）。格式說明見 docs/世界資料格式.md */
 WORLD.pack('kyoto', {
   districts: [

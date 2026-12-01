@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 北海道：札幌（二條市場海鮮丼、湯咖哩、成吉思汗啤酒園）＋新雪谷（滑雪租借、日歸溫泉、伴手禮）。格式說明見 docs/世界資料格式.md */
 WORLD.pack('hokkaido', {
   districts: [

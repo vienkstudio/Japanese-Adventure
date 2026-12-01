@@ -1,3 +1,4 @@
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。
 /* 東京④：銀座（街區）＋藥妝店、百貨地下美食街、老牌文具店。格式說明見 docs/世界資料格式.md */
 WORLD.pack('tokyo', {
   districts: [

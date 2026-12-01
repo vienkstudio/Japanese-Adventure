@@ -1,4 +1,4 @@
-// 自動產生（tools/build-fill.mjs），勿手改。補詞：本站 N5–N1 詞表與 dict-news 都沒有的常用詞，379 行。
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。補詞：本站 N5–N1 詞表與 dict-news 都沒有的常用詞，379 行。
 // 格式同 dict-news：表層|讀音(同表層時空)|中文|詞性|類別(動詞1/2/3、サ變s)|等級|f（f＝補詞：不登記純假名寫法，避免搶走既有詞的假名形，如 いっぱい）
 // 來源與授權（CC BY-SA 4.0，本檔亦以 CC BY-SA 4.0 釋出）：
 //   JMdict © Electronic Dictionary Research and Development Group（https://www.edrdg.org/edrdg/licence.html）

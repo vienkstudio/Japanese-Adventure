@@ -1,7 +1,33 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "jp-site", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 },
-    { "name": "jp-test", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8779"], "port": 8779 }
+    {
+      "name": "jp-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "jp-test",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8779"
+      ],
+      "port": 8779
+    },
+    {
+      "name": "db-admin",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/admin/server.mjs"
+      ],
+      "port": 8790
+    }
   ]
 }

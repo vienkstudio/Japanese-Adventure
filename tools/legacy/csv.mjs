@@ -14,6 +14,6 @@ export function parseCSV(txt) {
   return rows;
 }
 export function readLevel(n) {
-  const rows = parseCSV(fs.readFileSync(new URL(`./src/n${n}.csv`, import.meta.url), 'utf8'));
+  const rows = parseCSV(fs.readFileSync(new URL(`../src/n${n}.csv`, import.meta.url), 'utf8'));
   return rows.slice(1).map(r => ({ expr: r[0].trim(), kana: r[1].trim(), en: r[2].trim() }));
 }

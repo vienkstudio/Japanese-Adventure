@@ -66,7 +66,7 @@
   /* ---------------- 資料載入 ---------------- */
   // 有等級時也載入 JPText（挖空要以詞為單位檢查；載入失敗也照常出題，只是不用替代例句）
   function need(L) {
-    const src = ['data/mind/grammar.js'];
+    const src = ['data/mind/grammar.js', 'data/mind/grammar-ex.js'];   // grammar-ex：每條文法另外 2 句例句（替代例句優先用）
     if (L) src.push('data/mind/lex-' + L.toLowerCase() + '.js', 'data/reading/daily.js');
     const base = src.reduce((p, s) => p.then(() => App.loadScript(s)), Promise.resolve());
     if (!L) return base;
@@ -323,6 +323,10 @@
   function altSent(B, x) {
     const M = window.MIND || { gram: [] };
     if (!x.p || x.p.length < 2 || !jpReady()) return null;
+    // 先用這條文法自己的其他例句（grammar-ex.js 的 GEX）
+    const own = ((M.GEX && M.GEX[x.g.id]) || []).filter(e => e[0] && e[1] && !avoided(e[0]) && e[0].length <= 45)
+      .filter(e => { const k = e[0].indexOf(x.p); return k >= 0 && e[0].indexOf(x.p, k + 1) < 0 && blankOK(e[0], k, k + x.p.length); });
+    if (own.length) return own[Math.floor(Math.random() * own.length)];
     const near = new Set((M.gram || []).filter(g => { const p = stripPat(g.pat); return p && g.id !== x.g.id && (p.includes(x.p) || x.p.includes(p)); }).map(g => g.id));
     const c = (M.gram || []).filter(g => g.id !== x.g.id && !near.has(g.id) && g.ex && g.ex[0] && g.ex[1] && lvN(g.lv) >= 0 && lvN(g.lv) <= lvN(B.L) && !avoided(g.ex[0]))
       .map(g => g.ex).filter(e => { const k = e[0].indexOf(x.p); return k >= 0 && e[0].indexOf(x.p, k + 1) < 0 && e[0].length <= 45 && blankOK(e[0], k, k + x.p.length); });

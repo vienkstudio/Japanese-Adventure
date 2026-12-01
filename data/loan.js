@@ -1,4 +1,4 @@
-// 自動產生（tools/build-loan.mjs），勿手改。片假名外來語語源：{片假名:[語言, 原文, 備註?]}
+// 自動產生（db/japanese.sqlite → tools/db-export.mjs），勿手改；要改內容請用管理後台 tools/admin。片假名外來語語源：{片假名:[語言, 原文, 備註?]}
 // 語言：en fr de pt nl it es la el ru zh ko ar other wasei(和製) abbr(省略) ja(非外來語)
 window.LOAN = {"マーケティング":["en","marketing","英語"],
 "ブランド":["en","brand","英語"],
@@ -3051,7 +3051,9 @@ window.LOAN = {"マーケティング":["en","marketing","英語"],
 "シートマスク":["wasei","sheet mask","和製 面膜"],
 "オーダー":["en","order"],
 "シートベルト":["en","seat belt"],
-"ラウンジ":["en","lounge"]};
+"ラウンジ":["en","lounge"],
+"センチメンタル":["en","sentimental","英語"],
+"ドライフラワー":["en","dried flower","英語（乾燥花）"]};
 (function () {
   const L = window.LOAN;
   const NAME = { en: '英語', fr: '法語', de: '德語', pt: '葡萄牙語', nl: '荷蘭語', it: '義大利語', es: '西班牙語', la: '拉丁語', el: '希臘語', ru: '俄語', zh: '漢語', ko: '韓語', ar: '阿拉伯語', other: '外語', wasei: '和製外來語', abbr: '省略語' };

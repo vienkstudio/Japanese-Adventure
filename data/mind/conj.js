@@ -42,7 +42,7 @@
     if (!r) return null;
     const a = st + r[0], i = st + r[1], e = st + r[3], o = st + r[4];
     let te = st + TE1[u];
-    if (/(行|い|往)く$/.test(w) && !/(歩|置|書|聞|引|開|解|弾|焼|吹|拭|好)く$/.test(w) && (w.endsWith('行く') || w === 'いく')) te = st + 'って';
+    if (/(行|い|往)く$/.test(w) && !/(歩|置|書|聞|引|開|解|弾|焼|吹|拭|好)く$/.test(w) && (w.endsWith('行く') || /^(いく|ゆく)$/.test(w) || /[てで](いく|ゆく)$/.test(w))) te = st + 'って';
     const isAru = w === 'ある' || w.endsWith('在る');
     const masuStem = HON.test(w) ? st + 'い' : i;
     return {
