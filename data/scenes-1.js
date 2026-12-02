@@ -353,7 +353,7 @@ SCENES.push(
           { jp:'ポイントカードです', kana:'ぽいんとかーどです', zh:'這是集點卡', correct:false, feedback:'免稅一定要護照，集點卡不能代替。' },
           { jp:'いいえ、けっこうです', kana:'いいえ、けっこうです', zh:'不用了', correct:false, feedback:'不出示護照就無法辦免稅喔。' }
         ] },
-      { speaker:'店員', emoji:'👩‍💼', jp:'免税品は日本国内で使わないでください。', kana:'めんぜいひんはにほんこくないでつかわないでください', romaji:'menzeihin wa Nihon kokunai de tsukawanaide kudasai', zh:'免稅品請不要在日本境內使用。',
+      { speaker:'店員', emoji:'👩‍💼', jp:'消耗品は日本国内で使わないでください。', kana:'しょうもうひんはにほんこくないでつかわないでください', romaji:'shoumouhin wa Nihon kokunai de tsukawanaide kudasai', zh:'消耗品請不要在日本境內使用（用掉就退不了稅）。',
         choices:[
           { jp:'わかりました', kana:'わかりました', zh:'我知道了', correct:true, feedback:'表示理解規定。' },
           { jp:'はい、気をつけます', kana:'はい、きをつけます', zh:'好，我會注意', correct:true, feedback:'「気をつけます」＝我會小心注意。' },

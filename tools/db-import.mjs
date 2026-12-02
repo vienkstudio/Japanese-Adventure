@@ -52,7 +52,7 @@ const dataFiles = [
   ['data/reading/daily.js', 'self'], ['data/reading/biz.js', 'self'],
   ['data/loan.js', 'self'], ['data/cards.js', 'self'],
   ['data/scenes-1.js', 'self'], ['data/scenes-2.js', 'self'], ['data/scene-ext.js', 'self'],
-  ['data/menus.js', 'self'], ['data/phrasebook-data.js', 'self'], ['data/drills.js', 'self'],
+  ['data/menus.js', 'self'], ['data/menus-culture.js', 'self'], ['data/phrasebook-data.js', 'self'], ['data/drills.js', 'self'],
   ['data/travel.js', 'self'], ['data/travel-ext.js', 'self'], ['data/travel-stops.js', 'self'],
   ...[1, 2, 3, 4].map(n => ['data/biz/units-' + n + '.js', 'self']),
   ['data/world/index.js', 'self'],

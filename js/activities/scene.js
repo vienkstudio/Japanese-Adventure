@@ -4,7 +4,7 @@
      ① 看對話：店員與你的完整對話（每句可點 🔊），按「開始練習」
      ② 聽力：只播店員的話（看不到字），選意思（4 選 1）
      ③ 完成對話：照對話順序，店員說一句 → 你從選項挑回應；選錯顯示原因，再選一次（該句記為答錯）
-   params：{ scenes:[場景 id], n?: 聽力題數（預設 4）, dialogs?: 用幾段對話（預設 1） }
+   params：{ scenes:[場景 id], shops?:[冒險世界店家 id]（店家多輪對話 WORLD.shops[id].dialogues，和場景對話一起抽）, n?: 聽力題數（預設 4）, dialogs?: 用幾段對話（預設 1） }
    計分：每句（聽力、回應）各記一次：一次答對 2、答錯 0（Learn 進不會清單） */
 (function () {
   'use strict';
@@ -12,15 +12,22 @@
   const arr = a => Array.isArray(a) ? a : [];
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   const loadSC = () => window.SCENES ? Promise.resolve() : SC.reduce((p, s) => p.then(() => App.loadScript(s).catch(() => { })), Promise.resolve());
+  // 冒險世界店家的多輪對話：載入店家所在地區的資料檔
+  const loadShops = ids => !ids.length ? Promise.resolve() : App.loadScript('data/world/index.js').catch(() => { }).then(() => {
+    const W = window.WORLD, files = new Set();
+    ids.forEach(id => { if (W && W.shops && W.shops[id]) return; arr(W && W.regions).forEach(r => { if (arr(r.shops).some(x => x[1] === id)) arr(r.files).forEach(f => files.add('data/world/' + f + '.js')); }); });
+    return [...files].reduce((p, f) => p.then(() => App.loadScript(f).catch(() => { })), Promise.resolve());
+  });
+  const shopScenes = ids => { const W = window.WORLD; return ids.map(id => W && W.shops && W.shops[id]).filter(x => x && arr(x.dialogues).length).map(x => ({ id: 'w:' + x.id, name: x.name || '店家', icon: x.icon || '🏪', dialogues: x.dialogues })); };
   const goodOf = st => arr(st.choices).find(c => c.correct) || null;
 
   Activity.register('scene', {
     needItems: false,
-    available: st => arr(st.params && st.params.scenes).length > 0,
+    available: st => arr(st.params && st.params.scenes).length > 0 || arr(st.params && st.params.shops).length > 0,
     start(el, ctx) {
       const p = ctx.params, esc = ctx.esc, noVoice = ctx.voice === false;
-      return loadSC().then(() => new Promise(resolve => {
-        const all = arr(window.SCENES), scs = arr(p.scenes).map(id => all.find(s => s.id === id)).filter(Boolean);
+      return loadSC().then(() => loadShops(arr(p.shops))).then(() => new Promise(resolve => {
+        const ws = shopScenes(arr(p.shops)), all = arr(window.SCENES).concat(ws), scs = arr(p.scenes).map(id => all.find(s => s.id === id)).filter(Boolean).concat(ws);
         const ds = shuf(scs.flatMap(sc => arr(sc.dialogues).filter(d => arr(d.steps).some(goodOf)).map(d => ({ sc, d })))).slice(0, p.dialogs || 1);
         if (!ds.length) return resolve({ results: [] });
         const steps = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => Object.assign({ sc: sc.name, title: d.title }, s)));
@@ -44,7 +51,8 @@
         };
 
         // ② 聽力：聽店員的話選意思
-        const clerk = shuf(steps).slice(0, Math.min(p.n || 4, steps.length));
+        const heard = steps.filter(s => s.speaker !== '你' && s.jp && !/^（/.test(s.jp));   // 聽力只考對方說的話（「你」的旁白不考）
+        const clerk = shuf(heard).slice(0, Math.min(p.n || 4, heard.length));
         const zhPool = all.flatMap(sc => arr(sc.dialogues).flatMap(d => arr(d.steps).map(s => s.zh))).filter(Boolean);
         let k = 0;
         const listen = () => {

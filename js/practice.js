@@ -298,7 +298,8 @@
     hon: { jp: ['', '一本', '二本', '三本'], k: ['', 'いっぽん', 'にほん', 'さんぼん'] },
     zen: { jp: ['', '一膳', '二膳', '三膳'], k: ['', 'いちぜん', 'にぜん', 'さんぜん'] },
     soku: { jp: ['', '一足', '二足', '三足'], k: ['', 'いっそく', 'にそく', 'さんぞく'] },
-    nin: { jp: ['', '一人前', '二人前', '三人前'], k: ['', 'いちにんまえ', 'ににんまえ', 'さんにんまえ'] }
+    nin: { jp: ['', '一人前', '二人前', '三人前'], k: ['', 'いちにんまえ', 'ににんまえ', 'さんにんまえ'] },
+    kai: { jp: ['', '一回', '二回', '三回'], k: ['', 'いっかい', 'にかい', 'さんかい'] }
   };
   function yomi(n) {
     const D = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'];
@@ -312,7 +313,7 @@
     return (s || 'ぜろ') + 'えん';
   }
   const yen = n => '¥' + n.toLocaleString('en-US');
-  const cOf = (m, it) => it.c || m.c || 'tsu';
+  const cOf = (m, it) => { const c = it.c || m.c; return CNT[c] ? c : 'tsu'; };
   const hasQty = m => m.type === 'order' || m.type === 'ticket' || m.type === 'request';
   const ASK_TAILS = [
     { jp: 'はどこですか', kana: 'はどこですか', fb: '「どこですか」是問在哪裡' },
@@ -429,22 +430,23 @@
     { const host = el; host.innerHTML = ''; el = document.createElement('div'); host.appendChild(el); }   // 換頁時舊計時器能偵測到自己已脫離畫面
     const id = params.id, mi = +params.m || 0, ms = menusOf(id), m = ms[mi], sc = findScene(id);
     if (!m || !sc) { el.innerHTML = `<div class="panel center"><h2>🧭 找不到這個情境</h2><button class="btn primary" id="mB">回上一頁</button></div>`; el.querySelector('#mB').onclick = () => App.back(); return; }
-    const LV = params.lv || '';
+    const LV = params.lv || (() => { try { const p = String(App.profile().lv || '').toUpperCase(); return /^N[1-5]$/.test(p) ? p : ''; } catch (e) { return ''; } })();   // 沒帶 lv＝用學習者目前程度
     // 依程度調整：耐心秒數、中文看板、讀音提示、小意外次數
     const DIFF = { N5: { pat: 60, zh: true, aid: true, inc: 1 }, N4: { pat: 50, zh: false, aid: true, inc: 1 }, N3: { pat: 40, zh: false, aid: false, inc: 2 }, N2: { pat: 32, zh: false, aid: false, inc: 2 }, N1: { pat: 26, zh: false, aid: false, inc: 3 } }[LV] || { pat: 45, zh: GOPT.zh, aid: App.profile().assist !== 'none', inc: 1 };
     GOPT.zh = false;   // 全日文：看板中文、讀音收進 💡
     GOPT.relax = !(App.state.sim && App.state.sim.timer);   // 預設不倒數；「⏳ 限時挑戰」打開才計時
     const back = { label: '回上一頁' };   // 返回＝上一頁（頂列 ←）
-    const key = id + ':m' + mi + (LV ? '@' + LV : ''), G_ = window.Game || { sfx() { }, floatText() { }, burst() { }, vibrate() { } };
+    const key = id + ':m' + mi + (params.lv ? '@' + params.lv : ''), G_ = window.Game || { sfx() { }, floatText() { }, burst() { }, vibrate() { } };
     const N = m.type === 'qa' && m.seq ? Math.min(8, m.qs.length) : 5, PAT = DIFF.pat;
     // 最後加兩輪：到店流程（排順序）、當地習俗（這時候該怎麼做）
-    const CULT = (window.MENU_CULTURE || {})[id] || null, XR = CULT ? Math.min(2, FRIENDS.length - N) : 0, CR = CULT ? ['steps', 'custom'].slice(0, XR) : [];   // 旅伴人數；依序對答的情境＝每個流程一位
+    const CULT = (window.MENU_CULTURE || {})[id] || null, XR = CULT ? 2 : 0, CR = CULT ? ['steps', 'custom'].slice(0, XR) : [];   // 旅伴人數；依序對答的情境＝每個流程一位
     // 真實小意外：每局必出一次（店員講太快要請他重說／品項賣完）
     const INCS = App.sample([...Array(N).keys()], Math.min(N, DIFF.inc)).map(r => ({ r, type: m.type === 'order' && Math.random() < 0.5 ? 'soldout' : 'fast', done: false }));
     const CONF = [{ jp: 'え？', kana: 'え？', zh: '咦？' }, { jp: 'すみません、もう一度お願いできますか。', kana: 'すみません、もういちどおねがいできますか', zh: '不好意思，可以再說一次嗎？' }, { jp: '…はい？', kana: 'はい？', zh: '……什麼？' }];
     const isInc = t => INCS.find(x => !x.done && x.r === S.r && x.type === t) || null;
     const S = { r: 0, hearts: 3, score: 0, combo: 0, best: 0, ok: 0, tot: 0, wrong: [], pat: PAT, timer: null, busy: false };
-    const friends = App.sample(FRIENDS, N + XR);
+    const friends = App.sample(FRIENDS, Math.min(FRIENDS.length, N + XR));
+    while (friends.length < N + XR) friends.push(FRIENDS[friends.length % FRIENDS.length]);
     const AC = window.Accent || null, voiced = l => AC && l ? AC.line(l) : l, clerkSay = (l, r) => { if (!l) return; if (AC) AC.say(l, null, r); else App.speak(l.kana || l.jp, r); };
     el.innerHTML = `<div class="g-hud">
         <button class="btn sm" id="gX">✕</button>
@@ -485,6 +487,7 @@
         if (S.pat <= 0) { stopT(); timeout(); }
       }, 200);
     };
+    const addRight = it => { if (!it || !window.Learn || S.wrong.some(w => w.id === it.id)) return; const e = Learn.get(it.id); if (!e || (e.due || 0) <= Date.now()) Learn.record(it.id, 2, { src: 'menu', item: it }); };
     const addWrong = it => { ((w) => Learn.record(w.id, 0, { src: 'menu', item: w }))(it); if (!S.wrong.some(w => w.id === it.id)) S.wrong.push(it); };
     const gain = (anchor, base) => {
       S.combo++; S.best = Math.max(S.best, S.combo); S.ok++; S.tot++;
@@ -514,7 +517,7 @@
     const react = (txt, ok) => { const a = pane.querySelector('.g-ask'); if (!a) return; let r = a.querySelector('.g-react'); if (!r) { r = document.createElement('div'); r.className = 'g-react'; a.querySelector('.g-say').appendChild(r); } r.style.color = ok ? 'var(--acc-d)' : 'var(--pri)'; r.textContent = `💬 ${friends[S.r][1]}：「${txt}」`; };
     const YAY = ['讚啦！', '謝啦！', '好耶～', '你好強！'];
     const friendBox = inner => `<div class="g-ask${S.r === 0 ? ' g-first' : ''}"><div class="g-av">${friends[S.r][0]}</div><div class="g-say"><small>${esc(friends[S.r][1])}：</small>${inner}</div>${S.r === 0 ? '<span class="g-arrow">⬅ 先看這裡</span>' : ''}</div>`;
-    const nextBtn = fb => { fb.innerHTML += `<button class="btn primary" id="mNx">${S.r + 1 >= N ? '看結果 🏁' : '下一位旅伴 ➜'}</button>`; fb.querySelector('#mNx').onclick = next; };
+    const nextBtn = fb => { fb.innerHTML += `<button class="btn primary" id="mNx">${S.r + 1 >= N + XR ? '看結果 🏁' : '下一位旅伴 ➜'}</button>`; fb.querySelector('#mNx').onclick = next; };
     function timeout() {
       App.toast(`😩 ${friends[S.r][1]}：「好餓喔…我先走了」`);
       if (miss($('#gQ .g-f.cur'))) return;
@@ -581,7 +584,7 @@
         const same = s.length === task.length && task.every(t => s.some(x => x.it === t.it));
         if (same && task.every(t => s.some(x => x.it === t.it && x.n === t.n))) {
           G_.sfx('ok');
-          if (!tries) gain(btn, 100); else soso();
+          if (!tries) { gain(btn, 100); task.forEach(t => addRight(App.wordItem(t.it, sc.name, 'word'))); } else soso();
           react(App.sample(YAY, 1)[0], true);
           menu.remove(); cart.remove(); fb.innerHTML = '';
           return say(task);
@@ -619,7 +622,7 @@
           react(tries >= 2 ? `欸我要的是「${task[0].it.jp}」啦` : '欸，不是這個啦…'); fb.innerHTML = '';
           return;
         }
-        G_.sfx('ok'); if (!tries) gain(btn, 100); else soso(); react(App.sample(YAY, 1)[0], true);
+        G_.sfx('ok'); if (!tries) { gain(btn, 100); addRight(App.wordItem(task[0].it, sc.name, 'word')); } else soso(); react(App.sample(YAY, 1)[0], true);
         pane.querySelectorAll('.m-board,#mOk').forEach(x => x.remove()); fb.innerHTML = '';
         say(task);
       };
@@ -648,7 +651,7 @@
             done = true; S.busy = true; b.classList.add('ok'); opBox.querySelectorAll('.choice').forEach(x => x.disabled = true);
             fb.innerHTML = '';
             react(missed ? '這樣就通了！' : App.sample(YAY, 1)[0], true);
-            if (!missed) gain(b, 150); else soso();
+            if (!missed) { gain(b, 150); addRight(trackIt()); } else soso();
             meSay(c.jp); App.speak(c.kana || c.jp);
             setTimeout(() => { if (el.isConnected) { S.busy = false; box.remove(); after(); } }, 1000);
           } else {
@@ -719,7 +722,7 @@
         bub.querySelectorAll('.j span,.t-aid').forEach(x => x.style.filter = '');
         stopT();
         let over = false;
-        if (ok) { gain(b, 120); const tb = Math.round(Math.max(0, S.pat) * (GOPT.relax ? 0 : 4)); if (tb) { S.score += tb; hud(); App.toast(`⏱️ 速度獎勵 +${tb}`, 'xp'); } fb.innerHTML = ''; react('謝啦！', true); }
+        if (ok) { gain(b, 120); addRight(App.wordItem({ jp: line.jp, kana: line.kana, zh: zhR || right, hint: '聽力：' + m.name }, sc.name, 'phrase')); const tb = Math.round(Math.max(0, S.pat) * (GOPT.relax ? 0 : 4)); if (tb) { S.score += tb; hud(); App.toast(`⏱️ 速度獎勵 +${tb}`, 'xp'); } fb.innerHTML = ''; react('謝啦！', true); }
         else { b.classList.add('ng'); addWrong(App.wordItem({ jp: line.jp, kana: line.kana, zh: zhR || right, hint: '聽力：' + m.name }, sc.name, 'phrase')); over = miss(b); react('嗯…好像不是這樣？'); fb.innerHTML = `<span class="t-fb-ng">店員說的是：${esc(right)}</span>`; }
         if (over) return;
         fb.innerHTML += `<div class="jp muted">${esc(line.jp)}${line.kana && line.kana !== line.jp ? `（${esc(line.kana)}）` : ''}</div>`;
@@ -796,7 +799,7 @@
           return;
         }
         const change = bal;
-        G_.sfx('ok'); if (!tries) gain(btn, 100); else soso(); react(App.sample(YAY, 1)[0], true);
+        G_.sfx('ok'); if (!tries) { gain(btn, 100); task.forEach(t => addRight(App.wordItem(t.it, sc.name, 'word'))); } else soso(); react(App.sample(YAY, 1)[0], true);
         mac.remove(); fb.innerHTML = '';
         const box = document.createElement('div');
         box.innerHTML = `<div class="sec-t" style="margin-top:6px">💰 找回多少錢？</div><p class="center" style="margin:.2em">🎫 ${got.map(x => `<span class="chip jp">${esc(x.jp)}</span>`).join('')}</p><div class="choices">${yenOpts(change, [100, -100, 200, 500, -20, 50]).map(o => `<button class="choice" data-v="${o}">${o}</button>`).join('')}</div>`;
@@ -889,9 +892,9 @@
       pane.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
         const o = opts[+b.dataset.c], fb = pane.querySelector('#mFb');
         pane.querySelectorAll('[data-c]').forEach(x => { x.disabled = true; if (opts[+x.dataset.c].ok) x.classList.add('ok'); });
-        if (o.ok) { gain(b, 120); react('原來如此！', true); }
-        else { b.classList.add('ng'); if (miss(b)) return; react('咦，好像不是這樣？'); }
-        const right = opts.find(x => x.ok);
+        const right = opts.find(x => x.ok), rIt = App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase');
+        if (o.ok) { gain(b, 120); addRight(rIt); react('原來如此！', true); }
+        else { b.classList.add('ng'); addWrong(rIt); if (miss(b)) return; react('咦，好像不是這樣？'); }
         fb.innerHTML = `<p class="${o.ok ? 't-fb-ok' : 't-fb-ng'}">${esc(right.fb || o.fb || '')}</p><p class="jp muted">${esc(right.jp)}（${esc(right.kana)}）${App.trackBtn ? App.trackBtn(App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase'), true) : ''}</p>`;
         nextBtn(fb);
       });

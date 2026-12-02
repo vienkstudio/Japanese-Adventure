@@ -372,7 +372,14 @@
       box.hidden = false;
     }).catch(() => { });
     if ($('#rdSayS')) $('#rdSayS').onclick = () => App.speak(ctx.sentence, .85);
-    if ($('#rdUs')) $('#rdUs').onclick = () => { const v = $('#rdUz').value.trim(); JPText.setUser(t.s, v); toast(v ? '✅ 已存，下次會顯示' : '已清除', 'ok'); };
+    if ($('#rdUs')) $('#rdUs').onclick = () => {
+      const v = $('#rdUz').value.trim(); JPText.setUser(t.s, v);
+      // 這張詞卡的「＋不會清單」立刻用剛填的中文（不用重開文章）；已在清單的也一併更新
+      const zh = (v || '（自填）') + (window.Loan && Loan.label(base) ? '（' + Loan.label(base) + '）' : '');
+      item.zh = zh; t.zh = v || t.zh; t.user = !!v;
+      if (v && window.Learn && Learn.get && Learn.get(item.id)) { const e = Learn.get(item.id); if (e && e.m) { e.m.zh = zh; App.save(); } }
+      toast(v ? '✅ 已存，下次會顯示' : '已清除', 'ok');
+    };
     // 背景點掉也要刷新底線
     const obs = new MutationObserver(() => { if (!bg.isConnected) { obs.disconnect(); ctx.onClose && ctx.onClose(); } });
     obs.observe(document.body, { childList: true });

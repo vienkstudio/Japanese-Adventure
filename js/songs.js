@@ -459,7 +459,7 @@
       if (k !== 'follow') $('.sg-lyr').classList.toggle(k, v);
     });
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
-    $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); V.listened = true; } setTimeout(() => syncPlay(V), 60); };
+    $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; } setTimeout(() => syncPlay(V), 60); };
     V.root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
       V.rate = +b.dataset.rate; V.P2.rate(V.rate);
       V.root.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b));
@@ -531,7 +531,8 @@
     const t = P2.time();
     const tm = V.$('.sg-time'); if (tm) tm.textContent = fmt(t);
     if (V.mode !== 'mark') setCur(V, curFromTime(V, t));
-    if (P2.playing()) V.listened = true;
+    if (P2.playing() && V.lastT != null && t > V.lastT && t - V.lastT < 2) { V.heard = (V.heard || 0) + (t - V.lastT); if (V.heard >= 3) V.listened = true; }   // 真的有播出聲音（時間有前進）累積 3 秒才算聽過；音源壞掉不算
+    V.lastT = t;
     // A-B 循環
     if (V.A != null && V.B != null && P2.playing()) {
       const a = lineStart(V, V.A), b = lineEnd(V, V.B);
@@ -679,7 +680,7 @@
     if (P2.kind === 'tts') { P2.seekLine(i); if (!P2.playing()) P2.playLine(i); V.listened = true; return; }
     const t = lineStart(V, i);
     if (t == null) { toast('這句還沒對時，先到「⏱ 對時」標記'); return; }
-    P2.seek(t); P2.play(); V.listened = true; setCur(V, i);
+    P2.seek(t); P2.play(); setCur(V, i);
   }
 
   /* ---------- 對時 ---------- */
@@ -778,11 +779,12 @@
   function finish(V) {
     if (!V.listened && !V.recs.length) { toast('先按 ▶ 聽一次吧'); return; }
     // 星數：聽過＋錄音跟唱＋點詞查意思（填空已在 V3.6.0 拿掉）
-    const stars = Math.min(3, 1 + (V.recs.length ? 1 : 0) + (V.looked ? 1 : 0));
+    const stars = Math.max(1, (V.listened ? 1 : 0) + (V.recs.length ? 1 : 0) + (V.looked ? 1 : 0));   // 三星要三樣都做到（原曲真的有播）
     const r = App.reward('song:' + V.s.id, stars, '歌曲跟唱');
     const tips = [], d = App.state.today;
     // 今日課的「用出來」來這裡唱：結果彈窗給「回今日課」
     const fromToday = !!(d && d.date === App.today() && d.applyAt && d.apGoal === 'fun');
+    if (!V.listened) tips.push('原曲播放一段（音源若無法播放，換一個來源）');
     if (!V.recs.length) tips.push('用 🎤 錄一句跟唱');
     if (!V.looked) tips.push('點一個詞看意思');
     App.showResult({

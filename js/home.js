@@ -319,7 +319,10 @@
         let u = null;
         try { const pu = window.Path && has(Path, 'nextUnit') ? Path.nextUnit('travel') : null; u = pu && has(Path, 'unit') ? Path.unit(pu.id) : null; } catch (e) { u = null; }
         const sh = u && (u.steps || []).find(x => x.type === 'shop');
-        Q.apply = sh ? { route: 'act', params: { steps: [sh], title: '用出來：' + u.title, reward: 'apply:' + u.id, back: { route: 'home', label: '回首頁' }, next: { route: 'today', params: { goal }, label: '回今日練習 ▶' } }, label: '進店完成 1 個任務：' + u.title }
+        const hiLv = ['n3', 'n2', 'n1'].includes(p.lv) ? p.lv.toUpperCase() : '';
+        const HIS = [['konbini', '便利商店'], ['station', '車站'], ['hotel', '飯店'], ['drugstore', '藥妝店'], ['izakaya', '居酒屋'], ['airport', '機場']], hs = HIS[Math.floor(Date.now() / 864e5) % HIS.length];
+        if (hiLv) Q.apply = { route: 'menu', params: { id: hs[0], m: 0, lv: hiLv }, label: '情境任務（' + hiLv + '）：' + hs[1] };   // N3 以上：情境任務依程度出敬語句型
+        else Q.apply = sh ? { route: 'act', params: { steps: [sh], title: '用出來：' + u.title, reward: 'apply:' + u.id, back: { route: 'home', label: '回首頁' }, next: { route: 'today', params: { goal }, label: '回今日練習 ▶' } }, label: '進店完成 1 個任務：' + u.title }
           : { world: 1, route: 'play', params: {}, label: '到冒險店家完成 1 個任務' };
       }
       if (goal === 'work') {

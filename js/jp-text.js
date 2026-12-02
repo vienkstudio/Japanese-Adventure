@@ -1002,11 +1002,11 @@
       // て形＋補助動詞：いく→…下去、みる→試試、いる→正在、しまう→…掉、おく→事先
       const ax = AUXV[t.base];
       if (ax && /^(v|aux)$/.test(p.pos || '') && /[てで]$/.test(p.s || '')) {
-        const f = t.form || '', s = t.s;
-        if (ax === 'go') Object.assign(t, { zh: '（補助動詞）…下去；…去', glx: f === 'vol' ? '…下去吧' : /た$/.test(s) ? '…去了' : '…下去' });
-        else if (ax === 'come') Object.assign(t, { zh: '（補助動詞）…起來；…過來', glx: /た$/.test(s) ? '…過來了' : '…起來' });
-        else if (ax === 'try') Object.assign(t, { zh: '（補助動詞）試著…', glx: f === 'vol' ? '試試看吧' : f === 'tai' ? '想試試' : '試試' });
-        else if (ax === 'be' && !/ても$/.test(s)) Object.assign(t, { zh: '（補助動詞）正在…；一直…', glx: f === 'nai' ? '沒在…' : f === 'tai' ? '想一直…' : /た$/.test(s) ? '（當時一直）' : '（正在）' });
+        const f = t.form || '', s = t.s, ng = !!t.neg || /^(nai|nakatta|naide|nakute|nakereba)$/.test(f), past = /た$/.test(s), req = f === 'naide';   // 否定、過去、「別…」請求都要留在逐詞中文
+        if (ax === 'go') Object.assign(t, { zh: '（補助動詞）…下去；…去', glx: ng ? (req ? '別…（走）' : past ? '沒…去' : '不…下去') : f === 'vol' ? '…下去吧' : past ? '…去了' : '…下去' });
+        else if (ax === 'come') Object.assign(t, { zh: '（補助動詞）…起來；…過來', glx: ng ? (req ? '別…過來' : past ? '沒…過來' : '不…起來') : past ? '…過來了' : '…起來' });
+        else if (ax === 'try') Object.assign(t, { zh: '（補助動詞）試著…', glx: ng ? (past ? '沒試' : '不試') : f === 'vol' ? '試試看吧' : f === 'tai' ? '想試試' : '試試' });
+        else if (ax === 'be' && !/ても$/.test(s)) Object.assign(t, { zh: '（補助動詞）正在…；一直…', glx: ng ? (req ? '別一直…' : past ? '（當時）沒在…' : '沒在…') : f === 'tai' ? '想一直…' : past ? '（當時一直）' : '（正在）' });
         else if (ax === 'end') Object.assign(t, { glx: /た$/.test(s) ? '…了' : '…掉' });
         else if (ax === 'prep') Object.assign(t, { glx: '先…' });
       }
@@ -1018,6 +1018,22 @@
       if (t.s === 'の' && t.pos === 'part' && endish && (/^(v|i|aux|na|cop)$/.test(p.pos || '') || p.s === 'な')) t.zh = '（句尾）…嗎？；…喔（說明、撒嬌）';
       // いいじゃない（句尾）：反問「不是…嗎」
       if (t.s === 'じゃない' && /^(i|v)$/.test(p.pos || '') && endish) t.zh = '（反問）不是…嗎';
+      // いいんだ／いいんじゃない：いい＋ん（說明語氣），不是「委員」
+      if (t.s === 'いいん' && nx && /^(だ|だろう|でしょう|です|じゃ|じゃない|だった|だよ|だね|だけど|ですか)/.test(nx.s)) Object.assign(t, { base: 'いい', bkana: 'いい', pos: 'i', form: '', zh: '好的；可以（いい＋ん：說明語氣）', glx: '好（＋說明語氣）', lv: 'N5', alts: [] });
+      // ねえさん＝姊姊（不是「欸＋先生」）
+      if (t.s === 'ねえ' && nx && nx.s === 'さん') { Object.assign(t, { zh: '姊姊（姉さん）', glx: '姊姊', pos: 'n' }); nx.glx = ''; }
+      // 〜てもいい／〜てもかまわない：可以…（許可），不是「即使…」
+      if (/[てで]も$/.test(t.s) && /^(v|aux)$/.test(t.pos || '') && nx && /^(いい|よい|良い|かまわない|構わない|大丈夫)/.test(nx.base || nx.s)) { t.glx = '可以' + gloss(Object.assign({}, t, { glx: null, s: t.base || t.s, form: '' })); nx.glx = '（許可）'; }
+      // 〜をいただきます：收下、領受（もらう的謙讓）；單獨在飯前才是「開動了」
+      if (t.s === 'いただきます' && p.s === 'を') { const prev = out[k - 2] || {}; Object.assign(t, { zh: '收下；領受（もらう 的謙讓）', glx: /休み$/.test(prev.s || '') ? '（謙）請（假）' : '（謙）收下' }); }
+      // 〜をしまう：收起來（本動詞），不是補助動詞「…掉」
+      if (t.base === 'しまう' && p.s === 'を') Object.assign(t, { zh: '收起來；收好', glx: '收起來' });
+      // おやすみ＋です／の日：休假（不是「晚安」）
+      if (/^お(やす|休)み$/.test(t.s) && nx && (/^(です|だ|でした|だった|じゃない|ではない)$/.test(nx.s) || (nx.s === 'の' && out[k + 2] && /^(日|時)/.test(out[k + 2].s)))) Object.assign(t, { glx: '休假' });
+      // 会えなくならないように：可能形＋なく＋ならない（不至於變得無法…），会え 不是命令形
+      if (t.form === 'imp' && nx && nx.s === 'なく' && out[k + 2] && out[k + 2].base === 'なる') { const v = gloss(Object.assign({}, t, { glx: null, form: '', s: t.base || t.s })); t.glx = '能' + v; nx.glx = '（不能）'; out[k + 2].glx = out[k + 2].neg || /ない$/.test(out[k + 2].s) ? '（不至於變得）' : '（變得）'; }
+      // なんて＋言う／聞く…：（＝何と）什麼；なんて＋形容詞：多麼…
+      if (t.s === 'なんて' && nx && !nx.sym) { if (/^(言う|いう|聞く|きく|読む|よむ|書く|かく|呼ぶ|よぶ|思う|おもう|答える|こたえる)$/.test(nx.base || '')) Object.assign(t, { zh: '（＝何と）什麼；怎麼', glx: '什麼' }); else if (/^(i|na)$/.test(nx.pos || '') && (!p.s || p.sym)) t.glx = '多麼'; }
       // 夢を見る：做夢
       if (t.base === '見る' && p.s === 'を' && out[k - 2] && out[k - 2].s === '夢') t.zh = '做夢';
       // 形容詞く＋なる：強くなれ→變強！（なる 那格留空）

@@ -404,7 +404,7 @@
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
       <div id="lk-box"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
-    let t = null, last = '';
+    let t = null, rt = null, last = '';   // t＝打字防抖；rt＝資料載入後重畫（分開，免得載入回呼取消打字的查詢）
     const paint = force => {
       const q = UI.q.trim();
       if (!force && q === last && box.childElementCount) return;
@@ -416,7 +416,7 @@
     const kick = () => {
       searchCatalog(UI.q,refresh);
       if (!UI.q.trim()) return;
-      const p = loadMore(() => { clearTimeout(t); t = setTimeout(refresh, 60); });
+      const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
       p.then(() => { p.done = true; refresh(); });
     };
     const keepQ = () => { if (App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };

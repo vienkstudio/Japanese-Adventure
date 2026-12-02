@@ -107,20 +107,22 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const stOfStab = st => st >= 6 ? 'mastered' : st >= 2 ? 'review' : 'learning';
   const META = ['jp', 'kana', 'romaji', 'zh', 'hint', 'emoji', 'source', 'lv', 'ex', 'exz', 'exw', 'from'];   // ex／exz／exw／from：在閱讀、歌曲裡遇到這個詞的原句、整句中文、原句裡的寫法、出處
-  function putMeta(e, it) {
+  function putMeta(e, it, id) {
     if (!it || typeof it !== 'object') return;
-    const m = e.m || (e.m = {});
+    const m = e.m || (e.m = {}), isP = /^p:/.test(id || '');
     const own = typeof it.ex === 'string' && it.ex.trim();   // 使用者自己讀到的原句：整組換成最新一次
     META.forEach(k => {
       if (/^(ex|exz|exw|from)$/.test(k)) { if (own) { const v = it[k]; if (v != null && v !== '') m[k] = String(v).slice(0, k === 'ex' ? 160 : 80); else delete m[k]; } return; }
-      const v = it[k]; if (v != null && v !== '' && typeof v !== 'object' && (m[k] == null || m[k] === '' || k === 'source')) m[k] = String(v);
+      const v = it[k]; if (v == null || v === '' || typeof v === 'object') return;
+      // 空欄補上；來源一律換新；中文是佔位（（自填）（整句））就換成真的；句子卡的讀音／羅馬字以內建資料最新版為準（修正過的讀音不留舊的）
+      if (m[k] == null || m[k] === '' || k === 'source' || (k === 'zh' && /^（(自填|整句)）/.test(m[k]) && !/^（(自填|整句)）/.test(v)) || (isP && (k === 'kana' || k === 'romaji') && !it.user)) m[k] = String(v);
     });
   }
   function blank(src) { return { s: 'new', due: 0, stab: 0, diff: 5, reps: 0, lapses: 0, last: 0, src: src || '' }; }
   function ensure(id, ctx) {
     const LL = L(); let e = LL[id];
     if (!e) { e = LL[id] = blank(ctx && ctx.src); e.add = Date.now(); }   // add：建立時間（我的頁判斷「隔天以上還記得」）
-    if (ctx && ctx.item) putMeta(e, ctx.item);
+    if (ctx && ctx.item) putMeta(e, ctx.item, id);
     if (ctx && ctx.lv && !(e.m && e.m.lv)) putMeta(e, { lv: ctx.lv });
     return e;
   }
@@ -296,7 +298,14 @@
       out.push(Object.assign({ id, type: t === 'phrase' ? 'phrase' : 'vocab', jp: w.jp, kana: w.kana || '', romaji: w.romaji || '', zh: w.zh || '', hint: w.hint || '', emoji: w.emoji || '', source: src }, ex));
     };
     if (lv === 'zero') { const k = kanaFresh(n); if (k.length) return k; }
-    return sceneFresh(n, lv, push, out);
+    if (['n3', 'n2', 'n1'].includes(lv)) travelLvFresh(lv.toUpperCase(), push);   // N3 以上：先學本級旅程情境的店員話（依程度）
+    return out.length >= n ? out : sceneFresh(n, lv, push, out);
+  }
+  // 旅程九站（data/travel.js）本級情境：店員／站員說的話（日文＋讀音＋中文），N3～N1 才用
+  const TRAVEL_HI = lv => ['n3', 'n2', 'n1'].includes(lv);
+  function travelLvFresh(L, push) {
+    const T = window.TravelData; if (!T || !Array.isArray(T.stops)) return;
+    for (const st of T.stops) arr(st.events && st.events[L]).forEach(e => { if (Array.isArray(e) && e[1] && e[2]) push({ jp: e[1], kana: e[5] || '', zh: e[2], hint: st.name + '：' + e[0] }, 'phrase', '🧳 旅程 ' + L + '・' + st.name, { lv: L }); });
   }
   // 零基礎＋旅遊：五十音之外每堂混入 1–2 句旅遊必備句（短句、附讀音與羅馬字、中文）；學滿 10 個假名後 2 句
   const KANA_PH_PREF = ['すみません', 'これください', 'ありがとうございます', 'トイレはどこですか', 'いくらですか'];
@@ -461,7 +470,7 @@
     const n = ['n3', 'n2', 'n1'].includes(p.lv) ? 8 : p.lv === 'zero' ? 5 : 6;
     let fresh = goal === 'exam' ? examFresh(n) : goal === 'work' ? workFresh(n) : goal === 'fun' ? funFresh(n) : goal === 'kana' ? kanaMix(n) : travelFresh(n, p.lv);
     try {
-      const pu = goal !== 'fun' && goal !== 'kana' && window.Path && typeof Path.nextUnit === 'function' ? Path.nextUnit(goal) : null;
+      const pu = goal !== 'fun' && goal !== 'kana' && !(goal === 'travel' && TRAVEL_HI(p.lv)) && window.Path && typeof Path.nextUnit === 'function' ? Path.nextUnit(goal) : null;
       if (pu && Array.isArray(pu.items) && pu.items.length) {
         const fromUnit = pu.items.filter(x => x && x.id && isFresh(x.id)).map(x => Object.assign({ source: '🧭 ' + (pu.title || '路線') }, x));
         fresh = fromUnit.concat(fresh.filter(x => !fromUnit.some(y => y.id === x.id))).slice(0, n);
@@ -473,7 +482,7 @@
   function prepare(goal) {
     let p = { goals: ['travel'] }; try { p = App.profile(); } catch (e) { }
     goal = goal || (p.goals && p.goals[0]) || 'travel';
-    const src = goal === 'exam' ? ['data/mind/grammar.js', 'data/mind/lex-' + lvKey().toLowerCase() + '.js'] : goal === 'fun' ? ['data/reading/daily.js'] : [];
+    const src = goal === 'exam' ? ['data/mind/grammar.js', 'data/mind/lex-' + lvKey().toLowerCase() + '.js'] : goal === 'fun' ? ['data/reading/daily.js'] : goal === 'travel' && TRAVEL_HI(p.lv) ? ['data/travel.js'] : [];
     let pr = src.reduce((pr, s) => pr.then(() => App.loadScript(s)), Promise.resolve()).catch(() => { });
     // 歌曲新聞：有存歌就讀歌詞，載入斷詞（JPText）取歌詞裡的詞
     if (goal === 'fun') pr = pr.then(loadSong).then(s => s ? App.loadScript('js/jp-text.js').then(() => window.JPText && JPText.ready()) : 0).catch(() => { });
@@ -596,6 +605,16 @@
     st.learnV = LEARN_V;
     return true;
   }
+  // 內容讀音修正後，已存卡片上的舊讀音一併更正（依序套用；st.learnFix 記到第幾筆）
+  const META_FIX = [
+    ['p:' + normP('確認いたしますので、少々お時間をいただけますでしょうか。'), { kana: 'かくにんいたしますので、しょうしょうおじかんをいただけますでしょうか。', romaji: '' }]   // V3.23.0 units-3 新句配舊讀音
+  ];
+  function fixMeta(st) {
+    const LL = st && st.learn; if (!LL || typeof LL !== 'object') return false;
+    const from = +st.learnFix || 0; if (from >= META_FIX.length) return false;
+    META_FIX.slice(from).forEach(([id, f]) => { const e = LL[id]; if (!e || !e.m) return; Object.keys(f).forEach(k => { if (f[k]) e.m[k] = f[k]; else delete e.m[k]; }); });
+    st.learnFix = META_FIX.length; return true;
+  }
   // 索引類舊進度：載入需要的詞庫後轉成新 id（一次性）
   let pendBusy = null;
   function resolvePending() {
@@ -641,8 +660,9 @@
 
   /* ---------------- 啟動 ---------------- */
   // 存檔換掉（還原、雲端、IndexedDB 備援）時 core 會呼叫 migrate 鉤子
-  if (App.onMigrate) App.onMigrate(migrate);
-  else if (migrate(App.state)) App.save();
+  const migrateAll = st => { const a = migrate(st), b = fixMeta(st); return a || b; };
+  if (App.onMigrate) App.onMigrate(migrateAll);
+  else if (migrateAll(App.state)) App.save();
   // 有索引類舊進度 → 閒置時載詞庫轉換
   const kick = () => { if (Array.isArray(S().learnPend) && S().learnPend.length) resolvePending(); };
   setTimeout(kick, 2500);

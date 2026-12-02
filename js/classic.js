@@ -56,6 +56,9 @@
   function travel(key) {
     const k = String(key).replace(/^tr-/, ''), scs = packScenes(k), out = [];
     scs.forEach(sc => menuNames(sc).forEach(([ic, n], i) => out.push(item('x:menu:' + sc + ':' + i, ic, n, SC[sc][0] + ' 情境任務・限時', 'menu', { id: sc, m: i }))));
+    // 店家完整對話（冒險世界店家的多輪對話，就地練；不必進冒險地圖）
+    const PK = window.Path && arr(Path.PACKS).find(p => p.id === 'tr-' + k), shops = PK ? arr(PK.shops) : [];
+    if (shops.length || scs.length) out.push(item('x:dlg:' + k, '💬', '店家完整對話', '和店員從頭到尾講一遍（隨機一段）', 'act', { steps: [{ type: 'scene', items: [], params: { scenes: scs, shops, n: 3, dialogs: 1 }, title: '店家完整對話' }], title: '💬 店家完整對話' }));
     const B = BOOT[k] || {};
     arr(B.c).forEach(c => out.push(item('x:clerk:' + c, '🗣️', '聽店員問句', CLERK_N[c] + '：同一句話的不同講法', 'boot-play', { m: 'clerk', f: c })));
     if (B.s) out.push(item('x:sign:' + B.s, '🪧', '看標示', SIGN_N[B.s] + '的標示', 'boot-play', { m: 'sign', f: B.s }));
