@@ -485,7 +485,8 @@
     const src = goal === 'exam' ? ['data/mind/grammar.js', 'data/mind/lex-' + lvKey().toLowerCase() + '.js'] : goal === 'fun' ? ['data/reading/daily.js'] : goal === 'travel' && TRAVEL_HI(p.lv) ? ['data/travel.js'] : [];
     let pr = src.reduce((pr, s) => pr.then(() => App.loadScript(s)), Promise.resolve()).catch(() => { });
     // 歌曲新聞：有存歌就讀歌詞，載入斷詞（JPText）取歌詞裡的詞
-    if (goal === 'fun') pr = pr.then(loadSong).then(s => s ? App.loadScript('js/jp-text.js').then(() => window.JPText && JPText.ready()) : 0).catch(() => { });
+    // 用完整詞庫（同歌詞頁 songs.js:388）：冷啟動會把「飲み込んで」拆成「込む＝擁擠」並當新詞教（Claude 對抗 R10 P0-2）
+    if (goal === 'fun') pr = pr.then(loadSong).then(s => s ? App.loadScript('js/jp-text.js').then(() => window.JPText && JPText.ready(true)) : 0).catch(() => { });
     if (window.Path && typeof Path.prepare === 'function' && goal !== 'fun' && goal !== 'kana') pr = pr.then(() => Path.prepare(goal)).catch(() => { });
     return pr.then(() => queue(goal));
   }
