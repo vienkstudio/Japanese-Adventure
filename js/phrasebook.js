@@ -182,6 +182,7 @@
       (s.info || []).forEach(x => x && x.q && add(x.q.jp, x.q.kana, x.q.zh, '問店家', 'info'));
       (s.items || []).forEach(x => {
         if (!x || !x.jp) return;
+        x = Object.assign({}, x, { zh: (x.zh || '').replace(/（[^）]*(免費|借用|收費|付費|租借|出借)[^）]*）/g, '') });   // 品項的「（免費借用）」等是該店條件，通用句不帶；「（小孩）」「（中碗）」等區辨保留
         const kn = x.kana || '', price = x.price ? `（約 ${x.price} 日圓）` : '';
         if ((x.tags || []).includes('dest')) { add(x.jp + 'へ行きたいです。', kn && kn + 'へいきたいです', '我想去' + (x.zh || ''), '說目的地', 'item'); return; }
         add(x.jp + 'をください。', kn && kn + 'をください', '請給我' + (x.zh || ''), '點餐・購物' + price, 'item');

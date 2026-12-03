@@ -282,7 +282,7 @@
         btns.forEach(b => b.onclick = () => {
           const right = choices[+b.dataset.i] === q.answers[0];
           btns.forEach(x => { x.disabled = true; if (choices[+x.dataset.i] === q.answers[0]) x.classList.add('ok'); });
-          if (right) { correct++; combo++; G.sfx(combo >= 3 ? 'combo' : 'ok'); G.bump('ok'); G.burst(b, 12); }
+          if (right) { correct++; combo++; ((w) => { const e = Learn.get(w.id); if (!wrong.some(x => x.id === w.id) && (!e || (e.due || 0) <= Date.now())) Learn.record(w.id, 2, { src: 'world', item: w }); })(it); G.sfx(combo >= 3 ? 'combo' : 'ok'); G.bump('ok'); G.burst(b, 12); }
           else { hearts = Math.max(0, hearts - 1); combo = 0; b.classList.add('ng'); G.sfx('hurt'); G.shake(); ((w) => Learn.record(w.id, 0, { src: 'world', item: w }))(it); wrong.push(it); }
           el.querySelector('#ev-hud').innerHTML = hud();
           fb.hidden = false; fb.className = 'ev-fb ' + (right ? 'ok' : 'ng');

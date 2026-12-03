@@ -313,10 +313,14 @@
     let ids = which === 'fav' ? null : ST.recent.slice();
     const favLv = Learn.views(e => e.fav).map(v => v.lv).filter(l => LV.includes(l));
     const lvs = [...new Set((ids || []).filter(i => i.startsWith('w:')).map(i => i.split(':')[1]).concat(favLv))];
-    loadLvs(lvs).then(() => {
+    const nFav = which === 'fav' ? Learn.views(e => e.fav).length : 0;
+    // 收藏記的等級是加入當時的；詞後來換了等級就找不到 → 找不齊時再把其他等級載進來
+    const collect = () => (ids || Object.keys(ST.fav)).map(getItem).filter(Boolean);
+    loadLvs(lvs).then(() => which === 'fav' && collect().length < nFav ? loadLvs(LV) : null).then(() => {
       const b = c.querySelector('.kb-body'); if (!b) return;
-      if (!ids) ids = Object.keys(ST.fav);
-      const list = ids.map(getItem).filter(Boolean);
+      const list = collect();
+      // 補載過其他等級：把收藏卡上的舊等級改成現在的，下次冷開就不必全載
+      if (which === 'fav') { let ch = 0; Learn.views(e => e.fav).forEach(v => { const k = Learn.kbIdOf(v.id), lv = k && k.startsWith('w:') ? k.split(':')[1] : '', e = App.state.learn && App.state.learn[v.id]; if (lv && e && e.m && e.m.lv !== lv) { e.m.lv = lv; ch++; } }); if (ch) App.save(); }
       b.innerHTML = list.length ? `<div class="kb-list">${list.slice(0, 60).map(rowHTML).join('')}</div>` : `<p class="kb-empty">${which === 'fav' ? '還沒有收藏。點任一項右邊的 ☆ 就會收進這裡。' : '還沒有開過任何項目。'}</p>`;
     }).catch(() => { });
   }

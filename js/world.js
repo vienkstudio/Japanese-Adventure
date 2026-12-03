@@ -637,7 +637,7 @@
         }
         simRec(o, wrong ? 1 : 2);
         b.classList.add('ok'); G.sfx('ok'); G.bump('ok'); App.speak(o.jp); mood('happy');
-        if (wantA && o.val !== wantA.val) { mistake(); fb.className = 'wd-fb'; fb.textContent = `✓ 日文正確（旅伴原本想要「${wantA.brief}」，沒關係）`; }
+        if (wantA && o.val !== wantA.val) { mistake(); if (SIM) (SIM.diff || (SIM.diff = [])).push({ want: wantA.brief, got: o.brief || o.zh || o.jp }); fb.className = 'wd-fb'; fb.textContent = `✓ 日文正確（但旅伴原本想要「${wantA.brief}」，結算會列出）`; }
         el.querySelectorAll('.wd-opt').forEach(x => { x.disabled = true; });
         setTimeout(() => done(o.val), 750);
       });
@@ -1272,9 +1272,10 @@
     const stars = SIM.miss === 0 ? 3 : SIM.miss <= 2 ? 2 : 1, g = SIM.goal;
     if (g.key) { try { App.reward(g.key, stars, `${S.name}・${g.title}`); } catch (e) { } }
     G.sfx('win');
-    sheet(`<div class="wd-sim-done"><p class="wd-sim-st">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><h3>✓ ${esc(g.title)}　完成！</h3><p class="muted">${SIM.miss ? `失誤 ${SIM.miss} 次` : '零失誤！'}</p></div>`, { home: 1 });
+    const diff = SIM.diff || [];   // 日文說對、但和旅伴的委託條件不同（例：要袋子、刷卡）
+    sheet(`<div class="wd-sim-done"><p class="wd-sim-st">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><h3>✓ ${esc(g.title)}　${diff.length ? `日文完成，但委託有 ${diff.length} 項不同` : '完成！'}</h3>${diff.map(d => `<p class="muted">📋 旅伴想要「${esc(d.want)}」，你選了「${esc(d.got)}」</p>`).join('')}<p class="muted">${SIM.miss ? `失誤 ${SIM.miss} 次` : '零失誤！'}</p></div>`, { home: 1 });
     const fin = SIM.finish;
-    setTimeout(() => fin({ done: true, stars }), 1200);
+    setTimeout(() => fin({ done: true, stars, diff }), 1200);
     return true;
   }
   // 下一步：[icon, 文字, fn]

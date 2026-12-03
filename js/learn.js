@@ -660,7 +660,23 @@
 
   /* ---------------- 啟動 ---------------- */
   // 存檔換掉（還原、雲端、IndexedDB 備援）時 core 會呼叫 migrate 鉤子
-  const migrateAll = st => { const a = migrate(st), b = fixMeta(st); return a || b; };
+  // 舊版外籍店員把「〜ますでしょうか」改成不合法的「〜ますですか」、京都年長把「〜くださいました」拼成「〜おくれやすました」，那些句曾被加進卡片 → 改回「〜ますか」（同句已存在就合併，保留練習較多的那筆）
+  function fixBroken(st) {
+    const LL = st && st.learn; if (!LL || typeof LL !== 'object') return false;
+    const bad = Object.keys(LL).filter(k => k.startsWith('p:') && /ますですか|おくれやすました/.test(k)); if (!bad.length) return false;
+    const fx = v => typeof v === 'string' ? v.replace(/ますですか/g, 'ますか').replace(/masu desu ka/g, 'masu ka').replace(/おくれやすました/g, 'くださいました').replace(/okureyasumashita/g, 'kudasaimashita') : v;
+    bad.forEach(k => {
+      const e = LL[k], nk = fx(k); delete LL[k];
+      if (e && e.m) ['jp', 'kana', 'romaji'].forEach(f => { if (e.m[f]) e.m[f] = fx(e.m[f]); });
+      const o = LL[nk]; if (!o) { LL[nk] = e; return; }
+      // 與 migrateAlias 同規則：狀態較前（mastered > review…）優先，同狀態比 reps
+      const keep = ST_ORDER[e.s] > ST_ORDER[o.s] || (ST_ORDER[e.s] === ST_ORDER[o.s] && (e.reps || 0) > (o.reps || 0)) ? e : o, other = keep === e ? o : e;
+      if (other.star) keep.star = 1; if (other.fav) keep.fav = 1;
+      keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nk] = keep;
+    });
+    return true;
+  }
+  const migrateAll = st => { const a = migrate(st), b = fixMeta(st), c = fixBroken(st); return a || b || c; };
   if (App.onMigrate) App.onMigrate(migrateAll);
   else if (migrateAll(App.state)) App.save();
   // 有索引類舊進度 → 閒置時載詞庫轉換

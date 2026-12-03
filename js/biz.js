@@ -91,7 +91,7 @@
     if (t === 'p') {
       let p = u.phrases.find(x => x.jp === key);
       if (!p) u.dialogue.steps.forEach(s => s.choices.forEach(c => { if (c.jp === key) p = c; }));
-      return { id: 'phrase:' + key, jp: key, kana: p ? p.kana : '', romaji: p && p.kana ? rom(p.kana, key) : '', zh: p ? p.zh : '', source: src };
+      return { id: 'phrase:' + key, jp: key, kana: p ? p.kana : '', romaji: p && p.kana ? rom(p.kana, key) : '', zh: p ? p.zh : '', hint: p && p.when ? p.when : '', source: src };
     }
     if (t === 'g') { const g = u.grammar.find(x => x.pat === key); return g ? { id: 'phrase:' + g.ex[0][0], jp: g.ex[0][0], zh: g.ex[0][1] + '（' + g.pat + '）', hint: g.conn, source: src } : null; }
     return null;
@@ -101,6 +101,7 @@
     const f = (B.items || []).find(x => x.id === ref), it = itemOf(u, ref);
     const o = Object.assign({}, f || { id: ref, type: ref[0] === 'v' ? 'vocab' : ref[0] === 'g' ? 'grammar' : 'phrase', jp: ref.slice(2), kana: it ? it.kana || '' : '', zh: it ? it.zh || '' : '', lv: u.lv, unit: u.id });
     if (it && it.romaji && !o.romaji) o.romaji = it.romaji;
+    if (it && it.hint && !o.hint) o.hint = it.hint;
     o.source = SRCN(u);
     return o;
   }

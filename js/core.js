@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.23.0';
+  const APP_VERSION = '3.23.1';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -714,11 +714,15 @@
     let IDBALL = {};
     const json0 = () => JSON.stringify({ app: '日語冒險', v: 2, t: Date.now(), state: st, idb: IDBALL });
     let json = json0();
-    IDB.entries().then(x => {
+    // 檔案／分享要等 IndexedDB 讀完才能按，避免立刻按到只有進度、沒有文章的備份
+    const idbReady = IDB.entries().then(x => {
       IDBALL = x || {}; json = json0();
       const nd = Object.keys(IDBALL).filter(k => /^doc:/.test(k)).length, ns = Object.keys(IDBALL).filter(k => /^song:/.test(k)).length;
       const el = document.querySelector('#bkIdb'); if (el && (nd || ns)) el.textContent = `檔案與分享備份另含：自己匯入的文章 ${nd} 篇、歌曲 ${ns} 首（備份碼只含進度）`;
+      return true;
     });
+    // 讀太久（8 秒）就放行，並明說檔案備份可能沒有文章
+    const idbOk = Promise.race([idbReady, new Promise(r => setTimeout(() => r(false), 8000))]).then(ok => { if (!ok) { const el = document.querySelector('#bkIdb'); if (el) el.textContent = '⚠️ 讀不到自己匯入的文章／歌曲，檔案備份只含進度'; } return ok; });
     App.modal(`<h2>💾 備份／還原進度</h2>
       <p class="muted" style="font-size:.85em;margin:.3em 0">目前：Lv.${App.level}・${st.xp} XP・不會清單 ${Tracker.count()} 個</p>
       <p class="muted" id="bkIdb" style="font-size:.8em;margin:.2em 0"></p>
@@ -737,6 +741,8 @@
       <style>.bk-g{display:grid;gap:6px}.bk-g .btn{margin:0;flex-direction:column;line-height:1.25;min-height:50px}.bk-g .btn small{font-weight:normal;font-size:.75em;opacity:.85}</style>`,
       [{ label: '關閉' }, { label: '還原', cls: 'primary' }]);
     const bg = [...document.querySelectorAll('.modal-bg')].pop(), $ = q => bg.querySelector(q);
+    ['#bkShare', '#bkSave'].forEach(q => { const b = $(q); b.disabled = true; b.dataset.t = b.firstChild.textContent; b.firstChild.textContent = '⏳ 準備中…'; });
+    idbOk.then(() => ['#bkShare', '#bkSave'].forEach(q => { const b = $(q); b.disabled = false; b.firstChild.textContent = b.dataset.t; }));
     const copy = () => {
       const out = $('#bkOut'); out.focus(); out.select(); let ok = false;
       try { ok = document.execCommand('copy'); } catch (e) { }

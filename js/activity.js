@@ -283,6 +283,9 @@
         // 已學會（隔天以上還記得）用 Learn 的判定，不用本次答對數
         try { if (has(Learn, 'isLearned')) s.learned = [...new Set(all.map(r => r.id))].filter(id => Learn.isLearned(id)).length; } catch (e) { }
         if (unfinished) s.stars = 0;
+        // 店家練習：日文對但沒照委託條件（旅伴要不要袋子、付現…）→ 結算列出差異，最多兩星
+        s.diff = [].concat(...metas.map(m => Array.isArray(m.diff) ? m.diff : []));
+        if (s.diff.length) s.stars = Math.min(s.stars, 2);
         if (!quit && !unfinished && s.total) {
           if (opts.reward) { try { const r = App.reward(opts.reward, s.stars, title); s.xp = r.gained || 0; } catch (e) { console.warn(e); } }
           else {
@@ -413,6 +416,7 @@
         <div><b>🔥${s.streak}</b><small>連勝天數</small></div>
       </div>
       ${showStars ? starsHTML(s) : ''}
+      ${s.diff && s.diff.length ? `<div class="ac-wrong"><p>📋 委託有 ${s.diff.length} 項和你的選擇不同（日文本身沒錯）</p><ul>${s.diff.map(d => `<li>旅伴想要「${esc(d.want)}」<small>你選了「${esc(d.got)}」</small></li>`).join('')}</ul></div>` : ''}
       ${s.xp ? `<p class="ac-xp">+<span class="ac-xpn">${s.xp}</span> XP</p>` : ''}
       ${s.wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${s.wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.type === 'kana' ? (w.kana || w.jp) : w.jp)}</span><small>${esc(w.type === 'kana' ? romaji(w) : w.zh)}</small></li>`).join('')}</ul></div>` : ''}
       <div class="ac-btns">
