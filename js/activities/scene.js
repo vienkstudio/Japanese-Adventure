@@ -31,7 +31,10 @@
       return loadSC().then(() => loadShops(arr(p.shops))).then(() => loadPeople(arr(p.people))).then(() => new Promise(resolve => {
         const ws = shopScenes(arr(p.shops)), ps = peopleScenes(arr(p.people)), all = arr(window.SCENES).concat(ws, ps);
         let scs = arr(p.scenes).map(id => all.find(s => s.id === id)).filter(Boolean).concat(ws, ps);
-        if (p.shopFirst && ws.length) scs = ws;   // 場景主流程第 1 步：用店家完整對話（不和「更多練習」重複）
+        if (p.shopFirst && ws.length) {   // 場景主流程第 1 步：用店家完整對話（不和「更多練習」重複）
+          const mine = ws.filter(x => x.id === 'w:' + p.only);   // 複測 T8：先用目前選的店；沒有對話才用同地區的店，不跨區（不會選家系拉麵卻抽到沖繩）
+          scs = mine.length ? mine : ws;
+        }
         const ds = shuf(scs.flatMap(sc => arr(sc.dialogues).filter(d => arr(d.steps).some(goodOf)).map(d => ({ sc, d })))).slice(0, p.dialogs || 1);
         if (!ds.length) return resolve({ results: [] });
         const steps = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => Object.assign({ sc: sc.name, icon: sc.icon, title: d.title }, s)));

@@ -42,6 +42,8 @@ ok(/noVoice \? 'zh' : true/.test(S), '沒有日文語音時，聽力題不先秀
 ok(/Home\.need\('play'\)/.test(P.slice(P.indexOf('function shopWrap'))), '走進店裡前先載入冒險地圖（world.js），不會跳過走路');
 ok(/opt\.list/.test(P) && /list: true/.test(P), '日檢分頁清單先畫（例句斷詞背景載入，對抗補測 11）');
 
+ok(/shops: shop \? \[shop\]\.concat\(arr\(p\.shops\)\.filter\(x => x !== shop && REGION\(x\) === REGION\(shop\)\)\)/.test(P) && /only: shop/.test(P), '和店員對話只用目前選的店與同地區的店（複測 T8：不跨區抽到沖繩）');
+ok(/x\.id === 'w:' \+ p\.only/.test(S), 'scene 先用目前選的店的對話');
 // 4) 歌曲：不用機械語音整首念
 const G = rd('js/songs.js');
 ok(!/🗣️ 語音朗讀/.test(G), '歌曲沒有「🗣️ 語音朗讀」');

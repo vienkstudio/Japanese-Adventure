@@ -338,7 +338,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       return {
         id, kind: 'travel', icon: p.icon, title: p.name, sub: '和店員對話・必備句 ' + items.length + ' 句・實戰：' + shopLabel(shop), items, shop, shops: p.shops, hasShop: true, pack: p.id,
         steps: [
-          p.scenes.length || arr(p.shops).length ? { type: 'scene', items: [], params: { scenes: p.scenes, shops: arr(p.shops), n: 2, shopFirst: true }, title: p.name + '：和店員對話' } : { type: 'listen', items, params: { mode: 'mean', retry: false }, title: p.name + '：聽聽看' },   // 場景對話＋冒險世界店家的多輪對話一起抽
+          p.scenes.length || arr(p.shops).length ? { type: 'scene', items: [], params: { scenes: p.scenes, shops: shop ? [shop].concat(arr(p.shops).filter(x => x !== shop && REGION(x) === REGION(shop))) : arr(p.shops), n: 2, shopFirst: true, only: shop || '' }, title: p.name + '：和店員對話' } : { type: 'listen', items, params: { mode: 'mean', retry: false }, title: p.name + '：聽聽看' },   // 場景對話＋冒險世界店家的多輪對話一起抽
           { type: 'scene', items: [], params: { people: [p.id.slice(3)], n: 2 }, title: p.name + '：和其他人說話' },
           { type: 'shop', items, params: { shop, region: REGION(shop), goal: id, walk: true }, title: p.name + '：走進店裡' }
         ]
