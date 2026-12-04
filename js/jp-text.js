@@ -518,6 +518,7 @@
     if (g.length > 7) { g = g.slice(0, 7); const o = g.lastIndexOf('（'); if (o > g.lastIndexOf('）') && o > 0) g = g.slice(0, o); }
     return g;
   }
+  const POTNEG = { '消す': '消不掉', '消える': '消失不了', '止める': '停不下來', '止まる': '停不下來' };
   function gloss(t) {
     if (!t || !t.zh) return '';
     if (t.glx != null) return t.glx;   // postFix 依上下文算好的逐詞中文（補助動詞、〜くなる）
@@ -549,7 +550,7 @@
     }
     switch (f) {
       case 'tai': return /たくな(い|かった)$/.test(s) ? '不想' + v : /たかった$/.test(s) ? '好想' + v : '想' + v;
-      case 'pot': return neg ? v + '不了' : '能' + v;
+      case 'pot': return neg ? (POTNEG[t.base] || (/掉$/.test(v) ? v.slice(0, -1) + '不掉' : v + '不了')) : '能' + v;   // 消せない＝消不掉（不是「關掉不了」）
       case 'pass': return (neg ? '不被' : '被') + v;
       case 'caus': return (neg ? '不讓' : '讓') + v;
       case 'cpass': return '被迫' + v;
@@ -955,6 +956,12 @@
       if (t.base === 'なる' && /^ならな|^なりません/.test(t.s) && /(なければ|なくては|なくちゃ|なきゃ|ねば)$/.test(p.s)) {
         Object.assign(t, { zh: '（文法）必須…（〜なければならない）', pos: 'aux', gram: true, glx: '（必須）' });   // 逐詞中文不能再套否定變成「不必須」（Claude 對抗 R10）
         if (p.zh && p.glx == null) p.glx = '得' + rootZh(p.zh);   // 行かなければ＋ならない → 得去｜（必須），不是「不去的話」
+      }
+      // 〜なくて＋は＋ならない（中間隔著 は）：同樣是「必須」（R10 native-language A3：行かなくてはならない 不是「不去／不變成」）
+      if (t.base === 'なる' && /^ならな|^なりません/.test(t.s) && p.s === 'は' && /なくて$/.test((out[k - 2] || {}).s || '') && (out[k - 2] || {}).pos === 'v') {
+        const pp = out[k - 2];
+        Object.assign(t, { zh: '（文法）必須…（〜なくてはならない）', pos: 'aux', gram: true, glx: '（必須）' });
+        p.glx = ''; if (pp.zh && pp.glx == null) pp.glx = '得' + rootZh(pp.zh);
       }
       // 規則類名詞＋を＋守る：遵守，不是「保護」（ルールを守らなければならない）（Claude 對抗 R10c）
       if (t.base === '守る' && p.s === 'を' && /^(ルール|約束|規則|規約|マナー|時間|期限|締め切り|締切|法律|法|秩序|伝統|校則|決まり|言いつけ|教え|戒律|信号|順番)$/.test((out[k - 2] || {}).s || '')) Object.assign(t, { zh: '遵守；守（約定、規則）', glx: null });
