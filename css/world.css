@@ -437,3 +437,4 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 #mPane:not(.t-noaid) .choice .t-aid{display:block}
 .m-done{margin:6px 0 0;padding-left:1.4em;font-size:var(--fs-sm)}
 #gAid.on{background:var(--pri);color:var(--on-pri)}
+.wd-walk-tip{margin:4px 8px;font-weight:700;color:var(--pri-d);font-size:var(--fs-sm)}

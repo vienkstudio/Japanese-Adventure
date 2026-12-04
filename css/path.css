@@ -98,3 +98,11 @@
 
 .pa-chal{display:flex;gap:6px;margin:var(--sp-2) 0}
 .pa-chal .btn{flex:1;min-height:44px}
+/* 紅隊 v4：學習›旅遊＝街區地圖＋地點清單（不以課呈現） */
+.pa-map{margin:var(--sp-2) 0;border-radius:var(--r-m);overflow:hidden}
+.pa-map .wd{min-height:420px}
+.pa-spots{display:flex;flex-wrap:wrap;gap:6px;margin:var(--sp-1) 0 var(--sp-2)}
+.pa-spot{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.pa-spot small{color:var(--acc-d, var(--pri-d));font-size:var(--fs-xs)}
+.pa-tips .pa-items li{display:flex;align-items:center;gap:var(--sp-2)}
+.pa-say{flex:none;width:40px;height:40px;border:none;border-radius:50%;background:var(--pri-t);color:var(--pri);cursor:pointer}

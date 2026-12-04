@@ -324,7 +324,7 @@
       for (const p of path) {
         if (my !== moving || !map.isConnected) return false;
         me.classList.toggle('flip', p[0] < pos[0]);
-        pos = p; place(); follow(true); await wait(35);
+        pos = p; place(); follow(true); await wait(walkHook ? 140 : 35);   // 場景「走進店裡」：慢慢走，看得到小人走過去
       }
       if (cfg.onMove) cfg.onMove(pos);
       return my === moving && map.isConnected;
@@ -1471,8 +1471,10 @@
     App.save();
     fromDistrict = true; App.go('play', { r: D.region, d: D.id, s: id });
   }
+  let walkHook = null;   // World.walkTo：走到指定店門口後呼叫（場景流程進店前先走路）
   function openPlace(key) {
     const p = D.places[key]; if (!p) return;
+    if (walkHook && p.type === 'shop' && p.shop === walkHook.shop) { const h = walkHook; walkHook = null; return h.done(); }
     if (Q.on('place', { key, p }) === 'stop') return;
     if (p.type === 'shop') enterShop(p.shop);
     else if (p.type === 'gate') gateSheet();
@@ -1551,9 +1553,40 @@
   }
   App.register('play', { title: '冒險地圖', icon: '🗾', nav: false, navParent: 'path', render });
 
+  /* ---------------- 學習›旅遊分頁與場景流程用（紅隊 v4：旅遊不以課呈現，第一屏就是街區地圖） ---------------- */
+  // 在 el 畫一個街區（r 地區、d 街區；沒給就用上次去的或依程度推薦）；點店面＝走過去、進店（同冒險地圖）
+  function districtInto(el, r, d) {
+    const w = st(), rec = REC[prof().lv] || REC.n5;
+    r = r || w.lastRegion || rec.r;
+    return loadRegion(r).then(() => {
+      if (!el.isConnected) return;
+      const R = regionOf(r), dd = W.districts[d] || W.districts[w.last[r]] || W.districts[rec.d] || W.districts[R.order.find(id => W.districts[id])];
+      if (!dd) return;
+      S = null; RUN = null; PARAMS = { r, d: dd.id, s: null };
+      renderDistrict(el, dd);
+    });
+  }
+  // 場景流程進店前：畫店家所在街區，小人自己走到店門口，到了才 resolve（使用者也可以自己點店面）
+  function walkTo(el, shopId) {
+    return App.loadScript('data/world/index.js').catch(() => { }).then(() => {
+      const R = regionOfShop(shopId); if (!R) return null;
+      return loadRegion(R.id).then(() => new Promise(resolve => {
+        const dd = Object.values(W.districts).find(x => x.region === R.id && Object.values(x.places || {}).some(p => p && p.shop === shopId));
+        if (!dd || !el.isConnected) return resolve(null);
+        S = null; RUN = null; PARAMS = { r: R.id, d: dd.id, s: null };
+        renderDistrict(el, dd);
+        const key = Object.keys(dd.places).find(k => dd.places[k].shop === shopId);
+        walkHook = { shop: shopId, done: () => setTimeout(() => resolve(true), 700) };   // 到店門口停一下再進店
+        const tip = document.createElement('p'); tip.className = 'wd-walk-tip'; tip.textContent = '🚶 走到 ' + ((W.shops[shopId] || {}).name || '店門口') + '…';
+        const box = STAGE && STAGE.querySelector('.wd-hud'); if (box) box.after(tip);
+        setTimeout(() => { if (MAP && key && walkHook) MAP.goObj(key); }, 500);
+      }));
+    }).catch(() => null);
+  }
+
   window.World = {
     _test: { unitAlt: (s, items) => unitAlt(s, items) },
-    st, lv, li, assist, prof, shopSim, shopsByType, shopPhrases, loadShop, SHOP_TYPES, showKana, showZh, zero, romaOf, loadRegion, loadEvents, regionOf, Q, tx, item, REC, cardCount, bgOf, clerkSVG, signHTML,
+    st, lv, li, assist, prof, shopSim, districtInto, walkTo, shopsByType, shopPhrases, loadShop, SHOP_TYPES, showKana, showZh, zero, romaOf, loadRegion, loadEvents, regionOf, Q, tx, item, REC, cardCount, bgOf, clerkSVG, signHTML,
     X: {
       get S() { return S; }, get D() { return D; }, get RUN() { return RUN; }, get MAP() { return MAP; }, get PARAMS() { return PARAMS; }, get STAGE() { return STAGE; },
       sheet, closeSheet, step, flow, note, pick, build, say, mk, askQ, hear, npcSay, bubble, bindSpk, paintBar, paintHud, staff, zone, itemsIn, counters, locTargets, locLine, talk, clerkSheet, signHTML, mood, shopHome, enterShop, openPlace, districtInfo, cardsSheet, addCard, ABORT, G

@@ -85,6 +85,7 @@ ok(N.search('Lemon').top.length === 0, '「Lemon」不該有置頂功能（歌�
   ok(ordOf('n1', ['work'])[0] === 'work' && ordOf('n1', ['work']).slice(-1)[0] === 'kana', 'N1 商務：商務第一、五十音最後：' + ordOf('n1', ['work']).join(','));
   ok(ordOf('n4', ['song', 'fun'])[0] === 'song', '動漫迷：歌曲第一：' + ordOf('n4', ['song', 'fun']).join(','));
   ok(ordOf('n4', ['fun']).slice(0, 2).join() === 'song,fun', '只選歌曲・閱讀：前兩格是歌曲、閱讀：' + ordOf('n4', ['fun']).join(','));
+  ['超商', '小七', '全家'].forEach(q => { const r = N.search(q); ok((r.top[0] || {}).route === 'path-unit' && (r.top[0].params || {}).id === 'tr-konbini', '搜「' + q + '」直接到便利商店（對抗補測 10）：' + JSON.stringify((r.top[0] || {}).params)); });
   { const r = N.search('拉麵'); ok((r.top[0] || {}).route === 'path-unit' && (r.top[0].params || {}).id === 'tr-ramen', '搜「拉麵」直接到拉麵包：' + JSON.stringify((r.top[0] || {}).params)); }
   ok(!!N.byId('travel~2') && N.byId('travel~2').params.id === 'tr-ramen', 'byId 找得到分頁的子入口（travel~2）');
   { const r = N.search('居酒屋'); ok((r.top[0] || {}).params && r.top[0].params.id === 'tr-izakaya', '搜「居酒屋」直接到居酒屋包'); }

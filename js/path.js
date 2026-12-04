@@ -172,7 +172,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
   function packRows(p) {
     const sh = shopFor(p), S = packSubs(p);
     const first = row(p.id, p.icon, p.name, window.WORLD ? '實戰：' + shopLabel(sh).replace(/^[^・]+・/, '') : '必備句＋進店', packIds(p), { hasShop: true, pack: p.id });
-    return [first].concat(S ? S.w.concat(S.s).map(x => row(x.id, x.icon, x.title, x.sub, x.items.map(i => i.id), { pack: p.id, isSub: true })) : []);
+    return [first];   // 紅隊 v4：不再拆「單字：」「更多說法：」子課（舊連結 tr-*-w1 仍可開）
   }
   function shopFiles(id) { const W = window.WORLD, R = W && arr(W.regions).find(r => arr(r.shops).some(x => x[1] === id)); return R && !(W.shops && W.shops[id]) ? arr(R.files).map(f => 'data/world/' + f + '.js') : []; }
 
@@ -338,9 +338,9 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       return {
         id, kind: 'travel', icon: p.icon, title: p.name, sub: '和店員對話・必備句 ' + items.length + ' 句・實戰：' + shopLabel(shop), items, shop, shops: p.shops, hasShop: true, pack: p.id,
         steps: [
-          p.scenes.length || arr(p.shops).length ? { type: 'scene', items: [], params: { scenes: p.scenes, shops: arr(p.shops), n: 4 }, title: p.name + '：和店員對話' } : { type: 'listen', items, params: { mode: 'mean', retry: false }, title: p.name + '：聽聽看' },   // 場景對話＋冒險世界店家的多輪對話一起抽
-          { type: 'wordbank', items: wb, params: { max: 5 }, title: p.name + '：排句子' },
-          { type: 'shop', items, params: { shop, region: REGION(shop), goal: id }, title: p.name + '：進店實戰' }
+          p.scenes.length || arr(p.shops).length ? { type: 'scene', items: [], params: { scenes: p.scenes, shops: arr(p.shops), n: 2, shopFirst: true }, title: p.name + '：和店員對話' } : { type: 'listen', items, params: { mode: 'mean', retry: false }, title: p.name + '：聽聽看' },   // 場景對話＋冒險世界店家的多輪對話一起抽
+          { type: 'scene', items: [], params: { people: [p.id.slice(3)], n: 2 }, title: p.name + '：和其他人說話' },
+          { type: 'shop', items, params: { shop, region: REGION(shop), goal: id, walk: true }, title: p.name + '：走進店裡' }
         ]
       };
     }
@@ -450,7 +450,12 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     opt = opt || {};
     if (goal === 'travel') return seq(SC).then(() => App.loadScript('data/world/index.js').catch(() => { }));
     if (goal === 'kana') return seq(KN);
-    if (goal === 'exam') return examNeed(String(opt.lv || lvNow()).toUpperCase());
+    if (goal === 'exam') {
+      const L = String(opt.lv || lvNow()).toUpperCase();
+      // 對抗補測 11：日檢分頁清單只要文法＋詞表就能畫（例句斷詞 JPText 等進單元才需要，背景先載）
+      if (opt.list) return seq(['data/mind/grammar.js'].concat(LVS.slice(0, lvI(L) + 1).reverse().map(l => 'data/mind/lex-' + l.toLowerCase() + '.js'))).then(() => { setTimeout(() => examNeed(L).catch(() => { }), 1200); });
+      return examNeed(L);
+    }
     if (goal === 'work') return App.loadScript('js/biz.js').then(() => BIZ.load());
     if (goal === 'fun') return App.loadScript('data/reading/daily.js');
     return Promise.resolve();
@@ -530,7 +535,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     const body = el.querySelector('.pa-body');
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'song') return App.go('songs'); if (b.dataset.tab === 'fun') return App.go('read'); UI.tab = b.dataset.tab; renderPath(el, {}); });
     const tab = UI.tab, lv = UI.lv || lvNow();
-    load(tab, { lv }).then(() => { if (el.isConnected && UI.tab === tab) paint(body, tab); })
+    load(tab, { lv, list: true }).then(() => { if (el.isConnected && UI.tab === tab) paint(body, tab); })
       .catch(() => { if (el.isConnected) body.innerHTML = '<p class="center pa-load">😵 載入失敗，請檢查網路後再試一次</p>'; });
     body.addEventListener('change', e => { if (e.target.matches('[data-lvsel]')) { UI.lv = e.target.value; renderPath(el, {}); } });
     body.addEventListener('click', e => {
@@ -599,18 +604,34 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     } else {
       const w = windowed(list, nx, tab);
       html = grid(w.shown, nx) + w.more;
-      if (tab === 'travel') {
-        html = html + `<button type="button" class="btn block pa-free" data-go="play">🗾 冒險地圖：自由逛日本</button>`;
+      if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——第一屏就是街區地圖；地點清單只有名稱與 ★（不鎖、不排順序）
+        html = `<div class="pa-map" id="paMap"><p class="center muted pa-load">🚃 前往街區…</p></div>
+          <h3 class="pa-xh">📍 地點</h3><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}"><span aria-hidden="true">${esc(u.icon)}</span>${esc(u.title)}${u.stars ? `<small aria-label="${u.stars} 星">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
+          <div class="pa-chal"><button type="button" class="btn sm" data-go="boot">🎧 聽力特訓</button><button type="button" class="btn sm" data-go="play">🗾 換地區</button></div>`;
       }
       if (tab === 'kana') html = (window.KanaPrep ? KanaPrep.mini() : '') + '<div class="pa-kt"></div><div class="pa-x"></div>';   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
     }
     body.innerHTML = html;
+    if (tab === 'travel') {
+      const m = body.querySelector('#paMap');
+      const go = () => window.World && World.districtInto ? World.districtInto(m) : null;
+      Promise.resolve(window.World && World.districtInto ? 0 : (window.Home && Home.need ? Home.need('play') : App.loadScript('js/world.js'))).then(go).catch(() => { if (m.isConnected) m.innerHTML = '<button type="button" class="btn block" data-go="play">🗾 打開冒險地圖</button>'; });
+    }
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
     if (tab === 'kana') extras(body, 'kana', 'kana', true);
     else if (tab === 'exam') extras(body, 'exam', lv.toLowerCase());
   }
 
   /* ---------------- 單元頁 ---------------- */
+  // 旅遊場景的詞句：不當成課，收在「💡 這裡會用到的話」（點了才展開，每句可聽、可加字卡）
+  function tipsHTML(u) {
+    const p = packOf(u.pack), S = p ? packSubs(p) : null;
+    const all = u.items.concat(S ? S.P : []), voc = S ? S.V : [];
+    if (!all.length && !voc.length) return '';
+    const li = x => `<li><button type="button" class="pa-say" data-ks="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button><span class="pa-jp"><b lang="ja">${esc(x.jp)}</b>${x.kana && x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}</span><span class="pa-zh">${esc(x.zh)}</span>${App.trackBtn ? App.trackBtn(x, true) : ''}</li>`;
+    return `<details class="pa-more-d pa-tips"><summary>💡 這裡會用到的話（${all.length} 句・${voc.length} 個字）</summary>
+      <ul class="pa-items">${all.map(li).join('')}</ul>${voc.length ? `<h4 class="pa-xh">🔤 單字</h4><ul class="pa-items">${voc.map(li).join('')}</ul>` : ''}</details>`;
+  }
   const ST_DOT = { new: '○', learning: '◐', review: '●', mastered: '★' };
   function renderUnit(el, params) {
     const id = params && params.id;
@@ -629,7 +650,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     const pr = u.hasShop && !complete && d >= ids.length ? `句子 ${d}／${ids.length}・還差：進店實戰` : `已學 ${d}／${ids.length}`;
     let shops = '', sibs = '';
     if (u.kind === 'travel' && u.pack) {
-      const ps = list.filter(x => x.pack === u.pack);
+      const ps = [];   // 紅隊 v4：不列「這個場景的全部內容 n／m」
       if (ps.length > 1) sibs = `<h2 class="pa-h">這個場景的全部內容 <small>${ps.filter(x => x.complete).length}／${ps.length}</small></h2><div class="pa-grid pa-sib">${ps.map(x => card(x, false).replace('class="pa-card', 'class="pa-card' + (x.id === u.id ? ' cur' : ''))).join('')}</div>`;
     }
     if (u.kind === 'travel' && u.hasShop) {   // 實戰地點：每間店一張特色地點卡；下面是店員設定（方言、店員、聲音、語速）
@@ -640,15 +661,15 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     }
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="${st} 星">${starTxt(st)}</span>` : ''}</div>
-      <button type="button" class="btn primary block pa-start" id="pa-start">${complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
-      <div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>
+      <button type="button" class="btn primary block pa-start" id="pa-start">${u.kind === 'travel' ? '🚶 走進店裡' : complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
+      ${u.kind === 'travel' ? tipsHTML(u) : `<div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`}
       ${shops}
       ${u.kind === 'travel' ? '<div class="pa-x"></div>' : ''}
       ${u.intro ? `<div class="pa-intro">${u.intro}</div>` : ''}
       ${u.more ? `<details class="pa-more-d"><summary>📘 ${esc(u.more.title)}</summary><div class="kn">${u.more.html}</div></details>` : ''}
       ${u.kind !== 'kana' && u.kind !== 'travel' ? `<details class="pa-more-d"><summary>📋 這裡會學到（${u.items.length}）</summary><ul class="pa-items">${u.items.map(x => `<li class="s-${Learn.status(x.id)}"><span class="pa-dot" aria-hidden="true">${ST_DOT[Learn.status(x.id)] || '○'}</span><span class="pa-jp"><b lang="ja">${esc(x.jp)}</b>${x.kana && x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}</span><span class="pa-zh">${esc(x.zh)}</span></li>`).join('')}</ul></details>` : ''}
       ${u.kind === 'biz' && !(nxt && nxt.route) ? `<button type="button" class="btn block pa-next" data-biz="${esc(u.biz)}">💬 對話演練＋Email（${esc(bizUnit(u.biz).title)}）›</button>` : ''}
-      ${nxt ? `<button type="button" class="btn block pa-next" data-u="${esc(nxt.id)}">下一個：${esc(nxt.title)} ›</button>` : ''}
+      ${nxt && u.kind !== 'travel' ? `<button type="button" class="btn block pa-next" data-u="${esc(nxt.id)}">下一個：${esc(nxt.title)} ›</button>` : ''}
       ${sibs}
     </div>`;
     const root = el.querySelector('.pa-unit');
@@ -690,7 +711,10 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       needItems: false,
       start(el, ctx) {
         const def = Activity.get('shop'); if (!def) return Promise.resolve(null);
-        return Promise.resolve(def.start(el, ctx)).then(r => {
+        // 進店前先在街區走過去：world.js 還沒載入就先載（Home.need('play')）
+        const needW = () => window.World && World.walkTo ? Promise.resolve() : (window.Home && Home.need ? Home.need('play') : App.loadScript('js/world.js'));
+        const walk = ctx.params.walk ? needW().then(() => window.World && World.walkTo ? World.walkTo(el, ctx.params.shop) : null).catch(() => null) : Promise.resolve();
+        return walk.then(() => ctx.alive && !ctx.alive() ? null : def.start(el, ctx)).then(r => {
           const m = r && r.meta;
           if (m && m.done) { try { App.reward('path:' + ctx.params.goal, Math.max(1, Math.min(3, m.stars || 2)), ctx.title); } catch (e) { } }
           return r;

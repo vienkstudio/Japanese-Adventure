@@ -77,7 +77,7 @@
   function setPref(k, v) { const p = pref(); p[k] = v; try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) { } }
 
   const fmt = t => (t == null || isNaN(t)) ? '—' : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`;
-  const SRC_NAME = { yt: '▶️ YouTube', url: '🔗 音訊網址', file: '🎧 音檔', tts: '🗣️ 語音朗讀' };
+  const SRC_NAME = { yt: '▶️ YouTube', url: '🔗 音訊網址', file: '🎧 音檔' };   // 評審 G4：不用機械語音唸整首歌（舊存檔的 src.type 'tts' 當作「沒有音源」）
 
   /* ---------------- 歌曲清單 ---------------- */
   App.register('songs', {
@@ -202,16 +202,15 @@
     const old = id ? await getSong(id) : null;
     if (id && (!old || old.demo)) { App.go('songs'); return; }
     const s = old || { id: 's' + Date.now().toString(36), title: '', src: { type: 'yt' }, lines: [] };
-    let type = s.src.type, file = null;
+    let type = s.src.type === 'tts' ? 'yt' : s.src.type, file = null;   // 舊的「語音朗讀」歌改成貼 YouTube
     el.innerHTML = `<div class="sg-home">
       <div class="sg-head"><h2 class="rd-h2">${old ? '✏️ 編輯歌曲' : '＋ 新增歌曲'}</h2></div>
       <label class="rd-lbl">歌名<input id="sgT" class="rd-in" maxlength="60" value="${esc(s.title)}" placeholder="例：我最喜歡的歌"></label>
       <div class="rd-lbl">音源</div>
-      <div class="rd-tg sg-srcs" role="group" aria-label="音源">${['yt', 'url', 'file', 'tts'].map(k => `<button type="button" data-src="${k}" class="${k === type ? 'on' : ''}" aria-pressed="${k === type}">${SRC_NAME[k]}</button>`).join('')}</div>
+      <div class="rd-tg sg-srcs" role="group" aria-label="音源">${['yt', 'url', 'file'].map(k => `<button type="button" data-src="${k}" class="${k === type ? 'on' : ''}" aria-pressed="${k === type}">${SRC_NAME[k]}</button>`).join('')}</div>
       <div class="sg-srcbox" data-for="yt"><label class="rd-lbl">YouTube 網址<input id="sgY" class="rd-in" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${s.src.yt ? 'https://youtu.be/' + esc(s.src.yt) : ''}"></label><p class="muted rd-tip">需要連網。有些影片不允許嵌入播放，會顯示錯誤，可改用音檔。</p></div>
       <div class="sg-srcbox" data-for="url"><label class="rd-lbl">HTTPS 音訊檔網址<input id="sgU" class="rd-in" type="url" inputmode="url" placeholder="https://…/song.mp3" value="${esc(s.src.url || '')}"></label></div>
       <div class="sg-srcbox" data-for="file"><label class="rd-lbl">選擇音檔（mp3、m4a…）<input id="sgF" class="rd-in" type="file" accept="audio/*,video/mp4"></label><p class="muted rd-tip" id="sgFn">${s.src.name ? '目前：' + esc(s.src.name) : '音檔只存在這台裝置（最大 60MB），可離線播放。'}</p></div>
-      <div class="sg-srcbox" data-for="tts"><p class="muted rd-tip">沒有音源時，用裝置的日文語音一句一句念（不會唱，但可練讀音與聽寫）。</p></div>
       <label class="rd-lbl">日文歌詞（每行一句，有音源時可留空）<textarea id="sgL" class="rd-in rd-ta" rows="9" lang="ja" placeholder="一行一句，空行會略過">${esc(s.lines.map(l => l.jp).join('\n'))}</textarea></label>
       <label class="rd-lbl">中文翻譯（可不填；一行對一句）<textarea id="sgZ" class="rd-in rd-ta" rows="6" placeholder="第 1 行對應第 1 句…">${esc(s.lines.map(l => l.zh || '').join('\n').replace(/\n+$/, ''))}</textarea></label>
       <div class="rd-row"><button type="button" class="btn" id="sgCancel">取消</button><button type="button" class="btn primary" id="sgSave">儲存並開始 ➜</button></div>
@@ -235,7 +234,6 @@
       const jp = $('#sgL').value.replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 300);
       const zhRaw = $('#sgZ').value.replace(/\r/g, '').split('\n').map(x => x.trim());
       const zh = zhRaw.filter((x, i) => x || i < zhRaw.length - 1);
-      if (!jp.length && type === 'tts') { toast('語音朗讀需要日文歌詞'); $('#sgL').focus(); return; }
       if (jp.length && !/[぀-ヿ㐀-鿿]/.test(jp.join(''))) { toast('看起來不是日文歌詞喔'); return; }
       const src = { type };
       if (type === 'yt') {
@@ -291,7 +289,7 @@
     const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.src.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1${origin ? '&origin=' + encodeURIComponent(origin) : ''}`;
     const off = navigator.onLine === false;
     box.innerHTML = `<div class="sg-yt">${off ? '' : `<iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
-      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞與查詞仍可使用；按句號旁 🔊 可用語音朗讀。' : ''}</p>`;
+      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞與查詞仍可使用；每句旁的 🔊 可以聽讀音。' : ''}</p>`;
     const fr = box.querySelector('iframe'), note = box.querySelector('.sg-note');
     let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0;
     const post = o => { try { fr && fr.contentWindow && fr.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) { } };
@@ -315,7 +313,7 @@
         const code = typeof info === 'number' ? info : 0, ban = code === 101 || code === 150 || code === 153;
         note.hidden = false;
         note.innerHTML = (ban ? '😵 這部影片（多半是官方 MV）不允許在其他網站播放。' : '😵 這部影片暫時無法播放。')
-          + '<br>可以：① <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞跟唱；② 改貼歌詞影片或翻唱影片的網址；③ 按 🔊 用語音朗讀。';
+          + '<br>可以：① <a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(String(s.title || '').replace(/（.*$/, '') + ' 歌詞') + '" target="_blank" rel="noopener">找歌詞影片或翻唱 ↗</a>，按 ✏️ 貼上網址換成可播放的版本；② <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞；③ 改貼音檔網址。';   // 對抗補測 8：不提示語音朗讀
       }
       onState && onState();
     };
@@ -355,7 +353,7 @@
     return {
       kind: 'tts', timed: false,
       line: () => idx, time: () => 0, dur: () => 0,
-      play: () => { on = true; say(idx < 0 || idx >= s.lines.length ? 0 : idx); },
+      play: () => { App.toast('這首沒有音源：按 ✏️ 貼 YouTube（含翻唱）或音檔網址才能跟唱；每句的 🔊 可以聽讀音'); },   // 不整首機械朗讀（評審 G4）
       pause: () => { on = false; u = null; if (ok) speechSynthesis.cancel(); hooks.change(); },
       playing: () => on,
       playLine: i => { on = false; idx = i; hooks.change(); if (!ok) { App.speak(s.lines[i].jp, .85 * r); return; } const x = new SpeechSynthesisUtterance(s.lines[i].jp); x.lang = 'ja-JP'; x.rate = .9 * r; const v = voice(); if (v) x.voice = v; u = x; speechSynthesis.cancel(); speechSynthesis.speak(x); },
@@ -447,7 +445,7 @@
     };
     if (s.src.type === 'yt' && s.src.yt) V.P2 = ytPlayer(media, s, () => syncPlay(V));
     else if (s.src.type === 'url' || (s.src.type === 'file' && s.src.buf)) V.P2 = audioPlayer(media, s);
-    else { V.P2 = ttsPlayer(s, hooks); media.innerHTML = '<p class="sg-note">🗣️ 語音朗讀模式：按 ▶ 一句一句念。</p>'; }
+    else { V.P2 = ttsPlayer(s, hooks); media.innerHTML = '<p class="sg-note">🎵 這首還沒有音源：按 ✏️ 貼 YouTube（含翻唱）或音檔網址就能跟唱；每句旁的 🔊 可以聽讀音。</p>'; }
     if (V.P2.kind === 'file') { const a = media.querySelector('audio'); a.addEventListener('play', () => syncPlay(V)); a.addEventListener('pause', () => syncPlay(V)); }
 
     // 綁定

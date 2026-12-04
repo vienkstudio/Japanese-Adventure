@@ -14,7 +14,7 @@
   const arr = a => Array.isArray(a) ? a : [];
   const CATS = [['today', '🏠', '首頁'], ['kana', '🔤', '五十音'], ['travel', '🧳', '旅遊'], ['exam', '📝', '日檢'], ['work', '💼', '商務'], ['song', '🎵', '歌曲'], ['fun', '📚', '閱讀'], ['lookup', '🔍', '查'], ['me', '👤', '我的']];
   // 旅遊包（與 js/path.js PACKS 同步；有 Path.PACKS 時以它為準）
-  const PACK_KW = { konbini: ['超商', 'コンビニ'], ramen: ['ラーメン'], eat: ['燒肉', '吃飯', '餐廳'], station: ['電車', '車站', '地鐵'], hotel: ['住宿', '飯店', '旅館'], drug: ['藥妝', '藥局', '買藥'], shop: ['買衣服', '伴手禮', '購物'], izakaya: ['喝酒'], sight: ['神社', '寺廟', '觀光'], market: ['市場'], rental: ['租車'], cafe: ['咖啡'] };
+  const PACK_KW = { konbini: ['超商', '小七', '7-11', 'セブン', '全家', '萊爾富', 'コンビニ', '便利店'], ramen: ['ラーメン'], eat: ['燒肉', '吃飯', '餐廳'], station: ['電車', '車站', '地鐵'], hotel: ['住宿', '飯店', '旅館'], drug: ['藥妝', '藥局', '買藥'], shop: ['買衣服', '伴手禮', '購物'], izakaya: ['喝酒'], sight: ['神社', '寺廟', '觀光'], market: ['市場'], rental: ['租車'], cafe: ['咖啡'] };
   const PACK0 = [['konbini', '🏪', '便利商店'], ['eat', '🍱', '餐廳・燒肉'], ['ramen', '🍜', '拉麵・麵店'], ['station', '🚉', '車站與交通'], ['hotel', '🏨', '飯店・旅館'], ['airport', '✈️', '機場'], ['cafe', '☕', '咖啡・甜點'],
     ['drug', '💊', '藥妝店'], ['shop', '🛍️', '購物・伴手禮'], ['izakaya', '🏮', '居酒屋'], ['sight', '⛩️', '觀光・寺社'], ['market', '🦀', '市場・美食街'], ['rental', '🚗', '租車・租借'], ['emer', '🆘', '緊急・醫療']];
   const packs = () => (window.Path && arr(Path.PACKS).length ? Path.PACKS.map(p => [p.id.slice(3), p.icon, p.name]) : PACK0);
@@ -89,9 +89,10 @@
     };
     // 學習分頁排在工具前面（「五十音」先到五十音分頁）；說法命中子入口時直接給子入口（「救命」→ 旅遊手冊・緊急求助）
     PLACES.concat(TOOLS).forEach((t, i) => {
-      const s = score(t, t.name); if (s >= 9) return;
-      let best = [s, t];
+      let best = [score(t, t.name), t];
+      // 對抗補測 10：子入口自己命中也要算（「超商」→ 🏪 便利商店；以前父項沒命中就整個跳過）
       (t.sub || []).forEach((x, j) => { const ss = score({ kw: x.kw, desc: '' }, x.name); if (ss <= best[0] && ss < 2) best = [ss, subOf(t, j)]; });
+      if (best[0] >= 9) return;
       hits.push([best[0] + i / 1000, best[1]]);
     });
     hits.sort((a, b) => a[0] - b[0]);
