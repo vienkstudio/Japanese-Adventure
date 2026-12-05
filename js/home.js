@@ -154,10 +154,10 @@
   }
 
   // 首頁功能入口（各自獨立，每格一行說明）
-  const TILES = [['🔤', '五十音', '平假名・片假名，依行學', 'path', { tab: 'kana' }], ['🧳', '旅遊場景', '和店員對話、聽力、選句', 'path', { tab: 'travel' }],
-    ['📝', '日檢', 'N5–N1 單字與文法', 'path', { tab: 'exam' }], ['💼', '商務', '敬語、電話、Email、開會', 'path', { tab: 'work' }],
-    ['📚', '閱讀', '短文、新聞、匯入文章', 'read', {}], ['🎵', '歌曲', '熱門歌跟唱、看懂歌詞', 'songs', {}],
-    ['🔍', '查單字', '日文、假名、羅馬字、中文', 'lookup', {}], ['🔁', '複習', '', 'review', {}]];   // 複習＝到期佇列（字卡牌組在「我的」）
+  const TILES = [['🔤', '五十音', '平假名・片假名', 'path', { tab: 'kana' }], ['🧳', '旅遊場景', '店員對話・聽力', 'path', { tab: 'travel' }],
+    ['📝', '日檢', 'N5–N1 單字與文法', 'path', { tab: 'exam' }], ['💼', '商務', '敬語・電話・開會', 'path', { tab: 'work' }],
+    ['📚', '閱讀', '短文・新聞', 'read', {}], ['🎵', '歌曲', '跟唱・看懂歌詞', 'songs', {}],
+    ['🔍', '查單字', '日文・假名・中文', 'lookup', {}], ['🔁', '複習', '', 'review', {}]];   // 複習＝到期佇列（字卡牌組在「我的」）
   // 功能格順序（紅隊 v2 P0-1）：依目的排（NAV.goalOrder：零基礎五十音第一、其他人最後）；查單字、複習固定最後一列
   const TILE_GOAL = ['kana', 'travel', 'exam', 'work', 'fun', 'song'];
   function tileOrder(p) {
@@ -190,7 +190,7 @@
       ${goalHTML}
       ${contHTML()}
       <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
-      <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 新開始</button></div>
+      <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
     </section>`;
     const q = s => el.querySelector(s), on = (s, f) => { const x = q(s); if (x) x.onclick = f; };
     on('#hm-lv', () => { lvOpen = !lvOpen; render(el); });
@@ -208,7 +208,7 @@
   function contHTML() {
     const c = window.NAV && NAV.cont && NAV.cont();
     if (!c || Date.now() - (c.t || 0) > 14 * 864e5) return '';
-    return `<button type="button" class="hm-cont" id="hm-cont"><span class="ic" aria-hidden="true">⏯</span><span><b>繼續上次：${esc(c.title)}</b><small>${esc(c.where || '')}</small></span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" class="hm-cont" id="hm-cont"><span class="ic" aria-hidden="true">⏯</span><span><b>繼續上次：${esc(c.title)}</b>${c.where && c.where !== c.title ? `<small>${esc(c.where)}</small>` : ''}</span><span aria-hidden="true">›</span></button>`;
   }
   function greet() {
     const h = new Date().getHours();

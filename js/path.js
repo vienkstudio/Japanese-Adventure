@@ -592,7 +592,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
         const g = list.filter(u => u.group === m.id); if (!g.length) return;
         const dn = g.filter(u => u.complete).length, isOpen = open === m.id;
         html += `<button type="button" class="pa-grp${isOpen ? ' on' : ''}" data-bz="${esc(m.id)}" aria-expanded="${isOpen}"><span aria-hidden="true">${esc(m.icon)}</span><b>${esc(m.title)}</b><small>${esc(m.lv)}${lvI(m.lv) >= lvI(lvNow()) && cur === m.id ? '・適合你' : ''}・${dn}／${g.length}</small>${window.BIZ.stars(m.id) ? `<span class="pa-st">${starTxt(window.BIZ.stars(m.id))}</span>` : ''}</button>`;
-        if (isOpen) html += grid(g, nx);
+        if (isOpen) html += grid(g, nx, true);
       });
 
     } else if (tab === 'fun') {
@@ -603,7 +603,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
         ${grid(news, null, true)}<button type="button" class="btn block pa-free" data-go="read">📄 我的文章・匯入網址</button>`;
     } else {
       const w = windowed(list, nx, tab);
-      html = grid(w.shown, nx) + w.more;
+      html = grid(w.shown, nx, tab === 'exam') + w.more;   // 日檢文法、商務單元標題長，兩欄會擠成五六行，改單欄
       if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——第一屏就是街區地圖；地點清單只有名稱與 ★（不鎖、不排順序）
         html = `<div class="pa-map" id="paMap"><p class="center muted pa-load">🚃 前往街區…</p></div>
           <h3 class="pa-xh">📍 地點</h3><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}"><span aria-hidden="true">${esc(u.icon)}</span>${esc(u.title)}${u.stars ? `<small aria-label="${u.stars} 星">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>

@@ -52,6 +52,7 @@
 .lk-more .lk-tools{margin-top:var(--sp-1)}
 /* 導引（js/nav.js）：手冊／辭典卡、功能搜尋列 */
 .lk-rec{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lk-rec>:last-child:nth-child(odd){grid-column:1/-1}
 [data-fs=xl] .lk-rec,[data-fs=l] .lk-rec{grid-template-columns:1fr}
 .lk-rec .lk-tool b,.lk-row b{font-size:var(--fs-md)}
 .lk-tool small{font-size:var(--fs-xs);overflow-wrap:anywhere}
@@ -117,7 +118,7 @@
 .lk-gd .lk-all{margin:var(--sp-2) 0 0}
 .lk-more .lk-emer{margin-top:var(--sp-1)}
 .my-tiles.t3{grid-template-columns:repeat(3,1fr)}
-.my-box>summary{cursor:pointer;list-style:none}.my-box>summary::-webkit-details-marker{display:none}.my-box>summary h2{margin:0}.my-box[open]>summary h2{margin:0 0 var(--sp-3)}.my-box>summary h2::after{content:"▾";color:var(--muted);margin-left:auto;padding-left:var(--sp-2)}
+.my-box>summary{cursor:pointer;list-style:none}.my-box>summary::-webkit-details-marker{display:none}.my-box>summary h2{margin:0}.my-box[open]>summary h2{margin:0 0 var(--sp-3)}.my-box>summary h2::after{content:"▾";color:var(--muted);margin-left:auto;padding-left:var(--sp-2)}.my-box>summary h2 small{margin-left:auto;padding-left:var(--sp-2)}.my-box>summary h2:has(small)::after{margin-left:0}
 .lk-via{font-style:normal;color:var(--pri-d,var(--pri))}
 
 /* 紅隊 v2：搜尋框下「要找」膠囊；辭典合成一張卡 */
@@ -127,4 +128,4 @@
 .lk-dict-h{display:flex;align-items:baseline;gap:8px;margin-bottom:var(--sp-2)}
 .lk-dict-h small{color:var(--muted);font-size:var(--fs-xs)}
 .lk-dict-b{display:flex;flex-wrap:wrap;gap:6px}
-.lk-dict-b button{flex:1 1 0;min-width:84px;min-height:44px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--bg);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.lk-dict-b button{flex:1 1 auto;min-width:84px;white-space:nowrap;padding:0 12px;min-height:44px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--bg);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
