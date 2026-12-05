@@ -71,7 +71,7 @@
   L([r('menu', '情境任務', '🧾', { navParent: 'path' })], SC.concat(['data/cards.js', 'data/menus.js'], PH, LO, ['js/town.js', 'js/practice.js']), ['css/world.css']);
 })(Home.lazy);
 App.start();
-try { if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.self === window.top) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { }
+try { if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.self === window.top) navigator.serviceWorker.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }).catch(() => {}); if (navigator.serviceWorker.controller) { let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (once) return; once = true; location.reload(); }); } } catch (e) { }
 </script>
 </body>
 </html>
