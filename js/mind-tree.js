@@ -47,9 +47,10 @@
   }
   function listHTML() {
     if (UI.tab === 'conj') return `<ul class="mt-tree">${CONJ.filter(c => !c.from || !C_BY.has('cj:' + c.from)).map(c => node('cj:' + c.id, true)).join('')}</ul>`;
-    const q = UI.q.trim().toLowerCase();
+    const wv = t => String(t || '').replace(/[〜～~]/g, '〜');   // 波浪號 U+301C／U+FF5E／U+007E 視為同一個（R10／R11 learning-map C5）
+    const q = wv(UI.q.trim().toLowerCase());
     if (q) {
-      const hit = GRAM.filter(g => (g.pat + ' ' + (g.zh || '')).toLowerCase().includes(q)).slice(0, 40);
+      const hit = GRAM.filter(g => wv(g.pat + ' ' + (g.zh || '')).toLowerCase().includes(q)).slice(0, 40);
       return hit.length ? `<ul class="mt-tree mt-hits">${hit.map(g => `<li><button type="button" class="mt-n" data-focus="${esc(g.id)}">${label(g.id)}</button></li>`).join('')}</ul>` : '<p class="muted center">找不到</p>';
     }
     const roots = GRAM.filter(g => !(g.pre || []).length);

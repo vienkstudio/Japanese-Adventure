@@ -63,7 +63,12 @@
   /* ---------- 正規化 ---------- */
   const toHira = s => String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
   const toKata = s => String(s || '').replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
-  const norm = s => String(s || '').toLowerCase().normalize('NFKC').replace(/[\s'’\-・。、！？!?〜~～「」（）()]/g, '');
+  // 長音符號羅馬字（kōhī、tōkyō）先展開成 koohii、toukyou，才會走羅馬字比對（R10 colloquial／R11 language L5）
+  const DEMAC = { ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ee', ō: 'ou', â: 'aa', î: 'ii', û: 'uu', ê: 'ee', ô: 'ou' };
+  const demac = s => String(s || '').toLowerCase().replace(/[āīūēōâîûêô]/g, c => DEMAC[c]);
+  // 手冊句子的羅馬字索引可能寫 koohii 或 kouhii：ō 兩種展開都查，合併結果
+  const pbFind = (pb, raw) => { const a = pb.search(demac(raw)); if (!/[ōô]/i.test(raw)) return a; const b = pb.search(String(raw).toLowerCase().replace(/[ōô]/g, 'oo').replace(/[āīūēâîûê]/g, c => DEMAC[c])); const seen = new Set(a.map(x => x.jp || JSON.stringify(x))); return a.concat(b.filter(x => !seen.has(x.jp || JSON.stringify(x)))); };
+  const norm = s => demac(String(s || '').toLowerCase().normalize('NFC')).normalize('NFKC').replace(/[\s'’\-・。、！？!?〜~～「」（）()]/g, '');
   const isAscii = s => /^[\x00-\x7f]+$/.test(s);
   const MAC = { ā: 'a', ī: 'i', ū: 'u', ē: 'e', ō: 'o' };
   const romN = s => String(s || '').toLowerCase().replace(/[āīūēō]/g, c => MAC[c]).replace(/[^a-z]/g, '').replace(/([aiueo])\1+/g, '$1').replace(/ou/g, 'o');
@@ -363,11 +368,18 @@
     setTimeout(tick, 100);
   }
 
+  // [正式全名或長說法, 詞典裡的詞, 說明]
+  const ALIAS = [
+    [/不在.*(連絡|通知)?票|ご不在/, '不在票', '宅配沒人在家時留的通知單'],
+    [/再配達/, '再配達', '重新配送'],
+    [/いちいちきゅう|ひゃくじゅうきゅう/, '119番', '救護車・消防'],
+    [/いちいちぜろ|いちいちまる|ひゃくとお/, '110番', '警察']
+  ];
   function results(raw) {
     const q = norm(raw), qh = toHira(q), qa = isAscii(q);
     if (!q) return '';
     const pb = PB();
-    const ph = pb && pb.search ? pb.search(raw) : [];
+    const ph = pb && pb.search ? pbFind(pb, raw) : [];
     const pl = findPlace(q, qh, qa, 4);
     const base = qa ? [] : findBase(raw), ex0 = findExtra(q);
     const ws = base.concat(findWords(q, qh, qa, 4).filter(w => !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
@@ -390,6 +402,9 @@
     if (my.length) h += `<h2 class="lk-h">⭐ 我的文章與歌曲</h2><div class="lk-list">${my.map(x => `<button type="button" class="lk-w" data-mine="${x.k}:${esc(x.id)}"><span aria-hidden="true">${x.k === 'song' ? '🎵' : '📄'}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
     const busy = more && !more.done;
     const nv = navHits(raw);
+    // 正式全名找不到時，導到詞典裡的常用說法（R10 daily-life R10-04：郵便物等ご不在等連絡票 → 不在票）
+    const al = ALIAS.find(x => x[0].test(raw) && norm(x[1]) !== q);
+    if (al) h = `<p class="lk-tip lk-alias">🔎 你要找的可能是 <button type="button" class="btn sm" data-aliasq="${esc(al[1])}" lang="ja">${esc(al[1])}</button>${al[2] ? `<small class="muted">（${esc(al[2])}）</small>` : ''}</p>` + h;
     h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;
     return h + (busy ? `<p class="lk-tip">⏳ 還在載入更多資料…</p>` : '');
@@ -432,6 +447,7 @@
       else if (d.nv) { const N = NV(); if (N) N.go(N.byId(d.nv), d.last && (App.state.nav || {}).last); }
       else if (d.kb) App.go('kb-page', { id: d.kb });
       else if (d.pbq) App.go('phrasebook', { q: UI.q });
+      else if (d.aliasq) { UI.q = d.aliasq; inp.value = d.aliasq; paint(); kick(); keepQ(); }
       else if (d.hot != null) { const hh = HOTK[+d.hot]; if (hh) openHot(hh); }
       else if (d.mine) { const i = d.mine.indexOf(':'), k = d.mine.slice(0, i), id = d.mine.slice(i + 1); App.go(k === 'song' ? 'song' : 'read-article', k === 'song' ? { id } : { doc: id }); }
     };
@@ -446,5 +462,5 @@
   }
 
   App.register('lookup', { title: '查', icon: '🔍', nav: true, navOrder: 3, render });
-  window.Lookup = { search: q => { const n = norm(q), qa = isAscii(n); return { places: findPlace(n, toHira(n), qa, 10), ph: PB() && PB().search ? PB().search(q) : [], words: findWords(n, toHira(n), qa, 10), gram: findGram(n, qa, 10), loan: findLoan(n, qa, 10), mine: findMine(n, 10), hot: findHot(n, 10) }; }, loadMore: () => loadMore(() => { }) };
+  window.Lookup = { search: q => { const n = norm(q), qa = isAscii(n); return { places: findPlace(n, toHira(n), qa, 10), ph: PB() && PB().search ? pbFind(PB(), q) : [], words: findWords(n, toHira(n), qa, 10), gram: findGram(n, qa, 10), loan: findLoan(n, qa, 10), mine: findMine(n, 10), hot: findHot(n, 10) }; }, loadMore: () => loadMore(() => { }) };
 })();

@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.24.3';
+  const APP_VERSION = '3.25.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -135,7 +135,7 @@
       const out = {}, t = db.transaction('kv', 'readonly'), rq = t.objectStore('kv').openCursor();
       rq.onsuccess = () => { const c = rq.result; if (c) { if (c.key !== 'save') out[c.key] = c.value; c.continue(); } };
       t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
-    })).catch(() => ({}));
+    })).catch(() => null);   // 讀取失敗回 null（R10 daily-life：不能和「成功但空」混成 {}）
     return { get: k => tx('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }), entries };
   })();
   let idbT = null;
@@ -706,23 +706,39 @@
     if (!o || typeof o.xp !== 'number') throw new Error('bad');
     return o;
   }
+  // 備份裡的音檔（ArrayBuffer／Uint8Array）用 base64 包起來，還原時再解回來（R10／R11：原本 JSON 變成 {}，音檔還原不了）
+  const binOut = (k, v) => {
+    if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) {
+      const u = v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+      let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return { __bin: v instanceof ArrayBuffer ? 'ab' : 'u8', b64: btoa(b) };
+    }
+    return v;
+  };
+  const binIn = (k, v) => {
+    if (v && typeof v === 'object' && typeof v.__bin === 'string' && typeof v.b64 === 'string') {
+      try { const s = atob(v.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return v.__bin === 'ab' ? u.buffer : u; } catch (e) { return v; }
+    }
+    return v;
+  };
   function backup() {
     const st = App.state, code = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
     const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     const fname = '日語冒險備份-' + stamp + '.json';
     // 檔案／分享備份另含 IndexedDB 裡的資料（自己匯入的文章、歌曲）；備份碼只含進度（避免太長）
     let IDBALL = {};
-    const json0 = () => JSON.stringify({ app: '日語冒險', v: 2, t: Date.now(), state: st, idb: IDBALL });
+    const json0 = () => JSON.stringify({ app: '日語冒險', v: 2, t: Date.now(), state: st, idb: IDBALL }, binOut);
     let json = json0();
     // 檔案／分享要等 IndexedDB 讀完才能按，避免立刻按到只有進度、沒有文章的備份
     const idbReady = IDB.entries().then(x => {
-      IDBALL = x || {}; json = json0();
+      if (x == null) return 'fail';   // 讀取失敗：不能當成「沒有文章歌曲」的完整備份
+      IDBALL = x; json = json0();
       const nd = Object.keys(IDBALL).filter(k => /^doc:/.test(k)).length, ns = Object.keys(IDBALL).filter(k => /^song:/.test(k)).length;
       const el = document.querySelector('#bkIdb'); if (el && (nd || ns)) el.textContent = `檔案與分享備份另含：自己匯入的文章 ${nd} 篇、歌曲 ${ns} 首（備份碼只含進度）`;
       return true;
     });
     // 讀太久（8 秒）就放行，並明說檔案備份可能沒有文章
-    const idbOk = Promise.race([idbReady, new Promise(r => setTimeout(() => r(false), 8000))]).then(ok => { if (!ok) { const el = document.querySelector('#bkIdb'); if (el) el.textContent = '⚠️ 讀不到自己匯入的文章／歌曲，檔案備份只含進度'; } return ok; });
+    const idbOk = Promise.race([idbReady, new Promise(r => setTimeout(() => r(false), 8000))]).then(ok => { if (ok !== true) { const el = document.querySelector('#bkIdb'); if (el) el.textContent = ok === 'fail' ? '⚠️ 讀取自己匯入的文章／歌曲失敗，檔案備份只含進度（文章歌曲沒有備份到）' : '⚠️ 讀不到自己匯入的文章／歌曲，檔案備份只含進度'; } return ok === true; });
     App.modal(`<h2>💾 備份／還原進度</h2>
       <p class="muted" style="font-size:.85em;margin:.3em 0">目前：Lv.${App.level}・${st.xp} XP・不會清單 ${Tracker.count()} 個</p>
       <p class="muted" id="bkIdb" style="font-size:.8em;margin:.2em 0"></p>
@@ -782,7 +798,7 @@
     const restore = txt => {
       try {
         const o = parseBackup(txt); let extra = null;
-        try { const j = JSON.parse(txt); if (j && j.idb && typeof j.idb === 'object') extra = j.idb; } catch (e) { }
+        try { const j = JSON.parse(txt, binIn); if (j && j.idb && typeof j.idb === 'object') extra = j.idb; } catch (e) { }
         bg.remove(); App.loadState(o);
         const n = extra ? Object.keys(extra).filter(k => k !== 'save').length : 0;
         if (n) Promise.all(Object.entries(extra).filter(([k]) => k !== 'save').map(([k, v]) => IDB.set(k, v))).then(() => App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP，另含文章與歌曲 ${n} 筆`, 'ok'));

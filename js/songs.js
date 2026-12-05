@@ -444,7 +444,7 @@
       }
     };
     if (s.src.type === 'yt' && s.src.yt) V.P2 = ytPlayer(media, s, () => syncPlay(V));
-    else if (s.src.type === 'url' || (s.src.type === 'file' && s.src.buf)) V.P2 = audioPlayer(media, s);
+    else if (s.src.type === 'url' || (s.src.type === 'file' && (s.src.buf instanceof ArrayBuffer || ArrayBuffer.isView(s.src.buf)) && s.src.buf.byteLength)) V.P2 = audioPlayer(media, s);   // 舊備份還原的音檔是 {}：當成沒有音源，不出現壞掉的播放器
     else { V.P2 = ttsPlayer(s, hooks); media.innerHTML = '<p class="sg-note">🎵 這首還沒有音源：按 ✏️ 貼 YouTube（含翻唱）或音檔網址就能跟唱；每句旁的 🔊 可以聽讀音。</p>'; }
     if (V.P2.kind === 'file') { const a = media.querySelector('audio'); a.addEventListener('play', () => syncPlay(V)); a.addEventListener('pause', () => syncPlay(V)); }
 

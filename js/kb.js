@@ -19,7 +19,12 @@
   const ST_ID = ['new', 'learning', 'review'];
   const stOf = id => { const s = Learn.status(id); return s === 'review' || s === 'mastered' ? 2 : s === 'learning' ? 1 : 0; };
   function setSt(id, s, nosave) { if (stOf(id) === s) return; Learn.setStatus(id, ST_ID[s], { src: 'kb', item: Learn.kbItem(id), nosave }); }
-  function touch(id) { ST.recent = [id].concat(ST.recent.filter(x => x !== id)).slice(0, 40); saveST(); }
+  // 最近開啟：單字存穩定 ID「vs:等級:詞 ID」，不存會隨詞表增刪而錯開的位置 w:等級:序號（R10 daily-life／native-testing）
+  // 舊的 w: 位置紀錄沒有版本，不猜是哪個詞：保留在資料裡，畫面上不顯示
+  function stableOf(id) { if (!id || !id.startsWith('w:')) return id; const it = getItem(id); return it && it.raw ? 'vs:' + it.lv + ':' + Learn.rowId(it.raw) : null; }
+  function touch(id) { const sid = stableOf(id); if (!sid) return; ST.recent = [sid].concat(ST.recent.filter(x => x !== sid)).slice(0, 40); saveST(); }
+  const vsLv = id => id.split(':')[1];
+  function recentIds() { return ST.recent.map(x => x.startsWith('vs:') ? Learn.kbIdOf(x.slice(4 + vsLv(x).length)) : x.startsWith('w:') ? null : x).filter(Boolean); }
   const PK = 'jpq.kb.v1';
   const PR = (() => { try { return JSON.parse(App.store.get(PK) || '{}'); } catch (e) { return {}; } })();
   PR.v = PR.v || {}; PR.grp = PR.grp || {};
@@ -68,7 +73,8 @@
   /* ---------------- 篩選／排序／分組 ---------------- */
   const has = (a, v) => Array.isArray(a) && a.length && a.includes(v);
   function filterList(list, f, kind) {
-    const q = (f.q || '').trim().toLowerCase();
+    const wv = t => String(t || '').replace(/[〜～~]/g, '〜');   // 波浪號三種寫法視為同一個
+    const q = wv((f.q || '').trim().toLowerCase());
     return list.filter(it => {
       if (f.lv && f.lv.length && !f.lv.includes(it.lv)) return false;
       if (f.st && f.st.length && !f.st.includes(stOf(it.id))) return false;
@@ -82,7 +88,7 @@
         if (f.cat && f.cat.length && !f.cat.includes(it.cat)) return false;
       }
       if (q) {
-        if (it.jp.toLowerCase().includes(q) || it.kana.includes(q) || it.zh.includes(q)) return true;
+        if (wv(it.jp).toLowerCase().includes(q) || wv(it.kana).includes(q) || it.zh.includes(q)) return true;
         if (/^[a-z]+$/.test(q) && it.kind === 'word') return (it._ro || (it._ro = romaji(it.kana))).includes(q);
         return false;
       }
@@ -92,7 +98,7 @@
   const LVI = Object.fromEntries(LV.map((l, i) => [l, i]));
   function sortList(list, sort, dir) {
     const a = list.slice(), d = dir === -1 ? -1 : 1;
-    const rIdx = id => { const i = ST.recent.indexOf(id); return i < 0 ? 999 : i; };
+    const RI = recentIds(), rIdx = id => { const i = RI.indexOf(id); return i < 0 ? 999 : i; };
     const k = {
       ord: x => (LVI[x.lv] || 0) * 1e5 + x.ord,
       kana: x => x.kana || x.jp, jp: x => x.jp, zh: x => x.zh,
@@ -304,6 +310,12 @@
     c.querySelector('.kb-q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { v.f.q = e.target.value; savePR(); LIM = {}; PAGE = 0; body(); }, 200); });
     chips(); body();
   }
+  function otherFav() {
+    const o = Learn.views(e => e.fav).filter(v => !Learn.kbIdOf(v.id));
+    if (!o.length) return '';
+    return `<h2 class="kb-h2">其他收藏 <small class="muted">${o.length}</small></h2><div class="kb-list">${o.slice(0, 60).map(v => `<div class="kb-row kb-orph"><span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(v.jp || v.id.replace(/^[a-z]+:/, ''))}</b>${v.kana && v.kana !== v.jp ? `<span class="kb-kana jp">${esc(v.kana)}</span>` : ''}</span>
+      <span class="kb-zh">${esc(v.zh || '（辭典裡找不到這一項）')}</span></span><button type="button" class="btn sm" data-unfav="${esc(v.id)}" aria-label="取消收藏">★ 取消收藏</button></div>`).join('')}</div>`;
+  }
   function renderSpecial(el, which) {
     DB = { kind: 'mix', special: which };
     LIM = {}; PAGE = 0;
@@ -312,16 +324,22 @@
     c.innerHTML = `<h1 class="kb-h1">${t}</h1><div class="kb-body"><p class="muted center">載入中…</p></div>`;
     let ids = which === 'fav' ? null : ST.recent.slice();
     const favLv = Learn.views(e => e.fav).map(v => v.lv).filter(l => LV.includes(l));
-    const lvs = [...new Set((ids || []).filter(i => i.startsWith('w:')).map(i => i.split(':')[1]).concat(favLv))];
+    const lvs = [...new Set((ids || []).filter(i => i.startsWith('vs:')).map(vsLv).concat(favLv))];
+    const legacy = which === 'fav' ? 0 : ST.recent.filter(i => i.startsWith('w:')).length;
     const nFav = which === 'fav' ? Learn.views(e => e.fav).length : 0;
     // 收藏記的等級是加入當時的；詞後來換了等級就找不到 → 找不齊時再把其他等級載進來
-    const collect = () => (ids || Object.keys(ST.fav)).map(getItem).filter(Boolean);
+    const collect = () => (ids ? recentIds() : Object.keys(ST.fav)).map(getItem).filter(Boolean);
     loadLvs(lvs).then(() => which === 'fav' && collect().length < nFav ? loadLvs(LV) : null).then(() => {
       const b = c.querySelector('.kb-body'); if (!b) return;
       const list = collect();
       // 補載過其他等級：把收藏卡上的舊等級改成現在的，下次冷開就不必全載
       if (which === 'fav') { let ch = 0; Learn.views(e => e.fav).forEach(v => { const k = Learn.kbIdOf(v.id), lv = k && k.startsWith('w:') ? k.split(':')[1] : '', e = App.state.learn && App.state.learn[v.id]; if (lv && e && e.m && e.m.lv !== lv) { e.m.lv = lv; ch++; } }); if (ch) App.save(); }
-      b.innerHTML = list.length ? `<div class="kb-list">${list.slice(0, 60).map(rowHTML).join('')}</div>` : `<p class="kb-empty">${which === 'fav' ? '還沒有收藏。點任一項右邊的 ☆ 就會收進這裡。' : '還沒有開過任何項目。'}</p>`;
+      const of = which === 'fav' ? otherFav() : '';
+      b.innerHTML = (list.length ? `<div class="kb-list">${list.slice(0, 60).map(rowHTML).join('')}</div>` : of ? '' : `<p class="kb-empty">${which === 'fav' ? '還沒有收藏。點任一項右邊的 ☆ 就會收進這裡。' : '還沒有開過任何項目。'}</p>`)
+        + (legacy ? `<p class="muted kb-note">另有 ${legacy} 筆舊版紀錄無法確認是哪個詞，先不顯示（進度與收藏不受影響）。</p>` : '')
+        + of;
+      // 辭典找不到的收藏（詞已刪、換寫法、句子等）：用卡片上存的資料列出來，可以只取消收藏（R10 native-testing C2）
+      b.querySelectorAll('[data-unfav]').forEach(x => x.onclick = () => { Learn.fav(x.dataset.unfav, false); App.toast('已取消收藏'); renderSpecial(el, which); });
     }).catch(() => { });
   }
   function chips() {

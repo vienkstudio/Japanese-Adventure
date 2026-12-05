@@ -874,11 +874,14 @@
     /* ---- 到店流程：把打亂的步驟照順序點一遍（日文；💡 看中文） ---- */
     function stepsRound() {
       const steps = CULT.steps, order = App.shuffle(steps.map((x, i) => i)), fb = () => pane.querySelector('#mFb');
-      let k = 0, wrong = 0;
+      let k = 0, wrong = 0; const missed = new Set();
       pane.innerHTML = `${friendBox('<b>到店流程</b>：照順序點一遍，從進門到離開。')}<div class="m-steps" id="mSteps">${order.map(i => `<button type="button" class="choice m-step" data-s="${i}"><span class="jp" lang="ja">${esc(steps[i].jp)}</span><span class="t-aid">${esc(steps[i].kana)}・${esc(steps[i].zh)}</span></button>`).join('')}</div><ol class="m-done" id="mDone"></ol><div id="mFb"></div>`;
       pane.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
         const i = +b.dataset.s;
-        if (i !== k) { wrong++; b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 500); if (wrong === 1 && miss(b)) return; fb().innerHTML = `<span class="t-fb-ng">下一步不是這個（💡 可以看中文）</span>`; return; }
+        if (i !== k) {
+          // 排錯的這一步記進「不會」：同一句同一個 ID，重玩不會重複；提示寫出前一步，複習時知道順序（R10／R11 learning-map C4）
+          if (!missed.has(k)) { missed.add(k); addWrong(App.wordItem({ jp: steps[k].jp, kana: steps[k].kana, zh: steps[k].zh, hint: '到店流程第 ' + (k + 1) + ' 步' + (k ? '（前一步：' + steps[k - 1].jp + '）' : '（第一步）') }, sc.name, 'phrase')); }
+          wrong++; b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 500); if (wrong === 1 && miss(b)) return; fb().innerHTML = `<span class="t-fb-ng">下一步不是這個（💡 可以看中文）</span>`; return; }
         b.disabled = true; b.classList.add('ok'); fb().innerHTML = '';
         pane.querySelector('#mDone').insertAdjacentHTML('beforeend', `<li><span class="jp" lang="ja">${esc(steps[i].jp)}</span> <small class="muted">${esc(steps[i].zh)}</small></li>`);
         k++;

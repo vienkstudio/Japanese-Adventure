@@ -608,12 +608,16 @@
   }
   // 內容讀音修正後，已存卡片上的舊讀音一併更正（依序套用；st.learnFix 記到第幾筆）
   const META_FIX = [
-    ['p:' + normP('確認いたしますので、少々お時間をいただけますでしょうか。'), { kana: 'かくにんいたしますので、しょうしょうおじかんをいただけますでしょうか。', romaji: '' }]   // V3.23.0 units-3 新句配舊讀音
+    ['p:' + normP('確認いたしますので、少々お時間をいただけますでしょうか。'), { kana: 'かくにんいたしますので、しょうしょうおじかんをいただけますでしょうか。', romaji: '' }],   // V3.23.0 units-3 新句配舊讀音
+    // R10 employment C2：同一句的舊鍵帶句點（p:…か。），第 1 筆對不到；learnFix=1 的人也要再套一次
+    ['p:' + normP('確認いたしますので、少々お時間をいただけますでしょうか。'), { kana: 'かくにんいたしますので、しょうしょうおじかんをいただけますでしょうか。', romaji: '' }]
   ];
   function fixMeta(st) {
     const LL = st && st.learn; if (!LL || typeof LL !== 'object') return false;
     const from = +st.learnFix || 0; if (from >= META_FIX.length) return false;
-    META_FIX.slice(from).forEach(([id, f]) => { const e = LL[id]; if (!e || !e.m) return; Object.keys(f).forEach(k => { if (f[k]) e.m[k] = f[k]; else delete e.m[k]; }); });
+    // 鍵比對用 normP（舊卡的 p: 鍵可能帶句點、空白），原鍵與排程、人工中文都不動，只改讀音欄
+    const keys = Object.keys(LL).filter(k => /^p:/.test(k));
+    META_FIX.slice(from).forEach(([id, f]) => keys.filter(k => k === id || 'p:' + normP(k.slice(2)) === id).forEach(kk => { const e = LL[kk]; if (!e || !e.m) return; Object.keys(f).forEach(k => { if (f[k]) e.m[k] = f[k]; else delete e.m[k]; }); }));
     st.learnFix = META_FIX.length; return true;
   }
   // 索引類舊進度：載入需要的詞庫後轉成新 id（一次性）
@@ -664,7 +668,9 @@
   // 舊版外籍店員把「〜ますでしょうか」改成不合法的「〜ますですか」、京都年長把「〜くださいました」拼成「〜おくれやすました」，那些句曾被加進卡片 → 改回「〜ますか」（同句已存在就合併，保留練習較多的那筆）
   function fixBroken(st) {
     const LL = st && st.learn; if (!LL || typeof LL !== 'object') return false;
-    const bad = Object.keys(LL).filter(k => k.startsWith('p:') && /ますですか|おくれやすました/.test(k)); if (!bad.length) return false;
+    // 只修內建店家句（冒險句卡、場景、旅遊…）；自填、閱讀、歌曲引用的是使用者自己的原文，不改（R10 colloquial／R11 language L3）
+    const own = e => !!(e && (e.src === 'user' || (e.m && (e.m.user || /(自填|閱讀|歌曲|歌詞|新聞|我的文章|匯入)/.test(String(e.m.source || ''))))));
+    const bad = Object.keys(LL).filter(k => k.startsWith('p:') && /ますですか|おくれやすました/.test(k) && !own(LL[k])); if (!bad.length) return false;
     const fx = v => typeof v === 'string' ? v.replace(/ますですか/g, 'ますか').replace(/masu desu ka/g, 'masu ka').replace(/おくれやすました/g, 'くださいました').replace(/okureyasumashita/g, 'kudasaimashita') : v;
     bad.forEach(k => {
       const e = LL[k], nk = fx(k); delete LL[k];

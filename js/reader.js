@@ -377,6 +377,7 @@
       // 這張詞卡的「＋不會清單」立刻用剛填的中文（不用重開文章）；已在清單的也一併更新
       const zh = (v || '（自填）') + (window.Loan && Loan.label(base) ? '（' + Loan.label(base) + '）' : '');
       item.zh = zh; t.zh = v || t.zh; t.user = !!v;
+      if (App.trackBtn) App.trackBtn(item);   // 同一個詞在下方詞表也註冊過（舊的「（自填）」）：改成指向剛存好中文的這一筆（R10／R11 content-import）
       if (v && window.Learn && Learn.get && Learn.get(item.id)) { const e = Learn.get(item.id); if (e && e.m) { e.m.zh = zh; App.save(); } }
       toast(v ? '✅ 已存，下次會顯示' : '已清除', 'ok');
     };

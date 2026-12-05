@@ -433,8 +433,11 @@
   }
   function lrcResult(r, score) {
     const timed = r.syncedLyrics ? parseLRC(r.syncedLyrics) : [];
-    const lines = timed.length >= 4 ? timed : dropTrans(tidy(r.plainLyrics).split('\n').slice(0, 300).map(jp => ({ jp, zh: '', t: null })));
-    return { title: `${r.trackName}（${r.artistName}）`, track: r.trackName, artist: r.artistName, lines, timed: timed.length >= 4, score, id: r.id, dur: r.duration ? Math.round(r.duration) : 0 };
+    // 同步歌詞少於 4 行時：有純文字歌詞才改用純文字；沒有就保留這幾行同步歌詞（R10／R11：三行同步＋plain=null 會被清空）
+    const plainL = dropTrans(tidy(r.plainLyrics).split('\n').slice(0, 300).map(jp => ({ jp, zh: '', t: null }))).filter(x => String(x.jp || '').trim());
+    const useT = timed.length >= 4 || (timed.length > 0 && !plainL.length);
+    const lines = useT ? timed : plainL;
+    return { title: `${r.trackName}（${r.artistName}）`, track: r.trackName, artist: r.artistName, lines, timed: useT, score, id: r.id, dur: r.duration ? Math.round(r.duration) : 0 };
   }
 
   // 最近新聞（多管道，皆開放授權）：維基百科「最近の出来事」（每天更新）、維基新聞（過去報導）、維基文庫（唱歌・名作）
