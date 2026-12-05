@@ -49,5 +49,11 @@ ok(/missed\.add\(k\); addWrong\(App\.wordItem\(\{ jp: steps\[k\]\.jp/.test(PR), 
 ok(/'いちいちきゅう'/.test(NV) && /いちいちきゅう\|ひゃくじゅうきゅう/.test(LK), '119 逐位讀法找得到緊急求助');
 // daily-life R10-04：正式全名導到不在票
 ok(/\[\/不在\.\*\(連絡\|通知\)\?票\|ご不在\/, '不在票'/.test(LK) && /data-aliasq/.test(LK), '郵便物等ご不在等連絡票 → 提示不在票');
+// data 6：db-import 全量重建要保留延伸詞典、改紀錄串流、KEYQ 有 world
+{ const I = rd('tools/db-import.mjs');
+  ok(/function carryCatalog\(db\)/.test(I) && /--no-catalog/.test(I) && /--carry/.test(I), '匯入：延伸詞典從舊 DB 搬回（--carry／--no-catalog）');
+  ok(/byRaw = db\.prepare/.test(I) && /bySame = db\.prepare/.test(I) && !/byKey\.get\(r\.headword, r\.reading\)/.test(I), '匯入：舊詞列用原始紀錄或詞性全同對應，不只用詞形讀音');
+  ok(/world: 'SELECT id FROM learning_contents WHERE code=\?'/.test(I) && /instr\(\?1,'\|'\)/.test(I), '匯入：KEYQ 有 world、詞彙鍵可用索引');
+  ok(/--force/.test(I) && /\.prev/.test(I), '匯入：有未套用修改時拒跑，舊 DB 改名保留'); }
 console.log(fail ? `✗ test-r11：${pass} 通過，${fail} 失敗` : `✓ test-r11：${pass} 通過，0 失敗`);
 process.exit(fail ? 1 : 0);

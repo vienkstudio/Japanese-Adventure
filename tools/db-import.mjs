@@ -115,21 +115,33 @@ function rebuild(map) {
 /* ───────────── 資料庫 ───────────── */
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 // 第 5 階段起資料庫是唯一來源：重建前先檢查有沒有還沒套用到 data/ 的修改（--force 才略過），並保留修改紀錄 change_log
-const KEEP = { log: [], meta: [] };
-if (fs.existsSync(DB_PATH)) {
-  const old = new DatabaseSync(DB_PATH, { readOnly: true });
+// 舊資料庫不刪：改名成 .prev，重建後從它搬回 change_log 與延伸詞典（dict:catalog，約 26 萬詞，data/ 裡沒有原始資料）
+//   --carry <檔>：改從指定的資料庫搬（例如備份）；--no-catalog：不搬延伸詞典（會印警告）
+const argCarry = process.argv.indexOf('--carry');
+const PREV = DB_PATH + '.prev';
+let CARRY = argCarry > 0 ? path.resolve(ROOT, process.argv[argCarry + 1]) : null;
+const KEEP = { meta: [] };
+const oldInfo = file => {
+  const old = new DatabaseSync(file, { readOnly: true });
   try {
     const mv = k => (old.prepare('SELECT value FROM meta WHERE key=?').get(k) || {}).value;
-    const cols = old.prepare('PRAGMA table_info(change_log)').all().map(c => c.name);
-    KEEP.log = old.prepare('SELECT * FROM change_log ORDER BY id').all().map(r => ({ entity_key: null, ...r }));
     const since = [mv('last_apply_at') || '', mv('imported_at') || ''].sort().pop();
-    const pend = KEEP.log.filter(r => r.at > since && r.entity_type !== 'editorial_reviews').length;
-    if (pend && !process.argv.includes('--force')) { console.error(`✗ 資料庫還有 ${pend} 筆修改沒有套用到 data/，重建會讓它們不見。先「套用到 data/」（node tools/db-export.mjs --out .），或加 --force。`); process.exit(1); }
-    KEEP.meta = old.prepare("SELECT key, value FROM meta WHERE key='last_apply_at'").all();
-    if (!cols.includes('entity_key')) KEEP.log.forEach(r => r.entity_key = null);
+    const pend = old.prepare("SELECT COUNT(*) c FROM change_log WHERE at > ? AND entity_type <> 'editorial_reviews'").get(since).c;
+    const cat = old.prepare("SELECT COUNT(*) c FROM content_items ci JOIN learning_contents lc ON lc.id=ci.content_id WHERE lc.code='dict:catalog'").get().c;
+    return { pend, cat, meta: old.prepare("SELECT key, value FROM meta WHERE key='last_apply_at'").all() };
   } finally { old.close(); }
+};
+if (fs.existsSync(DB_PATH)) {
+  const info = oldInfo(DB_PATH);
+  if (info.pend && !process.argv.includes('--force')) { console.error(`✗ 資料庫還有 ${info.pend} 筆修改沒有套用到 data/，重建會讓它們不見。先「套用到 data/」（node tools/db-export.mjs --out .），或加 --force。`); process.exit(1); }
+  KEEP.meta = info.meta;
+  // 舊檔連同日誌（-journal／-wal）一起改名，SQLite 開 .prev 時才能正確回復未完成的交易
+  for (const ext of ['', '-wal', '-shm', '-journal']) { if (fs.existsSync(PREV + ext)) fs.unlinkSync(PREV + ext); if (fs.existsSync(DB_PATH + ext)) fs.renameSync(DB_PATH + ext, PREV + ext); }
+  if (!CARRY) CARRY = PREV;
 }
-for (const ext of ['', '-wal', '-shm', '-journal']) if (fs.existsSync(DB_PATH + ext)) fs.unlinkSync(DB_PATH + ext);
+if (CARRY && !fs.existsSync(CARRY)) { console.error('✗ 找不到 --carry 指定的資料庫：' + CARRY); process.exit(1); }
+const CARRY_CAT = CARRY ? oldInfo(CARRY).cat : 0;
+if (!CARRY_CAT && !process.argv.includes('--no-catalog')) console.warn('⚠️ 沒有可搬的延伸詞典（dict:catalog）：重建後延伸詞典是空的；要從 Tomoshi 重新匯入請用 tools/import-dict-catalog.mjs');
 const db = new DatabaseSync(DB_PATH);
 db.exec(fs.readFileSync(path.join(ROOT, 'db/schema.sql'), 'utf8'));
 const stmts = new Map();
@@ -572,6 +584,60 @@ const OV = {}; const dv = makeDerive(db);
   pass('gram:list', r => M.gram[r.sort], r => dv.gram(r.item_id));
 }
 
+/* ───────────── 延伸詞典（dict:catalog）搬回 ─────────────
+   data/ 只有 news／fill／big 三份詞表；延伸詞典的 26 萬詞只在資料庫（tools/import-dict-catalog.mjs 匯入、後台修改）。
+   依舊庫 content_items 順序：新庫已有同字面＋讀音（或同 learn_id）的詞就沿用（data/ 的義項優先，只補新庫沒有的義項組），
+   沒有的詞連同原始紀錄、義項、分級參考一起搬；最後重建 dict:catalog 清單，順序與 extra 不變。 */
+let CAT_STAT = null;
+function carryCatalog(db) {
+  const st = { items: 0, matched: 0, added: 0, senses: 0 };
+  const srcMap = new Map(db.prepare('SELECT o.id oid, n.id nid FROM o.sources o JOIN main.sources n ON n.code=o.code').all().map(r => [r.oid, r.nid]));
+  const posMap = new Map(db.prepare("SELECT o.id oid, n.id nid FROM o.categories o JOIN main.categories n ON n.scheme=o.scheme AND n.code=o.code").all().map(r => [r.oid, r.nid]));
+  const S = id => { if (id == null) return null; const v = srcMap.get(id); if (v == null) throw new Error('來源對不上：舊 source_id ' + id); return v; };
+  const oc = db.prepare("SELECT * FROM o.learning_contents WHERE code='dict:catalog'").get();
+  const cid = Number(db.prepare('INSERT INTO learning_contents(code, kind, title, payload, sort, source_id, review_status) SELECT code, kind, title, payload, sort, ?, review_status FROM o.learning_contents WHERE id=?').run(S(oc.source_id), oc.id).lastInsertRowid);
+  const batchMap = new Map();
+  const batchOf = oid => {
+    if (batchMap.has(oid)) return batchMap.get(oid);
+    const b = db.prepare('SELECT * FROM o.import_batches WHERE id=?').get(oid);
+    let nid = db.prepare('SELECT id FROM import_batches WHERE file=?').get(b.file)?.id;
+    if (nid == null) nid = Number(db.prepare('INSERT INTO import_batches(source_id, file, sha256, imported_at, tool, note) VALUES (?,?,?,?,?,?)').run(S(b.source_id), b.file, b.sha256, b.imported_at, b.tool, b.note).lastInsertRowid);
+    batchMap.set(oid, nid); return nid;
+  };
+  // 對應舊詞列：先用原始紀錄（同一資料檔、同一位置）找；再找詞形＋讀音＋詞性＋learn_id 全同的。不能只用詞形＋讀音（同形不同詞性會指錯列、把義項塞到別列）
+  const byRaw = db.prepare('SELECT v.id FROM o.raw_records r JOIN o.import_batches b ON b.id=r.batch_id JOIN import_batches nb ON nb.file=b.file JOIN raw_records nr ON nr.batch_id=nb.id AND nr.locator=r.locator JOIN vocabulary v ON v.raw_id=nr.id WHERE r.id=? AND v.headword=? AND v.reading=? ORDER BY v.id LIMIT 1');
+  const bySame = db.prepare('SELECT id FROM vocabulary WHERE headword=? AND reading=? AND pos_id IS ? AND learn_id IS ? ORDER BY id LIMIT 1');
+  const getRaw = db.prepare('SELECT batch_id, locator, version, raw FROM o.raw_records WHERE id=?');
+  const insRaw = db.prepare('INSERT OR IGNORE INTO raw_records(batch_id, locator, version, raw) VALUES (?,?,?,?)'), rawId = db.prepare('SELECT id FROM raw_records WHERE batch_id=? AND locator=?');
+  const insV = db.prepare('INSERT INTO vocabulary(headword, reading, romaji, pos_id, verb_group, jlpt, jlpt_basis, is_core, hint, emoji, usage_note, learn_id, source_id, raw_id, review_status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  const oSenses = db.prepare('SELECT sense_set, ord, zh, domain, note, source_id FROM o.vocabulary_senses WHERE vocabulary_id=? ORDER BY sense_set, ord');
+  const nSets = db.prepare('SELECT DISTINCT sense_set s FROM vocabulary_senses WHERE vocabulary_id=?');
+  const insS = db.prepare('INSERT OR IGNORE INTO vocabulary_senses(vocabulary_id, sense_set, ord, zh, domain, note, source_id) VALUES (?,?,?,?,?,?,?)');
+  const insL = db.prepare('INSERT OR IGNORE INTO vocabulary_level_refs(vocabulary_id, source_id, jlpt) SELECT ?, ?, jlpt FROM o.vocabulary_level_refs WHERE vocabulary_id=? AND source_id=?');
+  const oLv = db.prepare('SELECT source_id FROM o.vocabulary_level_refs WHERE vocabulary_id=?');
+  const insCI = db.prepare('INSERT INTO content_items(content_id, item_type, item_id, role, sort, extra) VALUES (?,?,?,?,?,?)');
+  for (const r of db.prepare('SELECT ci.role, ci.sort, ci.extra, v.* FROM o.content_items ci JOIN o.vocabulary v ON v.id=ci.item_id WHERE ci.content_id=? AND ci.item_type=\'vocabulary\' ORDER BY ci.sort').iterate(oc.id)) {
+    let nid = ((r.raw_id != null && byRaw.get(r.raw_id, r.headword, r.reading)) || bySame.get(r.headword, r.reading, r.pos_id == null ? null : posMap.get(r.pos_id) ?? -1, r.learn_id) || {}).id;
+    if (nid != null) {
+      st.matched++;
+      const have = new Set(nSets.all(nid).map(x => x.s));   // data/ 已有的義項組不動（data/ 是修好的版本）
+      for (const x of oSenses.all(r.id)) if (!have.has(x.sense_set)) { insS.run(nid, x.sense_set, x.ord, x.zh, x.domain, x.note, S(x.source_id)); st.senses++; }
+    } else {
+      let raw = null;
+      if (r.raw_id != null) { const o = getRaw.get(r.raw_id); if (o) { const b = batchOf(o.batch_id); insRaw.run(b, o.locator, o.version, o.raw); raw = rawId.get(b, o.locator).id; } }
+      const pos = r.pos_id == null ? null : posMap.get(r.pos_id);
+      if (r.pos_id != null && pos == null) throw new Error('詞性對不上：' + r.headword);
+      nid = Number(insV.run(r.headword, r.reading, r.romaji, pos, r.verb_group, r.jlpt, r.jlpt_basis, r.is_core, r.hint, r.emoji, r.usage_note, r.learn_id, S(r.source_id), raw, r.review_status, r.created_at, r.updated_at).lastInsertRowid);
+      for (const x of oSenses.all(r.id)) { insS.run(nid, x.sense_set, x.ord, x.zh, x.domain, x.note, S(x.source_id)); st.senses++; }
+      for (const l of oLv.all(r.id)) insL.run(nid, S(l.source_id), r.id, l.source_id);
+      st.added++;
+    }
+    insCI.run(cid, 'vocabulary', nid, r.role, r.sort, r.extra); st.items++;
+  }
+  const fk = db.prepare('PRAGMA foreign_key_check').all().length; if (fk) throw new Error('延伸詞典搬回後外鍵檢查失敗：' + fk);
+  return st;
+}
+
 /* ───────────── 對照 §2 ───────────── */
 const fkBad = prep('PRAGMA foreign_key_check').all().length;
 const ci = (code, role) => n(`SELECT COUNT(*) c FROM content_items ci JOIN learning_contents lc ON lc.id=ci.content_id WHERE lc.code ${code.includes('%') ? 'LIKE' : '='} '${code}'${role ? ` AND ci.role='${role}'` : ''}`);
@@ -618,10 +684,28 @@ const summary = {
 db.prepare('INSERT INTO meta(key,value) VALUES (?,?),(?,?),(?,?)').run('imported_at', NOW, 'node', process.version, 'summary', JSON.stringify(summary));
 // 舊資料庫的修改紀錄搬過來；有 entity_key 的依鍵重新對上新的 id
 {
-  const KEYQ = { vocabulary: "SELECT id FROM vocabulary WHERE headword||'|'||reading=? ORDER BY id LIMIT 1", grammar: 'SELECT id FROM grammar WHERE learn_id=?', kanji: 'SELECT id FROM kanji WHERE character=?', loanwords: 'SELECT id FROM loanwords WHERE katakana=?', sentences: 'SELECT id FROM sentences WHERE norm=? ORDER BY id LIMIT 1', editorial_reviews: 'SELECT id FROM editorial_reviews WHERE review_key=?' };
-  const insLog = db.prepare('INSERT INTO change_log(entity_type, entity_id, entity_key, op, before, after, actor, at) VALUES (?,?,?,?,?,?,?,?)');
-  for (const r of KEEP.log) { const q = r.entity_key && KEYQ[r.entity_type] && db.prepare(KEYQ[r.entity_type]).get(r.entity_key); insLog.run(r.entity_type, q ? q.id : r.entity_id, r.entity_key, r.op, r.before, r.after, r.actor, r.at); }
-  KEEP.meta.forEach(m => db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run(m.key, m.value));
+  // 詞彙鍵拆成 字面＋讀音 再查（用得到 UNIQUE 索引；原本 headword||'|'||reading 每筆都全表掃描，26 萬筆紀錄要跑好幾小時）
+  const KEYQ = { vocabulary: "SELECT id FROM vocabulary WHERE headword=substr(?1,1,instr(?1,'|')-1) AND reading=substr(?1,instr(?1,'|')+1) ORDER BY id LIMIT 1", world: 'SELECT id FROM learning_contents WHERE code=?', grammar: 'SELECT id FROM grammar WHERE learn_id=?', kanji: 'SELECT id FROM kanji WHERE character=?', loanwords: 'SELECT id FROM loanwords WHERE katakana=?', sentences: 'SELECT id FROM sentences WHERE norm=? ORDER BY id LIMIT 1', editorial_reviews: 'SELECT id FROM editorial_reviews WHERE review_key=?' };
+  if (CARRY) {
+    db.exec(`ATTACH DATABASE '${CARRY.replace(/'/g, "''")}' AS o`);
+    db.exec('BEGIN');
+    try {
+      if (CARRY_CAT && !process.argv.includes('--no-catalog')) CAT_STAT = carryCatalog(db);
+      // 修改紀錄：逐筆串流（不整批載入記憶體），每種類型的查詢只準備一次
+      const oc = db.prepare('PRAGMA o.table_info(change_log)').all().map(c => c.name), hasKey = oc.includes('entity_key');
+      const KQ = Object.fromEntries(Object.entries(KEYQ).map(([k, q]) => [k, db.prepare(q)]));
+      const insLog = db.prepare('INSERT INTO change_log(entity_type, entity_id, entity_key, op, before, after, actor, at) VALUES (?,?,?,?,?,?,?,?)');
+      let nLog = 0;
+      for (const r of db.prepare(`SELECT entity_type, entity_id, ${hasKey ? 'entity_key' : 'NULL entity_key'}, op, before, after, actor, at FROM o.change_log ORDER BY id`).iterate()) {
+        const q = r.entity_key && KQ[r.entity_type] && KQ[r.entity_type].get(r.entity_key);
+        insLog.run(r.entity_type, q ? q.id : r.entity_id, r.entity_key, r.op, r.before, r.after, r.actor, r.at); nLog++;
+      }
+      KEEP.meta.forEach(m => db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run(m.key, m.value));
+      db.exec('COMMIT');
+      console.log(`↪ 從 ${rel(CARRY)} 搬回：修改紀錄 ${nLog} 筆` + (CAT_STAT ? `、延伸詞典 ${CAT_STAT.items} 項（沿用 ${CAT_STAT.matched}、新增 ${CAT_STAT.added} 詞、補義項 ${CAT_STAT.senses} 筆）` : ''));
+    } catch (e) { db.exec('ROLLBACK'); db.close(); console.error('✗ 搬回舊資料失敗，原資料庫保留在 ' + rel(CARRY) + '：' + (e && e.stack || e)); process.exit(1); }
+    db.exec('DETACH DATABASE o');
+  }
 }
 db.close();
 
