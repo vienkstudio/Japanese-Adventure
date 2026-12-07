@@ -563,7 +563,7 @@
   let selLv = null;
   function renderMenu(el) {
     el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
-    need(null).then(() => { if (el.isConnected) drawMenu(el); }).catch(() => { el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    need(null).then(() => { if (el.isConnected) drawMenu(el); }).catch(() => { el.innerHTML = App.failHTML(); });
   }
   function drawMenu(el) {
     const L = selLv || (selLv = lvKey());
@@ -643,7 +643,7 @@
       if (t === 'mock') { G.exam = rec().mockMode !== 'practice'; G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); G.timedMock = rec().mockTimer !== false; if (G.timedMock) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
       saveRun(G);
       play(el, G);
-    }).catch(() => { el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(() => { el.innerHTML = App.failHTML(); });
   }
   function voiceState() { try { return App.voiceOK ? App.voiceOK() : null; } catch (e) { return null; } }
   function play(el, G) {

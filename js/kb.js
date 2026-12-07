@@ -385,7 +385,7 @@
       else if (v.view === 'board') b.innerHTML = boardHTML(list);
       else if (v.view === 'gallery') b.innerHTML = galleryHTML(list);
       else b.innerHTML = listHTML(groupList(list, v.group, kind));
-    }).catch(() => { b.innerHTML = '<p class="kb-empty">😵 詞彙載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(() => { b.innerHTML = App.failHTML('詞彙載入失敗，可能是網路中斷', 'kb-empty'); });
   }
   function listHTML(groups) {
     let first = true;
@@ -527,7 +527,7 @@
       touch(id);
       ROOT.querySelector('.kb-main .kb-crumb').remove();
       c.innerHTML = itemHTML(it, 'full');
-    }).catch(() => { el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(() => { el.innerHTML = App.failHTML(); });
   }
 
   /* ---------------- 事件 ---------------- */

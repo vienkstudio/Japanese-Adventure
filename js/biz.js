@@ -77,7 +77,7 @@
     if (ready()) { ensureCss(); return true; }
     el.innerHTML = '<p class="center muted bz-load">載入中…</p>';
     load().then(() => { if (onRoute(name)) fn(el, params); })
-      .catch(() => { if (onRoute(name)) el.innerHTML = '<p class="center bz-load">😵 載入失敗，請檢查網路後再試一次</p>'; });
+      .catch(() => { if (onRoute(name)) el.innerHTML = App.failHTML('', 'bz-load'); });
     return false;
   }
 

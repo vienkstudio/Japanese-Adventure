@@ -2,7 +2,7 @@
    日語冒險 — 冒險世界引擎 world.js
    日本地圖 → 街區地圖 → 店內場景卡，全部由 data/world/ 的資料驅動（格式：docs/世界資料格式.md）。
    這個檔案：存檔、程度／提示、場景插畫（CSS＋內嵌 SVG）、街區格子地圖、店內場景、對話面板、組句、店員問答、買東西流程。
-   委託（可選目標）、今天想做的事、御朱印、問路、狀況題、日本地圖在 js/world-quest.js，透過 World.X 與 World.Q 溝通。
+   委託（可選目標）、今天想做的事、旅程印章、問路、狀況題、日本地圖在 js/world-quest.js，透過 World.X 與 World.Q 溝通。
    全部地區／街區／店一開始就開放；程度只影響提示多寡與推薦，不鎖任何東西。
    路由：play（params {r 地區, d 街區, s 店} 或 {map:1} 日本地圖）
    ========================================================= */
@@ -775,7 +775,7 @@
   // 「問店員」按鈕：依櫃台的人換稱呼（問站員、問櫃台、問寺務員…）
   const askWho = () => { const w = staff().who || '店員'; return w === '櫃台人員' ? '櫃台' : w; };
 
-  /* ---- 店內首頁面板：店員開場＋馬上說一句＋2 個大按鈕＋御朱印 ---- */
+  /* ---- 店內首頁面板：店員開場＋馬上說一句＋2 個大按鈕＋旅程印章 ---- */
   function primary() {
     if (S.kind === 'eat') { const sk = keysOf('seat')[0]; return sk ? ['🍽️', '入座點餐', RUN.toPay ? '吃飽了，去結帳' : '坐下來翻菜單', () => (RUN.toPay ? bill(counters()[0]) : sit(sk))] : null; }
     if (S.kind === 'service') {
@@ -1391,7 +1391,7 @@
         STAGE._fit();
         tick = setInterval(() => { if (!STAGE || !STAGE.isConnected || SIM !== my) finish({ done: false, left: true }); }, 1000);
         simHome();
-      }).catch(e => { console.error(e); el.innerHTML = '<p class="center wd-wait">😵 載入失敗，請檢查網路後再試一次</p>'; resolve({ results: [], meta: { shop: id, done: false, error: String(e.message || e) } }); });
+      }).catch(e => { console.error(e); el.innerHTML = App.failHTML('', 'wd-wait'); resolve({ results: [], meta: { shop: id, done: false, error: String(e.message || e) } }); });
     });
   }
 
@@ -1576,7 +1576,7 @@
       PARAMS = { r, d: d.id, s: s ? s.id : null };
       w.at = Object.assign({ label: `${d.icon} ${d.name}${s ? '・' + s.icon + ' ' + s.name : ''}` }, PARAMS); App.save();
       if (s) { fromDistrict = fd; renderShop(el, s, d); } else renderDistrict(el, d);
-    }).catch(e => { console.error(e); el.innerHTML = '<p class="center wd-wait">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(e => { console.error(e); el.innerHTML = App.failHTML('', 'wd-wait'); });
   }
   App.register('play', { title: '冒險地圖', icon: '🗾', nav: false, navParent: 'path', render });
 

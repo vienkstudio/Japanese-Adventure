@@ -92,7 +92,7 @@
         if (window.Game && Game.sfx) Game.sfx(ok ? 'ok' : 'ng');
         if (m && window.Learn && Learn.record) Learn.record('kana:' + m[1], ok ? 2 : 0, { type: 'kana', m: { jp: m[1], kana: m[1], source: '🎯 50 音訓練表' } });
       });
-    }).catch(() => { if (host.isConnected) host.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(() => { if (host.isConnected) host.innerHTML = App.failHTML(); });
     // 頁尾：下一步
     const then = params.then || '';
     // 下一步：今日課；或路線上下一個還沒學完的分行（あ行、か行都學過就不再寫「第一課」）

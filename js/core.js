@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.30.0';
+  const APP_VERSION = '3.31.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -627,7 +627,7 @@
       render(el) {
         el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
         load().then(() => { if (CUR && CUR.name === name && routes[name] && !routes[name].lazy) render(); })
-          .catch(() => { el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+          .catch(() => { el.innerHTML = failHTML(); });
       }
     })));
     return load;
@@ -821,9 +821,13 @@
   }
 
 
+  // 載入失敗：給可按的下一步（重新載入、先看已下載的旅遊手冊），不只說「檢查網路」
+  const failHTML = (msg, cls) => `<div class="center ${cls || ''}" style="margin:48px 0" role="alert"><p>😵 ${esc(msg || '載入失敗，可能是網路中斷')}</p><p class="ld-fail"><button type="button" class="btn primary" data-ldfail="retry">🔄 重新載入</button> <button type="button" class="btn" data-ldfail="offline">📖 先看已下載的旅遊手冊</button></p></div>`;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ldfail]'); if (!b) return; if (b.dataset.ldfail === 'retry') location.reload(); else go('phrasebook', {}); });
+
   window.App = {
     get state() { return S; },
-    VERSION: APP_VERSION,
+    VERSION: APP_VERSION, failHTML,
     LEVELS, get TITLES() { return titles(); }, TITLE_SETS, titleKey, levelOf,
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,

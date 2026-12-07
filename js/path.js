@@ -542,7 +542,7 @@ function stageLine(ids) {
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'song') return App.go('songs'); if (b.dataset.tab === 'fun') return App.go('read'); UI.tab = b.dataset.tab; renderPath(el, {}); });
     const tab = UI.tab, lv = UI.lv || lvNow();
     load(tab, { lv, list: true }).then(() => { if (el.isConnected && UI.tab === tab) paint(body, tab); })
-      .catch(() => { if (el.isConnected) body.innerHTML = '<p class="center pa-load">😵 載入失敗，請檢查網路後再試一次</p>'; });
+      .catch(() => { if (el.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
     body.addEventListener('change', e => { if (e.target.matches('[data-lvsel]')) { UI.lv = e.target.value; renderPath(el, {}); } });
     body.addEventListener('click', e => {
       const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz]'); if (!b) return;
@@ -586,7 +586,7 @@ function stageLine(ids) {
     if (tab === 'exam') {
       const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
       const doneN = lessons.filter(u => u.complete).length;
-      html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label>
+      html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label><p class="muted">這裡只切換日檢練習等級；首頁程度決定預設與提示，字詞目標範圍只追蹤計數。</p>
         <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 30 題診斷</button>` : ''}</div>
         <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
         ${grid(w.shown, nx)}${w.more}
@@ -639,11 +639,17 @@ function stageLine(ids) {
       <ul class="pa-items">${all.map(li).join('')}</ul>${voc.length ? `<h4 class="pa-xh">🔤 單字</h4><ul class="pa-items">${voc.map(li).join('')}</ul>` : ''}</details>`;
   }
   const ST_DOT = { new: '○', learning: '◐', review: '●', mastered: '★' };
+  let unitRequest = 0;
   function renderUnit(el, params) {
+    const request = ++unitRequest, here = () => request === unitRequest && el.isConnected && el.className === 'route-path-unit';
     const id = params && params.id;
     el.innerHTML = '<p class="center muted pa-load">載入中…</p>';
-    loadUnit(id).then(u => { if (el.isConnected) drawUnit(el, u); })
-      .catch(() => { if (el.isConnected) el.innerHTML = '<p class="center pa-load">😵 載入失敗，請檢查網路後再試一次</p>'; });
+    loadUnit(id).then(u => { if (here()) drawUnit(el, u); })
+      .catch(() => { if (here()) {
+        el.innerHTML = '<section class="center pa-load" role="alert"><p>內容載入失敗。</p><button type="button" class="btn" data-unit-retry>重新載入</button> <button type="button" class="btn" data-unit-offline>查看離線準備</button></section>';
+        el.querySelector('[data-unit-retry]').onclick = () => renderUnit(el, params);
+        el.querySelector('[data-unit-offline]').onclick = () => App.go('offline');
+      } });
   }
   function goalOf(u) { return u.kind === 'biz' ? 'work' : u.kind; }
   function drawUnit(el, u) {
@@ -667,6 +673,7 @@ function stageLine(ids) {
     }
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="${st} 星">${starTxt(st)}</span>` : ''}</div>
+      ${u.kind === 'travel' ? `<p class="pa-task"><b>這次任務：</b>${esc((({konbini:"購物並完成結帳",eat:"點餐、確認飲食需求並完成付款",ramen:"點餐並確認餐點",cafe:"點飲品並確認內用或外帶",station:"說明目的地並確認乘車方式",hotel:"核對預訂並完成入住手續",airport:"確認搭機或入境所需資訊",drug:"詢問商品用途與注意事項",shop:"確認商品規格、價格與付款",izakaya:"點餐並確認人數與費用",sight:"詢問參拜或參觀方式",market:"確認份量、價格並完成購買",rental:"確認租借條件與歸還方式",emer:"說明狀況、地點並向對方求助"})[String(u.pack || u.id).replace(/^tr-/,'').split('-')[0]]) || "說明需求、聽懂追問並確認處理結果")}<small>練習預估3–5分鐘，依回覆速度調整。</small></p>` : ''}
       <button type="button" class="btn primary block pa-start" id="pa-start">${u.kind === 'travel' ? '🚶 走進店裡' : complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
       ${u.kind === 'travel' ? tipsHTML(u) : `<div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>${stageLine(ids) ? `<p class="pa-stage muted" title="已學＝至少答對過一次">${esc(stageLine(ids))}</p>` : ''}`}
       ${shops}

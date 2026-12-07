@@ -1,6 +1,6 @@
 /* =========================================================
-   日語冒險 — 冒險世界：御朱印（完成店家主要任務就蓋）、挑戰（選做委託）、問路、狀況題、日本地圖  world-quest.js
-   原則：全部開放、不強制。御朱印＝這間店的主要任務（買東西／點餐／辦手續）完成一次。
+   日語冒險 — 冒險世界：旅程印章（完成店家主要任務就蓋）、挑戰（選做委託）、問路、狀況題、日本地圖  world-quest.js
+   原則：全部開放、不強制。旅程印章＝這間店的主要任務（買東西／點餐／辦手續）完成一次。
    挑戰的星數存在 App.state.cleared['w:<店>:<挑戰>']（不分程度），獎勵走 App.reward。
    對外：World.japan(el) 日本地圖元件、World.next() 下一步建議、World.mapPage(el)、World.goshuin()。
    路由：event（狀況題）
@@ -12,7 +12,7 @@
   const starsOf = (shop, mid) => App.stars(key(shop, mid));
   const yen = n => '¥' + n.toLocaleString('en-US');
 
-  /* ---------------- 主要任務：每間店一個（買東西／點餐／辦手續），完成就蓋御朱印 ---------------- */
+  /* ---------------- 主要任務：每間店一個（買東西／點餐／辦手續），完成就蓋旅程印章 ---------------- */
   function mainGoal(s) {
     if (s.kind === 'eat') return { id: 'order', t: '點一份餐', ev: ['served'] };
     if (s.kind === 'service' && s.asks.some(a => a.phase === 'checkin')) return { id: 'checkin', t: '辦好櫃台手續', ev: ['checkin'] };
@@ -27,7 +27,7 @@
   }
   Q.goals = s => {
     const stp = st().stamps[s.id], n = stp ? next() : null, [c, t] = progress(s);
-    return `<div class="wd-goals" id="wd-goals"><div class="wd-acts"><span class="wd-stp${stp ? ' ok' : ''}">${stp ? '⛩️ 已蓋御朱印' : `⛩️ ${esc(mainGoal(s).t)}就蓋御朱印`}</span>${t ? `<button type="button" class="btn sm" id="wd-board">🎯 挑戰 ${c}/${t}</button>` : ''}</div>
+    return `<div class="wd-goals" id="wd-goals"><div class="wd-acts"><span class="wd-stp${stp ? ' ok' : ''}">${stp ? '🗺️ 已蓋旅程印章' : `🗺️ ${esc(mainGoal(s).t)}就蓋旅程印章`}</span>${t ? `<button type="button" class="btn sm" id="wd-board">🎯 挑戰 ${c}/${t}</button>` : ''}</div>
       ${n && n.params && n.params.s !== s.id ? `<button type="button" class="wd-nextshop" id="wd-nextshop"><span>▶</span><span><small>下一間店</small><b>${esc(n.sub)}</b></span></button>` : ''}</div>`;
   };
   Q.bindGoals = el => {
@@ -35,24 +35,24 @@
     const nx = el.querySelector('#wd-nextshop'); if (nx) nx.onclick = () => { const n = next(); App.go(n.route, n.params); };
   };
 
-  /* ---------------- 御朱印：完成主要任務就蓋；全螢幕蓋印動畫 ---------------- */
+  /* ---------------- 旅程印章：完成主要任務就蓋；全螢幕蓋印動畫 ---------------- */
   function stamp(s) {
     const w = st(); if (w.stamps[s.id]) return '';
     w.stamps[s.id] = { r: s.region, i: s.icon, n: s.name, t: App.today() };
     setNext(s);
     App.save();
     sealFX(s);
-    App.addXP(10, `${s.name}・御朱印`);
+    App.addXP(10, `${s.name}・旅程印章`);
     const box = X.STAGE && X.STAGE.querySelector('#wd-goals'); if (box && X.S === s) { box.outerHTML = Q.goals(s); Q.bindGoals(X.STAGE); }
-    return `⛩️ 蓋上「${esc(s.name)}」御朱印`;
+    return `🗺️ 蓋上「${esc(s.name)}」旅程印章`;
   }
   function sealFX(s) {
     const R = W.regions.find(r => r.id === s.region) || {}, tot = (R.shops || []).length, has = regionStamps(s.region), n = next();
     const el = document.createElement('div');
-    el.className = 'modal-bg wd-seal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '蓋上御朱印');
+    el.className = 'modal-bg wd-seal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '蓋上旅程印章');
     el.innerHTML = `<div class="wd-seal-in">
-      <div class="wd-seal-st" aria-hidden="true"><span class="ic">${esc(s.icon)}</span><b lang="ja">${esc(s.jp)}</b><i lang="ja">奉拝</i><small>${esc(App.today())}</small></div>
-      <h2>⛩️ 蓋上御朱印！</h2>
+      <div class="wd-seal-st" aria-hidden="true"><span class="ic">${esc(s.icon)}</span><b lang="ja">${esc(s.jp)}</b><i lang="ja">旅の記録</i><small>${esc(App.today())}</small></div>
+      <h2>🗺️ 蓋上旅程印章！</h2>
       <p><b>${esc(s.name)}</b>・${esc(R.name || '')} ${has}／${tot || '?'}</p>
       <p class="wd-seal-xp">+10 XP</p>
       <div class="wd-seal-b">${n && n.params && n.params.s && n.params.s !== s.id ? `<button type="button" class="btn primary" data-go>▶ 下一站：${esc(n.sub)}</button>` : ''}<button type="button" class="btn" data-x>留在這裡</button></div></div>`;
@@ -75,7 +75,7 @@
     return (s._m = m);
   }
   const progress = s => { const m = missionsOf(s); return [m.filter(x => starsOf(s, x.id) > 0).length, m.length, m.reduce((a, x) => a + starsOf(s, x.id), 0)]; };
-  Q.shopBadge = (s, short) => st().stamps[s.id] ? (short ? '⛩️' : '⛩️ 已蓋印') : '';
+  Q.shopBadge = (s, short) => st().stamps[s.id] ? (short ? '🗺️' : '🗺️ 已蓋印') : '';
 
   let M = null, R = null;   // M：店內挑戰；R：街區問路
   Q.active = () => !!M;
@@ -304,12 +304,12 @@
         next.onclick = () => { if (hearts > 0 && ++at < events.length) show(); else finishEv(); };
       };
       show();
-    }).catch(e => { console.error(e); el.innerHTML = '<p class="center wd-wait">😵 載入失敗</p>'; });
+    }).catch(e => { console.error(e); el.innerHTML = App.failHTML('', 'wd-wait'); });
   }
   App.register('event', { title: '狀況題', icon: '⚡', nav: false, navParent: 'play', render: renderEvent });
 
   /* =========================================================
-     日本地圖元件（首頁可嵌入）、日本地圖頁、御朱印帳、句卡、下一步建議
+     日本地圖元件（首頁可嵌入）、日本地圖頁、旅程印章帳、句卡、下一步建議
      ========================================================= */
   const stampCount = () => Object.keys(st().stamps).length;
   const regionStamps = id => Object.values(st().stamps).filter(s => s.r === id).length;
@@ -332,7 +332,7 @@
         <path class="rail" d="M26 95.4 L38.4 63.7 L39.9 61.9 L61.9 58.1 L71.2 16.8"/>
         ${W.regions.map(r => { const o = nodeOf(r); return `<line class="lead" x1="${r.x}" y1="${r.y}" x2="${o[0]}" y2="${o[1]}"/><circle class="pin" cx="${r.x}" cy="${r.y}" r="1.4"/>`; }).join('')}
       </svg>
-      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small>${A ? A.seal() : '⛩️'}${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
+      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small>${A ? A.seal() : '🗺️'}${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => App.go('play', { r: b.dataset.r }));
   }
   function mapPage(el) {
@@ -341,7 +341,7 @@
       <h2 class="jp-t">🗾 冒險地圖・選地區</h2>
       <button type="button" class="jp-cont" id="jp-next"><span>▶</span><span>${esc(n.label)}<small>${esc(n.sub || '')}</small></span></button>
       <div id="jp-mapbox"></div>
-      <div class="jp-grid"><button type="button" class="jp-tile" id="jp-gs">⛩️ 御朱印帳<small>${stampCount()}／${allShops().length} 間店</small></button></div>
+      <div class="jp-grid"><button type="button" class="jp-tile" id="jp-gs">🗺️ 旅程印章帳<small>${stampCount()}／${allShops().length} 間店</small></button></div>
     </section>`;
     japan(el.querySelector('#jp-mapbox'));
     el.querySelector('#jp-next').onclick = () => App.go(n.route, n.params);
@@ -349,10 +349,10 @@
   }
   // 全部店家（index.js 的推薦清單，不必載入地區資料）
   const allShops = () => W.regions.flatMap(r => (r.shops || []).map(([d, s, label]) => ({ r: r.id, d, s, label })));
-  const iconOf = label => (String(label).split('・').slice(1).join('・').split(' ')[0]) || '⛩️';
+  const iconOf = label => (String(label).split('・').slice(1).join('・').split(' ')[0]) || '🗺️';
   function goshuin() {
     const w = st(), n = stampCount(), all = allShops();
-    App.modal(`<h2>⛩️ 御朱印帳</h2><p class="muted">完成一間店的主要任務（買東西、點餐、辦手續）就蓋印；灰色是還沒蓋的店。</p>
+    App.modal(`<h2>🗺️ 旅程印章帳</h2><p class="muted">遊戲內的旅程紀念：完成一間店的主要任務（買東西、點餐、辦手續）就蓋印；灰色是還沒蓋的店。</p>
       ${W.regions.map(r => {
         const list = (r.shops || []), got = list.filter(x => w.stamps[x[1]]).length;
         const extra = Object.keys(w.stamps).filter(id => w.stamps[id].r === r.id && !list.some(x => x[1] === id));

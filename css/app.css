@@ -533,9 +533,9 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .hm-tile:active{transform:scale(.97)}
 .hm-foot{display:flex;justify-content:center;gap:var(--sp-2)}
 .hm-foot .btn{min-height:44px}
-[data-fs=xl] .hm-tile small,[data-fs=xl] .hm-goalbar small{display:none}
+[data-fs=xl] .hm-tile small,[data-fs=xl] .hm-goalbar small{white-space:normal;overflow:visible;text-overflow:clip}   /* 特大字保留說明（換行），初學者才知道按鈕去哪 */
 [data-fs=xl] .hm-tile{min-height:52px}
-[data-fs=xl] .hm .hm-main small,[data-fs=xl] .hm .hm-goal{display:none}
+[data-fs=xl] .hm .hm-main small{white-space:normal}
 [data-fs=xl] .hm .hm-main{min-height:60px}
 [data-fs=xl] .hm-tile{min-height:46px;padding:6px 8px}
 [data-fs=xl] .hm-tile .ic{font-size:1.2em}
@@ -582,3 +582,10 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 /* 減少動態：系統設定或設定頁「減少」都一樣（全站關掉動畫與轉場；粒子、煙火由 Game.reduced() 擋） */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 [data-motion=reduce] *,[data-motion=reduce] *::before,[data-motion=reduce] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+
+/* 大字模式保留判斷入口用途的說明；視覺／手機仍需實測。 */
+[data-fs=xl] .hm-tile small,[data-fs=xl] .hm-goalbar small,[data-fs=xl] .hm .hm-main small{display:block;white-space:normal;-webkit-line-clamp:unset;overflow:visible}
+[data-fs=xl] .hm .hm-goal{display:inline-flex;white-space:normal}
+[data-fs=xl] .hm-foot .btn{min-height:44px}
+.ob-help{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.ob-help .btn{min-height:44px}
+.pa-task small{display:block}

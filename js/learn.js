@@ -452,7 +452,7 @@
     return out;
   }
   const APPLY = {
-    travel: () => ({ route: 'play', params: {}, label: '到冒險店家用出來' }),
+    travel: () => ({ route: 'play', params: {}, label: '到冒險地圖的店家實際說說看' }),
     exam: () => ({ route: 'challenge-play', params: { lv: lvKey(), t: 'mix' }, label: lvKey() + ' 綜合 10 題' }),
     // 歌曲新聞：固定唱一首歌（最後那首，沒有就公有領域歌曲）；不再依日期輪替，也不重複剛學過的短文
     // 今天學的歌詞詞出自哪首就唱哪首；公有領域歌曲沒匯入也能開（song 路由會自動匯入）

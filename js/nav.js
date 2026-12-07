@@ -2,7 +2,7 @@
    導引 window.NAV（v14）：全站功能清單的單一來源＋功能搜尋＋側邊樹與麵包屑。由「查」頁（js/lookup.js）延遲載入。
    NAV.TOOLS：工具 [{ id, cat, icon, name, desc, kw[], route?, params?, run?, sub? }]；場景模擬（對話、情境任務）只在學習 › 旅遊的場景單元裡，不另設工具；sub＝子入口（byId('工具~序號')）
    NAV.PLACES：學習的 6 個目的分頁（五十音、旅遊、日檢、商務、閱讀、歌曲），可被搜尋
-     route：App.go(route, params)；run：動作（備份、御朱印帳…不是路由）；
+     route：App.go(route, params)；run：動作（備份、旅程印章帳…不是路由）；
    NAV.search(q) -> {top:[≤3 功能：名稱或同義詞完全相同／開頭相同], more:[其他功能命中]}
    NAV.go(t)、NAV.note(id, params)、NAV.CATS
    狀態存 App.state.nav = { last:{id, params} }（隨備份、雲端走）。
@@ -31,7 +31,7 @@
     T('kana-guide', 'kana', '🎓', '入門講義', '三種文字、母音、圖解＋諧音；50 音訓練表（背誦、書寫、列印）', ['講義', '入門', '入門講義', '教學', '零基礎', '從頭學', '怎麼開始', '諧音', '圖解', '訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'], { route: 'kana-guide',
       sub: [{ name: '50 音訓練表', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
     T('kana-test', 'kana', '✏️', '假名測驗', '聽音選字、看字選音，10 題', ['小考', '測驗', '假名測驗', '五十音測驗', 'quiz', '戰鬥', '闖關', '假名遊戲', 'battle'], { route: 'kana-quiz' }),
-    T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋御朱印', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
+    T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
     T('boot', 'travel', '🎧', '聽力特訓', '店員問句聽解、看板、數字、量詞', ['特訓', '聽力', '聽力特訓', '看板', '數字', '量詞', '聽解', 'listening'], { route: 'boot' }),
     T('chal', 'exam', '🏆', '日檢挑戰', '文字、文法、讀解、聽解分科題與 30 題診斷測驗', ['挑戰', '日檢挑戰', '模擬考', '診斷測驗', '考古題', '測驗', '讀解', '聽解', '分科', 'mock', 'test'], { route: 'challenge' }),
     T('songs', 'song', '🎶', '跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', '動漫', '动漫', 'anime', 'song', 'music'], { route: 'songs' }),
@@ -46,7 +46,7 @@
     T('settings', 'me', '⚙️', '設定', '程度、目的、字級、深色、語音', ['設定', '设置', '字太小', '字太大', '字級', '大字', '深色', '夜間', '暗色', '黑色', '語音', '聲音', '音效', '程度', '目的', 'settings', 'dark'], { route: 'settings',
       sub: [{ name: '字級・深色', desc: '字太小、深色模式、主題色', route: 'settings', params: { sec: 'look' }, kw: ['字太小', '字太大', '字級', '大字', '字體', '深色', '夜間', '暗色', '黑色', 'dark', '外觀'] }] }),
     T('backup', 'me', '💾', '備份／還原', '換手機、雲端存檔', ['備份', '备份', '還原', '換手機', '換電腦', '存檔', '雲端', 'backup'], { run: () => App.backup() }),
-    T('goshuin', 'me', '🖋️', '御朱印帳', '冒險時蓋到的店家印章', ['御朱印', '印章', '蓋章', '集章', 'stamp'], { run: () => { if (window.World && World.goshuin) return World.goshuin(); if (window.Home && Home.need) { App.toast('⏳ 載入御朱印帳…'); Home.need('play').then(() => { if (window.World && World.goshuin) World.goshuin(); }).catch(() => App.toast('載入失敗，請稍後再試')); } } })
+    T('goshuin', 'me', '🖋️', '旅程印章帳', '冒險時蓋到的店家印章', ['御朱印', '旅程印章', '印章', '蓋章', '集章', 'stamp'], { run: () => { if (window.World && World.goshuin) return World.goshuin(); if (window.Home && Home.need) { App.toast('⏳ 載入旅程印章帳…'); Home.need('play').then(() => { if (window.World && World.goshuin) World.goshuin(); }).catch(() => App.toast('載入失敗，請稍後再試')); } } })
   ];
   // 學習分頁（不是工具，是「學習」底下的 5 個目的）：供搜尋、查頁「全部功能」、首頁捷徑、側邊樹使用
   const PLACES = [
@@ -123,7 +123,7 @@
   const SECTIONS = [
     { id: 'home', icon: '🏠', name: '首頁', route: 'home', tools: [] },
     { id: 'learn', icon: '🧭', name: '學習', route: 'path', goals: GOALS },
-    { id: 'lookup', icon: '🔍', name: '查', route: 'lookup', tools: ['dict', 'phrasebook'] },
+    { id: 'lookup', icon: '🔍', name: '查詞句', route: 'lookup', tools: ['dict', 'phrasebook'] },
     { id: 'me', icon: '👤', name: '我的', route: 'me', tools: ['cards', 'settings', 'backup'] }
   ];
   const LVL = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -211,7 +211,7 @@
   const nodeBtn = (o, act) => `<button type="button" class="nv-n${act ? ' on' : ''}" data-r="${esc(o.route || '')}" data-p="${esc(JSON.stringify(o.params || {}))}"${o.tool ? ` data-t="${esc(o.tool)}"` : ''}><span aria-hidden="true">${esc(o.icon || '•')}</span><span>${esc(o.name)}</span></button>`;
   function groupHTML(sec) {
     const k = sec.id + ':g', open = OPEN.has(k);
-    if (sec.group === 'packsFlat') return `<p class="nv-lab">🏫 場景包</p>${packs().map(([id, ic, n]) => nodeBtn({ route: 'path-unit', params: { id: 'tr-' + id }, icon: ic, name: n }, curName === 'path-unit' && String(curP.id || '').startsWith('tr-' + id))).join('')}<p class="nv-lab">🧰 工具</p>`;
+    if (sec.group === 'packsFlat') return `<p class="nv-lab">🧳 旅遊場景</p>${packs().map(([id, ic, n]) => nodeBtn({ route: 'path-unit', params: { id: 'tr-' + id }, icon: ic, name: n }, curName === 'path-unit' && String(curP.id || '').startsWith('tr-' + id))).join('')}<p class="nv-lab">🧰 工具</p>`;
     if (sec.group === 'biz') return nodeBtn({ route: 'biz', icon: '🗂️', name: '商務閱讀' }, curName === 'biz');
     if (sec.group === 'levels') return `${LVL.map(L => nodeBtn({ route: 'path', params: { tab: 'exam', lv: L }, icon: '🪜', name: L + ' 單元' }, curName === 'path' && String(curP.lv || '').toUpperCase() === L)).join('')}`;
     if (sec.group === 'kana') {

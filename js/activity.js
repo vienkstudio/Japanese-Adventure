@@ -493,7 +493,7 @@
       const steps = Array.isArray(p.steps) && p.steps.length ? p.steps : p.type ? [{ type: p.type, ids: p.ids, items: p.items, params: p.params, title: p.title }] : [];
       if (!steps.length) { el.innerHTML = '<p class="ac-load">沒有要練習的內容</p>'; return; }
       const opts = { title: p.title, back: p.back, next: p.next, reward: p.reward, lv: p.lv, route: true };
-      Promise.all([needCSS(), load('js/phrase.js')]).then(() => session(el, steps, opts)).catch(e => { console.warn(e); el.innerHTML = '<p class="ac-load">😵 載入失敗，請檢查網路後再試一次</p>'; });
+      Promise.all([needCSS(), load('js/phrase.js')]).then(() => session(el, steps, opts)).catch(e => { console.warn(e); el.innerHTML = App.failHTML('', 'ac-load'); });
     }
   });
 

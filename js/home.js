@@ -22,9 +22,10 @@
   function loadCSS(h) {
     if (cssP[h]) return cssP[h];
     if (document.querySelector('link[rel="stylesheet"][href="' + h + '"]')) { cssOK[h] = 1; return (cssP[h] = Promise.resolve()); }
-    return (cssP[h] = new Promise(res => {
+    return (cssP[h] = new Promise((res, rej) => {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h;
-      l.onload = l.onerror = () => { cssOK[h] = 1; res(); };
+      l.onload = () => { cssOK[h] = 1; res(); };
+      l.onerror = () => { delete cssP[h]; delete cssOK[h]; l.remove(); rej(new Error('樣式載入失敗：' + h)); };
       document.head.appendChild(l);
     }));
   }
@@ -35,6 +36,11 @@
   const ready = n => { const t = T[n]; return !t || (t.js.every(s => jsDone[s]) && t.css.every(h => cssOK[h])); };
   const need = n => T[n] ? needSrc(T[n].js, T[n].css) : Promise.resolve();
   const LOADING = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+  function loadFailure(el, retry) {
+    el.innerHTML = '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
+    el.querySelector('[data-load-retry]').onclick = retry;
+    el.querySelector('[data-load-offline]').onclick = () => App.go('offline');
+  }
   function wrap(name, def) {
     const r = def.render;
     const w = Object.assign({}, def, {
@@ -43,7 +49,7 @@
         if (!r && ready(name)) { el.innerHTML = '<p class="center" style="margin:48px 0">😵 這個頁面沒有載入成功</p>'; return; }
         el.innerHTML = LOADING;
         need(name).then(() => { if (curIs(name)) App.render(); })
-          .catch(() => { if (curIs(name)) el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
+          .catch(() => { if (curIs(name)) loadFailure(el, () => App.render()); });
       }
     });
     return w;
@@ -179,16 +185,16 @@
       const pg = !d.done && d.prog && d.prog.goal === g2 && d.prog.done > 0 ? d.prog : null;
       const sub = km ? `五十音 ${kanaSeen()}／${KANA_N}・今天學 ${n} 個字` : `${due ? `複習 ${due} 個・` : ''}新學 ${n} 個・${APPLY_TXT[goal]}`;
       applyDone(d);
-      const big = pg ? `▶ 繼續今日練習（${pg.done}／${pg.tot}）` : !d.done ? '▶ 開始今日練習' : d.applied ? '▶ 再練一次' : '▶ 去用出來（最後一步）';
-      goalHTML = (g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}・熟悉度 ${Math.round(g.famPct * 100)}%</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : '') + `
-      <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big)}</b><small>${esc(pg ? '從離開的地方接著做' : !d.done ? '約 ' + pl.min + ' 分鐘・' + sub : d.applied ? '想多練可以再練一次' : (d.apLabel || '用出來一次'))}</small></span></button>
+      const big = pg ? `▶ 繼續今日練習（${pg.done}／${pg.tot}）` : !d.done ? '▶ 開始今日練習' : d.applied ? '▶ 再練一次' : '▶ 完成最後的實戰練習';
+      goalHTML = (g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}・記得多牢 ${Math.round(g.famPct * 100)}%</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : '') + `
+      <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big)}</b><small>${esc(pg ? '接續本次練習；重新整理會重排，已學進度保留' : !d.done ? '約 ' + pl.min + ' 分鐘・' + sub : d.applied ? '想多練可以再練一次' : (d.apLabel || '完成一項實戰練習'))}</small></span></button>
       ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
       ${g ? '' : `<button type="button" class="hm-setgoal1" id="hm-set"><span aria-hidden="true">🎯</span> 想在某天前學完多少字？設定字詞目標（可不設） <span aria-hidden="true">›</span></button>`}`;
     }
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 切換</span></button></div>
-      ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度">${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
+      ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
       ${goalHTML}
       ${contHTML()}
       <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
@@ -341,7 +347,7 @@
         const hiLv = ['n3', 'n2', 'n1'].includes(p.lv) ? p.lv.toUpperCase() : '';
         const HIS = [['konbini', '便利商店'], ['station', '車站'], ['hotel', '飯店'], ['drugstore', '藥妝店'], ['izakaya', '居酒屋'], ['airport', '機場']], hs = HIS[Math.floor(Date.now() / 864e5) % HIS.length];
         if (hiLv) Q.apply = { route: 'menu', params: { id: hs[0], m: 0, lv: hiLv }, label: '情境任務（' + hiLv + '）：' + hs[1] };   // N3 以上：情境任務依程度出敬語句型
-        else Q.apply = sh ? { route: 'act', params: { steps: [sh], title: '用出來：' + u.title, reward: 'apply:' + u.id, back: { route: 'home', label: '回首頁' }, next: { route: 'today', params: { goal }, label: '回今日練習 ▶' } }, label: '進店完成 1 個任務：' + u.title }
+        else Q.apply = sh ? { route: 'act', params: { steps: [sh], title: '進店實際說：' + u.title, reward: 'apply:' + u.id, back: { route: 'home', label: '回首頁' }, next: { route: 'today', params: { goal }, label: '回今日練習 ▶' } }, label: '進店完成 1 個任務：' + u.title }
           : { world: 1, route: 'play', params: {}, label: '到冒險店家完成 1 個任務' };
       }
       if (goal === 'work') {
@@ -382,11 +388,15 @@
     el.innerHTML = LOADING;
     Promise.all([prepLesson(goal), needSrc(ACT_JS)]).then(([Q]) => {
       if (!curIs('today')) return;
+      // 重新整理／關掉再開：同一天同一目的沿用原本排好的清單（只剩還沒做完的），不重排一批新的
+      let sv = null; try { sv = JSON.parse(localStorage.getItem('jpq-today-run') || 'null'); } catch (e) { sv = null; }
+      if (!params.more && sv && sv.key === key && Array.isArray(sv.fresh)) { const f = new Set(sv.fresh), d = new Set(sv.due || []); Q.fresh = Q.fresh.filter(x => f.has(x.id)); Q.due = Q.due.filter(x => d.has(x.id) || f.has(x.id)); }
+      else try { localStorage.setItem('jpq-today-run', JSON.stringify({ key, fresh: Q.fresh.map(x => x.id), due: Q.due.map(x => x.id) })); } catch (e) { }
       RUN = { key, goal, Q, phase: 'run', cnt: {}, qg: {}, t0: Date.now(), due: new Set(Q.due.map(x => x.id)), neu: new Set(Q.fresh.map(x => x.id)) };
       if (pend) { Object.assign(RUN, { phase: 'end', saved: 1, sum: { learned: d0.learned || 0, rev: d0.reviewed || 0 } }); return endView(el); }
       if (!Q.due.length && !Q.fresh.length) return finishLesson(el);
       runLesson(el);
-    }).catch(e => { console.error(e); el.innerHTML = '<p class="center" style="margin:48px 0">😵 今日練習載入失敗，請檢查網路後再試一次</p>'; });
+    }).catch(e => { console.error(e); if (curIs('today')) loadFailure(el, () => lesson(el, params)); });
   }
   // 已做過的：每個項目在今日練習裡被記錄的次數（字卡在前、小測驗在後）→ 1 次＝字卡做過、新學 2 次＝小測驗也做過
   //   用 learnchange 事件計（中途切到別頁、沒按 ✕ 也記得進度）
@@ -421,7 +431,7 @@
       if (sm.quit) { dayRec().prog = progOf(R); App.save(); return; }
       R.sm = sm;
       finishLesson(el);
-    }).catch(e => { console.error(e); el.innerHTML = '<p class="center" style="margin:48px 0">😵 今日練習載入失敗，請重新整理再試一次</p>'; });
+    }).catch(e => { console.error(e); if (curIs('today')) loadFailure(el, () => runLesson(el)); });
   }
   function finishLesson(el) {
     const R = RUN, Q = R.Q;
@@ -447,8 +457,8 @@
     applyDone(dd);
     const left = A.route && !dd.applied, empty = !Q.due.length && !Q.fresh.length;
     el.innerHTML = `<section class="td td-end">
-      <p class="td-big" aria-hidden="true">${left ? '👍' : '🎉'}</p><h1>${empty ? '今天新學的量夠了' : left ? '主課完成，還差應用' : '今日練習完成！'}</h1>
-      ${empty ? `<p class="td-left">明天要複習的已經有 ${m} 個（上限 ${(window.Learn && Learn.DUE_CAP) || 20}），明天再學新的</p>` : left ? '<p class="td-left">複習＋新學做完了 ✓ 最後一步：把今天學的用出來</p>' : ''}
+      <p class="td-big" aria-hidden="true">${left ? '👍' : '🎉'}</p><h1>${empty ? '今天新學的量夠了' : left ? '新學與複習完成，接著實戰' : '今日練習完成！'}</h1>
+      ${empty ? `<p class="td-left">明天要複習的已經有 ${m} 個（上限 ${(window.Learn && Learn.DUE_CAP) || 20}），明天再學新的</p>` : left ? `<p class="td-left">最後一步：${esc(A.label || '完成實戰練習')}</p>` : ''}
       <div class="td-sum">
         <div><b>${sm.learned}</b><small>新學答對</small></div>
         <div><b>${sm.rev}</b><small>複習</small></div>
@@ -457,7 +467,7 @@
       </div>
       ${R.xp ? `<p class="xpgain center">+${R.xp} XP</p>` : ''}
       <div class="td-endbtns">
-      ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">▶ ${esc(A.label || '用出來')}${dd.applied ? ' ✓' : ''}</button>` : ''}
+      ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">▶ ${esc(A.label || '開始實戰練習')}${dd.applied ? ' ✓' : ''}</button>` : ''}
       ${dd.applied && !empty ? `<button type="button" class="btn primary block" id="tdMore">▶ 再上一課</button>` : ''}
       <button type="button" class="btn block" id="tdHome">回首頁</button>
       </div>
@@ -497,16 +507,22 @@
   const LV_N = { zero: '', n5: '準備 N5', n4: '準備 N4', n3: '準備 N3', n2: '準備 N2', n1: '' };   // 程度＝正在準備的級數
   const lvName = id => esc(App.LV_NAMES[id]) + (LV_N[id] ? `<em class="ob-n">${LV_N[id]}</em>` : '');
   let restart = false;   // 首頁「新開始」：重選程度＋目的，進度保留
+  const quickHelp = () => '<div class="ob-help"><button type="button" class="btn" data-ob-help="emergency">🆘 緊急求助</button> <button type="button" class="btn" data-ob-help="lookup">🔎 立即查詞句</button></div>';
+  function bindQuickHelp(el) {
+    el.querySelectorAll('[data-ob-help]').forEach(b => b.onclick = () => App.go(b.dataset.obHelp === 'emergency' ? 'phrasebook' : 'lookup', b.dataset.obHelp === 'emergency' ? { cat: 'emer' } : {}));
+  }
   function onboard(el, retake) {
     // 首次選程度：隱藏底部導覽與頂列按鈕，必須先選（core.render 換頁時自動解除）
     if (!App.profile().placed) document.body.classList.add('ob-mode');
     el.innerHTML = `<section class="ob">
+      ${quickHelp()}
       <h1>${retake ? '重新選程度' : 'ようこそ！歡迎 👋'}</h1>
       <p class="lead">你的日文大概到哪裡？選一個最接近的（之後隨時能在「我的」→ 設定改，進度不會歸零）</p>
       <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt" data-lv="${id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
       <button type="button" class="btn ob-skip" id="ob-quiz">🤔 不確定？做幾題幫你判斷（最多 ${QUIZ.length} 題）</button>
       ${retake ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
     </section>`;
+    bindQuickHelp(el);
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => choose(b.dataset.lv, el));
     const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { restart = false; document.body.classList.remove('ob-mode'); render(el); };
     el.querySelector('#ob-quiz').onclick = () => quiz(el, 0);
@@ -525,12 +541,14 @@
     const sel = re ? (App.profile().goals || []).filter(g => GOALS.some(x => x[0] === g)) : [];   // 新開始：預先勾選上次的目的
     el.innerHTML = `<section class="ob">
       <h1>學日文是為了？</h1>
+      ${quickHelp()}
       <p class="lead">可以選好幾個，首頁會依這個推薦（之後能在「我的」→ 設定改）</p>
       <div class="ob-list">${goalList(sel)}</div>
       <button type="button" class="btn primary block" id="ob-go"${sel.length ? '' : ' disabled'}>選好了，開始！</button><p class="ob-hint muted center"${sel.length ? ' hidden' : ''}>至少選一個</p>
       <button type="button" class="btn ghost block" id="ob-any">還不確定，先都看看</button>
       ${re ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
     </section>`;
+    bindQuickHelp(el);
     const go = el.querySelector('#ob-go');
     el.querySelector('#ob-any').onclick = () => { App.setProfile({ goals: GOALS.map(g => g[0]) }); App.go('home'); };   // 評審 v18：目的頁加「還不確定」
     el.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
@@ -540,18 +558,20 @@
       go.disabled = !sel.length; el.querySelector('.ob-hint').hidden = !!sel.length;
     });
     const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { document.body.classList.remove('ob-mode'); App.go('home'); render(el); };
-    go.onclick = () => { App.setProfile({ goals: sel.slice() }); App.go('home'); };
+    go.onclick = () => { App.setProfile({ goals: sel.slice() }); const reading = sel.every(g => g === 'fun'); App.go(re ? 'home' : reading ? 'path' : 'today', reading && !re ? { goal: 'fun' } : {}); };
   }
   function quiz(el, i) {
     if (i >= QUIZ.length) return result(el, 'n1');
     const Q = QUIZ[i], opts = App.shuffle(Q.a);
     el.innerHTML = `<section class="ob">
       <p class="lead">定位小測驗 ${i + 1}／${QUIZ.length}・不會就選「不知道」，沒關係</p>
+      ${quickHelp()}
       <div class="bar"><div style="width:${i / QUIZ.length * 100}%"></div></div>
       <p class="ob-q"><span class="jp" lang="ja">${esc(Q.q)}</span><small>${esc(Q.sub)}</small></p>
       <div class="ob-list">${opts.map(a => `<button type="button" class="ob-opt" data-a="${esc(a)}"><span><b>${esc(a)}</b></span></button>`).join('')}
         <button type="button" class="ob-opt" data-a=""><span><b>不知道</b></span></button></div>
     </section>`;
+    bindQuickHelp(el);
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => b.dataset.a === Q.a[0] ? quiz(el, i + 1) : result(el, FAIL_AT[Q.lv]));
   }
   function result(el, lv) {
@@ -607,12 +627,12 @@
     const t = p.target || { words: 300, scope: p.lv && p.lv !== 'zero' ? p.lv.toUpperCase() : 'N5', until: ymd(new Date(Date.now() + 60 * DAY)) }, g = goalInfo(p);
     const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${n}</button>`).join('')}</div>`;
     return `<div class="st-box" id="st-daily"><h2>🎯 字詞目標（可選）</h2>
-      <p class="st-note">可不設：沒有目標時今日練習照常排，每天新學量依程度與每次練習長度；設定要學幾個字詞、到哪一天，就改依剩下天數排新學量。進度％看兩件事：學過幾個（占 ${W_WORDS * 100}%）、記得多牢（占 ${W_FAM * 100}%，複習答對越多次越高）。歌曲、文章不算。</p>
-      ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・熟悉度 ${Math.round(g.famPct * 100)}%${g.left ? '・今天新學 ' + freshFor(kanaMode(p) ? 'kana' : curGoal(p), p.lv, dueAllNow()) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
+      <p class="st-note">可不設：沒有目標時今日練習照常排，每天新學量依程度與每次練習長度；這裡的範圍只決定目標計數，不會更改你的程度或日檢練習等級。設定要學幾個字詞、到哪一天，就改依剩下天數排新學量。進度％看兩件事：學過幾個（占 ${W_WORDS * 100}%）、記得多牢（占 ${W_FAM * 100}%，複習答對越多次越高）。歌曲、文章不算。</p>
+      ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・記得多牢 ${Math.round(g.famPct * 100)}%${g.left ? '・今天新學 ' + freshFor(kanaMode(p) ? 'kana' : curGoal(p), p.lv, dueAllNow()) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
       ${g && !g.done ? planWarn(g.raw, p.mins) : ''}
       <p class="st-lbl">要學幾個字詞</p>${seg('tw', t.words, [[100, '100'], [300, '300'], [500, '500'], [1000, '1000'], [2000, '2000']])}
       <label class="st-lbl">或自己填<input type="number" id="st-tw" min="10" max="20000" step="10" value="${t.words}" inputmode="numeric"></label>
-      <p class="st-lbl">範圍</p>${seg('ts', t.scope, [['all', '全部'], ['N5', 'N5'], ['N4', 'N4'], ['N3', 'N3'], ['N2', 'N2'], ['N1', 'N1']])}
+      <p class="st-lbl">範圍 <small class="muted">只決定目標計哪些字詞；不改首頁程度，也不改日檢頁的練習等級</small></p>${seg('ts', t.scope, [['all', '全部'], ['N5', 'N5'], ['N4', 'N4'], ['N3', 'N3'], ['N2', 'N2'], ['N1', 'N1']])}
       <label class="st-lbl">截止日<input type="date" id="st-tu" value="${esc(t.until)}" min="${ymd(new Date())}"></label>
       <p class="st-lbl">每次練習長度</p>${seg('mins', p.mins, [[5, '5 分'], [8, '8 分'], [15, '15 分'], [30, '30 分']])}
       <div class="st-row2"><button type="button" class="btn primary" id="st-tsave">${p.target ? '更新目標' : '設定目標'}</button>${p.target ? '<button type="button" class="btn ghost" id="st-tclear">取消目標</button>' : ''}</div>

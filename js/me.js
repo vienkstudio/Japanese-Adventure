@@ -1,4 +1,4 @@
-/* 我的（路由 me，導覽 4）：今日到期與複習（→ review）、已學會統計（Learn 狀態）、連勝與成就、御朱印帳、設定、備份（經典練習已拆進路線各旅遊包與五十音分頁）。
+/* 我的（路由 me，導覽 4）：今日到期與複習（→ review）、已學會統計（Learn 狀態）、連勝與成就、旅程印章帳、設定、備份（經典練習已拆進路線各旅遊包與五十音分頁）。
    只讀 Learn／App／Game 的狀態，不另存資料；成就由現有進度即時計算。樣式 css/lookup.css（前綴 my-）。
    今天到期＝Learn.due(15)（與首頁今日課同一函式、同一上限）。
    「學會」＝Learn.stats().known（review 以上、隔天以上還記得；與複習頁同一函式）。 */
@@ -17,7 +17,7 @@
     return { v: b('v'), p: b('p'), g: b('g'), kana: b('kana'), known: all.known || 0, mastered: all.mastered || 0 };
   }
 
-  // 成就：依目的與程度排序；與目的無關的（五十音給非零基礎、御朱印給非旅遊）不列
+  // 成就：依目的與程度排序；與目的無關的（五十音給非零基礎、旅程印章給非旅遊）不列
   function achievements(sk, C, kana, p) {
     const gs = p.goals && p.goals.length ? p.goals : ['travel'], zero = (p.lv || 'zero') === 'zero';
     const hi = ['n3', 'n2', 'n1'].includes(p.lv);
@@ -30,11 +30,11 @@
       ['📘', hi ? '學會 100 個單字' : '學會 30 個單字', C.v.known >= (hi ? 100 : 30), 'exam fun', 2],
       ['📗', '學會 10 個文法', C.g.known >= 10, 'exam work', 3],
       ['🙇', '學會 5 個文法（敬語）', C.g.known >= 5, 'work', 2.5],
-      ['⛩️', '第一個御朱印', stampN() >= 1, 'travel', 3],
+      ['⛩️', '第一個旅程印章', stampN() >= 1, 'travel', 3],
       ['🔥', '連續 7 天', sk.days >= 7, 'all', 4],
       ['💬', '學會 30 句', C.p.known >= 30, 'travel work fun', 5],
       ['📚', hi ? '學會 500 個單字' : '學會 300 個單字', C.v.known >= (hi ? 500 : 300), 'exam fun work', 5],
-      ['🗾', '御朱印 10 個', stampN() >= 10, 'travel', 6],
+      ['🗾', '旅程印章 10 個', stampN() >= 10, 'travel', 6],
       ['🎓', '掌握 100 個', C.mastered >= 100 || tot >= 300, 'all', 7],
       ['⭐', '升到 Lv.5', lv >= 5, 'all', 8],
       ['🏅', '連續 30 天', sk.days >= 30, 'all', 9]
