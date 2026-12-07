@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.26.0';
+  const APP_VERSION = '3.28.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -27,7 +27,7 @@
     // 每日目標（使用者自訂）：mins＝每天幾分鐘（今日課長度、每日任務量都依這個調）；fresh＝每天新學幾個（null＝依程度自動）
     if (![5, 8, 15, 30].includes(p.mins)) p.mins = 8;
     if (p.fresh != null && !(Number.isInteger(p.fresh) && p.fresh >= 0 && p.fresh <= 15)) p.fresh = null;
-    // 學習目標（使用者設定才有今日練習）：{words 目標字詞量, scope 'all'|'N5'…'N1', until 截止日 YYYY-MM-DD, since 設定日}
+    // 字詞目標（可選；沒設也有今日練習）：{words 目標字詞量, scope 'all'|'N5'…'N1', until 截止日 YYYY-MM-DD, since 設定日}
     const t = p.target;
     if (t && !(t && Number.isInteger(t.words) && t.words >= 10 && t.words <= 20000 && /^\d{4}-\d{2}-\d{2}$/.test(String(t.until || '')) && ['all', 'N5', 'N4', 'N3', 'N2', 'N1'].includes(t.scope))) p.target = null;
     return p;
@@ -399,7 +399,7 @@
       <div class="ac-sum">${tot != null ? `<div><b>${opts.correct}／${tot}</b><small>答對</small></div><div><b>${rate}%</b><small>答對率</small></div>` : ''}<div><b>${dueT}</b><small>明天到期</small></div><div><b>🔥${sk}</b><small>連勝天數</small></div></div>
       <div class="ac-stars" role="img" aria-label="${n} 顆星">${[0, 1, 2].map(i => `<span class="ac-star${i < n ? ' on' : ''}" style="--i:${i}" aria-hidden="true">${i < n ? '⭐' : '☆'}</span>`).join('')}</div>
       ${opts.gained ? `<p class="ac-xp">+${opts.gained} XP</p>` : ''}
-      ${opts.note ? `<p class="result-note">${opts.note}</p>` : ''}
+      ${opts.note ? `<div class="result-note">${opts.note}</div>` : ''}
       ${wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.jp)}</span><small>${esc(w.zh || w.romaji || '')}</small></li>`).join('')}</ul></div>` : ''}
     </div>`;
     const btns = [];
@@ -721,6 +721,9 @@
     }
     return v;
   };
+  // 整句翻譯：使用者點了才開 Google 翻譯新分頁（日→繁中）；程式本身不連線（docs/資料來源.md 使用者指定例外）
+  const trUrl = s => 'https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(String(s || '').slice(0, 500));
+  const trLink = (s, cls) => `<a class="${cls || 'btn sm'}" href="${trUrl(s)}" target="_blank" rel="noopener noreferrer" aria-label="用 Google 翻譯看整句（開新分頁）">🌐 整句翻譯</a>`;
   function backup() {
     const st = App.state, code = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
     const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
@@ -829,7 +832,7 @@
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
     profile, setProfile, setTheme, applyTheme, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
-    trackBtn, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
+    trackBtn, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）
     onMigrate(fn) { MIGS.push(fn); let ch = false; try { ch = fn(S); } catch (e) { console.error(e); } if (ch) save(); }

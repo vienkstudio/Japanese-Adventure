@@ -29,7 +29,7 @@
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length)return '';   // 紅隊 v2：沒結果不佔一段
     const rows=few?CATALOG.rows.slice(0,2):CATALOG.rows;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。'}</p>`}</section>`;
   }
   function catalogCard(w) {
@@ -259,6 +259,7 @@
   const QUICK = ['袋はいりません。', 'これください。', 'これはいくらですか。', 'カードで払えますか。', 'トイレはどこですか。', '免税できますか。'];
   const quick = n => { const pb = PB(); if (!pb || !pb.MUST) return []; return QUICK.map(j => pb.MUST.find(w => w.jp === j)).filter(Boolean).slice(0, n); };
 
+  const TRIP = [['🆘', '緊急', 'c', 'emer'], ['🚃', '交通', 'c', 'move'], ['🏨', '住宿', 'c', 'stay'], ['🥜', '過敏', 's', '過敏'], ['🛂', '遺失', 's', 'なくしました'], ['🚻', '廁所', 's', '廁所'], ['💧', '喝水', 's', 'お水']];
   // 搜尋框範例依目的（第一個目的優先）
   const HINT = '查單字：日文、假名、羅馬字或中文';
   // 功能卡（js/nav.js 的 NAV.TOOLS）：data-nv＝工具 id；推薦卡第 4 格「上次用的」帶參數（data-last）
@@ -273,7 +274,9 @@
     const pb = N ? N.byId('phrasebook') : null, first = gs[0];
     const dOrd = first === 'exam' ? [1, 0, 2] : first === 'work' ? [2, 0, 1] : [0, 1, 2];
     const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h"><span aria-hidden="true">📘</span><b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}</div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
-    const travelH = (travel ? emer : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '') + (pb ? `<div class="lk-tools lk-rec">${navCard(pb)}</div>` : '');
+    // 🧳 旅途中：急用的分類一鍵直達手冊（緊急、交通、住宿、過敏、遺失、廁所、喝水）
+    const trip = `<h2 class="lk-h">🧳 旅途中<small>急用的句子一鍵打開</small></h2><div class="lk-trip" role="group" aria-label="旅途中常用">${TRIP.map(([i, n, k, v]) => `<button type="button" data-pb${k}="${esc(v)}"><span aria-hidden="true">${i}</span>${esc(n)}</button>`).join('')}</div>`;
+    const travelH = (travel ? emer + trip : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '') + (pb ? `<div class="lk-tools lk-rec">${navCard(pb)}</div>` : '');
     return (first === 'travel' ? travelH + dictH : dictH + (travel ? travelH : '')) + (travel ? '' : emer);
   }
   // 搜尋結果最上面：功能命中（≤3）；其他功能命中排在內容後面
@@ -447,6 +450,8 @@
       else if (d.nv) { const N = NV(); if (N) N.go(N.byId(d.nv), d.last && (App.state.nav || {}).last); }
       else if (d.kb) App.go('kb-page', { id: d.kb });
       else if (d.pbq) App.go('phrasebook', { q: UI.q });
+      else if (d.pbc) App.go('phrasebook', { cat: d.pbc });
+      else if (d.pbs) App.go('phrasebook', { q: d.pbs });
       else if (d.aliasq) { UI.q = d.aliasq; inp.value = d.aliasq; paint(); kick(); keepQ(); }
       else if (d.hot != null) { const hh = HOTK[+d.hot]; if (hh) openHot(hh); }
       else if (d.mine) { const i = d.mine.indexOf(':'), k = d.mine.slice(0, i), id = d.mine.slice(i + 1); App.go(k === 'song' ? 'song' : 'read-article', k === 'song' ? { id } : { doc: id }); }

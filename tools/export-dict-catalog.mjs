@@ -12,14 +12,20 @@ export function exportCatalog(db, output) {
   const rows=Array.from({length:256},()=>[]), indexes=Array.from({length:256},()=>[]);
   const senses=db.prepare("SELECT zh,sense_set FROM vocabulary_senses WHERE vocabulary_id=? ORDER BY CASE sense_set WHEN 'site' THEN 0 WHEN 'news' THEN 1 WHEN 'fill' THEN 2 WHEN 'big' THEN 3 ELSE 4 END,ord");
   let count=0;
-  for (const r of db.prepare("SELECT v.id,v.headword jp,v.reading kana,v.jlpt lv,v.verb_group grp,v.learn_id,p.code pos FROM content_items i JOIN vocabulary v ON v.id=i.item_id JOIN categories p ON p.id=v.pos_id WHERE i.content_id=? AND v.review_status<>'停用' ORDER BY i.sort").iterate(content.id)) {
+  // 異表記（vocabulary_forms：常寫假名詞的漢字寫法等）也進索引，指向同一列
+  const formsOf=db.prepare("SELECT form FROM vocabulary_forms WHERE vocabulary_id=? AND kind IN ('kanji','variant')");
+  for (const r of db.prepare("SELECT v.id,v.headword jp,v.reading kana,v.jlpt lv,v.verb_group grp,v.learn_id,p.code pos,i.extra FROM content_items i JOIN vocabulary v ON v.id=i.item_id JOIN categories p ON p.id=v.pos_id WHERE i.content_id=? AND v.review_status<>'停用' ORDER BY i.sort").iterate(content.id)) {
     const meanings=senses.all(r.id), first=meanings[0]?.sense_set;
     const zh=meanings.filter(x=>x.sense_set===first).map(x=>x.zh).join('；');
+    let x={}; try{x=JSON.parse(r.extra || '{}');}catch{}
+    const forms=formsOf.all(r.id).map(f=>f.form).filter(f=>f && f!==r.jp);
     const b=parseInt(bucket(r.jp),16), n=rows[b].length;
-    rows[b].push([r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id]);
+    // 欄位 7＝常用（JMdict common；本站既有詞也算），同音詞排序用；8＝工作專業術語（查詢排後面、閱讀不自動補）；9＝異表記
+    rows[b].push([r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id,(x.common || x.existing)?1:0,x.work?1:0,forms]);
     const keys=new Map([[normalize(r.jp),0]]);
     if(!keys.has(normalize(r.kana)))keys.set(normalize(r.kana),1);
-    if(r.pos==='v' && r.jp.length>2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
+    if(r.pos==='v' && r.jp.length>=2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
+    for(const f of forms){ if(!keys.has(normalize(f)))keys.set(normalize(f),0); if(r.pos==='v' && f.length>=2 && !keys.has(normalize(f.slice(0,-1))))keys.set(normalize(f.slice(0,-1)),3); }
     for(const meaning of zh.split(/[；;，,／/（()）]/).map(x=>x.trim()).filter(x=>x.length>=2 && x.length<=32)) if(!keys.has(normalize(meaning))) keys.set(normalize(meaning),2);
     for(const [key,type] of keys) if(key) indexes[parseInt(bucket(key),16)].push([key,b,n,type]);
     count++;

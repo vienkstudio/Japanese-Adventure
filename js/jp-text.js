@@ -73,6 +73,10 @@
     ['ではなかった', '', '不是（過去）', 'cop', .6], ['じゃなかった', '', '不是（過去）', 'cop', .6], ['でございます', '', '是（鄭重）', 'cop', .5], ['である', '', '是（書面）', 'cop', .6], ['であり', '', '是…而且', 'cop', .6],
     ['ます', '', '（禮貌）', 'aux', 1.4], ['ました', '', '（禮貌過去）', 'aux', 1.4], ['ません', '', '（禮貌否定）', 'aux', 1.4], ['ましょう', '', '…吧（邀請）', 'aux', 1.4],
     ['たい', '', '想要…', 'aux', 1.2], ['ない', '', '不；沒有', 'aux', 1.1], ['なかった', '', '沒有（過去）', 'aux', 1.1], ['らしい', '', '好像；聽說', 'aux', 1], ['みたい', '', '好像', 'aux', 1], ['そう', '', '好像；聽說', 'aux', 1.1],
+    // 文言／書面助動詞（Tatoeba 對抗：驚くべき→驚＋くべ、許しませぬ→ませ＝早熟、せざるを→ざる＝竹籃）
+    ['べき', '', '應該…；值得…（〜べき）', 'aux', .8], ['べきだ', '', '應該…', 'aux', .8], ['べきではない', '', '不應該…', 'aux', .8], ['べく', '', '為了…（書面）', 'aux', .9], ['べし', '', '應當…（文言）', 'aux', .9],
+    ['ちょー', '', '超；非常（口語）', 'adv', .9], ['チョー', '', '超；非常（口語）', 'adv', .9], ['ころ', '', '時候；…的時候', 'n', 1],
+    ['ぬ', '', '不…（文言否定）', 'aux', 1.2], ['ませぬ', '', '不…（鄭重文言否定）', 'aux', .8], ['ざる', '', '不…的（文言否定）', 'aux', 1], ['ざるを得ない', 'ざるをえない', '不得不…', 'exp', .6], ['ざるをえない', '', '不得不…', 'exp', .6], ['せざるを得ない', 'せざるをえない', '不得不做…', 'exp', .5], ['せざるをえない', '', '不得不做…', 'exp', .5],
     ['ください', '', '請…', 'aux', .6], ['ございます', '', '有；是（鄭重）', 'aux', .6], ['いらっしゃいませ', '', '歡迎光臨', 'exp', .5], ['ありがとう', '', '謝謝', 'exp', .6], ['ありがとうございます', '', '非常感謝', 'exp', .4],
     ['すみません', '', '不好意思；對不起', 'exp', .5], ['ごめんなさい', '', '對不起', 'exp', .5], ['おはよう', '', '早安', 'exp', .6], ['おはようございます', '', '早安（禮貌）', 'exp', .4], ['こんにちは', '', '你好', 'exp', .5], ['こんばんは', '', '晚上好', 'exp', .5],
     ['さようなら', '', '再見', 'exp', .5], ['おやすみなさい', '', '晚安', 'exp', .5], ['いただきます', '', '開動了', 'exp', .5], ['ごちそうさまでした', '', '謝謝招待（吃飽了）', 'exp', .4], ['お願いします', 'おねがいします', '麻煩你；拜託', 'exp', .5],
@@ -481,12 +485,16 @@
       // 漢字詞的假名寫法：較低優先（避免把助詞串誤認為詞）
       if (kanji && kana && kana !== sf && !e.noKana) {   // noKana：dict-fill 補詞只登記漢字寫法
         const soft = /^(adv|int|conj|pron|i|na|pre)$/.test(e.pos);
-        register(e, kana, kana, baseCost + (soft ? .3 : 1.2) + (kana.length <= 2 ? 1.6 : 0), true);
+        register(e, kana, kana, baseCost + (soft ? .3 : 1.2), true);   // 2 字以內的假名形另加成本，改在 register 依「實際表層長度」算：とぶ 本身貴，とびます 不受影響
       }
     });
   }
+  // 漢字詞的假名寫法不登記的形：文法串（なのか＝七日、なのは＝菜の葉）、動詞連用形（わけ＝分け、わり＝割り）——詞彙涵蓋對抗 R3
+  const KANA_ALIAS_NO = new Set(['なのか', 'なのは', 'なのに', 'なので', 'なのだ', 'なのです', 'のは', 'のか', 'のに']);
   function register(e, sf, rd, cost, viaKana) {
-    const add = (s, r, form, c) => addKey(s, { e, form, r, cost: c + (form === 'stem' ? .15 : /^(pot|pass)$/.test(form) ? .12 /* 可能／被動形略貴：焼けた 先當 焼ける 的過去，不當 焼く 的可能 */ : form && form !== 'dict' ? .05 : 0), kana: !!viaKana });
+    if (viaKana && KANA_ALIAS_NO.has(sf)) return;
+    const add0 = (s, r, form, c) => addKey(s, { e, form, r, cost: c + (form === 'stem' ? .15 : /^(pot|pass)$/.test(form) ? .12 /* 可能／被動形略貴：焼けた 先當 焼ける 的過去，不當 焼く 的可能 */ : form && form !== 'dict' ? .05 : 0), kana: !!viaKana });
+    const add = (s, r, form, c) => { if (viaKana && (form === 'stem' || KANA_ALIAS_NO.has(s))) return; add0(s, r, form, c + (viaKana && s.length <= 2 ? 1.6 : 0)); };
     add(sf, rd, 'dict', cost);
     if (e.pos === 'v' && window.MIND && MIND.conjugate) {
       verbForms(sf, e.grp, rd).forEach(([s, r, form]) => add(s, r, form, cost));
@@ -668,10 +676,14 @@
     ['う', 'った', 'って', 'います', 'いました', ''].forEach(x => P(x ? 'chau' : 'cha', tb + CH + x, trb + CH + x));
     ['く', 'いて', 'いた', 'きます'].forEach(x => P('toku', tb + TO + x, trb + TO + x));
     if (String(grp) === '2') { P('pot', st + 'らんない', sr + 'らんない'); P('pot', st + 'らんねえ', sr + 'らんねえ'); }
-    // 可能／被動／使役形本身是二類動詞，再展開常用形
-    ['pot', 'pass', 'caus'].forEach(k => {
+    // 可能／被動／使役／使役被動形本身是二類動詞，再展開常用形（使役被動：させられた、食べさせられた — 詞彙涵蓋對抗 R2）
+    ['pot', 'pass', 'caus', 'cpass'].forEach(k => {
       const g = MIND.conjugate(f[k], 2), gr = MIND.conjugate(fr[k], 2); if (!g || !gr) return;
+      // 使役被動只展開最常用的形（させられた／させられて／させられない／させられます），省記憶體
+      if (k === 'cpass') { ['masu', 'te', 'ta', 'nai'].forEach(x => P(k, g[x], gr[x])); return; }
       ['masu', 'te', 'ta', 'nai', 'vol'].forEach(x => P(k, g[x], gr[x]));
+      // 使役形再加被動＝長形使役被動（待たせられた、行かせられて）
+      if (k === 'caus' && g.pass) { const gp = MIND.conjugate(g.pass, 2), gpr = MIND.conjugate(gr.pass, 2); P('cpass', g.pass, gr.pass); if (gp && gpr) ['te', 'ta', 'nai'].forEach(x => P('cpass', gp[x], gpr[x])); }
       P(k, g.masu.replace(/ます$/, 'ません'), gr.masu.replace(/ます$/, 'ません'));
       P(k, g.masu.replace(/ます$/, 'ました'), gr.masu.replace(/ます$/, 'ました'));
       P(k, g.nai.replace(/い$/, 'かった'), gr.nai.replace(/い$/, 'かった'));
@@ -779,8 +791,9 @@
       const words=await DictCatalog.forText(text,unknown);
       let added=0;
       for(const w of words){
-        if(BYBASE.has(w.jp))continue;
-        addEntry({jp:w.jp,raw:w.jp,kana:w.kana,zh:w.zh,pos:w.pos,grp:w.grp,lv:w.lv || 'x',ext:1,noKana:true,catalogId:w.id},1.3);
+        const jp=w.surf || w.jp;   // 文中實際的寫法（異表記 喋る、片假名 クマ）；詞卡 ID 仍是原詞
+        if(BYBASE.has(jp))continue;
+        addEntry({jp,raw:jp,kana:w.kana,zh:w.zh,pos:w.pos,grp:w.grp,lv:w.lv || 'x',ext:1,noKana:true,catalogId:w.id},1.3);
         added++;
       }
       return added;
@@ -927,11 +940,17 @@
     return postFix(out, text);
   }
   // 斷詞後修正（評審 v16 P0）：名詞＋がい…（君がいなくなった）是「が＋いる」，不是「がい＝害處」；と＋思う／言う 的と是引用
+  const KANA_NAMES = new Set('トム メアリー ジョン ケン アン ケイト メイ ボブ ベン ジャック ジョージ マイク ポール ピーター デイビッド デビッド マイケル ジェームズ ロバート リチャード トーマス フレッド ネッド テッド ジェーン ジュディ ジュリア ジェシー ジェシカ リサ ルーシー ナンシー キャシー ケイティ ベティ アリス エマ エミリー サラ ダン ダニエル ニック スミス ジョンソン トニー ロベルト マリア マリー アンナ ハンナ リー ルイ ルイス カール ハンス ピエール ヘレン ローラ リンダ スーザン メグ ベス ジル ジョー ジョーンズ クリス アレックス ハリー ヘンリー エドワード チャールズ ウィリアム リリー ソフィア オリビア イチロー タトエバ'.split(' '));
   function postFix(out, text) {
+    // 外國人名（Tatoeba 對抗：ケン→券、アン→案、ケイト→毛糸、メイ→姪、トム→富む）：常見片假名名字直接標人名，不查字典（ジム＝健身房、ビル＝大樓、ホワイト、グリーン等一般名詞不列）
+    for (const t of out) if (!t.sym && /^[ァ-ヺー]{2,}$/.test(t.s) && KANA_NAMES.has(t.s) && !(t.known && t.pos === 'n' && !t.viaKana && !hasKanji(t.base || '') && !(t.catalogId && hasKanji(t.catalogId)))) Object.assign(t, { base: t.s, zh: '人名（外國人名）', pos: 'name', known: true, unreg: false, viaKana: false, kana: t.s, lv: null, catalogId: undefined });
     // 片假名寫的一般詞（コレ、ソレ、ヤバイ、カワイイ）：字典沒有片假名寫法時，改查平假名（使用者回報：基本字顯示「字典沒有這個詞」）
     for (const t of out) {
       if (t.known || t.sym || !/^[ァ-ヶ]{2,}$/.test(t.s)) continue;
       const h = toHira(t.s), r = tokenize(h).filter(x => !x.sym);
+      // 詞彙涵蓋對抗 R3：片假名人名（トム、ケン）不要套成平假名動詞（富む）；短片假名名詞（ナミ＝波）在中文後註明可能是人名
+      if (r.length === 1 && r[0].known && r[0].s === h && r[0].pos === 'v') continue;
+      if (r.length === 1 && r[0].known && r[0].s === h && t.s.length <= 3 && hasKanji(r[0].base || '') && r[0].pos === 'n') r[0].zh = String(r[0].zh || '') + '（片假名同音，也可能是人名或別的詞）';
       if (r.length === 1 && r[0].known && r[0].s === h && !/^(part|aux|cop)$/.test(r[0].pos)) Object.assign(t, { zh: r[0].zh, pos: r[0].pos, base: r[0].base, bkana: r[0].bkana, kana: t.s, lv: r[0].lv, known: true, unreg: false, viaKana: true, form: r[0].form || '' });
     }
     // 單獨的「的」＋を／に／が（的を射る、的に当たる、的が外れる）：讀まと＝靶，不是接尾「…的」。句首也要處理，所以不放在下面從 k=1 開始的迴圈（Claude 對抗 R10）

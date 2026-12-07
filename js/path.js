@@ -34,6 +34,12 @@
   const normP = s => window.Learn && Learn.normP ? Learn.normP(s) : String(s || '');
   // 學會：最後一次作答答對（答錯、小考沒過的不算），或已進入複習／掌握
 const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review' || e.s === 'mastered' || (e.reps > 0 && e.g > 0)); };
+// 學習階段（「已學」再細分）：看過＝做過但還沒答對；答對過＝至少答對一次；隔天仍答對＝進入複習（穩定度 ≥2 天）；已掌握＝穩定度 ≥6 天
+const stageOf = id => { const e = Learn.get(id); if (!e || (!e.reps && e.s === 'new')) return 0; if (e.s === 'mastered') return 4; if (e.s === 'review') return 3; return e.g > 0 ? 2 : 1; };
+function stageLine(ids) {
+  const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[stageOf(id)]++);
+  return ['看過', '答對過', '隔天仍答對', '已掌握'].map((t, i) => n[i + 1] ? `${t} ${n[i + 1]}` : '').filter(Boolean).join('・');
+}
   const fresh = id => !learned(id);
   const stored = id => App.stars ? App.stars('path:' + id) : 0;
   const segs = z => String(z || '').replace(/（[^）]*）|\([^)]*\)/g, '').split(/[；;，,、／/・。]/).map(s => s.trim()).filter(Boolean);
@@ -430,7 +436,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
         const ws = B.extra.slice(i * W_PER, i * W_PER + W_PER);
         out.push(row(L.toLowerCase() + '-x' + (i + 1), '📎', examName(L, i, true), '寒暄・語氣・接尾等：' + ws.slice(0, 3).map(x => x.jp).join('・'), ws.map(x => x.id), { sup: true }));
       }
-      out.push(row(L.toLowerCase() + '-mock', '🏁', L + ' 模擬考', '計時・分科配分・合格判定', null, { route: 'challenge-play', params: { lv: L, t: 'mock' }, stars: App.stars ? App.stars('chal:' + L + ':mock') : 0, noNext: true }));
+      out.push(row(L.toLowerCase() + '-mock', '🏁', L + ' 30 題診斷', '分科・參考換算分（非正式成績）', null, { route: 'challenge-play', params: { lv: L, t: 'mock' }, stars: App.stars ? App.stars('chal:' + L + ':mock') : 0, noNext: true }));
       return out;
     }
     if (goal === 'work') {
@@ -581,7 +587,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
       const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
       const doneN = lessons.filter(u => u.complete).length;
       html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label>
-        <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 模擬考</button>` : ''}</div>
+        <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 30 題診斷</button>` : ''}</div>
         <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
         ${grid(w.shown, nx)}${w.more}
         <div class="pa-x"></div>`;
@@ -662,7 +668,7 @@ const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review'
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="${st} 星">${starTxt(st)}</span>` : ''}</div>
       <button type="button" class="btn primary block pa-start" id="pa-start">${u.kind === 'travel' ? '🚶 走進店裡' : complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
-      ${u.kind === 'travel' ? tipsHTML(u) : `<div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`}
+      ${u.kind === 'travel' ? tipsHTML(u) : `<div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>${stageLine(ids) ? `<p class="pa-stage muted" title="已學＝至少答對過一次">${esc(stageLine(ids))}</p>` : ''}`}
       ${shops}
       ${u.kind === 'travel' ? '<div class="pa-x"></div>' : ''}
       ${u.intro ? `<div class="pa-intro">${u.intro}</div>` : ''}

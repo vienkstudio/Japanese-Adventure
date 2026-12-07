@@ -55,3 +55,12 @@
 .ch-script{margin:var(--sp-2) 0 0;font-size:var(--fs-xs)}
 .ch-tb{margin-top:var(--sp-2)}
 .ch-low{color:var(--err);font-weight:700}
+/* 30 題診斷測驗：考試模式選中、逐題檢討、計時標籤 */
+.ch-card .choice.on{outline:3px solid var(--pri);outline-offset:-3px}
+.ch-review{margin-top:var(--sp-3);text-align:left}
+.ch-review summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.ch-review ol{padding-left:1.2em;margin:var(--sp-2) 0;display:grid;gap:var(--sp-2)}
+.ch-review li{padding:8px 10px;border-radius:var(--r-s);line-height:1.6}
+.ch-review li.ok{background:var(--ok-t)}
+.ch-review li.ng{background:var(--err-t)}
+.ch-mt.low{color:var(--err)}

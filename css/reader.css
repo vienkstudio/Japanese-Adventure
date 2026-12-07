@@ -172,6 +172,7 @@ input[type=file].rd-in{padding:8px}
 .sg-jp{font-size:var(--fs-lg);line-height:2.2;overflow-wrap:anywhere;padding-top:2px}
 .sg-zh{margin:0}
 .sg-say{margin-top:0}
+.sg-tr{margin-top:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .sg-plain rt{font-size:var(--fs-xs);color:var(--muted)}
 .sg-adj{display:inline-flex;align-items:center;gap:var(--sp-1);margin-top:var(--sp-1)}
 .sg-t{font-variant-numeric:tabular-nums;font-size:var(--fs-sm);color:var(--muted);min-width:4.5em;text-align:center}

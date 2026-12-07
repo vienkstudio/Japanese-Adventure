@@ -512,6 +512,7 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .hm-goalbar small{color:var(--muted);font-size:var(--fs-sm)}
 .hm-goalbar i{position:absolute;left:0;bottom:0;height:5px;width:var(--p);background:var(--pri);border-radius:0 3px 3px 0}
 .st-goalnow{margin:6px 0 4px;font-size:var(--fs-sm)}
+.st-warn{margin:6px 0;padding:8px 12px;border-radius:12px;background:var(--warn-t);color:var(--text);font-size:var(--fs-sm)}
 .st-row2{display:flex;gap:var(--sp-2);margin-top:var(--sp-3)}
 .st-box input[type=number],.st-box input[type=date]{display:block;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;min-height:40px}
 /* 首頁 5 區（V3.16.0）：程度切換、目標、繼續上次、8 個功能入口、設定＋新開始 */

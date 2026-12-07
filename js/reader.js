@@ -353,7 +353,7 @@
       ${(!t.known && !t.frag) || t.user ? `<div class="rd-user"><input class="rd-in" id="rdUz" placeholder="自己填中文意思" value="${esc(t.user ? t.zh : '')}"><button type="button" class="btn sm" id="rdUs">存</button></div>` : ''}
       ${ctx.sentence ? `<div class="rd-sent" lang="ja">「${esc(ctx.sentence)}」</div>` : ''}
       <div class="rd-row rd-card-btns"><button type="button" class="btn sm" id="rdSay">🔊 聽</button>${t.frag || t.hon ? '' : App.trackBtn(item)}</div>
-      ${sent ? `<div class="rd-row rd-card-btns"><span class="muted">整句：</span>${App.trackBtn(sent, true)}<button type="button" class="btn sm" id="rdSayS">🔊 整句</button></div>` : ''}
+      ${sent ? `<div class="rd-row rd-card-btns"><span class="muted">整句：</span>${App.trackBtn(sent, true)}<button type="button" class="btn sm" id="rdSayS">🔊 整句</button>${ctx.zh ? '' : App.trLink(ctx.sentence)}</div>` : ''}
     </div>`;
     App.modal(html, [{ label: '關閉', onClick: ctx.onClose }]);
     const bg = document.body.lastElementChild;

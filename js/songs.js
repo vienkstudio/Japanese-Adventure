@@ -599,7 +599,7 @@
     }
     V.mode = m;
     V.root.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
-    V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：先到「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '') + (V.s.lines.some(l => l.zh) ? '' : '　※ 字下面的中文是逐詞參考，不是整句翻譯；可按 ✏️ 編輯貼上中文歌詞。');
+    V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：先到「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '') + (V.s.lines.some(l => l.zh) ? '' : '　※ 字下面的中文是逐詞參考；整句意思按每句旁的 🌐 開 Google 翻譯，或按 ✏️ 貼上中文歌詞。');
     V.$('.sg-markb').hidden = m !== 'mark';
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }
@@ -616,7 +616,7 @@
       return `<div class="sg-line${i === V.cur ? ' on' : ''}${V.mode === 'mark' && i === V.mark ? ' next' : ''}${l.zh ? '' : ' nozh'}" data-i="${i}">
         <button type="button" class="sg-no" data-jump="${i}" aria-label="第 ${i + 1} 句">${i + 1}</button>
         <div class="sg-tx"><div class="sg-jp">${body}</div>${l.zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh)}</div>` : ''}${tm}</div>
-        <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${App.trackBtn(lineItem(V, i), true)}</span>
+        <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${l.zh ? '' : `<a class="rd-say sg-tr" href="${App.trUrl(l.jp)}" target="_blank" rel="noopener noreferrer" aria-label="用 Google 翻譯看這句（開新分頁）" title="整句翻譯（Google 翻譯）">🌐</a>`}${App.trackBtn(lineItem(V, i), true)}</span>
       </div>`;
     }).join('');
     if (V.mode === 'mark') updMarkBtn(V);

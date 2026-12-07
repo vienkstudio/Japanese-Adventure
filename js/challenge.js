@@ -13,7 +13,7 @@
     { id: 'grammar', ic: '🧩', name: '文法', desc: '文法形式判斷・句子重組 ★' },
     { id: 'reading', ic: '📄', name: '讀解', desc: '短文讀解・句意理解' },
     { id: 'listen', ic: '🎧', name: '聽解', desc: '聽單字・聽句子後選答案' },
-    { id: 'mock', ic: '📝', name: '綜合模擬', desc: '30 題四大題・合格判定' }
+    { id: 'mock', ic: '📝', name: '30 題診斷測驗', desc: '四大題・參考換算分（不是正式成績）' }
   ];
   // 首頁「今日任務」用的綜合 10 題（不列在選單）
   const MIX = { id: 'mix', ic: '🎯', name: '綜合', desc: '單字・文法・讀解各幾題' };
@@ -579,21 +579,24 @@
         <div class="ch-lvh"><span class="ch-badge" style="background:var(--${L.toLowerCase()})">${L}</span><b>${esc(LV_TIP[L])}</b></div>
         <div class="ch-row"><span>已掌握</span><b>${pct}%</b><small class="muted">${got}／${tot} 個單字與文法・已學 ${studiedCount(L)} 個（隔天以上還記得才算掌握）</small></div>
         <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
-        <div class="ch-row"><span>星數</span><b>⭐ ${sumStars(L)}／${TYPES.length * 3}</b><small class="muted">模擬考：${passed ? '🎓 合格' : mockBest != null ? `最佳 ${mockBest}%・未合格` : '尚未挑戰'}</small></div>
+        <div class="ch-row"><span>星數</span><b>⭐ ${sumStars(L)}／${TYPES.length * 3}</b><small class="muted">診斷測驗：${passed ? '🎓 曾在計時考試模式達參考門檻' : mockBest != null ? `最佳 ${mockBest}%` : '尚未做'}</small></div>
       </div>
       <div class="ch-list">${TYPES.map(t => {
         const s = starsOf(L, t.id), b = c.best[L + ':' + t.id];
         return `<button type="button" class="ch-item${t.id === 'mock' ? ' mock' : ''}" data-t="${t.id}">
           <span class="ic" aria-hidden="true">${t.ic}</span>
-          <span class="tx"><b>${esc(t.name)}${t.id === 'mock' ? `<small> 合格 ${PASS180[L]}／180 分</small>` : ''}</b><small>${esc(t.desc)}</small></span>
+          <span class="tx"><b>${esc(t.name)}${t.id === 'mock' ? `<small> 參考門檻 ${PASS180[L]}／180</small>` : ''}</b><small>${esc(t.desc)}</small></span>
           <span class="rt"><span class="st" aria-label="${s} 星">${[0, 1, 2].map(i => i < s ? '⭐' : '☆').join('')}</span><small>${b != null ? `最佳 ${b}%` : '未挑戰'}</small></span>
         </button>`;
       }).join('')}</div>
-      <div class="ch-opt"><button type="button" class="btn sm" id="ch-timer" aria-pressed="${!!c.timed}">⏱ 限時作答：${c.timed ? '開' : '關'}</button><small class="muted">開啟後每題有作答時間，時間到算答錯</small></div>
+      <div class="ch-opt"><button type="button" class="btn sm" id="ch-timer" aria-pressed="${!!c.timed}">⏱ 限時作答：${c.timed ? '開' : '關'}</button><small class="muted">開啟後每題有作答時間，時間到算答錯（診斷測驗另計）</small></div>
+      <div class="ch-opt"><button type="button" class="btn sm" id="ch-mmode" aria-pressed="${c.mockMode !== 'practice'}">📝 診斷測驗：${c.mockMode !== 'practice' ? '考試模式（交卷後看答案）' : '練習模式（每題看答案）'}</button><button type="button" class="btn sm" id="ch-mtimer" aria-pressed="${c.mockTimer !== false}">⏱ 診斷測驗計時：${c.mockTimer !== false ? '開' : '關'}</button><small class="muted">開始後不能切換，結果會註明作答條件</small></div>
     </section>`;
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { selLv = b.dataset.lv; drawMenu(el); });
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => App.go('challenge-play', { lv: L, t: b.dataset.t }));
     el.querySelector('#ch-timer').onclick = () => { c.timed = !c.timed; App.save(); drawMenu(el); };
+    el.querySelector('#ch-mmode').onclick = () => { c.mockMode = c.mockMode === 'practice' ? 'exam' : 'practice'; App.save(); drawMenu(el); };
+    el.querySelector('#ch-mtimer').onclick = () => { c.mockTimer = c.mockTimer === false; App.save(); drawMenu(el); };
   }
 
   /* ---------------- 作答 ---------------- */
@@ -612,11 +615,18 @@
     }, 500);
   }
   // 評審 v18：「繼續上次」回到同一場（同等級同題型、還沒交卷）接著作答，不重開新的一份；重新挑戰才出新題
+  // 還沒交卷的一場存在 localStorage（重新整理、關掉分頁也能接著做；交卷或重新挑戰就清掉）
   let LASTG = null;
+  const RUN_KEY = 'jpq-chal-run';
+  const saveRun = G => { try { if (G && !G.over) localStorage.setItem(RUN_KEY, JSON.stringify(G)); } catch (e) { } };
+  const dropRun = () => { try { localStorage.removeItem(RUN_KEY); } catch (e) { } };
+  const loadRun = () => { try { const G = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return G && Array.isArray(G.qs) && G.qs.length && !G.over ? G : null; } catch (e) { return null; } };
   function renderPlay(el, params) {
     stopTimer(); stopMock();
     const L = LVS.includes(params && params.lv) ? params.lv : lvKey();
     const t = typeOf(params && params.t) ? params.t : 'vocab';
+    if (params && params.fresh) { LASTG = null; dropRun(); }
+    if (!LASTG) { const R = loadRun(); if (R && R.L === L && R.t === t) LASTG = R; }
     if (LASTG && !LASTG.over && LASTG.L === L && LASTG.t === t && !(params && params.fresh) && LASTG.i < LASTG.qs.length) {
       const G = LASTG; if (G.answered === G.i) G.i++;   // 上次已作答、還沒按下一題
       if (G.i >= G.qs.length) return finish(el, G);
@@ -628,9 +638,10 @@
       if (!el.isConnected) return;
       const qs = makeRound(L, t);
       if (!qs.length) { el.innerHTML = '<div class="panel center"><p>😵 這個等級暫時出不了題</p></div>'; return; }
-      const G = LASTG = { L, t, qs, i: 0, ok: 0, wrong: [], sec: {}, timed: !!rec().timed && t !== 'mock' };
-      // 模擬考：整場計時（預設開，可關；時間到直接交卷，沒作答的算錯）
-      if (t === 'mock') { G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); if (rec().mockTimer !== false) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
+      const G = LASTG = { L, t, qs, i: 0, ok: 0, wrong: [], sec: {}, timed: !!rec().timed && t !== 'mock', picks: [], textSub: [] };
+      // 診斷測驗：作答條件開始時決定、中途不能切換（考試模式＝交卷後才看答案；整場計時預設開，時間到直接交卷，沒作答的算錯）
+      if (t === 'mock') { G.exam = rec().mockMode !== 'practice'; G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); G.timedMock = rec().mockTimer !== false; if (G.timedMock) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
+      saveRun(G);
       play(el, G);
     }).catch(() => { el.innerHTML = '<p class="center" style="margin:48px 0">😵 載入失敗，請檢查網路後再試一次</p>'; });
   }
@@ -641,7 +652,7 @@
     const listen = !!q.say, noVoice = listen && voiceState() === false;
     const secName = G.t === 'mock' ? SEC[q.sec] : G.t === 'mix' ? LABEL[q.k] || T.name : T.name;
     el.innerHTML = `<section class="ch ch-play">
-      <div class="ch-top"><span class="pill">${G.L}・${esc(secName)}</span><span class="ch-n">${G.i + 1}／${n}</span>${G.t === 'mock' ? `<button type="button" class="btn sm ch-mt" id="ch-mtb" aria-pressed="${!!G.deadline}"><span id="ch-mt">${G.deadline ? '⏱ ' + mmss(Math.max(0, Math.round((G.deadline - Date.now()) / 1000))) : '⏱ 計時：關'}</span></button>` : `<span class="ch-ok">✓ ${G.ok}</span>`}</div>
+      <div class="ch-top"><span class="pill">${G.L}・${esc(secName)}</span><span class="ch-n">${G.i + 1}／${n}</span>${G.t === 'mock' ? `<span class="pill ch-mt" id="ch-mt">${G.deadline ? '⏱ ' + mmss(Math.max(0, Math.round((G.deadline - Date.now()) / 1000))) : '未計時'}</span>` : `<span class="ch-ok">✓ ${G.ok}</span>`}</div>
       <div class="bar"><div style="width:${G.i / n * 100}%"></div></div>
       ${G.timed ? `<div class="ch-time" aria-hidden="true"><i id="ch-tm"></i></div>` : ''}
       <div class="panel ch-card">
@@ -653,13 +664,6 @@
         <div class="feedback" id="ch-fb" aria-live="polite"></div>
       </div>
     </section>`;
-    const mtb = el.querySelector('#ch-mtb');
-    if (mtb) mtb.onclick = () => {
-      const c = rec();
-      if (G.deadline) { G.left = Math.max(0, G.deadline - Date.now()); G.deadline = null; c.mockTimer = false; mtb.firstChild.textContent = '⏱ 計時：關'; }
-      else { G.deadline = Date.now() + (G.left != null ? G.left : G.limit * 1000); c.mockTimer = true; }
-      mtb.setAttribute('aria-pressed', String(!!G.deadline)); App.save();
-    };
     const say = r => { if (q.say && voiceState() !== false) App.speak(q.say, r); };
     if (listen) {
       el.querySelector('#ch-say').onclick = () => say();
@@ -670,6 +674,23 @@
     const answer = k => {
       if (done) return; done = true; stopTimer(); G.answered = G.i;
       const ok = k === q.ans, bs = el.querySelectorAll('.choice');
+      if (!G.picks) G.picks = []; G.picks[G.i] = k;
+      if (noVoice) { if (!Array.isArray(G.textSub)) G.textSub = []; if (!G.textSub.includes(G.i)) G.textSub.push(G.i); }   // 裝置沒有日文語音：這題聽解以文字替代完成
+      if (G.exam) {
+        // 考試模式：不顯示對錯、不放音效特效（專心作答），交卷後逐題檢討
+        if (ok) G.ok++;
+        bs.forEach((b, i) => { b.disabled = true; if (i === k) b.classList.add('on'); });
+        const sec = G.sec[q.sec] || (G.sec[q.sec] = { ok: 0, n: 0 }); sec.n++; if (ok) sec.ok++;
+        recordAns(q, G.L, ok);
+        if (!ok && q.item && !G.wrong.some(w => w.id === q.item.id)) G.wrong.push(q.item);
+        App.save(); saveRun(G);
+        const last = G.i + 1 >= n;
+        el.querySelector('#ch-fb').innerHTML = `<p class="muted">已作答（考試模式：交卷後一起看答案）</p><button type="button" class="btn primary block" id="ch-next">${last ? '交卷看結果' : '下一題 ➜'}</button>`;
+        const nx = el.querySelector('#ch-next');
+        nx.onclick = () => { if (last) finish(el, G); else { G.i++; saveRun(G); play(el, G); window.scrollTo(0, 0); } };
+        try { nx.focus({ preventScroll: true }); } catch (e) { }
+        return;
+      }
       bs.forEach((b, i) => { b.disabled = true; if (i === q.ans) b.classList.add('ok'); else if (i === k) b.classList.add('ng'); });
       if (ok) G.ok++;
       // 打擊感（評審 v15 P1-7）：音效（3 連升調）、粒子、浮字、震動、連擊
@@ -683,7 +704,7 @@
       const sec = G.sec[q.sec] || (G.sec[q.sec] = { ok: 0, n: 0 }); sec.n++; if (ok) sec.ok++;
       recordAns(q, G.L, ok);
       if (!ok && q.item && !G.wrong.some(w => w.id === q.item.id)) G.wrong.push(q.item);
-      App.save();
+      App.save(); saveRun(G);
       const last = G.i + 1 >= n;
       el.querySelector('#ch-fb').innerHTML = `<div class="ch-exp ${ok ? 'ok' : 'ng'}">
         <p class="ch-res">${ok ? '⭕ 答對了！' : k < 0 ? '⏰ 時間到' : '❌ 答錯了'}${ok ? '' : `　正解：<b>${esc(q.opts[q.ans])}</b>`}</p>
@@ -693,7 +714,7 @@
       </div>
       <button type="button" class="btn primary block" id="ch-next">${last ? '看結果' : '下一題 ➜'}</button>`;
       const nx = el.querySelector('#ch-next');
-      nx.onclick = () => { if (last) finish(el, G); else { G.i++; play(el, G); window.scrollTo(0, 0); } };
+      nx.onclick = () => { if (last) finish(el, G); else { G.i++; saveRun(G); play(el, G); window.scrollTo(0, 0); } };
       try { nx.focus({ preventScroll: true }); } catch (e) { }
       setTimeout(() => { try { el.querySelector('#ch-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }, 60);
     };
@@ -710,8 +731,9 @@
   }
   function finish(el, G) {
     stopTimer(); stopMock();
-    if (G.over) return; G.over = true;
+    if (G.over) return; G.over = true; dropRun();
     const n = G.qs.length, c = rec(), key = G.L + ':' + G.t;
+    const sub = Array.isArray(G.textSub) ? G.textSub.length : 0;
     let pct = Math.round(G.ok / n * 100);
     let stars = pct >= 100 ? 3 : pct >= 85 ? 2 : pct >= 70 ? 1 : 0;
     let note = '', title = '';
@@ -724,17 +746,21 @@
       pct = Math.round(total / 180 * 100);
       const pass = total >= PASS180[G.L] && areas.every(x => x.good);
       stars = pass ? (pct >= 90 ? 3 : pct >= 75 ? 2 : 1) : 0;
-      if (pass) c.pass[G.L] = 1;
-      title = pass ? `🎓 ${G.L} 模擬考 合格！` : `${G.L} 模擬考 未合格`;
-      note = `<b>${pass ? '合格' : '不合格'}</b>　總分 ${total}／180（合格點 ${PASS180[G.L]}）${G.timeUp ? '　⏰ 時間到' : ''}<br>` +
+      // 只有「考試模式＋全程計時＋聽解全用語音」達門檻才記進選單的 🎓（練習模式、未計時、文字替代只顯示本次結果）
+      const strict = G.exam && G.timedMock && !sub;
+      if (pass && strict) c.pass[G.L] = 1;
+      title = pass ? `${G.L} 30 題診斷測驗：本次達參考門檻` : `${G.L} 30 題診斷測驗：本次未達參考門檻`;
+      const cond = [G.exam ? '考試模式（交卷後看答案）' : '練習模式（每題看答案）', G.timedMock ? `全程計時 ${Math.round((G.limit || 0) / 60)} 分鐘` : '未計時', sub ? `聽解 ${sub} 題以文字替代完成（裝置沒有日文語音）` : '', G.timeUp ? '時間到自動交卷' : ''].filter(Boolean).join('・');
+      note = `<b>參考換算分 ${total}／180</b>（參考門檻 ${PASS180[G.L]}）<br><small>作答條件：${esc(cond)}</small><br>` +
         MOCK.map(([s]) => `${esc(SEC[s])} ${sc[s].ok}／${sc[s].n} 題＝${sc[s].pt}／${sc[s].max} 分`).join('<br>') + '<br>' +
         areas.map(x => `${esc(x.name)} ${x.pt}／${x.max}${x.good ? '' : ` <span class="ch-low">未達基準 ${x.base}</span>`}`).join('<br>') +
-        '<br><small class="muted">仿 JLPT：總分達合格點，且每個得分區分都達基準點才算合格</small>';
+        '<br><small class="muted">限制：只有 30 題（正式考試題數多很多），題目由站內題庫自動產生，分數依 JLPT 配分比例換算；只能當診斷參考，不代表正式考試會合格。' + (strict ? '' : '這次不是「考試模式＋全程計時＋語音聽解」，不記入 🎓。') + '</small>';
     } else {
       title = stars ? `${G.L} ${typeOf(G.t).name} 過關！` : '再試一次';
-      note = `答對率 ${pct}%${stars ? '' : '（70% 以上得星）'}`;
+      note = `答對率 ${pct}%${stars ? '' : '（70% 以上得星）'}${sub ? `<br><small>聽解 ${sub} 題以文字替代完成（裝置沒有日文語音）</small>` : ''}`;
     }
     if (c.best[key] == null || pct > c.best[key]) { c.best[key] = pct; if (pct) note += '　🏅 新紀錄'; }
+    if (G.t === 'mock' && G.exam) note += review(G);   // 考試模式：逐題檢討放最後
     if (!App.state.lastDone || typeof App.state.lastDone !== 'object') App.state.lastDone = {};
     App.state.lastDone.chal = App.today();   // 首頁「今日 3 件事」：做完一輪就算（不論得星）
     App.save();
@@ -749,6 +775,14 @@
     });
   }
 
+  // 考試模式交卷後的逐題檢討
+  function review(G) {
+    const rows = G.qs.map((q, i) => {
+      const k = (G.picks || [])[i], ok = k === q.ans;
+      return `<li class="${ok ? 'ok' : 'ng'}"><b>${i + 1}. ${esc(SEC[q.sec] || '')}</b> ${esc(q.ask)}<br>${ok ? '⭕' : '❌'} 你選：${k == null || k < 0 ? '未作答' : `<span class="jp">${esc(q.opts[k])}</span>`}${ok ? '' : `　正解：<b class="jp">${esc(q.opts[q.ans])}</b>`}${q.say ? `<br><small class="muted">聽到的內容：<span class="jp">${esc(q.say)}</span></small>` : ''}${ok ? '' : `<div class="ch-why">${q.explain || ''}</div>`}</li>`;
+    }).join('');
+    return `<details class="ch-review"><summary>逐題檢討（錯 ${G.qs.length - G.ok} 題）</summary><ol>${rows}</ol></details>`;
+  }
   App.register('challenge', { title: '日檢挑戰', icon: '🏆', nav: false, navParent: 'path', render: renderMenu });
   App.register('challenge-play', { title: '日檢挑戰', icon: '🏆', nav: false, navParent: 'path', render: renderPlay });
   // 自我檢查：每級每題型產生 n 題，回傳有問題的題目（開發用：Challenge.selfTest(200)）

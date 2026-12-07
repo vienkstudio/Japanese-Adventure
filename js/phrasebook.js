@@ -143,6 +143,7 @@
 .pb-full .rr{font-size:1.3rem;color:var(--acc-d);font-weight:700;margin-top:6px}
 .pb-full .zz{font-size:1.3rem;color:var(--muted);margin-top:18px}
 .pb-full .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:48px;height:48px;border-radius:50%;border:1px solid var(--line2);background:var(--card);color:var(--text);font-size:1.3em;cursor:pointer}
+.pb-off{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0;font-size:var(--fs-sm)}.pb-off:empty{display:none}
 .pb-tel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
 .pb-call{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:var(--r-m);background:var(--err);color:var(--on-pri);text-decoration:none;box-shadow:var(--shadow);min-height:44px;text-align:center}
 .pb-call .i{font-size:1.5em;line-height:1}.pb-call b{font-size:var(--fs-2xl);line-height:1.1}.pb-call .n{font-weight:800;font-size:var(--fs-md)}.pb-call small{font-size:var(--fs-xs);opacity:.92}
@@ -299,6 +300,28 @@
     return hit ? hit[0] : null;
   }
 
+  /* ---------- 📥 離線旅遊包：基本包（手冊＋緊急句）由 sw.js 安裝時預快取；完整包再加各地店家句 ---------- */
+  const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'js/lookup.js', 'css/lookup.css', 'index.html'];
+  const regionFiles = () => { const W = window.WORLD; return W && W.regions ? [].concat(...W.regions.map(r => (r.files || []).map(f => 'data/world/' + f + '.js'))) : []; };
+  const cacheName = () => 'jpq-v' + App.VERSION;
+  const hasAll = fs => Promise.all(fs.map(f => caches.match(new URL(f, location.href).href, { ignoreSearch: true }))).then(rs => rs.every(Boolean));
+  function offlineBox(el) {
+    const box = el.querySelector('#pb-off'); if (!box) return;
+    if (!('caches' in window) || !navigator.serviceWorker) { box.innerHTML = '<small class="muted">這個瀏覽器不支援離線保存；出國前請先截圖緊急句。</small>'; return; }
+    Promise.all([hasAll(OFFLINE_BASE), hasAll(regionFiles())]).then(([base, full]) => {
+      if (!box.isConnected) return;
+      box.innerHTML = `<span>${base ? '✅ 必備句、🆘 緊急句已可離線使用' : '⚠️ 必備句、緊急句還沒存到這台裝置'}${base && full ? '・各地店家句也已離線' : ''}</span>${base && full ? '' : `<button type="button" class="btn sm" id="pb-dl">📥 ${base ? '下載完整離線旅遊包（各地店家句，約 1.5MB）' : '下載離線旅遊包'}</button>`}`;
+      const b = box.querySelector('#pb-dl'); if (!b) return;
+      b.onclick = () => {
+        if (!navigator.onLine) return App.toast('現在沒有網路，連上網路後再下載');
+        b.disabled = true; b.textContent = '下載中…';
+        caches.open(cacheName()).then(c => Promise.all(OFFLINE_BASE.concat(regionFiles()).map(f => c.add(new URL(f, location.href).href).catch(() => f))))
+          .then(rs => { const bad = rs.filter(Boolean); App.toast(bad.length ? `⚠️ 有 ${bad.length} 個檔案沒下載成功，請再試一次` : '📥 離線旅遊包已存好，沒網路也能看', bad.length ? '' : 'ok'); offlineBox(el); })
+          .catch(() => { App.toast('下載失敗，請再試一次'); offlineBox(el); });
+      };
+    }).catch(() => { });
+  }
+
   function render(el, params) {
     params = params || {};
     if (params.q != null && String(params.q).trim()) { UI.q = String(params.q); }
@@ -309,7 +332,9 @@
       <h1>📖 旅遊會話手冊</h1>
       <input class="pb-search" type="search" placeholder="搜尋：多少錢、退稅、儲值、ikura…" value="${esc(UI.q)}" aria-label="搜尋會話">
       <div class="pb-cats">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${n}</button>`).join('')}</div>
+      <div class="pb-off" id="pb-off" role="status"></div>
       <div id="pb-list"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
+    offlineBox(el);
     const box = el.querySelector('#pb-list');
     const paint = () => {
       box.innerHTML = list();

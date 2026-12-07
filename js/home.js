@@ -1,6 +1,6 @@
 /* =========================================================
    「今天」首頁 home、今日練習 today、設定頁 settings、首次開啟的程度選擇、延遲載入 Home.lazy
-   首頁 5 區：程度＋切換、學習目標（有目標才有今日練習）、繼續上次、8 個功能入口、設定＋新開始
+   首頁 5 區：程度＋切換、今日練習（不需先設目標；字詞目標可選）、繼續上次、8 個功能入口、設定＋新開始
    今日練習：Learn.prepare(目的) → 到期複習（≤15）→ 新學 5–8 個（卡片）→ 小測驗 → 結算（＋1 個應用）
    依賴：App、Learn、Tracker（core／learn）；Game（選用）；其他資料／模組都在今日練習開始時才載入
    ========================================================= */
@@ -101,10 +101,10 @@
     const end = new Date(t.until + 'T00:00:00');
     const days = Math.round((end - today) / DAY);   // 0＝今天截止
     const left = Math.max(0, t.words - studied);
-    const daily = left ? Math.min(30, Math.ceil(left / Math.max(1, days + 1))) : 0;
-    return { t, pct, wordPct, famPct, studied, left, days, daily, over: days < 0, done: pct >= 100 };
+    const raw = left ? Math.ceil(left / Math.max(1, days + 1)) : 0, daily = Math.min(30, raw);
+    return { t, raw, pct, wordPct, famPct, studied, left, days, daily, over: days < 0, done: pct >= 100 };
   }
-  const goalLine = g => g.done ? `🎉 目標達成 100%` : g.over ? `⏰ 目標 ${g.pct}%・已過截止日 ${-g.days} 天` : `🎯 目標 ${g.pct}%・${g.days ? '剩 ' + g.days + ' 天' : '今天截止'}`;
+  const goalLine = g => g.done ? `🎉 字詞目標進度 100%` : g.over ? `⏰ 字詞目標進度 ${g.pct}%・已過截止日 ${-g.days} 天` : `🎯 字詞目標進度 ${g.pct}%・${g.days ? '剩 ' + g.days + ' 天' : '今天截止'}`;
   const scopeName = s => s === 'all' ? '全部' : s;
   // 每天新學幾個：有學習目標就依「剩下的詞÷剩下天數」；沒有目標才用設定或程度預設
   const freshN = lv => {
@@ -171,7 +171,8 @@
     const g = goalInfo(p), d = dayRec(), dueAll = dueAllNow();
     let goalHTML;
     const funOnly = (p.goals || []).length && (p.goals || []).every(x => x === 'fun' || x === 'song');   // 歌曲、閱讀不算進度：不提示設目標
-    if (!g) goalHTML = funOnly ? '' : `<button type="button" class="hm-setgoal1" id="hm-set"><span aria-hidden="true">🎯</span> 設定學習目標，每天自動排練習 <span aria-hidden="true">›</span></button>`;
+    // 今日練習不需先設目標（沒有目標時每天新學量依程度與每次練習長度）；字詞目標可選
+    if (funOnly && !g) goalHTML = '';
     else {
       const km = kanaMode(p), goal = curGoal(p), g2 = km ? 'kana' : goal;
       const pl = plan(g2, p.lv, dueAll, freshFor(g2, p.lv, dueAll)), n = pl.n, due = pl.due;
@@ -179,9 +180,10 @@
       const sub = km ? `五十音 ${kanaSeen()}／${KANA_N}・今天學 ${n} 個字` : `${due ? `複習 ${due} 個・` : ''}新學 ${n} 個・${APPLY_TXT[goal]}`;
       applyDone(d);
       const big = pg ? `▶ 繼續今日練習（${pg.done}／${pg.tot}）` : !d.done ? '▶ 開始今日練習' : d.applied ? '▶ 再練一次' : '▶ 去用出來（最後一步）';
-      goalHTML = `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="學習目標，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}・熟悉度 ${Math.round(g.famPct * 100)}%</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>
+      goalHTML = (g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}・熟悉度 ${Math.round(g.famPct * 100)}%</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : '') + `
       <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big)}</b><small>${esc(pg ? '從離開的地方接著做' : !d.done ? '約 ' + pl.min + ' 分鐘・' + sub : d.applied ? '想多練可以再練一次' : (d.apLabel || '用出來一次'))}</small></span></button>
-      ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}`;
+      ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
+      ${g ? '' : `<button type="button" class="hm-setgoal1" id="hm-set"><span aria-hidden="true">🎯</span> 想在某天前學完多少字？設定字詞目標（可不設） <span aria-hidden="true">›</span></button>`}`;
     }
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
@@ -356,7 +358,6 @@
   let RUN = null;   // 進行中的今日練習（離開再回來可接著上）：{key, goal, Q, phase:'run'|'end', res:[], t0}
   function lesson(el, params) {
     params = params || {};
-    if (!goalInfo()) { el.innerHTML = '<section class="panel center" style="margin:32px 0"><p>🎯 還沒設定學習目標</p><p class="muted">設定要學多少字詞、到哪一天，才會排今日練習。</p><button type="button" class="btn primary" id="tp-set">設定學習目標</button></section>'; el.querySelector('#tp-set').onclick = () => App.go('settings', { focus: 'daily' }); return; }
     const p = App.profile(), goal = (params.goal && params.goal !== 'fun' ? params.goal : '') || (kanaMode(p) ? 'kana' : curGoal(p)), key = App.today() + '|' + goal;
     const d0 = dayRec(); applyDone(d0);
     if (!params.more && RUN && RUN.key === key) return RUN.phase === 'end' ? endView(el) : runLesson(el);
@@ -538,9 +539,10 @@
   }
   function result(el, lv) {
     el.innerHTML = `<section class="ob center">
-      <p class="ob-q">${LV_ICON[lv]}<small>建議程度</small></p>
+      <p class="ob-q">${LV_ICON[lv]}<small>建議起點</small></p>
       <h1>${lvName(lv)}</h1>
       <p class="lead">${esc(App.LV_DESC[lv])}</p>
+      <p class="muted">只有幾題，是「從哪裡開始比較順」的建議，不是正式程度判定；覺得太難或太簡單，首頁隨時可以切換。</p>
       <button type="button" class="btn primary block" id="ob-ok">就這個，開始！</button>
       <button type="button" class="btn ghost block" id="ob-back">我自己選</button>
     </section>`;
@@ -587,9 +589,10 @@
   function targetBox(p) {
     const t = p.target || { words: 300, scope: p.lv && p.lv !== 'zero' ? p.lv.toUpperCase() : 'N5', until: ymd(new Date(Date.now() + 60 * DAY)) }, g = goalInfo(p);
     const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${n}</button>`).join('')}</div>`;
-    return `<div class="st-box" id="st-daily"><h2>🎯 學習目標</h2>
-      <p class="st-note">設定要學幾個字詞、到哪一天，首頁就會每天排「今日練習」。進度％看兩件事：學過幾個（占 ${W_WORDS * 100}%）、記得多牢（占 ${W_FAM * 100}%，複習答對越多次越高）。歌曲、文章不算。</p>
+    return `<div class="st-box" id="st-daily"><h2>🎯 字詞目標（可選）</h2>
+      <p class="st-note">可不設：沒有目標時今日練習照常排，每天新學量依程度與每次練習長度；設定要學幾個字詞、到哪一天，就改依剩下天數排新學量。進度％看兩件事：學過幾個（占 ${W_WORDS * 100}%）、記得多牢（占 ${W_FAM * 100}%，複習答對越多次越高）。歌曲、文章不算。</p>
       ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・熟悉度 ${Math.round(g.famPct * 100)}%${g.left ? '・今天新學 ' + freshFor(kanaMode(p) ? 'kana' : curGoal(p), p.lv, dueAllNow()) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
+      ${g && !g.done ? planWarn(g.raw, p.mins) : ''}
       <p class="st-lbl">要學幾個字詞</p>${seg('tw', t.words, [[100, '100'], [300, '300'], [500, '500'], [1000, '1000'], [2000, '2000']])}
       <label class="st-lbl">或自己填<input type="number" id="st-tw" min="10" max="20000" step="10" value="${t.words}" inputmode="numeric"></label>
       <p class="st-lbl">範圍</p>${seg('ts', t.scope, [['all', '全部'], ['N5', 'N5'], ['N4', 'N4'], ['N3', 'N3'], ['N2', 'N2'], ['N1', 'N1']])}
@@ -598,6 +601,9 @@
       <div class="st-row2"><button type="button" class="btn primary" id="st-tsave">${p.target ? '更新目標' : '設定目標'}</button>${p.target ? '<button type="button" class="btn ghost" id="st-tclear">取消目標</button>' : ''}</div>
     </div>`;
   }
+  // 計畫過量警告：每天新學一個約 20 秒（卡＋小測驗），超過每次練習長度的 7 成，或每天要超過 30 個（上限）就提醒
+  const planHeavy = (raw, mins) => raw > 30 || raw * 20 > (mins || 8) * 60 * 0.7;
+  const planWarn = (raw, mins) => planHeavy(raw, mins) ? `<p class="st-warn" role="note">⚠️ 照這個計畫每天要新學約 ${raw} 個（光新學就約 ${Math.ceil(raw * 20 / 60)} 分鐘${raw > 30 ? '；每天最多排 30 個，會來不及' : ''}），超過每次練習 ${mins || 8} 分鐘。建議延後截止日、減少字詞量，或拉長每次練習。</p>` : '';
   function bindTarget(el) {
     const box = el.querySelector('#st-daily'); if (!box) return;
     const tw = box.querySelector('#st-tw'), tu = box.querySelector('#st-tu');
@@ -610,10 +616,10 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < ymd(new Date())) return App.toast('截止日請選今天或之後');
       const old = App.profile().target;
       App.setProfile({ target: { words, scope, until, since: old && old.since ? old.since : ymd(new Date()) } });
-      App.toast('🎯 已設定學習目標', 'ok'); settings(el, { focus: 'daily' });
+      const gi = goalInfo(); App.toast(gi && planHeavy(gi.raw, App.profile().mins) ? `⚠️ 已設定，但每天要新學約 ${gi.raw} 個，可能做不完` : '🎯 已設定字詞目標', gi && planHeavy(gi.raw, App.profile().mins) ? '' : 'ok'); settings(el, { focus: 'daily' });
     };
     const c = box.querySelector('#st-tclear');
-    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消學習目標，首頁不再排今日練習'); settings(el, { focus: 'daily' }); };
+    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消字詞目標，今日練習照常（每天新學量改依程度）'); settings(el, { focus: 'daily' }); };
   }
   function settings(el, params) {
     const u = App.state.ui, p = App.profile(), G = window.Game;

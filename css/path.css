@@ -106,3 +106,4 @@
 .pa-spot small{color:var(--acc-d, var(--pri-d));font-size:var(--fs-xs)}
 .pa-tips .pa-items li{display:flex;align-items:center;gap:var(--sp-2)}
 .pa-say{flex:none;width:40px;height:40px;border:none;border-radius:50%;background:var(--pri-t);color:var(--pri);cursor:pointer}
+.pa-stage{margin:4px 2px 0;font-size:var(--fs-xs)}
