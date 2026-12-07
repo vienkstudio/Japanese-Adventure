@@ -181,7 +181,7 @@
         const nb = nx.querySelector('button');
         nb.onclick = () => step(i + 1);
         // 捲到畫面中間，不要停在底部導覽列後面（點到導覽會跳回首頁）
-        setTimeout(() => { if (nb.isConnected && nb.scrollIntoView) nb.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+        setTimeout(() => { if (nb.isConnected && nb.scrollIntoView) nb.scrollIntoView({ behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth'), block: 'center' }); }, 60);
       };
       if (!cs.length) { res.first++; opts.onStep && opts.onStep(true); nextBtn(); return; }
       let missed = false, finished = false;

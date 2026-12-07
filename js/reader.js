@@ -591,7 +591,7 @@
   }
   function finish(S) {
     const A = S.A;
-    if (A.q && S.quiz == null) { toast('先回答上面的問題吧'); const q = document.querySelector('.rd-quiz'); if (q) q.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (A.q && S.quiz == null) { toast('先回答上面的問題吧'); const q = document.querySelector('.rd-quiz'); if (q) q.scrollIntoView({ behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth'), block: 'center' }); return; }
     const stars = Math.max(1, Math.min(3, 1 + (S.tapped > 0 ? 1 : 0) + (A.q ? (S.quiz ? 1 : 0) : (S.tapped > 2 ? 1 : 0))));
     const r = App.reward('read:' + A.id, stars, '閱讀');
     const st = ST(); st.done[A.id] = Math.max(st.done[A.id] || 0, stars); if (A.daily) st.lastDay = App.today(); App.save();

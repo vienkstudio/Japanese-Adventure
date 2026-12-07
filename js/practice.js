@@ -883,6 +883,8 @@
           if (!missed.has(k)) { missed.add(k); addWrong(App.wordItem({ jp: steps[k].jp, kana: steps[k].kana, zh: steps[k].zh, hint: '到店流程第 ' + (k + 1) + ' 步' + (k ? '（前一步：' + steps[k - 1].jp + '）' : '（第一步）') }, sc.name, 'phrase')); }
           wrong++; b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 500); if (wrong === 1 && miss(b)) return; fb().innerHTML = `<span class="t-fb-ng">下一步不是這個（💡 可以看中文）</span>`; return; }
         b.disabled = true; b.classList.add('ok'); fb().innerHTML = '';
+        // 這一步一次就點對：記進 Learn（和習俗輪 addRight 同規則：未到期或本局錯過不重複記）
+        if (!missed.has(k)) addRight(App.wordItem({ jp: steps[k].jp, kana: steps[k].kana, zh: steps[k].zh, hint: '到店流程第 ' + (k + 1) + ' 步' + (k ? '（前一步：' + steps[k - 1].jp + '）' : '（第一步）') }, sc.name, 'phrase'));
         pane.querySelector('#mDone').insertAdjacentHTML('beforeend', `<li><span class="jp" lang="ja">${esc(steps[i].jp)}</span> <small class="muted">${esc(steps[i].zh)}</small></li>`);
         k++;
         if (k >= steps.length) { if (!wrong) gain(b, 150); else soso(); react(wrong ? '順序記住了吧！' : '流程很熟喔！', !wrong); nextBtn(fb()); }

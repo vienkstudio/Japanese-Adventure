@@ -582,7 +582,7 @@
     const rows = V.root.querySelectorAll('.sg-line');
     rows.forEach((r, k) => { r.classList.toggle('on', k === i); r.classList.toggle('past', i >= 0 && k < i); });
     if (i >= 0 && rows[i] && V.P.follow !== false) {
-      try { rows[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { }
+      try { rows[i].scrollIntoView({ behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth'), block: 'center' }); } catch (e) { }
     }
   }
 

@@ -189,7 +189,7 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 開關型按鈕（`aria-pressed`）：開＝實心主色 `--pri`＋「✓」，關＝外框（虛線），兩者要一眼分得出。
 
 ## sw.js 快取規則
-網路優先（4 秒逾時）、失敗才用快取；只快取同網域且 `r.ok` 的回應；只刪 `jpq-v` 開頭的舊快取；安裝時個別檔案失敗不影響整體。改版請依下方「版本編號」更新 `VERSION`。**`FILES` 只放外殼**（index.html、tokens/app.css、core/learn/game/home.js、manifest、icons，約 160KB）；其他檔案第一次用到時由 fetch 執行期快取（`put`），新檔不必加進 `FILES`。
+網路優先（4 秒逾時）、失敗才用快取；只快取同網域且 `r.ok` 的回應。**安裝（3.29.0 起）**：外殼 `FILES` 必須全部存好才算安裝成功；手冊＋緊急句 `TRAVEL` 盡量存；舊版快取裡已下載的檔案依 `offline-manifest.json` 雜湊「沒變就複製、變了就重抓」搬到新版，任何一個失敗＝安裝失敗、刪掉半成品、舊版照用，搬完才啟用並刪舊快取。標頭 `x-jpq-cache-only` 只讀快取（📥 離線準備逐檔核對用）。**改了 js／css／data 要跑 `node tools/build-offline-manifest.mjs`**（`tools/test-offline.mjs` 檢查清單最新、外殼與 index.html 用到的檔都在清單內）。改版請依下方「版本編號」更新 `VERSION`。
 
 ## 版本編號（2026-11-22 起，格式 VX.X.X）
 - 唯一來源：`js/core.js` 的 `APP_VERSION`（例 `'3.2.3'`，`App.VERSION` 讀取）；`sw.js` 的 `VERSION` 寫成 `'jpq-v' + 同一版本`。`node tools/check-version.mjs` 檢查兩邊一致、格式正確。

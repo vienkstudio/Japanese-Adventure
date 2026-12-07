@@ -716,7 +716,7 @@
       const nx = el.querySelector('#ch-next');
       nx.onclick = () => { if (last) finish(el, G); else { G.i++; saveRun(G); play(el, G); window.scrollTo(0, 0); } };
       try { nx.focus({ preventScroll: true }); } catch (e) { }
-      setTimeout(() => { try { el.querySelector('#ch-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }, 60);
+      setTimeout(() => { try { el.querySelector('#ch-fb').scrollIntoView({ block: 'nearest', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') }); } catch (e) { } }, 60);
     };
     el.querySelectorAll('.choice').forEach(b => b.onclick = () => answer(+b.dataset.i));
     if (G.timed) {

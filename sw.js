@@ -1,18 +1,64 @@
-// 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。外殼預快取＋執行期快取。個別檔案下載失敗不影響安裝。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
-const VERSION = 'jpq-v3.28.0';
-// 預快取只放外殼（約 160KB）；其他檔案（模組、資料、CSS、3D 函式庫）第一次用到時由下方 fetch 執行期快取
-const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './js/core.js', './js/learn.js', './js/game.js', './js/home.js', './js/kana-guide.js', './js/nav.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png'];
-// 旅遊手冊＋查（必備句、🆘 緊急句、各情境句）第一次安裝就預快取（約 400KB）：沒進過手冊、到日本才開飛航也能看緊急句。
-// 和 js/phrasebook.js 的 OFFLINE_BASE 同一份（手冊頂端的離線狀態會檢查）；各地店家句（data/world/*，約 1.5MB）由使用者在手冊按「下載完整離線旅遊包」
+// 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
+const VERSION = 'jpq-v3.29.0';
+// 外殼：一定要全部存好才算安裝成功（失敗＝這次不更新，舊版繼續用、下次開啟再試）
+const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './js/core.js', './js/learn.js', './js/game.js', './js/home.js', './js/kana-guide.js', './js/nav.js', './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
+  './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png', './offline-manifest.json'];
+// 旅遊手冊＋查（必備句、🆘 緊急句、各情境句）第一次安裝就預快取（約 400KB，盡量存、失敗不擋安裝）：沒進過手冊、到日本才開飛航也能看緊急句。
+// 和 js/phrasebook.js 的 OFFLINE_BASE 同一份；完整的「旅遊必備包」「完整詞典」由使用者在首頁「📥 離線準備」下載並逐檔核對（js/offline.js）
 const TRAVEL = ['./js/phrase.js', './data/phrasebook-data.js', './js/phrasebook.js', './data/world/index.js', './data/scenes-1.js', './data/scenes-2.js', './data/scene-ext.js', './js/lookup.js', './css/lookup.css'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => Promise.all(FILES.concat(TRAVEL).map(f => c.add(encodeURI(f)).catch(() => { })))).then(() => self.skipWaiting())); });
+const MAN = 'offline-manifest.json';
+const SCOPE = new URL(self.registration.scope).pathname;
+const rel = u => { try { const p = decodeURI(new URL(u).pathname); return p.startsWith(SCOPE) ? (p.slice(SCOPE.length) || './') : null; } catch (e) { return null; } };
+const absOf = f => new URL(f === './' ? './' : encodeURI(f), self.registration.scope).href;
+const manMap = m => { const o = new Map(); if (m && m.packs) for (const k in m.packs) for (const [f, , h] of m.packs[k]) o.set(f, h); return o; };
+// 版本更新：舊快取裡已下載的檔案（離線包、用過的功能）要全部搬到新版快取才算安裝完成。
+// 新舊 offline-manifest 雜湊相同＝內容沒變，直接複製；變了或舊版沒有清單＝重新下載。任何一個下載失敗＝安裝失敗，舊版快取保留不刪（不會更新到一半變成不能離線）。
+async function carry(cache) {
+  const olds = (await caches.keys()).filter(k => k.startsWith('jpq-v') && k !== VERSION);
+  if (!olds.length) return;
+  const nm = await (await cache.match(absOf(MAN))).json(), NEW = manMap(nm);
+  for (const name of olds) {
+    const oc = await caches.open(name), om = await oc.match(absOf(MAN)), OLD = om ? manMap(await om.json().catch(() => null)) : new Map();
+    const reqs = await oc.keys(), todo = [];
+    for (const req of reqs) {
+      const f = rel(req.url);
+      if (!f || !NEW.has(f) || f === MAN) continue;   // 已不在新版的檔案不搬
+      if (await cache.match(absOf(f))) continue;
+      todo.push(f);
+    }
+    let i = 0;
+    const worker = async () => {
+      while (i < todo.length) {
+        const f = todo[i++], url = absOf(f);
+        if (OLD.get(f) && OLD.get(f) === NEW.get(f)) { const r = await oc.match(url, { ignoreSearch: true }); if (r) { await cache.put(url, r); continue; } }
+        const r = await fetch(url, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('update fetch ' + f);
+        await cache.put(url, r);
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  }
+}
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(async c => {
+    await c.addAll(FILES.map(f => absOf(f.replace(/^\.\//, '') || './')));
+    await Promise.all(TRAVEL.map(f => c.add(absOf(f.replace(/^\.\//, ''))).catch(() => { })));
+    await carry(c);
+  }).then(() => self.skipWaiting(), err => caches.delete(VERSION).then(() => { throw err; })));   // 安裝失敗：刪掉半成品，舊版照用
+});
+// 頁面問目前版本的快取名稱（js/offline.js 下載時要放進同一個快取）
+self.addEventListener('message', e => { if (e.data === 'jpq-cache' && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('jpq-v') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // 網路優先（4 秒逾時），失敗才用快取；no-cache＝每次向伺服器確認（ETag），避免瀏覽器 HTTP 快取給舊版
+// 標頭 x-jpq-cache-only：只看快取、不連網（js/offline.js 逐檔核對用，等於斷網重新讀取）；沒有就回 504
 const timeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.headers.get('x-jpq-cache-only')) {
+    e.respondWith(caches.open(VERSION).then(c => c.match(req.url, { ignoreSearch: true })).then(m => m || new Response('', { status: 504, statusText: 'not cached' })));
+    return;
+  }
   e.respondWith(timeout(fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' }), 4000).then(r => {
     if (r && r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
     return r;

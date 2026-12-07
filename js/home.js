@@ -192,6 +192,7 @@
       ${goalHTML}
       ${contHTML()}
       <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
+      ${offBtn()}
       <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
     </section>`;
     const q = s => el.querySelector(s), on = (s, f) => { const x = q(s); if (x) x.onclick = f; };
@@ -204,7 +205,23 @@
     on('#hm-cont', () => { const c = window.NAV && NAV.cont(); if (c) App.go(c.name, c.params || {}); });
     el.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { const t = TILES[+b.dataset.tile]; App.go(t[3], Object.assign({}, t[4])); });
     on('#hm-st', () => App.go('settings'));
+    on('#hm-off', () => App.go('offline'));
+    offAuto(el);
     on('#hm-new', () => { restart = true; document.body.classList.add('ob-mode'); onboard(el, true); });
+  }
+  // 📥 離線準備（js/offline.js）：狀態存在 localStorage 'jpq-offline'（{app:{v,n,at}, dict:{…}}），本版核對通過才算綠色
+  const offSt = () => { try { return JSON.parse(localStorage.getItem('jpq-offline') || '{}') || {}; } catch (e) { return {}; } };
+  function offBtn() {
+    const s = offSt(), a = s.app, d = s.dict, V = App.VERSION;
+    const ready = a && a.v === V, stale = (a && a.v !== V) || (d && d.v !== V);
+    const sub = ready ? `✅ 已可離線使用${d && d.v === V ? '（含完整詞典）' : '・完整詞典未下載'}` : stale ? '🔄 版本更新了，點一下再核對' : '出國前先下載：旅遊必備包、完整詞典';
+    return `<button type="button" class="hm-off${ready ? ' ok' : ''}" id="hm-off"><span class="ic" aria-hidden="true">📥</span><span><b>離線準備</b><small>${esc(sub)}</small></span><span aria-hidden="true">›</span></button>`;
+  }
+  let offChecked = false;
+  function offAuto(el) {   // 版本更新後背景再核對一次（只讀快取），通過就更新首頁按鈕
+    const s = offSt(); if (offChecked || !Object.keys(s).some(k => s[k] && s[k].v !== App.VERSION)) return;
+    offChecked = true;
+    App.loadScript && App.loadScript('js/offline.js').then(() => window.Offline && Offline.autoCheck()).then(() => { const b = el.querySelector('#hm-off'); if (b) b.outerHTML = offBtn(); const n = el.querySelector('#hm-off'); if (n) n.onclick = () => App.go('offline'); }).catch(() => { });
   }
   // 繼續上次（js/nav.js 記錄最後一個內容頁：單元、講義、歌曲、文章、小遊戲…；14 天內）
   function contHTML() {
@@ -647,7 +664,12 @@
       <div class="st-box"><h2>🧰 其他</h2><div class="st-rows">
         ${G ? `<button type="button" class="st-row" id="st-sfx">${G.sfxOn() ? '🔊 音效' : '🔇 音效'}<small>${G.sfxOn() ? '開' : '關'}</small></button>` : ''}
         <button type="button" class="st-row" id="st-av">🎭 換頭像<small>›</small></button>
-      </div></div>
+      </div>
+        <p class="st-lbl">音量（分開調）</p>
+        <label class="st-rng"><span>🔔 音效<b id="st-vs-v">${Math.round(App.vol('sfx') * 100)}%</b></span><input type="range" id="st-vs" min="0" max="1" step="0.1" value="${App.vol('sfx')}"></label>
+        <label class="st-rng"><span>🗣️ 日語發音<b id="st-vt-v">${Math.round(App.vol('tts') * 100)}%</b></span><input type="range" id="st-vt" min="0.1" max="1" step="0.1" value="${App.vol('tts')}"></label>
+        <p class="st-lbl">動態效果（粒子、彈跳、搖晃）</p>${seg('motion', u.motion === 'reduce' ? 'reduce' : 'normal', [['normal', '正常'], ['reduce', '減少']])}
+      </div>
       <div class="st-box"><h2>⚠️ 危險區</h2>
         <button type="button" class="btn block st-danger" id="st-clear">🗑️ 清除全部進度</button>
       </div>
@@ -667,12 +689,16 @@
       App.setProfile({ goals: g }); settings(el);
     });
     q('#st-quiz').onclick = () => quiz(el, 0);
-    const jump = id => { const x = q('#' + id); if (x) setTimeout(() => x.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); };
+    const jump = id => { const x = q('#' + id); if (x) setTimeout(() => x.scrollIntoView({ block: 'start', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') }), 50); };
     el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => jump(b.dataset.jump));
     if (params && params.focus === 'daily') jump('st-daily');
     if (params && params.sec) jump({ look: 'st-look', lv: 'st-lv', goal: 'st-goal', voice: 'st-voice', daily: 'st-daily' }[params.sec] || 'st-look');
     bindVoice(el);
     const sf =q('#st-sfx'); if (sf) sf.onclick = () => { G.toggleSfx(); settings(el); };
+    const vs = q('#st-vs'), vt = q('#st-vt');
+    vs.oninput = () => { q('#st-vs-v').textContent = Math.round(vs.value * 100) + '%'; }; vs.onchange = () => { App.setVol('sfx', vs.value); if (G) G.sfx('ok'); };
+    vt.oninput = () => { q('#st-vt-v').textContent = Math.round(vt.value * 100) + '%'; }; vt.onchange = () => { App.setVol('tts', vt.value); App.speak('こんにちは'); };
+    el.querySelectorAll('[data-motion]').forEach(b => b.onclick = () => { App.state.ui.motion = b.dataset.motion === 'reduce' ? 'reduce' : ''; App.save(); App.applyTheme(); settings(el); });
     q('#st-av').onclick = () => {
       if (G && has(G, 'pickAvatar')) G.pickAvatar(() => App.render());
     };

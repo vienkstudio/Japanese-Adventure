@@ -344,9 +344,14 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .wd-pick .jp,.wd-items3 .jp,.wd-legend .jp,.wd-it .jp,.wd-tile .jp,.wd-card b,.wd-quick b{word-break:keep-all;line-break:strict;overflow-wrap:anywhere}
 .wd-pick[hidden]{display:none}
 .wd-more{justify-content:center}
-/* 店內：面板展開時插畫縮到約 90px */
-.wd-shop.compact .wd-bg{height:90px}
-.wd-shop.compact .wd-clerk{display:none}
+/* 店內：面板展開時插畫縮到約 96px */
+.wd-shop.compact .wd-bg{height:96px}
+/* 面板展開時店員縮小留在右側（手機也看得到表情與「え？」反應，保留店內情境） */
+.wd-shop.compact .wd-clerk{left:auto;right:8px;top:2px;bottom:auto;transform:none;min-width:0;min-height:0;z-index:2}
+.wd-shop.compact .wd-clerk .wd-pt{width:44px}
+.wd-shop.compact .wd-tag{display:none}
+.wd-shop.compact .wd-say{left:auto;right:100%;bottom:50%;transform:translateY(50%);margin-right:6px}
+
 .wd-shop.compact .wd-spots{padding:4px 8px}
 /* 組句時收起底部導覽與頂列 Lv（只在窄螢幕） */
 @media (max-width:480px){
@@ -438,3 +443,6 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .m-done{margin:6px 0 0;padding-left:1.4em;font-size:var(--fs-sm)}
 #gAid.on{background:var(--pri);color:var(--on-pri)}
 .wd-walk-tip{margin:4px 8px;font-weight:700;color:var(--pri-d);font-size:var(--fs-sm)}
+/* 分層提示：第一層只標出第一個詞塊 */
+.wd-hint1{margin:6px 0;font-size:var(--fs-sm);color:var(--text)}
+.wd-tile.wd-glow{outline:3px solid var(--warn);outline-offset:1px}

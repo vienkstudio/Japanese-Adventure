@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.28.0';
+  const APP_VERSION = '3.29.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -272,7 +272,7 @@
     const parts = t.chunk ? String(text).split(/(?<=[、。！？!?，,…\n])/).map(s => s.trim()).filter(Boolean) : [String(text)];
     parts.forEach(s => {
       const u = new SpeechSynthesisUtterance(s);
-      u.lang = 'ja-JP'; u.rate = t.rate; u.pitch = t.pitch; u.volume = 1;
+      u.lang = 'ja-JP'; u.rate = t.rate; u.pitch = t.pitch; u.volume = vol('tts');
       if (t.voice) u.voice = t.voice;
       speechSynthesis.speak(u);
     });
@@ -568,8 +568,12 @@
     }
   }
   /* ---------------- 外觀：主題色、淺深色、字級 ---------------- */
+  // 音量分層（設定頁）：sfx＝答對答錯等音效、tts＝日語發音；0～1，預設 1。motion＝'reduce' 時全站減少動態（和系統設定同效果）
+  function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
+  function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
   function applyTheme() {
     const u = S.ui || {}, h = document.documentElement;
+    if (u.motion === 'reduce') h.dataset.motion = 'reduce'; else delete h.dataset.motion;
     if (u.theme === 'light' || u.theme === 'dark') h.dataset.theme = u.theme; else delete h.dataset.theme;
     h.dataset.palette = u.palette || 'coral';
     if (u.fs && u.fs !== 'm') h.dataset.fs = u.fs; else delete h.dataset.fs;
@@ -831,7 +835,7 @@
     get saveStatus() { return CL.status; },
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
-    profile, setProfile, setTheme, applyTheme, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
+    profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
     trackBtn, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）

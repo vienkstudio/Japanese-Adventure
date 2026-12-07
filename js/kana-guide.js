@@ -72,7 +72,7 @@
         const h = decodeURIComponent(a.getAttribute('href') || '');
         const to = h === '日文講義.html' ? 'kana-guide' : h === '50音訓練表.html' ? 'kana-drill' : '';
         if (to) a.onclick = e => { e.preventDefault(); if (to === 'kana-drill') KanaPrep.mark('guide'); App.go(to, params.then ? { then: params.then } : {}); };
-        else if (h.startsWith('#')) a.onclick = e => { e.preventDefault(); const t = root.getElementById ? root.getElementById(h.slice(1)) : root.querySelector(h); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        else if (h.startsWith('#')) a.onclick = e => { e.preventDefault(); const t = root.getElementById ? root.getElementById(h.slice(1)) : root.querySelector(h); if (t) t.scrollIntoView({ behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth'), block: 'start' }); };
       });
       // 以代理 document 執行原檔腳本（speak 等用全域 kana-data.js）
       const D = {

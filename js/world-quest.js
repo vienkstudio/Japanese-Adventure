@@ -107,10 +107,14 @@
   function finish() {
     const m = M; if (!m) return;
     M = null;
-    const stars = m.mistakes === 0 ? 3 : m.mistakes <= 2 ? 2 : 1;
+    // 旅伴條件（要不要袋子、付款方式…）答得和旅伴要的不同：日文沒錯，但委託有差異 → 列出來、最多兩星（同 shopSim 的 SIM.diff）
+    const diff = m.diff || [];
+    let stars = m.mistakes === 0 ? 3 : m.mistakes <= 2 ? 2 : 1;
+    if (diff.length) stars = Math.min(stars, 2);
     const r = App.reward(key(m.shop, m.def.id), stars, `${m.shop.name}・${m.def.title}`);
     X.closeSheet(); X.paintBar(); X.paintHud();
-    App.showResult({ title: `${m.def.icon} ${m.def.title}　完成！`, stars, gained: r.gained, note: m.mistakes ? `失誤 ${m.mistakes} 次（不影響進度）` : '零失誤！', retry: () => start(m.def), ok: '繼續 ➜' });
+    const dn = diff.length ? `<br>委託有 ${diff.length} 項和旅伴要的不同：${diff.map(x => `旅伴要「${esc(x.want)}」、你選「${esc(x.got)}」`).join('；')}` : '';
+    App.showResult({ title: `${m.def.icon} ${m.def.title}　完成！`, stars, gained: r.gained, note: (m.mistakes ? `失誤 ${m.mistakes} 次（不影響進度）` : '零失誤！') + dn, retry: () => start(m.def), ok: '繼續 ➜' });
     setTimeout(() => track('mission', {}, m.shop), 400);
   }
 
@@ -156,6 +160,13 @@
       m.on = (e, d) => {
         if (e === 'bought') {
           (d.items || []).forEach(b => m.got.set(b.it, (m.got.get(b.it) || 0) + b.n));
+          // 比對店員問答（d.vals）和旅伴條件 m.prefs
+          const vals = d.vals || {};
+          s.asks.forEach(a => {
+            if (m.prefs[a.id] == null || vals[a.id] == null || String(vals[a.id]) === String(m.prefs[a.id])) return;
+            const w = a.a.find(x => x.val === String(m.prefs[a.id])), g = a.a.find(x => x.val === String(vals[a.id]));
+            (m.diff || (m.diff = [])).push({ want: w ? w.brief || w.zh || w.jp : String(m.prefs[a.id]), got: g ? g.brief || g.zh || g.jp : String(vals[a.id]) });
+          });
           const miss = m.needs.filter(n => (m.got.get(n.it) || 0) < n.n);
           if (!miss.length) setTimeout(finish, 300);
           else { X.paintBar(); App.toast(`還差：${miss.map(n => `${esc(n.it.emoji)}${esc(n.it.jp)}×${n.n}`).join('、')}（可以再買一次）`); }

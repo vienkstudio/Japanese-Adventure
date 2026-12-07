@@ -535,7 +535,7 @@
     const make = typeof src === 'function' ? src : () => src;
     let model = make(st().style);
     const nX = li() <= 1 ? 1 : li() <= 3 ? 2 : 3;
-    let tiles = [], seq = [], miss = 0;
+    let tiles = [], seq = [], miss = 0, hl = 0;   // hl：提示層級（0 未用、1 給第一個詞、2 看參考答案）
     const tileH = (t, i, where) => {
       const z0 = zero(), r = z0 ? romaOf(t) : '';
       return `<button type="button" class="wd-tile" data-${where}="${i}"><b class="jp" lang="ja">${esc(t.jp)}</b>${(showKana() || z0) && t.kana && t.kana !== t.jp ? `<i lang="ja">${esc(t.kana)}</i>` : ''}${r ? `<i class="wd-r">${esc(r)}</i>` : ''}${z0 && t.zh ? `<i class="wd-tz">${esc(t.zh)}</i>` : ''}</button>`;
@@ -547,6 +547,7 @@
         <div class="wd-line" aria-label="你的句子"></div>
         <div class="wd-bank"></div>
         <p class="wd-fb" role="status"></p>
+        <p class="wd-hint1" hidden></p>
         <div class="wd-acts"><button type="button" class="btn" id="wd-hint" hidden>💡 提示</button><button type="button" class="btn" id="wd-clr">↺ 重排</button><button type="button" class="btn primary" id="wd-say">🗣️ 說出來</button></div>
       </div>`, (el, done) => {
       focusMode(true);
@@ -572,15 +573,25 @@
         seq = []; fb.textContent = ''; fb.className = 'wd-fb';
         el.querySelector('.wd-zhg').textContent = model.zh;
         mdl.hidden = true; mdl.innerHTML = `<small>參考答案</small>${tx({ jp: model.jp, kana: model.kana }, true)}`;
-        hint.hidden = !(assist() === 'full' || miss >= 2);
+        hl = 0; el.querySelector('.wd-hint1').hidden = true; hint.textContent = '💡 提示';
+        hint.hidden = !(assist() === 'full' || miss >= 1);
         styles(); paint();
       };
-      hint.onclick = () => { mdl.hidden = false; hint.hidden = true; App.speak(model.jp); };
+      // 分層提示：第一次只給第一個詞（並標出詞塊），第二次才看整句參考答案
+      hint.onclick = () => {
+        hl++;
+        if (hl === 1) {
+          const first = model.parts[0], h1 = el.querySelector('.wd-hint1');
+          h1.hidden = false; h1.innerHTML = `💡 第一個詞是「<b lang="ja">${esc(first.jp)}</b>」${first.zh ? `（${esc(first.zh)}）` : ''}`;
+          bank.querySelectorAll('[data-b]').forEach(b => { if (tiles[+b.dataset.b].jp === first.jp) b.classList.add('wd-glow'); });
+          hint.textContent = '💡 再給提示（看整句）';
+        } else { mdl.hidden = false; hint.hidden = true; App.speak(model.jp); }
+      };
       el.querySelector('#wd-clr').onclick = () => { seq.splice(0).forEach(t => { t.used = false; }); fb.textContent = ''; paint(); };
       const judge = () => {
         const r = Phrase.check(model, seq.map(t => t.jp));
         if (r.ok) {
-          App.speak(model.jp); G.sfx('ok'); G.bump('ok'); G.burst(line, 10); mood('happy');
+          App.speak(model.jp); G.sfx('ok'); G.bump('ok'); G.burst(line, 10); mood('happy', miss ? 'はい、大丈夫ですよ！' : 'はい！');
           fb.className = 'wd-fb ok'; fb.textContent = '✓ ' + model.jp;
           el.querySelectorAll('button').forEach(b => { b.disabled = true; });
           simRec(model, miss ? (miss > 1 ? 0 : 1) : 2);
@@ -591,8 +602,9 @@
         } else {
           miss++; mistake(); G.sfx('ng'); G.shake(); mood('puzzled', 'え？');
           if (!SIM) Tracker.add(item({ jp: model.jp, kana: model.kana, zh: model.zh }, S ? S.name : '冒險', 'phrase'), true);
-          fb.className = 'wd-fb ng'; fb.textContent = '✗ ' + r.fb;
-          if (miss >= 2 && mdl.hidden) hint.hidden = false;
+          const pn = partNote(r.fb);
+          fb.className = 'wd-fb ng'; fb.textContent = '✗ ' + r.fb + (pn ? '　📘 ' + pn : '');
+          if (mdl.hidden) hint.hidden = false;
         }
       };
       el.querySelector('#wd-say').onclick = judge;
@@ -600,6 +612,19 @@
     });
   }
   const say = (intent, slots, opt) => build(mk(intent, slots), opt);
+  // 助詞錯第二次起：補完整說明（同一次遊玩累計）
+  const PART_N = {};
+  const PART_EXPL = {
+    'は': '「は」標出「要說的主題」：問地點、價錢、有沒有時用（トイレはどこですか／これはいくらですか）。',
+    'を': '「を」標出「動作的對象」：要東西、做動作時用（水をください／カードを使います）。',
+    'まで': '「まで」是「到（某地）」：目的地後面用（駅までお願いします）。',
+    'から': '「から」是「從（某地）」：出發點後面用（東京から来ました）。'
+  };
+  function partNote(fb) {
+    const m = String(fb || '').match(/「(は|を|まで|から)」/); if (!m) return '';
+    const k = m[1]; PART_N[k] = (PART_N[k] || 0) + 1;
+    return PART_N[k] >= 2 ? PART_EXPL[k] : '';
+  }
 
   /* ---- 店員問你問題：聽懂再回答（任務單只是參考，答別的也算數） ---- */
   function variant(a) {
@@ -630,13 +655,15 @@
         if (!o.ok) {
           wrong++;
           b.disabled = true; b.classList.add('ng'); mistake(); G.sfx('ng'); G.shake(); mood('puzzled', 'え？');
-          fb.className = 'wd-fb ng'; fb.textContent = '✗ ' + o.fb;
+          fb.className = 'wd-fb ng'; fb.textContent = '✗ ' + o.fb + '　店員再慢慢說一次 👂';
+          // 錯後恢復：店員放慢再問一次（不是直接給答案）
+          setTimeout(() => { if (el.isConnected) { mood('puzzled', 'もう一度…'); if (window.Accent && SIM) Accent.say(line, null, 0.65); else App.speak(line.jp, 0.75); } }, 900);
           if (SIM) simRec(line, 0);
           else Tracker.add(item({ jp: line.jp, kana: line.kana, zh: '店員問：' + a.zh }, S.name, 'phrase'), true);
           return;
         }
         simRec(o, wrong ? 1 : 2);
-        b.classList.add('ok'); G.sfx('ok'); G.bump('ok'); App.speak(o.jp); mood('happy');
+        b.classList.add('ok'); G.sfx('ok'); G.bump('ok'); App.speak(o.jp); mood('happy', wrong ? 'はい、わかりました！' : '');
         if (wantA && o.val !== wantA.val) { mistake(); if (SIM) (SIM.diff || (SIM.diff = [])).push({ want: wantA.brief, got: o.brief || o.zh || o.jp }); fb.className = 'wd-fb'; fb.textContent = `✓ 日文正確（但旅伴原本想要「${wantA.brief}」，結算會列出）`; }
         el.querySelectorAll('.wd-opt').forEach(x => { x.disabled = true; });
         setTimeout(() => done(o.val), 750);
@@ -713,7 +740,7 @@
   const SCN = {
     pulse(k) {
       const c = STAGE && STAGE.querySelector(`.wd-card[data-z="${CSS.escape(String(k))}"]`); if (!c) return;
-      c.classList.add('pulse'); c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      c.classList.add('pulse'); c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') });
       setTimeout(() => c.classList.remove('pulse'), 5200);
     }
   };

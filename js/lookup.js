@@ -26,11 +26,11 @@
   }
   function catalogHTML(raw, few) {
     if(CATALOG.q!==raw)return '';
-    if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length)return '';   // 紅隊 v2：沒結果不佔一段
+    if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
     const rows=few?CATALOG.rows.slice(0,2):CATALOG.rows;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>
       ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
-        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。'}</p>`}</section>`;
+        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。羅馬字、商品名與整句可能需要換成日文字詞。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a><small>外部結果未經本站審校；查不到也可保留原詞向我們回報。</small></p>`:''}`}</section>`;
   }
   function catalogCard(w) {
     if(!w)return;
@@ -82,7 +82,7 @@
     const raw = window.MIND && MIND.lex && MIND.lex[lv]; if (!raw) return [];
     return (WORDS[lv] = raw.map((a, i) => {
       const jp = jp0(a[0]), kana = String(a[1] || '').replace(/\s*[（(].*?[）)]/g, '') || jp;
-      return { id: 'w:' + lv + ':' + i, lv, jp, kana, zh: a[2] || '', core: !!a[7], nj: norm(jp), nk: toHira(norm(kana)), r: null };
+      return { id: 'w:' + lv + ':' + i, lv, jp, kana, pos: a[3] || '', zh: a[2] || '', core: !!a[7], nj: norm(jp), nk: toHira(norm(kana)), r: null };
     }));
   }
   let GRAM = null;
@@ -94,7 +94,8 @@
       let s = 9;
       if (w.nj === q || w.nk === qh) s = 0;
       else if (w.nj.startsWith(q) || w.nk.startsWith(qh)) s = 1;
-      else if (w.nj.includes(q) || (qh.length > 1 && w.nk.includes(qh))) s = 3;
+      // 短的純假名（くま、いち）只算整詞或開頭相同：字中間命中（悪魔 あくま、飽くまで）會蓋掉延伸詞典裡真正的詞（熊）
+      else if ((w.nj.includes(q) || (qh.length > 1 && w.nk.includes(qh))) && !(qh.length <= 3 && /^[ぁ-ゖー]+$/.test(qh))) s = 3;
       else if (!qa && w.zh.includes(q)) s = w.zh.split(/[；;、，]/).some(z => norm(z) === q) ? 1 : 2;
       else if (qa && q.length >= 3) { if (w.r == null) w.r = romN(rom(w.kana)); const r = romN(q); if (w.r === r) s = 1; else if (w.r.startsWith(r)) s = 2; }
       if (s < 9) out.push([s - (w.core ? 0.5 : 0) + lvI(lv) * 0.1, w]);
@@ -142,7 +143,7 @@
     const hit = [];
     for (const [b, lb] of deinf(raw)) {
       const q = norm(b), qh = toHira(q);
-      LVS.forEach(lv => words(lv).forEach(w => { if ((w.nj === q || w.nk === qh) && !hit.some(x => x.id === w.id)) hit.push(Object.assign({}, w, { via: lb })); }));
+      LVS.forEach(lv => words(lv).forEach(w => { const fits = lb.startsWith('形容詞') ? w.pos === 'i' : w.pos.startsWith('v'); if (fits && (w.nj === q || w.nk === qh) && !hit.some(x => x.id === w.id)) hit.push(Object.assign({}, w, { via: lb })); }));
       if (hit.length >= 3) break;
     }
     return hit.slice(0, 3);

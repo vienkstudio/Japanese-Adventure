@@ -20,7 +20,7 @@
     o.frequency.setValueAtTime(f, st);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, st + dur);
     g.gain.setValueAtTime(0.0001, st);
-    g.gain.exponentialRampToValueAtTime(vol || 0.12, st + 0.01);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.12) * (window.App && App.vol ? App.vol('sfx') : 1)), st + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
     o.connect(g); g.connect(a.destination);
     o.start(st); o.stop(st + dur + 0.02);
@@ -42,7 +42,8 @@
   };
   function sfx(name, arg) { if (!sfxOn) return; try { SFX[name] && SFX[name](arg); } catch (e) { } }
   // 系統「減少動態效果」：不放粒子、煙火、搖晃（浮字與音效照常）
-  function reduced() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  // 設定頁「減少動態」（html[data-motion=reduce]）也算
+  function reduced() { try { return document.documentElement.dataset.motion === 'reduce' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function vibrate(p) { if (sfxOn && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(p); } catch (e) { } }
 
   /* ---------------- 特效 ---------------- */

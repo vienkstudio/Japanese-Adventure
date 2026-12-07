@@ -259,7 +259,7 @@
         after.innerHTML = `<button type="button" class="dr-next">${R.i + 1 >= qs.length ? '看結果' : '下一題 ➜'}</button>`;
         const nb = after.querySelector('.dr-next');
         nb.onclick = () => { if (++R.i < qs.length) show(); else finish(); };
-        nb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        nb.scrollIntoView({ block: 'nearest', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') });
       });
     }
     function finish() {

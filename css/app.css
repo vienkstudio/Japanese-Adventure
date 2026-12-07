@@ -565,3 +565,20 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .st-jump{position:sticky;top:0;z-index:4;display:flex;gap:6px;overflow-x:auto;background:var(--bg);padding:6px 0;margin-bottom:var(--sp-2);scrollbar-width:none}
 .st-jump button{flex:none;min-height:40px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;padding:0 12px;cursor:pointer}
 [data-fs=l] .hm-tile small,[data-fs=xl] .hm-tile small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 📥 離線準備：首頁按鈕＋離線頁（js/offline.js） */
+.hm-off{display:flex;align-items:center;gap:var(--sp-3);width:100%;margin-top:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);padding:var(--sp-3);min-height:56px;font:inherit;text-align:left;cursor:pointer}
+.hm-off .ic{font-size:1.4em}.hm-off b{display:block}.hm-off small{color:var(--muted);font-size:var(--fs-sm)}.hm-off>span:last-child{margin-left:auto;color:var(--muted)}
+.hm-off.ok{border-color:var(--ok)}
+.of h1{margin:var(--sp-3) 0}.of h2{font-size:var(--fs-md);margin:var(--sp-5) 0 var(--sp-2)}
+.of-pack{border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);padding:var(--sp-3);margin:var(--sp-3) 0}
+.of-ph{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}.of-ph .ic{font-size:1.5em}.of-ph small{display:block;color:var(--muted);font-size:var(--fs-sm)}.of-ph>b{margin-left:auto;font-size:var(--fs-sm)}
+.of-ok{color:var(--ok)}.of-warn{color:var(--warn)}.of-no{color:var(--muted)}
+.of-desc{color:var(--muted);font-size:var(--fs-sm);margin:var(--sp-2) 0}
+.of-act{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.of-prog{margin:var(--sp-2) 0}.of-prog small{color:var(--muted);font-size:var(--fs-sm)}
+.of-fail{background:var(--warn-t);border-radius:12px;padding:8px 12px;margin:var(--sp-2) 0;font-size:var(--fs-sm)}.of-fail ul{margin:4px 0 8px;padding-left:1.2em;word-break:break-all}
+.of-bad{background:var(--err-t);border-radius:12px;padding:8px 12px}
+.of-lim{padding-left:1.2em;display:grid;gap:var(--sp-2);font-size:var(--fs-sm);line-height:1.6}
+/* 減少動態：系統設定或設定頁「減少」都一樣（全站關掉動畫與轉場；粒子、煙火由 Game.reduced() 擋） */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+[data-motion=reduce] *,[data-motion=reduce] *::before,[data-motion=reduce] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}

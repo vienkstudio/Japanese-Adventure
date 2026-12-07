@@ -300,25 +300,17 @@
     return hit ? hit[0] : null;
   }
 
-  /* ---------- 📥 離線旅遊包：基本包（手冊＋緊急句）由 sw.js 安裝時預快取；完整包再加各地店家句 ---------- */
+  /* ---------- 📥 離線狀態：手冊＋緊急句由 sw.js 安裝時預快取；完整的「旅遊必備包」在首頁「📥 離線準備」（js/offline.js）下載並逐檔核對 ---------- */
   const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'js/lookup.js', 'css/lookup.css', 'index.html'];
-  const regionFiles = () => { const W = window.WORLD; return W && W.regions ? [].concat(...W.regions.map(r => (r.files || []).map(f => 'data/world/' + f + '.js'))) : []; };
-  const cacheName = () => 'jpq-v' + App.VERSION;
   const hasAll = fs => Promise.all(fs.map(f => caches.match(new URL(f, location.href).href, { ignoreSearch: true }))).then(rs => rs.every(Boolean));
   function offlineBox(el) {
     const box = el.querySelector('#pb-off'); if (!box) return;
     if (!('caches' in window) || !navigator.serviceWorker) { box.innerHTML = '<small class="muted">這個瀏覽器不支援離線保存；出國前請先截圖緊急句。</small>'; return; }
-    Promise.all([hasAll(OFFLINE_BASE), hasAll(regionFiles())]).then(([base, full]) => {
+    let full = false; try { const s = JSON.parse(localStorage.getItem('jpq-offline') || '{}'); full = !!(s.app && s.app.v === App.VERSION); } catch (e) { }
+    hasAll(OFFLINE_BASE).then(base => {
       if (!box.isConnected) return;
-      box.innerHTML = `<span>${base ? '✅ 必備句、🆘 緊急句已可離線使用' : '⚠️ 必備句、緊急句還沒存到這台裝置'}${base && full ? '・各地店家句也已離線' : ''}</span>${base && full ? '' : `<button type="button" class="btn sm" id="pb-dl">📥 ${base ? '下載完整離線旅遊包（各地店家句，約 1.5MB）' : '下載離線旅遊包'}</button>`}`;
-      const b = box.querySelector('#pb-dl'); if (!b) return;
-      b.onclick = () => {
-        if (!navigator.onLine) return App.toast('現在沒有網路，連上網路後再下載');
-        b.disabled = true; b.textContent = '下載中…';
-        caches.open(cacheName()).then(c => Promise.all(OFFLINE_BASE.concat(regionFiles()).map(f => c.add(new URL(f, location.href).href).catch(() => f))))
-          .then(rs => { const bad = rs.filter(Boolean); App.toast(bad.length ? `⚠️ 有 ${bad.length} 個檔案沒下載成功，請再試一次` : '📥 離線旅遊包已存好，沒網路也能看', bad.length ? '' : 'ok'); offlineBox(el); })
-          .catch(() => { App.toast('下載失敗，請再試一次'); offlineBox(el); });
-      };
+      box.innerHTML = `<span>${full ? '✅ 旅遊必備包已核對，可離線使用' : base ? '✅ 必備句、🆘 緊急句已可離線使用' : '⚠️ 必備句、緊急句還沒存到這台裝置'}</span>${full ? '' : `<button type="button" class="btn sm" id="pb-dl">📥 離線準備${base ? '（各地店家句、全部功能）' : ''}</button>`}`;
+      const b = box.querySelector('#pb-dl'); if (b) b.onclick = () => App.go('offline');
     }).catch(() => { });
   }
 
