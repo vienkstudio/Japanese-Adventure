@@ -60,5 +60,10 @@ if (probe.length && probe.some(r => 'work' in r) && probe.some(r => r.common ===
 } else console.log('（延伸詞典是舊版匯出，略過專業術語檢查）');
 
 fail.forEach(m => console.log('✗ ' + m));
+// ④ 生活／留學／在留缺詞補充（2026-12-07，本站自編待審核）：查得到、讀音對、標示 self／待審核、不推定級數
+for (const [jp, kana] of [['払い戻し窓口', 'はらいもどしまどぐち'], ['臨時ダイヤ', 'りんじダイヤ'], ['特定原材料', 'とくていげんざいりょう'], ['マイナ保険証', 'マイナほけんしょう'], ['資格外活動許可', 'しかくがいかつどうきょか'], ['単位互換', 'たんいごかん'], ['自動引き落とし', 'じどうひきおとし'], ['乳成分', 'にゅうせいぶん']]) {
+  const w = (await D.search(jp)).find(x => x.jp === jp);
+  ok(w && w.kana === kana && w.origin === 'self' && w.review === '待審核' && !w.lv, '缺詞補充：' + jp + ' → ' + JSON.stringify(w && { kana: w.kana, origin: w.origin, review: w.review, lv: w.lv }));
+}
 console.log(fail.length ? `✗ test-vocab-coverage：${pass} 通過，${fail.length} 失敗` : `✓ test-vocab-coverage：${pass} 通過，0 失敗`);
 process.exit(fail.length ? 1 : 0);

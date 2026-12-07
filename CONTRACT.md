@@ -65,7 +65,7 @@ App.loadState(o)                    // 還原時會經過 migrate()
 // 單一程度（取代 world.lv、trip.level、L1–L4；程度不當鎖、不讓進度歸零）
 App.profile() -> { lv:'zero'|'n5'|'n4'|'n3'|'n2'|'n1', goals:['travel'], assist:'full'|'some'|'none', placed }
 App.setProfile(patch)               // 存檔＋ document 事件 'profilechange'（detail＝新 profile）；改 lv 會帶預設 assist
-App.LV_IDS / App.LV_NAMES / App.LV_DESC   // 白話名稱：zero 完全沒學過、n5 會五十音、n4 會簡單句、n3 日常會話、n2 工作程度、n1 接近母語
+App.LV_IDS / App.LV_NAMES / App.LV_DESC   // 名稱以core.js為準；n1＝已過N2、準備N1。JLPT級數不等同母語能力或口說／辦事能力。
 // 外觀
 App.setTheme(theme?, palette?, fs?) // theme 'system'|'light'|'dark'；palette 見 App.PALETTES；fs 'm'|'l'|'xl'；傳 null 表示不改
                                     // 存 App.state.ui、寫 localStorage 'jpQuest.ui'、更新 <meta theme-color>、發 document 事件 'themechange'

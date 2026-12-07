@@ -358,6 +358,31 @@
     }
     return out.replace(/\s+/g, ' ').trim();
   }
+  // 搜尋用羅馬字→假名：沿用本檔RO／conv，不推斷翻譯或品牌；無法完整解析就不猜。
+  let ROM_IN = null;
+  function kanaQueries(value) {
+    let s = String(value || '').normalize('NFKC').toLowerCase().replace(/[āâīîūûēêōô]/g, c => ({ā:'aa',â:'aa',ī:'ii',î:'ii',ū:'uu',û:'uu',ē:'ee',ê:'ee',ō:'ou',ô:'ou'})[c]).replace(/[\s-]/g, '');
+    if (!s || s.length > 80 || !/^[a-z']+$/.test(s)) return [];
+    if (!ROM_IN) {
+      ROM_IN = new Map();
+      for (const [k, r] of Object.entries(RO)) if (!/[ぁぃぅぇぉゃゅょゎゐゑを]/.test(k) && !ROM_IN.has(r)) ROM_IN.set(r, k);
+      for (const k of 'きぎしじちぢにひびぴみり') for (const y of 'ゃゅょ') { const r = conv(k + y); if (!ROM_IN.has(r)) ROM_IN.set(r, k + y); }
+      for (const k of 'ふゔてでうしちじつと') for (const y of 'ぁぃぅぇぉ') { const r = conv(k + y); if (!ROM_IN.has(r)) ROM_IN.set(r, k + y); }
+      for (const [r,k] of Object.entries({si:'し',ti:'ち',tu:'つ',hu:'ふ',zi:'じ',sya:'しゃ',syu:'しゅ',syo:'しょ',tya:'ちゃ',tyu:'ちゅ',tyo:'ちょ',jya:'じゃ',jyu:'じゅ',jyo:'じょ'})) ROM_IN.set(r,k);
+    }
+    let literal = '', loan = '', previous = '';
+    while (s) {
+      if (s.startsWith("n'")) { literal += 'ん'; loan += 'ん'; s = s.slice(2); previous = ''; continue; }
+      if (/^([bcdfghjkpqrstvwxyz])\1/.test(s) || s.startsWith('tch')) { literal += 'っ'; loan += 'っ'; s = s.slice(1); previous = ''; continue; }
+      if (/^n(?:$|[^aeiouy])/.test(s)) { literal += 'ん'; loan += 'ん'; s = s.slice(1); previous = ''; continue; }
+      const r = [3,2,1].map(n=>s.slice(0,n)).find(t=>ROM_IN.has(t));
+      if (!r) return [];
+      const k = ROM_IN.get(r); literal += k;
+      loan += r.length === 1 && /[aiueo]/.test(r) && (previous === r || previous === 'o' && r === 'u') ? 'ー' : k;
+      previous = (r.match(/[aiueo]$/) || [''])[0]; s = s.slice(r.length);
+    }
+    return [...new Set([literal, loan])];
+  }
   // 普通體（對朋友說的口氣）
   const PL = { req: P('お願い', 'おねがい'), where: P('どこ？'), have: P('ある？'), price: P('いくら？'), act: P('くれる？'), may: P('いい？') };
   const REQ = [P('ください'), P('もらえますか'), P('いただけますか'), P('いただけますでしょうか')];
@@ -496,5 +521,5 @@
     return { ok: false, fb: '順序不對，再看一次句型' };
   }
 
-  window.Phrase = { CNT, count, yen, yenKana, REG, STYLES, make, check, chunk, INTENTS, spoken, romaji, conv, GLOSS };
+  window.Phrase = { CNT, count, yen, yenKana, REG, STYLES, make, check, chunk, INTENTS, spoken, romaji, conv, kanaQueries, GLOSS };
 })();

@@ -21,7 +21,9 @@ export function exportCatalog(db, output) {
     const forms=formsOf.all(r.id).map(f=>f.form).filter(f=>f && f!==r.jp);
     const b=parseInt(bucket(r.jp),16), n=rows[b].length;
     // 欄位 7＝常用（JMdict common；本站既有詞也算），同音詞排序用；8＝工作專業術語（查詢排後面、閱讀不自動補）；9＝異表記
-    rows[b].push([r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id,(x.common || x.existing)?1:0,x.work?1:0,forms]);
+    const row=[r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id,(x.common || x.existing)?1:0,x.work?1:0,forms];
+    if(x.editorial) row.push({source:x.source || 'self',review:x.review || '待審核'});
+    rows[b].push(row);
     const keys=new Map([[normalize(r.jp),0]]);
     if(!keys.has(normalize(r.kana)))keys.set(normalize(r.kana),1);
     if(r.pos==='v' && r.jp.length>=2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
@@ -45,7 +47,7 @@ export function exportCatalog(db, output) {
   }
   const manifest={format:1,words:count,bytes,source:JSON.parse(content.payload),license:'CC-BY-SA-4.0',attribution:'JMdict © EDRDG; Traditional Chinese glosses © Y1Z / Tomoshi',sources:['https://www.edrdg.org/edrdg/licence.html','https://github.com/tomoshi-app/tomoshi-dict-data'],files:hashes};
   fs.writeFileSync(path.join(directory,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
-  fs.writeFileSync(path.join(directory,'README.md'),'# 延伸日中詞典\n\n由內容資料庫產生，請勿手改 JSON。字面、讀音來自 [JMdict © EDRDG](https://www.edrdg.org/jmdict/j_jmdict.html)；繁體中文來自 [Tomoshi dict data © Y1Z](https://github.com/tomoshi-app/tomoshi-dict-data)。資料與改作依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 釋出。來源與雜湊詳見 manifest.json。\n\n依首字索引延遲載入，查詢、閱讀補詞不會一次載入整套詞庫。無可靠 JLPT 標記的詞保持級外，沒有自行推定為 N1。\n');
+  fs.writeFileSync(path.join(directory,'README.md'),'# 延伸日中詞典\n\n由內容資料庫產生，請勿手改 JSON。主要字面、讀音來源為 [JMdict © EDRDG](https://www.edrdg.org/jmdict/j_jmdict.html)；主要繁體中文來源為 [Tomoshi dict data © Y1Z](https://github.com/tomoshi-app/tomoshi-dict-data)。另含本站自編補充（AI協助，待審核），記錄於 manifest.json 的 source.editorial_additions；詞條第11欄保留自編來源及審核狀態。資料與改作依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 釋出。來源與雜湊詳見 manifest.json。\n\n依首字索引延遲載入，查詢、閱讀補詞不會一次載入整套詞庫。無可靠 JLPT 標記的詞保持級外，沒有自行推定為 N1。\n');
   return {files:514,words:count,bytes};
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

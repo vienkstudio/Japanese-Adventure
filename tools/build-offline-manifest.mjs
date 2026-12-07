@@ -14,7 +14,8 @@ const ROOT_FILES = ['index.html', '日文講義.html', '50音訓練表.html', 'k
 const DIRS = ['js', 'css', 'icons', 'data'];
 
 function listFiles() {
-  const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(Boolean);
+  // 僅本次讀取信任使用者指定的專案；不寫入global/system Git設定（沙盒帳號可能與目錄擁有者不同）。
+  const git = args => execFileSync('git', ['-c', 'safe.directory=' + ROOT.replace(/\\/g, '/'), ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(Boolean);
   // 已追蹤＋未追蹤但沒被忽略的檔案（新檔案也要進清單）
   const all = new Set(git(['-c', 'core.quotepath=off', 'ls-files', '--cached', '--others', '--exclude-standard', '--', ...DIRS]));
   return [...all].filter(f => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).isFile()).sort();

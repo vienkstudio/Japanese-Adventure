@@ -18,6 +18,7 @@ const OK_HOST = [
   /^tatoeba\.org$/,
   /^(www\.)?youtube-nocookie\.com$/, /^(www\.|m\.|music\.)?youtube\.com$/, /^youtu\.be$/,   // 使用者自己貼的影片：嵌入播放＋oEmbed 取標題（例外，見 docs/資料來源.md）
   /^translate\.google\.com$/,   // 整句翻譯：使用者點連結才開新分頁，程式不連線（使用者指定例外，docs/資料來源.md）
+  /^github\.com$/,   // 本專案 issues 的「回報缺詞」連結：使用者點了才開新分頁，程式不連線、不抓內容（docs/資料來源.md）
   /^lrclib\.net$/,   // 歌詞：使用者指定保留的例外（docs/資料來源.md）
   /^www\.w3\.org$/   // XML 命名空間，不是連線
 ];

@@ -50,6 +50,7 @@ function check(q, L, where) {
 const LV = ['N5', 'N4', 'N3', 'N2', 'N1'];
 let units = 0;
 for (const L of LV) {
+  if (process.argv.includes('--progress')) console.log('出題檢核開始：' + L);
   await Path.load('exam', { lv: L });
   const list = Path.units('exam', { lv: L }).filter(u => !u.route);
   for (const r of list) {
@@ -66,6 +67,7 @@ for (const L of LV) {
   const allEx = MIND.gram.filter(g => g.ex && g.ex[0]).map(g => g.ex[0]);
   for (const x of B.gform) { const qs = Challenge.makeQuestions(L, ['form'], 1, { ids: ['g:' + String(x.g.id).replace(/^gram:/, '')], avoid: [x.ex[0]] }); qs.forEach(q => check(q, L, 'alt:' + x.g.pat)); }
   void allEx;
+  if (process.argv.includes('--progress')) console.log('出題檢核完成：' + L + '，累計 ' + total + ' 題');
 }
 const show = (name, a) => { console.log((a.length ? '✗ ' : '✓ ') + name + '：' + a.length); if (a.length && (V || a.length <= 20)) a.slice(0, V ? 1e9 : 20).forEach(x => console.log('   ', x.join(' ｜ '))); };
 console.log(`單元 ${units} 個，題目 ${total} 題`);

@@ -29,15 +29,16 @@
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
     const rows=few?CATALOG.rows.slice(0,2):CATALOG.rows;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}</button>`).join('')}</div><p class="lk-tip">JMdict／Tomoshi・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
-        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。羅馬字、商品名與整句可能需要換成日文字詞。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a><small>外部結果未經本站審校；查不到也可保留原詞向我們回報。</small></p>`:''}`}</section>`;
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${w.origin==='self'?'<span class="chip lk-work" title="本站自編（AI 協助），尚待人工審校">自編・待審</span>':''}</button>`).join('')}</div><p class="lk-tip">${rows.some(w=>w.origin!=='self')?'JMdict／Tomoshi':''}${rows.some(w=>w.origin!=='self')&&rows.some(w=>w.origin==='self')?'；':''}${rows.some(w=>w.origin==='self')?'標「自編・待審」的是本站自編、尚待審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入，可重試或使用上方既有詞庫。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。羅馬字、商品名與整句可能需要換成日文字詞。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   function catalogCard(w) {
     if(!w)return;
-    const item={...w,source:'延伸詞典・JMdict／Tomoshi',hint:'JMdict / Tomoshi © EDRDG / Y1Z, CC BY-SA 4.0'};
+    const source=w.origin==='self'?'本站自編（AI協助，待審核）':'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z';
+    const item={...w,source:'延伸詞典・'+source,hint:source+'・CC BY-SA 4.0'};
     App.modal(`<h2 lang="ja">${esc(w.jp)}</h2><p lang="ja">${esc(w.kana)}</p><p>${esc(w.zh)}</p>
       <div>${lvB(w.lv)}${App.trackBtn(item)}</div>
-      <p class="muted">來源：JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
+      <p class="muted">來源：${esc(source)}・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
       [{label:'🔊 聽讀音',onClick:()=>App.speak(w.kana)},{label:'關閉'}]);
   }
 
@@ -374,6 +375,9 @@
 
   // [正式全名或長說法, 詞典裡的詞, 說明]
   const ALIAS = [
+    [/^ファースナー[。.!！?？]?$/, 'ファスナー', '拉鍊通常寫作ファスナー；按下後查正確表記'],
+    [/^refund$/i, '返金', '英語可能指退款；車票退費也常說払い戻し，需依情境選詞'],
+    [/^いいんだ[。.!！?？]?$/, '〜んだ', '可拆成いい＋んだ；語氣及意思須看前後文'],
     [/不在.*(連絡|通知)?票|ご不在/, '不在票', '宅配沒人在家時留的通知單'],
     [/再配達/, '再配達', '重新配送'],
     [/いちいちきゅう|ひゃくじゅうきゅう/, '119番', '救護車・消防'],

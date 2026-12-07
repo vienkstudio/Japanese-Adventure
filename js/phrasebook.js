@@ -231,6 +231,15 @@
     worldIdx().filter(w => w.kind === 'item').filter(hit).forEach(w => add(ph, w));
     const sv = new Set();
     scenes().forEach(sc => (sc.vocab || []).filter(hit).forEach(w => { const id = bare(w.jp); if (sv.has(id)) return; sv.add(id); vo.push(w); }));
+    // 原字面完全符合先列；同義詞擴展只補候選，避免「有點數卡嗎」被無關購物句蓋住。
+    const original = bare(norm(String(q || '').normalize('NFKC')));
+    const score = w => {
+      const jp = bare(norm(w.jp)), kana = bare(norm(w.kana)), zh = bare(norm(w.zh)), rm = bare(norm(romOf(w)));
+      if ([jp,kana,zh,rm].includes(original)) return 0;
+      if ([jp,kana,zh,rm].some(t=>t.includes(original))) return 1;
+      return 2;
+    };
+    ph.sort((a,b)=>score(a)-score(b)); vo.sort((a,b)=>score(a)-score(b));
     return { ph, vo };
   }
 

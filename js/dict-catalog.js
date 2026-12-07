@@ -39,16 +39,27 @@
         const r=data[m[2]];
         if(!Array.isArray(r)||r.length<7)return null;
         // 欄位 7 常用、8 工作專業術語、9 異表記（舊版匯出沒有這三欄：視為常用、非專業、無異表記）
-        return {jp:r[0],kana:r[1],zh:r[2],pos:r[3],grp:r[4],lv:r[5],id:r[6],common:r.length>7?!!r[7]:true,work:!!r[8],forms:Array.isArray(r[9])?r[9]:[],key:m[0],type:m[3],score:m[4] || 0};
+        return {jp:r[0],kana:r[1],zh:r[2],pos:r[3],grp:r[4],lv:r[5],id:r[6],common:r.length>7?!!r[7]:true,work:!!r[8],forms:Array.isArray(r[9])?r[9]:[],origin:r[10] && r[10].source || '',review:r[10] && r[10].review || '',key:m[0],type:m[3],score:m[4] || 0};
       }).filter(Boolean);
     });
     return rows.flat().sort((a,b)=>a.score-b.score);
   }
   // 排序：分數相同時常用詞在前、工作專業術語最後（使用者：涵蓋一般詞彙，不含工作詳細專業術語）
   const rank=w=>w.score+(w.work && w.score>=10?50:0)+(w.common?0:1);   // 完全相符的專業詞仍排第一（查 コンパイラ 就給 コンパイラ）
-  async function search(value, limit=12) {
+  async function search(value, limit=12, phonetic=true) {
     const q=normalize(value);
     if(!q || q.length>80)return [];
+    if(phonetic && window.Phrase && typeof Phrase.kanaQueries==='function') {
+      const variants=Phrase.kanaQueries(value);
+      if(variants.length) {
+        const groups=await Promise.allSettled([search(value,limit,false),...variants.map(k=>search(k,limit,false))]);
+        const rows=groups.filter(g=>g.status==='fulfilled').flatMap(g=>g.value);
+        // 部分分片離線仍保留已取得結果；無結果且有失敗時回報載入錯誤，不能誤稱未收錄。
+        if(!rows.length && groups.some(g=>g.status==='rejected')) throw groups.find(g=>g.status==='rejected').reason;
+        const seen=new Set();
+        return rows.filter(w=>{if(seen.has(w.id))return false;seen.add(w.id);return true;}).slice(0,limit);
+      }
+    }
     const index=await get('index',bucket(q)), matched=new Map();
     for(const row of index){
       if(row[3]===3 || !row[0].startsWith(q))continue;
