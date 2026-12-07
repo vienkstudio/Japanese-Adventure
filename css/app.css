@@ -109,6 +109,7 @@ a{color:var(--pri)}
 /* ===== 加入清單按鈕 ===== */
 .track-btn{border:1px solid var(--pri);color:var(--pri);background:transparent;border-radius:999px;padding:3px 12px;cursor:pointer;font-size:.85em;font-family:inherit;font-weight:700;min-height:44px}
 .track-btn.on{background:var(--pri);color:var(--on-pri)}
+.wnote-btn{margin-left:6px}.wnote-show{margin:6px 0 0;padding:6px 10px;border-left:3px solid var(--pri);white-space:pre-wrap;word-break:break-word;font-size:.92em}
 
 /* ===== 彈窗 / 提示 ===== */
 .modal-bg{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;animation:fade .2s}
@@ -589,3 +590,6 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 [data-fs=xl] .hm-foot .btn{min-height:44px}
 .ob-help{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.ob-help .btn{min-height:44px}
 .pa-task small{display:block}
+/* 介面日中比例（core.js bi()）：附屬語言用小字另起一行 */
+.bi-ja,.bi-zh{display:block;font-size:.68em;font-weight:400;opacity:.75;line-height:1.15}
+.st-seg:has(> :nth-child(4)){flex-wrap:wrap;border-radius:var(--r-m)}.st-seg:has(> :nth-child(4))>button{flex:1 1 45%}

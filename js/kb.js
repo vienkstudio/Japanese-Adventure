@@ -494,7 +494,7 @@
       <div class="kb-props">${props}</div>
       <div class="kb-seg" role="group" aria-label="學習狀態">${ST_NAME.map((n, i) => `<button type="button" class="kb-sg${s === i ? ' on' : ''}" data-setst="${esc(it.id)}" data-s="${i}" aria-pressed="${s === i}">${ST_ICON[i]} ${n}</button>`).join('')}</div>
       ${main}${more}
-      <div class="kb-iact">${it.kind !== 'conj' ? App.trackBtn(trackItem(it)) : ''}<button type="button" class="btn sm" data-a="to3d" data-id="${esc(it.id)}">🌳 先學／後續</button></div>
+      <div class="kb-iact">${it.kind !== 'conj' ? App.trackBtn(trackItem(it)) + (App.noteBtn ? App.noteBtn(trackItem(it)) : '') : ''}<button type="button" class="btn sm" data-a="to3d" data-id="${esc(it.id)}">🌳 先學／後續</button></div>
     </article>`;
   }
   function openItem(id) {

@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.31.0';
+  const APP_VERSION = '3.32.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -15,7 +15,7 @@
   const LV_IDS = ['zero', 'n5', 'n4', 'n3', 'n2', 'n1'];
   const LV_NAMES = { zero: '完全沒學過', n5: '會五十音', n4: '會簡單句', n3: '日常會話', n2: '工作程度', n1: '已過 N2・準備 N1' };   // 評審 v18：要考 N1 的人選得到
   const LV_DESC = { zero: '從五十音開始，每個字都有讀音和中文', n5: '看得懂假名，想學旅行常用句', n4: '會說簡單的句子，想更自然', n3: '能日常對話，想聽懂店員的各種說法', n2: '能用敬語，想練交涉與正式場合', n1: '幾乎沒問題，想挑戰言外之意' };
-  const ASSIST_DEF = { zero: 'full', n5: 'full', n4: 'some', n3: 'none', n2: 'none', n1: 'none' };
+  const ASSIST_DEF = { zero: 'full', n5: 'full', n4: 'some', n3: 'some', n2: 'none', n1: 'none' };   // N3 仍給讀音（N2 以上漢字多），中文收在提示
   const OLD2LV = { K0: 'zero', N5: 'n5', N4: 'n4', N3: 'n3', N2: 'n2', N1: 'n1' };
   const PALETTES = ['coral', 'sakura', 'matcha', 'ocean', 'lavender', 'mono'];
   const UI_KEY = 'jpQuest.ui';
@@ -216,7 +216,11 @@
   ];
   const V_F = /haruka|ayumi|nanami|kyoko|o-?ren|sayaka|mizuki|aoi|shiori|mayu|nanako|female|女/i;
   const V_M = /ichiro|keita|otoya|hattori|takumi|daichi|naoki|kenji|male|男/i;
-  const vGender = v => V_F.test(v.name) ? 'f' : V_M.test(v.name) ? 'm' : /google/i.test(v.name) ? 'f' : '';
+  // Android（Google TTS）名稱都叫「日本語」：看 voiceURI 的聲線代碼（ja-jp-x-jac／jad＝男、jab／htm＝女）；Samsung SMTm／SMTf
+  const U_M = /x-ja[cd]\b|x-ja[cd]-|smtm\d|[-_]male|#male/i, U_F = /x-jab|x-htm|smtf\d|[-_]female|#female/i;
+  const vGender = v => { const n = v.name || '', u = v.voiceURI || ''; return V_F.test(n) ? 'f' : V_M.test(n) ? 'm' : U_M.test(u) ? 'm' : U_F.test(u) ? 'f' : /google|android/i.test(n + ' ' + u) ? 'f' : ''; };
+  // 沒有真男聲時：用女聲降低音調「模擬男聲」，畫面一律標明是模擬（使用者要求要能選男聲）
+  const SIM_M = 0.62;
   const clampN = (x, a, b, d) => { x = +x; return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
   function vcfg() {
     const v = S.voice && typeof S.voice === 'object' ? S.voice : (S.voice = {});
@@ -232,22 +236,23 @@
     if (uri) { const v = all.find(x => x.voiceURI === uri); if (v) return { voice: v, missing: false }; }
     if (!pk.g) return { voice: all[0] || null, missing: false };
     const m = all.find(x => vGender(x) === pk.g);
-    return m ? { voice: m, missing: false } : { voice: all[0] || null, missing: all.length > 0 };
+    return m ? { voice: m, missing: false } : { voice: all[0] || null, missing: all.length > 0, sim: pk.g === 'm' && all.length > 0 };
   }
   // 這台裝置有沒有真的日文男聲／女聲
   const hasGender = g => jaVoices().some(v => vGender(v) === g);
-  const MALE_TIP = '這台裝置沒有日文男聲。Windows：設定 › 時間與語言 › 語音 › 新增「日本語」（內含男聲 Ichiro）；Edge 瀏覽器內建男聲 Keita；iPhone：設定 › 輔助使用 › 朗讀內容 › 聲音 › 日文，下載 Otoya';
+  const MALE_TIP = '這台裝置沒有日文男聲。Android：設定 › 文字轉語音輸出 › Google 語音服務 › 安裝語音資料 › 日本語，下載後選男聲（聲音 III／IV）；Windows：設定 › 時間與語言 › 語音 › 新增「日本語」（內含男聲 Ichiro）；Edge 瀏覽器內建男聲 Keita；iPhone：設定 › 輔助使用 › 朗讀內容 › 聲音 › 日文，下載 Otoya';
   // 店員等角色用：指定性別挑真的語音（不調音調冒充）；rate／pitch 是角色的小幅倍率，最後再乘使用者微調
   function voiceFor(o) {
     o = o || {};
     const c = vcfg(), all = jaVoices(), g = o.g === 'm' ? 'm' : 'f';
     const pref = c.voiceURI && all.find(x => x.voiceURI === c.voiceURI && vGender(x) === g);
     const v = pref || all.find(x => vGender(x) === g) || null;
-    return { voice: v || all[0] || null, missing: !v, g, rate: clampN((o.rate || 0.85) * c.rate, 0.1, 3, 0.85), pitch: clampN((o.pitch || 1) * c.pitch, 0, 2, 1) };
+    const sim = !v && g === 'm' && all.length > 0;
+    return { voice: v || all[0] || null, missing: !v, sim, g, rate: clampN((o.rate || 0.85) * c.rate, 0.1, 3, 0.85), pitch: clampN((o.pitch || 1) * c.pitch * (sim ? SIM_M : 1), 0, 2, 1) };
   }
   function voicePacks() {
     const c = vcfg();
-    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, missing: pickVoice(p, '').missing }));
+    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, missing: pickVoice(p, '').missing, sim: !!pickVoice(p, '').sim }));
   }
   function setVoice(patch) {
     const c = vcfg();
@@ -259,8 +264,8 @@
   // 給自己建 SpeechSynthesisUtterance 的模組用：u.voice = t.voice; u.rate = 原本速度 × t.rate; u.pitch = t.pitch
   function ttsVoice(baseRate) {
     const c = vcfg(), pk = VOICE_PACKS.find(p => p.id === c.pack), r = pickVoice(pk, c.voiceURI);
-    const pitch = pk.pitch * c.pitch;
-    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
+    const pitch = pk.pitch * c.pitch * (r.sim ? SIM_M : 1);
+    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, sim: !!r.sim, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
   }
   // opts：{g:'f'|'m', pitch}＝指定角色聲音（店員）；不給就用使用者的語音包
   function speakJP(text, rate, opts) {
@@ -549,7 +554,7 @@
       const r = routes[n];
       const dn = n === 'me' || n === 'review' ? (window.Learn ? Learn.due(15).length : Tracker.dueCount()) : 0;   // 紅點＝今天到期數（與首頁、我的同一個 Learn.due(15).length）
       const badge = dn ? `<span class="badge">${dn}</span>` : '';
-      return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span>${esc(r.title)}</span>${badge}</a>`;
+      return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span>${badge}</a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
     }).join('');
     nav.querySelectorAll('a[data-route]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.route); });
     const logo = document.querySelector('#top .logo'); if (logo) logo.onclick = e => { e.preventDefault(); go('home'); };
@@ -571,11 +576,22 @@
   // 音量分層（設定頁）：sfx＝答對答錯等音效、tts＝日語發音；0～1，預設 1。motion＝'reduce' 時全站減少動態（和系統設定同效果）
   function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
   function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
+  /* ---- 介面日中比例：依程度自動（零基礎～N4 中文、N3 中文＋小字日文、N2／N1 日文為主＋小字中文）；設定可改 S.ui.jz ---- */
+  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
+  const JZ_DEF = { zero: 'zh', n5: 'zh', n4: 'zh', n3: 'mix', n2: 'ja', n1: 'ja' };
+  function jzMode() { const m = S.ui && S.ui.jz; return ['zh', 'mix', 'ja'].includes(m) ? m : JZ_DEF[(S.profile || {}).lv] || 'zh'; }
+  function bi(zh) {
+    const ja = JA_UI[zh], m = jzMode();
+    if (!ja || m === 'zh') return esc(zh);
+    return m === 'mix' ? `${esc(zh)}<small class="bi-ja" lang="ja">${esc(ja)}</small>` : `<span lang="ja">${esc(ja)}</span><small class="bi-zh">${esc(zh)}</small>`;
+  }
+  function setJz(m) { S.ui = S.ui || {}; if (['zh', 'mix', 'ja'].includes(m)) S.ui.jz = m; else delete S.ui.jz; applyTheme(); save(); renderNav(); }
   function applyTheme() {
     const u = S.ui || {}, h = document.documentElement;
     if (u.motion === 'reduce') h.dataset.motion = 'reduce'; else delete h.dataset.motion;
     if (u.theme === 'light' || u.theme === 'dark') h.dataset.theme = u.theme; else delete h.dataset.theme;
     h.dataset.palette = u.palette || 'coral';
+    h.dataset.jz = jzMode(); h.dataset.lv = (S.profile || {}).lv || 'zero';
     if (u.fs && u.fs !== 'm') h.dataset.fs = u.fs; else delete h.dataset.fs;
     LS.set(UI_KEY, JSON.stringify({ theme: u.theme, palette: u.palette, fs: u.fs }));
     const m = document.querySelector('meta[name=theme-color]');
@@ -598,7 +614,7 @@
     Object.assign(p, patch);
     if (patch.lv && !patch.assist && patch.lv !== was) p.assist = ASSIST_DEF[patch.lv] || p.assist;
     if (patch.lv) p.placed = true;
-    normProfile(p); syncOld(S); syncAvatar(); save();
+    normProfile(p); syncOld(S); syncAvatar(); applyTheme(); save();
     document.dispatchEvent(new CustomEvent('profilechange', { detail: profile() }));
     return profile();
   }
@@ -690,6 +706,52 @@
     else if (TB.get(id)) Tracker.add(TB.get(id));
     const on = Tracker.has(id);
     document.querySelectorAll('.track-btn[data-track]').forEach(x => { if (x.dataset.track === id) { x.classList.toggle('on', on); x.textContent = on ? '✓ 已在清單' : '＋ 不會清單'; } });
+  });
+
+  // 單字備註（使用者自己寫；存 S.wnote，隨存檔與備份走；查詞句可搜尋備註內容）
+  const nkey = w => String(w.jp || '') + '|' + String(w.kana || '');
+  const nnorm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/\s+/g, '');
+  const NB = new Map();
+  const Notes = {
+    key: nkey,
+    get(w) { const n = w && S.wnote && S.wnote[nkey(w)]; return n ? n.t : ''; },
+    set(w, t) {
+      t = String(t || '').trim().slice(0, 500); const k = nkey(w);
+      if (!S.wnote || typeof S.wnote !== 'object') S.wnote = {};
+      if (t) S.wnote[k] = { t, jp: String(w.jp || ''), kana: String(w.kana || ''), zh: String(w.zh || '').slice(0, 120), at: Date.now() }; else delete S.wnote[k];
+      save();
+      document.querySelectorAll('[data-wnote]').forEach(x => {
+        if (x.dataset.wnote !== k) return;
+        x.classList.toggle('on', !!t); x.textContent = t ? '📝 我的備註' : '📝 加備註';
+        let sh = x.nextElementSibling && x.nextElementSibling.classList.contains('wnote-show') ? x.nextElementSibling : null;
+        if (t) { if (!sh) { sh = document.createElement('p'); sh.className = 'wnote-show'; x.after(sh); } sh.textContent = '📝 ' + t; } else if (sh) sh.remove();
+      });
+    },
+    all() { return Object.entries(S.wnote || {}).map(([k, n]) => ({ k, ...n })).sort((a, b) => (b.at || 0) - (a.at || 0)); },
+    search(q) { const x = nnorm(q); if (!x) return []; return this.all().filter(n => [n.t, n.jp, n.kana, n.zh].some(v => nnorm(v).includes(x))); },
+    edit(w, after) {
+      const cur = this.get(w);
+      modal(`<h2>📝 備註：<span lang="ja">${esc(w.jp)}</span></h2>${w.kana && w.kana !== w.jp ? `<p lang="ja">${esc(w.kana)}</p>` : ''}${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
+        <textarea class="wnote-ta" rows="4" maxlength="500" placeholder="寫下你的記法、例句、在哪裡看到……（查詞句可搜尋）" aria-label="備註內容" style="width:100%;font:inherit">${esc(cur)}</textarea>`,
+        [{ label: '儲存', cls: 'primary', onClick: () => { Notes.set(w, ta.value); toast(ta.value.trim() ? '📝 已存備註' : '已刪除備註', 'ok'); after && after(); } },
+         ...(cur ? [{ label: '刪除備註', onClick: () => { Notes.set(w, ''); toast('已刪除備註'); after && after(); } }] : []),
+         { label: '取消' }]);
+      const ta = [...document.querySelectorAll('.wnote-ta')].pop(); if (ta) ta.focus();
+    }
+  };
+  function noteBtn(w, after) {
+    if (!w || !w.jp) return '';
+    const k = nkey(w); NB.set(k, { w, after });
+    const has = !!Notes.get(w);
+    return `<button type="button" class="track-btn wnote-btn${has ? ' on' : ''}" data-wnote="${esc(k)}">${has ? '📝 我的備註' : '📝 加備註'}</button>${has ? `<p class="wnote-show">📝 ${esc(Notes.get(w))}</p>` : ''}`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-wnote]');
+    if (!b) return;
+    e.stopPropagation();
+    const o = NB.get(b.dataset.wnote); if (!o) return;
+    const pm = b.closest('.modal-bg'); if (pm) pm.remove();   // 彈窗一次只開一個（game.js 佇列）：先關單字卡再開備註
+    Notes.edit(o.w, o.after);
   });
 
   // 把 KANA 陣列的一列轉成清單項目
@@ -832,7 +894,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },
@@ -840,7 +902,7 @@
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
     profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
-    trackBtn, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
+    trackBtn, noteBtn, Notes, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）
     onMigrate(fn) { MIGS.push(fn); let ch = false; try { ch = fn(S); } catch (e) { console.error(e); } if (ch) save(); }

@@ -306,7 +306,7 @@
           fb.innerHTML = `<span class="t-fb-ng">❌ 答錯了</span>`;
         }
         fb.innerHTML += ` <span class="jp lv-u ${lvCls(lv)}">${esc(w.jp)}</span>${w.kana && w.kana !== w.jp ? `（${esc(w.kana)}）` : ''} ${esc(w.romaji || '')} ＝ ${esc(w.zh)}
-          ${w.hint ? `<div class="muted">${esc(w.hint)}</div>` : ''}<div>${App.trackBtn(it)}</div>`;
+          ${w.hint ? `<div class="muted">${esc(w.hint)}</div>` : ''}<div>${App.trackBtn(it)}${App.noteBtn ? App.noteBtn(it) : ''}</div>`;
         bindTrack(fb, { [it.id]: it });
         if (Q.type !== 'listen') say();
         nx.innerHTML = `<button class="btn primary">${i + 1 >= qs.length ? '看結果 🏁' : '下一題 ➜'}</button>`;

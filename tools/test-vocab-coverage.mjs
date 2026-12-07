@@ -65,5 +65,17 @@ for (const [jp, kana] of [['払い戻し窓口', 'はらいもどしまどぐち
   const w = (await D.search(jp)).find(x => x.jp === jp);
   ok(w && w.kana === kana && w.origin === 'self' && w.review === '待審核' && !w.lv, '缺詞補充：' + jp + ' → ' + JSON.stringify(w && { kana: w.kana, origin: w.origin, review: w.review, lv: w.lv }));
 }
+// ⑤ 使用者回報（2026-12-08）：口語中文、單字詞義、英文外來語、同系列
+{
+  const top = async (q, n) => (await D.search(q, n || 12)).map(x => x.jp);
+  const shrimp = await top('蝦子'); ok(shrimp[0] === 'エビ', '查「蝦子」第一筆應為 エビ：' + shrimp.join('、'));
+  const one = await top('蝦'); ok(one[0] === 'エビ', '查「蝦」第一筆應為 エビ：' + one.join('、'));
+  const all = await top('蝦', 40); ok(['桜エビ', 'あまえび', '車エビ', '伊勢エビ'].every(w => all.includes(w)), '查「蝦」要列同系列（櫻花蝦、甜蝦、車蝦、伊勢龍蝦）：' + all.join('、'));
+  const jin = await top('蝦仁'); ok(jin.includes('むきえび'), '查「蝦仁」要有 むきえび：' + jin.join('、'));
+  for (const q of ['roomtour', 'room tour', '房間介紹']) { const r = await top(q); ok(r[0] === 'ルームツアー', `查「${q}」第一筆應為 ルームツアー：` + r.join('、')); }
+  const sub = await top('訂閱', 20); ok(sub.includes('チャンネル登録'), '查「訂閱」要有 チャンネル登録：' + sub.join('、'));
+  const cover = await top('翻唱'); ok(cover.includes('歌ってみた'), '查「翻唱」要有 歌ってみた：' + cover.join('、'));
+}
+fail.slice(-12).forEach(m => console.log('✗ ' + m));
 console.log(fail.length ? `✗ test-vocab-coverage：${pass} 通過，${fail.length} 失敗` : `✓ test-vocab-coverage：${pass} 通過，0 失敗`);
 process.exit(fail.length ? 1 : 0);

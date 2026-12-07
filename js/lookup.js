@@ -16,7 +16,7 @@
     const q=value.trim(), request=++catalogRequest;
     CATALOG={q,rows:[],busy:!!q,error:false};
     if(!q)return;
-    App.loadScript('js/dict-catalog.js').then(()=>DictCatalog.search(q)).then(rows=>{
+    App.loadScript('js/dict-catalog.js').then(()=>DictCatalog.search(q,40)).then(rows=>{
       if(request!==catalogRequest)return;
       CATALOG={q,rows,busy:false,error:false};refresh();
     }).catch(()=>{
@@ -27,9 +27,9 @@
   function catalogHTML(raw, few) {
     if(CATALOG.q!==raw)return '';
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
-    const rows=few?CATALOG.rows.slice(0,2):CATALOG.rows;
-    return `<section class="lk-catalog"><h2 class="lk-h">📚 延伸詞典<small>日文、讀音或中文</small></h2>${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${w.origin==='self'?'<span class="chip lk-work" title="本站自編（AI 協助），尚待人工審校">自編・待審</span>':''}</button>`).join('')}</div><p class="lk-tip">${rows.some(w=>w.origin!=='self')?'JMdict／Tomoshi':''}${rows.some(w=>w.origin!=='self')&&rows.some(w=>w.origin==='self')?'；':''}${rows.some(w=>w.origin==='self')?'標「自編・待審」的是本站自編、尚待審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+    const rows=CATALOG.all?CATALOG.rows:CATALOG.rows.slice(0,few?3:12), hid=CATALOG.rows.length-rows.length;
+    return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi('延伸詞典')}<small>日文、讀音或中文</small></h2>${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${w.origin==='self'?'<span class="chip lk-work" title="本站自編（AI 協助），尚待人工審校">自編・待審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${rows.some(w=>w.origin!=='self')?'JMdict／Tomoshi':''}${rows.some(w=>w.origin!=='self')&&rows.some(w=>w.origin==='self')?'；':''}${rows.some(w=>w.origin==='self')?'標「自編・待審」的是本站自編、尚待審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。羅馬字、商品名與整句可能需要換成日文字詞。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   function catalogCard(w) {
@@ -37,7 +37,7 @@
     const source=w.origin==='self'?'本站自編（AI協助，待審核）':'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z';
     const item={...w,source:'延伸詞典・'+source,hint:source+'・CC BY-SA 4.0'};
     App.modal(`<h2 lang="ja">${esc(w.jp)}</h2><p lang="ja">${esc(w.kana)}</p><p>${esc(w.zh)}</p>
-      <div>${lvB(w.lv)}${App.trackBtn(item)}</div>
+      <div>${lvB(w.lv)}${App.trackBtn(item)}${App.noteBtn?App.noteBtn(w,()=>catalogCard(w)):''}</div>
       <p class="muted">來源：${esc(source)}・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
       [{label:'🔊 聽讀音',onClick:()=>App.speak(w.kana)},{label:'關閉'}]);
   }
@@ -263,7 +263,7 @@
 
   const TRIP = [['🆘', '緊急', 'c', 'emer'], ['🚃', '交通', 'c', 'move'], ['🏨', '住宿', 'c', 'stay'], ['🥜', '過敏', 's', '過敏'], ['🛂', '遺失', 's', 'なくしました'], ['🚻', '廁所', 's', '廁所'], ['💧', '喝水', 's', 'お水']];
   // 搜尋框範例依目的（第一個目的優先）
-  const HINT = '查單字：日文、假名、羅馬字或中文';
+  const HINT = '查單字：日文、假名、羅馬字、中文或我的備註';
   // 功能卡（js/nav.js 的 NAV.TOOLS）：data-nv＝工具 id；推薦卡第 4 格「上次用的」帶參數（data-last）
   const NV = () => window.NAV || null;
   const navCard = (t, cls) => `<button type="button" class="lk-tool${cls ? ' ' + cls : ''}" data-nv="${esc(t.id)}"${t.last ? ' data-last="1"' : ''}><span class="i" aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b><small>${esc(t.last ? t.lastTxt || '上次用的' : t.desc)}</small></span></button>`;
@@ -396,13 +396,15 @@
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
-    if (ws.length) h += `<h2 class="lk-h">📘 單字</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kb="${esc(w.id)}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
+    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kb="${esc(w.id)}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
+    const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
+    if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
     h += catalogHTML(raw, !!h);   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
-    const gmH = gm.length ? `<h2 class="lk-h">📗 文法</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}"><b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${lvB(g.lv)}</button>`).join('')}</div>` : '';
+    const gmH = gm.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}"><b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${lvB(g.lv)}</button>`).join('')}</div>` : '';
     if (gm0) h += gmH;
     if (!phraseFirst) h += phraseH;
     if (!gm0) h += gmH;
@@ -454,6 +456,8 @@
       if (d.big != null) { const w = KEYS[+d.big]; if (!w) return; const pb = PB(); if (pb && pb.showBig) pb.showBig(w); else App.speak(w.kana || w.jp); }
       else if (d.say != null) { const w = KEYS[+d.say]; if (w) App.speak(w.jp); }
       else if (d.catalog != null) catalogCard(KEYS[+d.catalog]);
+      else if (d.wnq != null) { const n = App.Notes.all().find(x => x.k === d.wnq); if (n) App.Notes.edit(n, () => paint(true)); }
+      else if (d.catalogMore != null) { CATALOG.all = true; paint(true); }
       else if (d.catalogRetry != null) { searchCatalog(UI.q, refresh); refresh(); }
       else if (d.catalogOffline != null) App.go('offline');
       else if (d.nv) { const N = NV(); if (N) N.go(N.byId(d.nv), d.last && (App.state.nav || {}).last); }

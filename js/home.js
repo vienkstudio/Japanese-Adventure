@@ -197,7 +197,7 @@
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
       ${goalHTML}
       ${contHTML()}
-      <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
+      <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${App.bi ? App.bi(n) : n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
       ${offBtn()}
       <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
     </section>`;
@@ -598,10 +598,10 @@
     const rng = (id, lbl, v) => `<label class="st-rng"><span>${lbl}<b id="${id}-v">×${(+v).toFixed(2)}</b></span><input type="range" id="${id}" min="0.5" max="1.5" step="0.05" value="${v}"></label>`;
     return `<div class="st-box st-voice" id="st-voice"><h2>🔊 語音</h2>${App.voiceHTML()}
         <p class="st-lbl">語音包</p>
-        <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"${k.missing && k.gender === 'm' ? ' disabled' : ''}><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.gender === 'm' ? '沒有男聲' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
-        ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">${esc(App.MALE_TIP)}</p>` : ''}
+        <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.sim ? '模擬男聲（降低音調）' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
+        ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">這台裝置沒有真的日文男聲，選「標準男聲」會用女聲降低音調模擬（聽起來不完全自然）。想要真男聲：${esc(App.MALE_TIP.replace(/^這台裝置沒有日文男聲。/, ''))}</p>` : ''}
         <p class="st-lbl">指定系統語音</p>
-        <select class="st-sel" id="st-vuri"><option value="">自動（依語音包挑選）</option>${list.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === c.voiceURI ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+        <select class="st-sel" id="st-vuri"><option value="">自動（依語音包挑選）</option>${list.map(v => { const g = App.vGender ? App.vGender(v) : ''; return `<option value="${esc(v.voiceURI)}"${v.voiceURI === c.voiceURI ? ' selected' : ''}>${g === 'm' ? '👨 ' : g === 'f' ? '👩 ' : ''}${esc(v.name)}${/x-ja[a-z]|smt/i.test(v.voiceURI) && !v.voiceURI.includes(v.name) ? '（' + esc(v.voiceURI.replace(/^.*?(x-[a-z]+|smt\w+).*$/i, '$1')) + '）' : ''}</option>`; }).join('')}</select>
         ${list.some(v => v.voiceURI === c.voiceURI) || !c.voiceURI ? '' : '<p class="st-note">指定的語音在這台裝置找不到，改用自動。</p>'}
         <p class="st-lbl">微調</p>${rng('st-vrate', '速度', c.rate || 1)}${rng('st-vpitch', '音調', c.pitch || 1)}
         <div class="st-vbtns"><button type="button" class="btn primary" id="st-vtry">▶️ 試聽</button><button type="button" class="btn" id="st-vreset">↺ 微調歸零</button></div>
@@ -668,6 +668,8 @@
       <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
         <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
         <p class="st-lbl">提示（讀音、中文、答案提示）</p>${seg('assist', p.assist, [['full', '全部顯示'], ['some', '只給讀音'], ['none', '不要提示']])}
+        <p class="st-lbl">介面文字（日文／中文比例）</p>${seg('jz', (App.state.ui || {}).jz || 'auto', [['auto', '依程度自動'], ['zh', '中文'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}
+        <p class="st-note">自動：零基礎～N4 用中文；N3 中文旁附日文；N2、N1 以日文為主、附小字中文。程度切換時，提示（讀音／中文）也會跟著換預設。</p>
         <p class="st-note">改程度只會換內容與提示，進度、星星、XP 都保留。</p>
         <button type="button" class="btn block" id="st-quiz">🤔 重新做定位測驗</button>
       </div>
@@ -701,6 +703,7 @@
     el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { App.setTheme(null, null, b.dataset.fs); settings(el); });
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { App.setProfile({ lv: b.dataset.lv }); App.toast(`程度改為：${App.LV_NAMES[b.dataset.lv]}`, 'ok'); settings(el); });
     el.querySelectorAll('[data-assist]').forEach(b => b.onclick = () => { App.setProfile({ assist: b.dataset.assist }); settings(el); });
+    el.querySelectorAll('[data-jz]').forEach(b => b.onclick = () => { App.setJz(b.dataset.jz); settings(el); });
     el.querySelectorAll('[data-mins]').forEach(b => b.onclick = () => { App.setProfile({ mins: +b.dataset.mins }); App.toast(`每次練習：${b.dataset.mins} 分鐘`, 'ok'); settings(el, { focus: 'daily' }); });
     bindTarget(el);
     el.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {

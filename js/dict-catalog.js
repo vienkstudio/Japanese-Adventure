@@ -46,9 +46,25 @@
   }
   // 排序：分數相同時常用詞在前、工作專業術語最後（使用者：涵蓋一般詞彙，不含工作詳細專業術語）
   const rank=w=>w.score+(w.work && w.score>=10?50:0)+(w.common?0:1);   // 完全相符的專業詞仍排第一（查 コンパイラ 就給 コンパイラ）
+  // 台灣口語中文 → 詞典用詞（蝦子→蝦、蝦仁→むきえび）；結尾 子／兒／仔 的口語名詞也試去掉後的字
+  const ZH_ALIAS={'蝦仁':'むきえび','花枝':'いか','透抽':'やりいか','小卷':'やりいか','鮪魚':'まぐろ','鮭魚':'さけ','鮭魚卵':'いくら','干貝':'ほたて','扇貝':'ほたて','生蠔':'かき','蚵仔':'かき','海膽':'うに','鰻魚':'うなぎ','螃蟹':'かに','毛蟹':'けがに','帝王蟹':'たらばがに','豬排':'とんかつ','炸豬排':'とんかつ','超商':'コンビニ','便利商店':'コンビニ','捷運':'地下鉄','計程車':'タクシー','高鐵':'新幹線','悠遊卡':'ICカード','西瓜卡':'Suica','衛生紙':'ティッシュ','面紙':'ティッシュ','原子筆':'ボールペン','冷氣':'エアコン','機車':'バイク','房間介紹':'ルームツアー'};
+  function zhVariants(value){
+    const v=String(value).trim(), out=[];
+    if(ZH_ALIAS[v])out.push(ZH_ALIAS[v]);
+    if(/^[一-鿿]{2,4}$/.test(v) && /[子兒仔]$/.test(v))out.push(v.slice(0,-1));
+    return out;
+  }
   async function search(value, limit=12, phonetic=true) {
     const q=normalize(value);
     if(!q || q.length>80)return [];
+    const zv=phonetic?zhVariants(value):[];
+    if(zv.length){
+      const groups=await Promise.allSettled([search(value,limit,false),...zv.map(k=>search(k,limit,true))]);
+      const rows=groups.filter(g=>g.status==='fulfilled').flatMap(g=>g.value);
+      if(!rows.length && groups.some(g=>g.status==='rejected')) throw groups.find(g=>g.status==='rejected').reason;
+      const seen=new Set(), first=rows.filter(w=>w.score<10 || w.type===2 && w.key===normalize(zv[0]));
+      return [...first,...rows].filter(w=>{if(seen.has(w.id))return false;seen.add(w.id);return true;}).slice(0,limit);
+    }
     if(phonetic && window.Phrase && typeof Phrase.kanaQueries==='function') {
       const variants=Phrase.kanaQueries(value);
       if(variants.length) {
@@ -62,16 +78,16 @@
     }
     const index=await get('index',bucket(q)), matched=new Map();
     for(const row of index){
-      if(row[3]===3 || !row[0].startsWith(q))continue;
+      if(row[3]===3 || !row[0].startsWith(q) || row[3]===4 && row[0]!==q)continue;   // 4＝同系列（只完全相符；排在直接命中後、字首命中前）
       const id=row[1]+':'+row[2];
-      const score=(row[0]===q?0:10)+row[3];
+      const score=row[3]===4?9:(row[0]===q?0:10)+row[3];
       const existing=matched.get(id);
       if(existing){existing[4]=Math.min(existing[4],score);continue;}
       matched.set(id,[...row,score]);
     }
     const matches=[...matched.values()];
     matches.sort((a,b)=>a[4]-b[4]||a[0].length-b[0].length);
-    const rows=await records(matches.slice(0,Math.min(60,limit*3)));
+    const rows=await records(matches.slice(0,Math.min(limit>=40?150:60,limit*3)));
     return rows.sort((a,b)=>rank(a)-rank(b)||a.jp.length-b.jp.length).slice(0,limit);
   }
   // 純平假名短詞（≤3 字）只在「左邊是句首、標點、片假名或常見助詞」時才補：擋住 驚くべき→くべ、せざる→ざる、許しませぬ→ませ，保留 うざい、ころ

@@ -125,7 +125,7 @@
     App.speak(t, (base || 0.85) * w.rate * P.rate, { g: P.g, pitch: w.pitch });
   }
   // 沒有男聲時的說明（不調音調冒充）
-  const voiceNote = p => profile(p).g === 'm' && App.hasGender && App.jaVoices && App.jaVoices().length && !App.hasGender('m') ? '目前用女聲（這台裝置沒有日文男聲）' : '';
+  const voiceNote = p => profile(p).g === 'm' && App.hasGender && App.jaVoices && App.jaVoices().length && !App.hasGender('m') ? '男聲為模擬（女聲降低音調；這台裝置沒有真的日文男聲）' : '';
   const label = p => { const P = profile(p), w = who(P), d = dial(P); return `${w.icon} ${w.name}・${d.name}・${P.g === 'm' ? '男聲' : '女聲'}`; };
   // 店員設定選單（場景頁、店內、情境任務共用）：onChange(prof)
   function pickerHTML(p) {

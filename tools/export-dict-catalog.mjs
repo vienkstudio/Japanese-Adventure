@@ -28,7 +28,11 @@ export function exportCatalog(db, output) {
     if(!keys.has(normalize(r.kana)))keys.set(normalize(r.kana),1);
     if(r.pos==='v' && r.jp.length>=2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
     for(const f of forms){ if(!keys.has(normalize(f)))keys.set(normalize(f),0); if(r.pos==='v' && f.length>=2 && !keys.has(normalize(f.slice(0,-1))))keys.set(normalize(f.slice(0,-1)),3); }
-    for(const meaning of zh.split(/[；;，,／/（()）]/).map(x=>x.trim()).filter(x=>x.length>=2 && x.length<=32)) if(!keys.has(normalize(meaning))) keys.set(normalize(meaning),2);
+    const segs=zh.split(/[；;，,／/（()）]/).map(x=>x.trim()).filter(Boolean);
+    // 中文詞義：2～32 字整段；單一漢字（蝦、魚）也收，才查得到 エビ
+    for(const meaning of segs.filter(x=>(x.length>=2 && x.length<=32) || /^[一-鿿]$/.test(x))) if(!keys.has(normalize(meaning))) keys.set(normalize(meaning),2);
+    // 同系列（type 4）：2～3 字中文詞義的最後一字（甜蝦、櫻花蝦 → 蝦），只完全相符才命中、排在直接結果後；專業術語不收
+    if(!x.work) for(const t of new Set(segs.filter(s=>/^[一-鿿]{2,3}$/.test(s)).map(s=>s.slice(-1)))) if(!keys.has(t)) keys.set(t,4);
     for(const [key,type] of keys) if(key) indexes[parseInt(bucket(key),16)].push([key,b,n,type]);
     count++;
   }
