@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.32.0';
+  const APP_VERSION = '3.33.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -219,8 +219,8 @@
   // Android（Google TTS）名稱都叫「日本語」：看 voiceURI 的聲線代碼（ja-jp-x-jac／jad＝男、jab／htm＝女）；Samsung SMTm／SMTf
   const U_M = /x-ja[cd]\b|x-ja[cd]-|smtm\d|[-_]male|#male/i, U_F = /x-jab|x-htm|smtf\d|[-_]female|#female/i;
   const vGender = v => { const n = v.name || '', u = v.voiceURI || ''; return V_F.test(n) ? 'f' : V_M.test(n) ? 'm' : U_M.test(u) ? 'm' : U_F.test(u) ? 'f' : /google|android/i.test(n + ' ' + u) ? 'f' : ''; };
-  // 沒有真男聲時：用女聲降低音調「模擬男聲」，畫面一律標明是模擬（使用者要求要能選男聲）
-  const SIM_M = 0.62;
+  // 自然度排序：雲端／神經網路語音（Edge「Online (Natural)」、Android network、iOS 加強版）優先，精簡版最後；不用調音調冒充男聲
+  const vQual = v => { const t = (v.name || '') + ' ' + (v.voiceURI || ''); return (/natural|neural|online|network|enhanced|premium|siri/i.test(t) ? 0 : 2) + (/compact|local|eloquence/i.test(t) ? 1 : 0); };
   const clampN = (x, a, b, d) => { x = +x; return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
   function vcfg() {
     const v = S.voice && typeof S.voice === 'object' ? S.voice : (S.voice = {});
@@ -229,30 +229,43 @@
     v.rate = clampN(v.rate, 0.5, 1.5, 1); v.pitch = clampN(v.pitch, 0.5, 1.5, 1);
     return v;
   }
-  const jaVoices = () => { try { return speechSynthesis.getVoices().filter(v => /^ja|jpn|japan/i.test(v.lang + ' ' + v.name)); } catch (e) { return []; } };
+  const jaVoices = () => { try { return speechSynthesis.getVoices().filter(v => /^ja|jpn|japan/i.test(v.lang + ' ' + v.name)).map((v, i) => [v, i]).sort((a, b) => vQual(a[0]) - vQual(b[0]) || a[1] - b[1]).map(x => x[0]); } catch (e) { return []; } };
   // 依語音包挑語音：指定語音 > 同性別 > 任何日文語音。找不到同性別的就照實標 missing（不用音調假裝男聲／女聲）
   function pickVoice(pk, uri) {
     const all = jaVoices();
     if (uri) { const v = all.find(x => x.voiceURI === uri); if (v) return { voice: v, missing: false }; }
     if (!pk.g) return { voice: all[0] || null, missing: false };
     const m = all.find(x => vGender(x) === pk.g);
-    return m ? { voice: m, missing: false } : { voice: all[0] || null, missing: all.length > 0, sim: pk.g === 'm' && all.length > 0 };
+    return m ? { voice: m, missing: false } : { voice: all[0] || null, missing: all.length > 0 };
   }
   // 這台裝置有沒有真的日文男聲／女聲
   const hasGender = g => jaVoices().some(v => vGender(v) === g);
   const MALE_TIP = '這台裝置沒有日文男聲。Android：設定 › 文字轉語音輸出 › Google 語音服務 › 安裝語音資料 › 日本語，下載後選男聲（聲音 III／IV）；Windows：設定 › 時間與語言 › 語音 › 新增「日本語」（內含男聲 Ichiro）；Edge 瀏覽器內建男聲 Keita；iPhone：設定 › 輔助使用 › 朗讀內容 › 聲音 › 日文，下載 Otoya';
+  // 沒有男聲時：依裝置給安裝步驟（不拿女聲調音調冒充）
+  function maleGuide(onDone) {
+    const ua = navigator.userAgent || '', os = /android/i.test(ua) ? 'and' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /windows/i.test(ua) ? 'win' : /mac os/i.test(ua) ? 'mac' : '';
+    const G = {
+      and: ['Android 手機', ['設定 › 系統 › 語言與輸入 › 文字轉語音輸出', '「偏好的引擎」選 Google 語音服務（三星手機請從三星 TTS 改成 Google）', '按 ⚙ › 安裝語音資料 › 日本語 › 下載', '回到本 App，設定 › 語音「指定系統語音」選標 👨 的聲音']],
+      ios: ['iPhone／iPad', ['設定 › 輔助使用 › 朗讀內容 › 聲音 › 日本語', '下載 Otoya（加強版）或 Hattori', '回到本 App 重新整理']],
+      win: ['Windows 電腦', ['最自然：用 Microsoft Edge 開本站，內建自然男聲 Keita（Online Natural）', '或：設定 › 時間與語言 › 語音 › 新增語音 › 日本語（含男聲 Ichiro）']],
+      mac: ['Mac', ['系統設定 › 輔助使用 › 朗讀內容 › 系統聲音 › 管理聲音', '勾選日文 Otoya（加強版）下載', '回到本 App 重新整理']]
+    };
+    const one = G[os], list = one ? [one] : Object.values(G);
+    modal(`<h2>👨 這台裝置還沒有日文男聲</h2><p class="muted">本 App 用裝置內建的語音朗讀，不會拿女聲降低音調假裝男聲。照下面步驟裝一次（免費、約 1 分鐘），就有自然的男聲。</p>
+      ${list.map(([n, st]) => `<h3>${n}</h3><ol>${st.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`).join('')}`,
+      [{ label: '🔄 我裝好了，重新偵測', cls: 'primary', onClick: () => { const ok = hasGender('m'); toast(ok ? '✅ 找到男聲了' : '還沒偵測到男聲：裝好後請重新整理頁面', ok ? 'ok' : ''); onDone && onDone(ok); } }, { label: '關閉' }]);
+  }
   // 店員等角色用：指定性別挑真的語音（不調音調冒充）；rate／pitch 是角色的小幅倍率，最後再乘使用者微調
   function voiceFor(o) {
     o = o || {};
     const c = vcfg(), all = jaVoices(), g = o.g === 'm' ? 'm' : 'f';
     const pref = c.voiceURI && all.find(x => x.voiceURI === c.voiceURI && vGender(x) === g);
     const v = pref || all.find(x => vGender(x) === g) || null;
-    const sim = !v && g === 'm' && all.length > 0;
-    return { voice: v || all[0] || null, missing: !v, sim, g, rate: clampN((o.rate || 0.85) * c.rate, 0.1, 3, 0.85), pitch: clampN((o.pitch || 1) * c.pitch * (sim ? SIM_M : 1), 0, 2, 1) };
+    return { voice: v || all[0] || null, missing: !v, g, rate: clampN((o.rate || 0.85) * c.rate, 0.1, 3, 0.85), pitch: clampN((o.pitch || 1) * c.pitch, 0, 2, 1) };
   }
   function voicePacks() {
     const c = vcfg();
-    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, missing: pickVoice(p, '').missing, sim: !!pickVoice(p, '').sim }));
+    return VOICE_PACKS.map(p => ({ id: p.id, icon: p.icon, name: p.name, desc: p.desc, gender: p.g, rate: p.rate, pitch: p.pitch, on: c.pack === p.id, missing: pickVoice(p, '').missing }));
   }
   function setVoice(patch) {
     const c = vcfg();
@@ -264,8 +277,8 @@
   // 給自己建 SpeechSynthesisUtterance 的模組用：u.voice = t.voice; u.rate = 原本速度 × t.rate; u.pitch = t.pitch
   function ttsVoice(baseRate) {
     const c = vcfg(), pk = VOICE_PACKS.find(p => p.id === c.pack), r = pickVoice(pk, c.voiceURI);
-    const pitch = pk.pitch * c.pitch * (r.sim ? SIM_M : 1);
-    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, sim: !!r.sim, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
+    const pitch = pk.pitch * c.pitch;
+    return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
   }
   // opts：{g:'f'|'m', pitch}＝指定角色聲音（店員）；不給就用使用者的語音包
   function speakJP(text, rate, opts) {
@@ -894,7 +907,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

@@ -170,6 +170,28 @@
     const ord = window.NAV && NAV.goalOrder ? NAV.goalOrder(p) : TILE_GOAL;
     return ord.map(g => TILE_GOAL.indexOf(g)).filter(i => i >= 0).concat([6, 7]);
   }
+  // 「我現在想…」：用要做的事（不是功能名稱）帶路；到期複習 → 依目的 2～3 個 → 查字，取 4 個
+  const WANT = {
+    travel: [['🗣', '給店員看的句子', '點餐・問路・緊急', 'phrasebook'], ['🗾', '逛日本街道', '進店實際說說看', 'play']],
+    exam: [['🏆', '日檢模擬題', '分科練習・30 題診斷', 'chal'], ['📘', '查文法・單字', 'N5–N1 辭典', 'dict']],
+    work: [['💼', '練商務會話', '敬語・電話・開會', 'work']],
+    song: [['🎶', '唱一首日文歌', '跟唱・看懂歌詞', 'songs']],
+    fun: [['📄', '讀一篇短文', '每日短文・新聞', 'read']],
+    kana: [['✏️', '五十音小考', '10 題，聽音選字', 'kana-test'], ['🔤', '看五十音表', '依行學', 'kana']]
+  };
+  function wants(p, dueAll) {
+    const N = window.NAV, out = [], go = id => () => { const t = N && N.byId && N.byId(id); if (t) N.go(t); };
+    if (dueAll) out.push({ ic: '🔁', t: '複習快忘的字', d: '每天 1～2 分鐘', badge: dueAll, hot: true, go: () => App.go('review') });
+    let ord = (N && N.goalOrder ? N.goalOrder(p) : TILE_GOAL).filter(g => (p.goals || []).includes(g) || (g === 'song' && (p.goals || []).includes('fun')) || (g === 'kana' && p.lv === 'zero'));
+    if (!ord.length) ord = ['travel'];
+    const per = ord.length > 1 ? 1 : 2;
+    ord.forEach(g => (WANT[g] || []).slice(0, per).forEach(([ic, t, d, id]) => out.push({ ic, t, d, go: go(id) })));
+    if (out.length < 4) ord.forEach(g => (WANT[g] || []).slice(per).forEach(([ic, t, d, id]) => out.push({ ic, t, d, go: go(id) })));
+    out.splice(3);
+    out.push({ ic: '🔍', t: '查一個字或一句話', d: '日文・中文・羅馬字', go: () => App.go('lookup') });
+    if (out.length < 4) out.splice(out.length - 1, 0, { ic: '🔁', t: '複習', d: '今天沒有到期，可以先練別的', go: () => App.go('review') });
+    return out.slice(0, 4);
+  }
   let lvOpen = false;
   function render(el) {
     const p = App.profile();
@@ -186,10 +208,15 @@
       const sub = km ? `五十音 ${kanaSeen()}／${KANA_N}・今天學 ${n} 個字` : `${due ? `複習 ${due} 個・` : ''}新學 ${n} 個・${APPLY_TXT[goal]}`;
       applyDone(d);
       const big = pg ? `▶ 繼續今日練習（${pg.done}／${pg.tot}）` : !d.done ? '▶ 開始今日練習' : d.applied ? '▶ 再練一次' : '▶ 完成最後的實戰練習';
-      goalHTML = (g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}・記得多牢 ${Math.round(g.famPct * 100)}%</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : '') + `
-      <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big)}</b><small>${esc(pg ? '接續本次練習；重新整理會重排，已學進度保留' : !d.done ? '約 ' + pl.min + ' 分鐘・' + sub : d.applied ? '想多練可以再練一次' : (d.apLabel || '完成一項實戰練習'))}</small></span></button>
-      ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
-      ${g ? '' : `<button type="button" class="hm-setgoal1" id="hm-set"><span aria-hidden="true">🎯</span> 想在某天前學完多少字？設定字詞目標（可不設） <span aria-hidden="true">›</span></button>`}`;
+      const stp = (ok, now, ic, t) => `<li class="${ok ? 'ok' : now ? 'now' : ''}"><span aria-hidden="true">${ok ? '✓' : ic}</span>${esc(t)}</li>`;
+      const learnOk = !!d.done, step1 = km ? `學 ${n} 個假名` : n ? `學 ${n} 個新字` : '新字（今天已學完）', step2 = km ? '小測驗' : due ? `複習 ${due} 個` : '小測驗';
+      goalHTML = `<div class="hm-today">
+        <p class="hm-cap">今天的練習<small>${pg ? `進行中 ${pg.done}／${pg.tot}` : learnOk && d.applied ? '今天完成了 🎉' : '約 ' + pl.min + ' 分鐘'}</small></p>
+        <ol class="hm-steps">${stp(learnOk, !learnOk, '1', step1)}${stp(learnOk, false, '2', step2)}${stp(!!d.applied, learnOk && !d.applied, '3', km ? '五十音下一行' : APPLY_TXT[goal])}</ol>
+        <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big.replace(/^▶ /, ''))}</b><small>${esc(pg ? '接著上次的題目繼續' : !d.done ? '照順序帶你做完，不用自己找' : d.applied ? '想多練可以再練一次' : (d.apLabel || '還差最後一步：用出來'))}</small></span><span class="go" aria-hidden="true">▶</span></button>
+        ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
+        ${g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : ''}
+      </div>`;
     }
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
@@ -197,7 +224,10 @@
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
       ${goalHTML}
       ${contHTML()}
-      <div class="hm-tiles">${tileOrder(p).map(i => [TILES[i], i]).map(([[ic, n, ds, r], i]) => { const rv = r === 'review', dn = rv && window.Learn && Learn.dueCount ? Learn.dueCount() : 0, tm = rv && !dn && window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; return `<button type="button" class="hm-tile${rv && dn ? ' hot' : ''}" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${App.bi ? App.bi(n) : n}${rv && dn ? ` <em class="hm-badge">${dn}</em>` : ''}</b><small>${rv ? (dn ? `今天 ${dn} 個到期` : tm ? `今天沒有到期・明天 ${tm} 個` : '今天沒有到期 ✓') : ds}</small></button>`; }).join('')}</div>
+      <h2 class="hm-h">我現在想…</h2>
+      <div class="hm-want">${wants(p, dueAll).map((w, k) => `<button type="button" class="hm-w${w.hot ? ' hot' : ''}" data-want="${k}"><span class="ic" aria-hidden="true">${w.ic}</span><b>${esc(w.t)}</b>${w.badge ? `<em class="hm-badge">${w.badge}</em>` : ''}<small>${esc(w.d)}</small></button>`).join('')}</div>
+      <h2 class="hm-h">我的學習<small>點一下看全部單元</small></h2>
+      <div class="hm-tiles">${tileOrder(p).filter(i => i < 6).map(i => [TILES[i], i]).map(([[ic, n, ds], i]) => `<button type="button" class="hm-tile" data-tile="${i}"><span class="ic" aria-hidden="true">${ic}</span><b>${App.bi ? App.bi(n) : n}</b><small>${esc(ds)}</small></button>`).join('')}</div>
       ${offBtn()}
       <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
     </section>`;
@@ -209,6 +239,7 @@
     on('#hm-main', () => App.go('today', Object.assign({ goal: q('#hm-main').dataset.g2 }, d.done && d.applied ? { more: 1 } : {})));
     on('#hm-goal', () => { const lg = lessonGoals(p), i = lg.indexOf(curGoal(p)); d.goal = lg[(i + 1) % lg.length]; App.save(); render(el); });
     on('#hm-cont', () => { const c = window.NAV && NAV.cont(); if (c) App.go(c.name, c.params || {}); });
+    const WL = wants(p, dueAll); el.querySelectorAll('[data-want]').forEach(b => b.onclick = () => { const w = WL[+b.dataset.want]; if (w) w.go(); });
     el.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { const t = TILES[+b.dataset.tile]; App.go(t[3], Object.assign({}, t[4])); });
     on('#hm-st', () => App.go('settings'));
     on('#hm-off', () => App.go('offline'));
@@ -598,8 +629,8 @@
     const rng = (id, lbl, v) => `<label class="st-rng"><span>${lbl}<b id="${id}-v">×${(+v).toFixed(2)}</b></span><input type="range" id="${id}" min="0.5" max="1.5" step="0.05" value="${v}"></label>`;
     return `<div class="st-box st-voice" id="st-voice"><h2>🔊 語音</h2>${App.voiceHTML()}
         <p class="st-lbl">語音包</p>
-        <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.sim ? '模擬男聲（降低音調）' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
-        ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">這台裝置沒有真的日文男聲，選「標準男聲」會用女聲降低音調模擬（聽起來不完全自然）。想要真男聲：${esc(App.MALE_TIP.replace(/^這台裝置沒有日文男聲。/, ''))}</p>` : ''}
+        <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.gender === 'm' ? '尚未安裝・點我看怎麼裝' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
+        ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">這台裝置還沒有日文男聲（不會用女聲假裝）。<button type="button" class="btn sm" id="st-mguide">看怎麼安裝男聲</button></p>` : ''}
         <p class="st-lbl">指定系統語音</p>
         <select class="st-sel" id="st-vuri"><option value="">自動（依語音包挑選）</option>${list.map(v => { const g = App.vGender ? App.vGender(v) : ''; return `<option value="${esc(v.voiceURI)}"${v.voiceURI === c.voiceURI ? ' selected' : ''}>${g === 'm' ? '👨 ' : g === 'f' ? '👩 ' : ''}${esc(v.name)}${/x-ja[a-z]|smt/i.test(v.voiceURI) && !v.voiceURI.includes(v.name) ? '（' + esc(v.voiceURI.replace(/^.*?(x-[a-z]+|smt\w+).*$/i, '$1')) + '）' : ''}</option>`; }).join('')}</select>
         ${list.some(v => v.voiceURI === c.voiceURI) || !c.voiceURI ? '' : '<p class="st-note">指定的語音在這台裝置找不到，改用自動。</p>'}
@@ -610,7 +641,8 @@
   function bindVoice(el) {
     if (!App.voicePacks) return;
     const q = s => el.querySelector(s), again = () => settings(el);
-    el.querySelectorAll('[data-vpack]').forEach(b => b.onclick = () => { App.setVoice({ pack: b.dataset.vpack }); App.speak(VOICE_DEMO); again(); });
+    el.querySelectorAll('[data-vpack]').forEach(b => b.onclick = () => { const k = App.voicePacks().find(x => x.id === b.dataset.vpack); if (k && k.missing && k.gender === 'm' && App.maleGuide) return App.maleGuide(ok => { if (ok) { App.setVoice({ pack: 'std_m' }); App.speak(VOICE_DEMO); } again(); }); App.setVoice({ pack: b.dataset.vpack }); App.speak(VOICE_DEMO); again(); });
+    const mg = q('#st-mguide'); if (mg) mg.onclick = () => App.maleGuide(() => again());
     q('#st-vuri').onchange = e => { App.setVoice({ voiceURI: e.target.value }); App.speak(VOICE_DEMO); };
     [['#st-vrate', 'rate'], ['#st-vpitch', 'pitch']].forEach(([s, k]) => {
       const r = q(s);
