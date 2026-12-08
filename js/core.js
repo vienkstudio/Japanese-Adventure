@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.33.0';
+  const APP_VERSION = '3.34.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -280,9 +280,54 @@
     const pitch = pk.pitch * c.pitch;
     return { voice: r.voice, rate: clampN((baseRate || 1) * pk.rate * c.rate, 0.1, 3, 1), pitch: clampN(pitch, 0, 2, 1), missing: r.missing, pack: pk.id, chunk: !!pk.chunk, caption: !!pk.cap };
   }
+  /* ---- 預錄自然男聲（data/voice/voices.json＋data/voice/<id>.json 句子雜湊清單；音檔 audio/voice/<id>/<雜湊>.mp3）
+     S.voice.clip：'random'（預設：排除不要的、其餘隨機，每個店家固定一位）｜聲音 id｜'off'；S.voice.clipNo：不要的聲音 id 陣列。
+     只用在男聲（店員男聲、標準男聲語音包）；沒錄到的句子照常用裝置語音 ---- */
+  const vhash = s => { s = String(s).normalize('NFKC').trim(); let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+  const CLIP = { voices: null, idx: {}, p: null, au: null, pickKey: '', pick: '', req: 0 };
+  function clipLoad() {
+    return CLIP.p || (CLIP.p = fetch('data/voice/voices.json').then(r => r.ok ? r.json() : []).then(v => { CLIP.voices = Array.isArray(v) ? v : []; return CLIP.voices; }).catch(() => (CLIP.voices = [])));
+  }
+  const clipIdx = id => CLIP.idx[id] || (CLIP.idx[id] = fetch('data/voice/' + id + '.json').then(r => r.ok ? r.json() : []).then(a => new Set(a)).catch(() => new Set()));
+  function clipCfg() { const c = vcfg(); if (typeof c.clip !== 'string') c.clip = 'random'; if (!Array.isArray(c.clipNo)) c.clipNo = []; return c; }
+  function clipVoice() {
+    const c = clipCfg(), V = CLIP.voices || [];
+    if (c.clip === 'off' || !V.length) return null;
+    const fixed = V.find(v => v.id === c.clip); if (fixed) return fixed;
+    const ok = V.filter(v => !c.clipNo.includes(v.id)); if (!ok.length) return null;
+    const key = JSON.stringify(CUR || {});   // 同一頁（同一家店）固定同一位店員
+    if (CLIP.pickKey !== key || !ok.some(v => v.id === CLIP.pick)) { CLIP.pickKey = key; CLIP.pick = ok[Math.floor(Math.random() * ok.length)].id; }
+    return ok.find(v => v.id === CLIP.pick);
+  }
+  // 回傳 Promise<boolean>：有預錄就播放並回 true
+  async function playClip(text, rate, voiceId) {
+    const my = ++CLIP.req;
+    await clipLoad();
+    const v = voiceId ? (CLIP.voices || []).find(x => x.id === voiceId) : clipVoice(); if (!v) return false;
+    const h = vhash(text); if (!(await clipIdx(v.id)).has(h)) return false;
+    try {
+      if (CLIP.au) CLIP.au.pause();
+      const r = await fetch('audio/voice/' + v.id + '/' + h + '.mp3'); if (!r.ok) return false;   // 用 fetch 取整檔（Service Worker 才能快取，聽過的離線也能播）
+      const blob = await r.blob(); if (my !== CLIP.req) return true;   // 已經有更新的朗讀請求：這句不播
+      const url = URL.createObjectURL(blob);
+      const au = CLIP.au = new Audio(url); au.onended = () => URL.revokeObjectURL(url);
+      au.preservesPitch = true; au.playbackRate = clampN((rate || 0.85) / 0.85 * vcfg().rate, 0.5, 2, 1); au.volume = vol('tts');
+      await au.play(); return true;
+    } catch (e) { return false; }
+  }
+  const clipList = () => clipLoad().then(V => V.map(v => Object.assign({}, v)));
+  function setClip(patch) { const c = clipCfg(); if (patch && 'clip' in patch) c.clip = String(patch.clip); if (patch && Array.isArray(patch.clipNo)) c.clipNo = patch.clipNo.slice(); save(); }
   // opts：{g:'f'|'m', pitch}＝指定角色聲音（店員）；不給就用使用者的語音包
   function speakJP(text, rate, opts) {
     if (!text) return;
+    const male = opts && opts.g ? opts.g === 'm' : (VOICE_PACKS.find(p => p.id === vcfg().pack) || {}).g === 'm';
+    if (male && !(opts && opts.noClip) && clipCfg().clip !== 'off') {
+      try { speechSynthesis.cancel(); } catch (e) { }
+      const my = CLIP.req + 1;
+      playClip(text, rate).then(ok => { if (!ok && my === CLIP.req) speakJP(text, rate, Object.assign({}, opts, { noClip: true })); });
+      return;
+    }
+    CLIP.req++; if (CLIP.au) CLIP.au.pause();
     if (voiceOK() === false) { voiceWarn(); return; }
     speechSynthesis.cancel();
     const t = opts && opts.g ? Object.assign({ chunk: false, caption: false }, voiceFor({ g: opts.g, rate: rate || 0.85, pitch: opts.pitch })) : ttsVoice(rate || 0.85);
@@ -907,7 +952,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, playClip, clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

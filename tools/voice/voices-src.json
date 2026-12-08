@@ -1,0 +1,42 @@
+[
+ {
+  "id": "vv-ryusei",
+  "name": "龍星",
+  "desc": "低沉穩重",
+  "engine": "VOICEVOX",
+  "credit": "VOICEVOX:青山龍星",
+  "g": "m"
+ },
+ {
+  "id": "vv-takehiro",
+  "name": "武宏",
+  "desc": "年輕清爽",
+  "engine": "VOICEVOX",
+  "credit": "VOICEVOX:玄野武宏",
+  "g": "m"
+ },
+ {
+  "id": "vv-sorin",
+  "name": "宗麟",
+  "desc": "成熟溫和",
+  "engine": "VOICEVOX",
+  "credit": "VOICEVOX:麒ヶ島宗麟",
+  "g": "m"
+ },
+ {
+  "id": "sb-m1",
+  "name": "JVNV M1",
+  "desc": "自然口語（Style-Bert-VITS2）",
+  "engine": "Style-Bert-VITS2",
+  "credit": "Style-Bert-VITS2 JVNV-M1（JVNV corpus, CC BY-SA 4.0）",
+  "g": "m"
+ },
+ {
+  "id": "sb-m2",
+  "name": "JVNV M2",
+  "desc": "自然口語（Style-Bert-VITS2）",
+  "engine": "Style-Bert-VITS2",
+  "credit": "Style-Bert-VITS2 JVNV-M2（JVNV corpus, CC BY-SA 4.0）",
+  "g": "m"
+ }
+]

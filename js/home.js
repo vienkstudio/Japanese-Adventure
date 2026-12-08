@@ -631,6 +631,7 @@
         <p class="st-lbl">語音包</p>
         <div class="ob-list">${App.voicePacks().map(k => `<button type="button" class="ob-opt${k.on ? ' on' : ''}" data-vpack="${k.id}" aria-pressed="${k.on}"><span aria-hidden="true">${k.icon}</span><span><b>${esc(k.name)}${k.missing ? `<em class="st-sim">${k.gender === 'm' ? '尚未安裝・點我看怎麼裝' : '沒有女聲'}</em>` : ''}</b><small>${esc(k.desc)}</small></span></button>`).join('')}</div>
         ${App.hasGender && list.length && !App.hasGender('m') ? `<p class="st-note">這台裝置還沒有日文男聲（不會用女聲假裝）。<button type="button" class="btn sm" id="st-mguide">看怎麼安裝男聲</button></p>` : ''}
+        <div id="st-clip"></div>
         <p class="st-lbl">指定系統語音</p>
         <select class="st-sel" id="st-vuri"><option value="">自動（依語音包挑選）</option>${list.map(v => { const g = App.vGender ? App.vGender(v) : ''; return `<option value="${esc(v.voiceURI)}"${v.voiceURI === c.voiceURI ? ' selected' : ''}>${g === 'm' ? '👨 ' : g === 'f' ? '👩 ' : ''}${esc(v.name)}${/x-ja[a-z]|smt/i.test(v.voiceURI) && !v.voiceURI.includes(v.name) ? '（' + esc(v.voiceURI.replace(/^.*?(x-[a-z]+|smt\w+).*$/i, '$1')) + '）' : ''}</option>`; }).join('')}</select>
         ${list.some(v => v.voiceURI === c.voiceURI) || !c.voiceURI ? '' : '<p class="st-note">指定的語音在這台裝置找不到，改用自動。</p>'}
@@ -638,8 +639,27 @@
         <div class="st-vbtns"><button type="button" class="btn primary" id="st-vtry">▶️ 試聽</button><button type="button" class="btn" id="st-vreset">↺ 微調歸零</button></div>
       </div>`;
   }
+  // 預錄自然男聲：選一位、或「隨機（排除不要的）」、或關閉；每位可試聽
+  const CLIP_DEMO = 'いらっしゃいませ。ご注文はお決まりですか？';
+  function clipBox(el) {
+    const box = el.querySelector('#st-clip'); if (!box || !App.clipList) return;
+    App.clipList().then(V => {
+      if (!box.isConnected) return;
+      if (!V.length) { box.innerHTML = ''; return; }
+      const c = App.clipCfg(), no = new Set(c.clipNo);
+      box.innerHTML = `<p class="st-lbl">🎙 預錄自然男聲（店員男聲、標準男聲用）</p>
+        <div class="st-seg" role="group">${[['random', '🎲 隨機'], ['off', '關閉']].map(([v, n]) => `<button type="button" data-clip="${v}" class="${c.clip === v ? 'on' : ''}" aria-pressed="${c.clip === v}">${n}</button>`).join('')}</div>
+        <p class="st-note">${c.clip === 'random' ? '每家店隨機一位；不想聽到的按「不要」排除。' : c.clip === 'off' ? '已關閉：男聲改用裝置語音。' : '固定用選的這位。'}</p>
+        <div class="st-clips">${V.map(v => `<div class="st-clip${c.clip === v.id ? ' on' : ''}${c.clip === 'random' && no.has(v.id) ? ' no' : ''}"><button type="button" class="st-cl-pick" data-clip="${v.id}" aria-pressed="${c.clip === v.id}"><b>${esc(v.name)}</b><small>${esc(v.desc || '')}</small><small class="muted">${esc(v.credit || '')}</small></button>
+          <button type="button" class="btn sm" data-cliptry="${v.id}" aria-label="試聽 ${esc(v.name)}">▶️</button>${c.clip === 'random' ? `<button type="button" class="btn sm${no.has(v.id) ? ' on' : ''}" data-clipno="${v.id}" aria-pressed="${no.has(v.id)}">${no.has(v.id) ? '已排除' : '不要'}</button>` : ''}</div>`).join('')}</div>`;
+      box.querySelectorAll('[data-clip]').forEach(b => b.onclick = () => { App.setClip({ clip: b.dataset.clip }); if (b.dataset.clip !== 'random' && b.dataset.clip !== 'off') App.playClip(CLIP_DEMO, 0.85, b.dataset.clip); clipBox(el); });
+      box.querySelectorAll('[data-cliptry]').forEach(b => b.onclick = () => App.playClip(CLIP_DEMO, 0.85, b.dataset.cliptry));
+      box.querySelectorAll('[data-clipno]').forEach(b => b.onclick = () => { const s2 = new Set(App.clipCfg().clipNo), id = b.dataset.clipno; s2.has(id) ? s2.delete(id) : s2.add(id); if (s2.size >= V.length) { App.toast('至少要留一位'); return; } App.setClip({ clipNo: [...s2] }); clipBox(el); });
+    });
+  }
   function bindVoice(el) {
     if (!App.voicePacks) return;
+    clipBox(el);
     const q = s => el.querySelector(s), again = () => settings(el);
     el.querySelectorAll('[data-vpack]').forEach(b => b.onclick = () => { const k = App.voicePacks().find(x => x.id === b.dataset.vpack); if (k && k.missing && k.gender === 'm' && App.maleGuide) return App.maleGuide(ok => { if (ok) { App.setVoice({ pack: 'std_m' }); App.speak(VOICE_DEMO); } again(); }); App.setVoice({ pack: b.dataset.vpack }); App.speak(VOICE_DEMO); again(); });
     const mg = q('#st-mguide'); if (mg) mg.onclick = () => App.maleGuide(() => again());
