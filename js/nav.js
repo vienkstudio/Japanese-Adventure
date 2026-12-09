@@ -122,8 +122,9 @@
   ].map(g => Object.assign({}, PLACES.find(x => x.id === g.id), g));
   const SECTIONS = [
     { id: 'home', icon: '🏠', name: '首頁', route: 'home', tools: [] },
+    { id: 'lookup', icon: '🧰', name: '工具', route: 'lookup', tools: ['dict', 'phrasebook'] },
+    { id: 'games', icon: '🎮', name: '遊戲', route: 'games', tools: [] },
     { id: 'learn', icon: '🧭', name: '學習', route: 'path', goals: GOALS },
-    { id: 'lookup', icon: '🔍', name: '查詞句', route: 'lookup', tools: ['dict', 'phrasebook'] },
     { id: 'me', icon: '👤', name: '我的', route: 'me', tools: ['cards', 'settings', 'backup'] }
   ];
   const LVL = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -134,6 +135,7 @@
     const G = (g, o) => Object.assign({ sec: sec('learn'), goal: goal(g) }, o || {});
     const T = (id, o) => Object.assign({ tool: byId(id) }, o || {});
     if (name === 'home') return { sec: sec('home') };
+    if (name === 'games' || name === 'game') return { sec: sec('games') };
     // 練習 act：位置跟著從哪裡來（結束後回去的頁），首頁進來就亮首頁、我的進來就亮我的
     if (name === 'act') { const b = p.back || {}; return b.route && b.route !== 'act' ? locate(b.route, b.params || {}) : { sec: sec('learn') }; }
     if (name === 'today') return { sec: sec('home'), tool: byId('today') };
@@ -181,7 +183,7 @@
     if (force || (App.state.lastDoneAt || 0) > PEND.t) { st().cont = PEND; PEND = null; App.save(); }
   }
   document.addEventListener('learnchange', () => promote(true));
-  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|song|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|kb-page|tree|phrasebook|play)$/;
+  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
   const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.kg-host', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
   function remember(name, p) {
     if (!CONT.test(name)) return;
@@ -202,7 +204,7 @@
     };
     setTimeout(tick, 600);
   }
-  const cont = () => { const c = st().cont; return c && c.name ? c : null; };
+  const cont = () => { const c = st().cont; return c && c.name && CONT.test(c.name) ? c : null; };   // 舊存檔裡指向瀏覽頁的不再顯示
 
   /* ---------- 側邊樹 ---------- */
   const OPEN = new Set();

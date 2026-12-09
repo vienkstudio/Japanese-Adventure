@@ -56,6 +56,7 @@
 :root[data-palette=mono],.st-dot[data-pal=mono]{--pri-l:#222;--acc-l:#c62f28;--bg-l:#fff;--pri-k:#eee;--acc-k:#ff7b73;--bg-k:#0c0c0c;--card-k:#1a1a1a;--chip-k:#262626}
 
 /* --- 字級大小 --- */
+:root[data-fs=s]{font-size:90%}
 :root[data-fs=l]{font-size:125%}
 :root[data-fs=xl]{font-size:150%}
 

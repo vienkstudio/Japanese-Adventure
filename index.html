@@ -44,11 +44,12 @@
   L([r('event', '狀況題', '⚡', { navParent: 'path' })], WD.concat(TD), ['css/world.css']);
   // 第二階段：路線、活動、查、我的
   // 路線：js/classic.js 提供 PathExtra（旅遊包／五十音／日檢的「更多練習」、五十音表），須先於 path.js 載入
-  L([r('path', '學習', '🧭', { nav: true, navOrder: 2 }), r('path-unit', '學習', '🧭', { navParent: 'path' })], ['js/classic.js', 'js/path.js'], ['css/path.css', 'css/kana.css']);
+  L([r('path', '學習', '🧭', { nav: true, navOrder: 4 }), r('path-unit', '學習', '🧭', { navParent: 'path' })], ['js/classic.js', 'js/path.js'], ['css/path.css', 'css/kana.css']);
   L([r('kana-quiz', '假名測驗', '✏️', { navParent: 'path' })], K.concat(['js/kana-lesson.js', 'js/classic.js']), ['css/kana.css']);
   L([r('act', '練習', '▶', { navParent: 'path' })], PH.concat(['js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js']), ['css/activity.css']);
-  L([r('lookup', '查詞句', '🔍', { nav: true, navOrder: 3 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'js/lookup.js']), ['css/lookup.css']);
-  L([r('me', '我的', '👤', { nav: true, navOrder: 4 })], ['js/me.js'], ['css/lookup.css']);
+  L([r('lookup', '工具', '🧰', { nav: true, navOrder: 2 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'js/lookup.js']), ['css/lookup.css']);
+  L([r('games', '遊戲', '🎮', { nav: true, navOrder: 3 }), r('game', '遊戲', '🎮', { navParent: 'games' })], ['data/drills.js', 'data/phrasebook-data.js', 'js/games.js'], ['css/games.css']);
+  L([r('me', '我的', '👤', { nav: true, navOrder: 5 })], ['js/me.js'], ['css/lookup.css']);
   L([r('offline', '離線準備', '📥')], ['js/offline.js']);
   // 複習、字卡
   L([r('review', '複習', '📌', { navParent: 'me' })], K.concat(SC, PH, ['js/review.js']));

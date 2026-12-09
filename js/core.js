@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.34.1';
+  const APP_VERSION = '3.35.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -64,7 +64,7 @@
     st.ui = Object.assign({ theme: 'system', palette: 'coral', fs: 'm' }, st.ui && typeof st.ui === 'object' ? st.ui : {});
     if (!['system', 'light', 'dark'].includes(st.ui.theme)) st.ui.theme = 'system';
     if (!PALETTES.includes(st.ui.palette)) st.ui.palette = 'coral';
-    if (!['m', 'l', 'xl'].includes(st.ui.fs)) st.ui.fs = 'm';
+    if (!['s', 'm', 'l', 'xl'].includes(st.ui.fs)) st.ui.fs = 'm';
     st.v = SCHEMA;
     MIGS.forEach(f => { try { f(st); } catch (e) { console.error(e); } });   // 其他模組的存檔遷移（learn.js）
     return st;
@@ -594,6 +594,7 @@
     home: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5',
     path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5 5-2z',
     lookup: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
+    games: 'M6 9h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 15h-4l-1.8 2A3 3 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 14h.01',
     me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5',
     play: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     read: 'M4 5h11v14H6.5A2.5 2.5 0 0 1 4 16.5V5zM15 9h5v8a2 2 0 0 1-2 2h-3M7 9h5M7 12.5h5M7 16h3',
@@ -604,7 +605,7 @@
     const nav = document.getElementById('nav');
     if (!nav) return;
     const cur0 = parseHash().name, r0 = routes[cur0];
-    const SEC_R = { home: 'home', learn: 'path', lookup: 'lookup', me: 'me' };
+    const SEC_R = { home: 'home', learn: 'path', lookup: 'lookup', games: 'games', me: 'me' };
     let cur = '';
     try { const L = window.NAV && NAV.locate(cur0, parseHash().params); if (L && L.sec) cur = SEC_R[L.sec.id] || ''; } catch (e) { }   // 底部亮燈＝麵包屑同一來源（NAV.locate）
     if (!cur) { let x = cur0; for (let i = 0; i < 4 && x && routes[x] && !routes[x].nav; i++) x = routes[x].navParent; cur = x && routes[x] && routes[x].nav ? x : 'home'; }
@@ -635,7 +636,7 @@
   function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
   function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
   /* ---- 介面日中比例：依程度自動（零基礎～N4 中文、N3 中文＋小字日文、N2／N1 日文為主＋小字中文）；設定可改 S.ui.jz ---- */
-  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
+  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
   const JZ_DEF = { zero: 'zh', n5: 'zh', n4: 'zh', n3: 'mix', n2: 'ja', n1: 'ja' };
   function jzMode() { const m = S.ui && S.ui.jz; return ['zh', 'mix', 'ja'].includes(m) ? m : JZ_DEF[(S.profile || {}).lv] || 'zh'; }
   function bi(zh) {
@@ -659,7 +660,7 @@
     const u = S.ui;
     if (theme && ['system', 'light', 'dark'].includes(theme)) u.theme = theme;
     if (palette && PALETTES.includes(palette)) u.palette = palette;
-    if (fs && ['m', 'l', 'xl'].includes(fs)) u.fs = fs;
+    if (fs && ['s', 'm', 'l', 'xl'].includes(fs)) u.fs = fs;
     save(); applyTheme();
     document.dispatchEvent(new CustomEvent('themechange', { detail: Object.assign({}, u) }));
   }

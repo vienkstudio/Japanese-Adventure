@@ -29,7 +29,7 @@
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
     const rows=CATALOG.all?CATALOG.rows:CATALOG.rows.slice(0,few?3:12), hid=CATALOG.rows.length-rows.length;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi('延伸詞典')}<small>日文、讀音或中文</small></h2>${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${w.origin==='self'?'<span class="chip lk-work" title="本站自編（AI 協助），尚待人工審校">自編・待審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${rows.some(w=>w.origin!=='self')?'JMdict／Tomoshi':''}${rows.some(w=>w.origin!=='self')&&rows.some(w=>w.origin==='self')?'；':''}${rows.some(w=>w.origin==='self')?'標「自編・待審」的是本站自編、尚待審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${w.origin==='self'?'<span class="chip lk-work" title="本站自編（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${rows.some(w=>w.origin!=='self')?'JMdict／Tomoshi':''}${rows.some(w=>w.origin!=='self')&&rows.some(w=>w.origin==='self')?'；':''}${rows.some(w=>w.origin==='self')?'標「自編・待審」的是本站自編、尚待審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。羅馬字、商品名與整句可能需要換成日文字詞。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   function catalogCard(w) {
@@ -330,6 +330,7 @@
     const paint = () => { if (box.isConnected) box.innerHTML = gramView(view); };
     paint();
     Promise.all([load('data/mind/grammar.js')].concat(view === 'keigo' ? [seq(BIZF)] : [])).then(paint);
+    el.querySelectorAll('.lk-tools [data-tool],.lk-tools [data-pbc]').forEach(b => b.onclick = () => { const t = b.dataset.tool; if (b.dataset.pbc) App.go('phrasebook', { cat: b.dataset.pbc }); else if (t === 'dict') App.go('kb'); else App.go(t); });
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
@@ -383,16 +384,20 @@
     [/いちいちきゅう|ひゃくじゅうきゅう/, '119番', '救護車・消防'],
     [/いちいちぜろ|いちいちまる|ひゃくとお/, '110番', '警察']
   ];
+  const EMER_RE = /救護|救命|急救|警察|報警|受傷|生病|發燒|医院|醫院|病院|火災|失火|地震|被偷|搶劫|不見|掉了|遺失|弄丟|迷路|過敏|緊急|求救|help|110|119|救急|警察|なくし|落とし/i;
+  // 工具區頂端：現場最常用的 4 個入口（不計 XP、不問程度）
+  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t sos" data-pbc="emer"><span aria-hidden="true">🆘</span><b>緊急求助</b></button><button type="button" class="lk-t" data-tool="phrasebook"><span aria-hidden="true">💬</span><b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline"><span aria-hidden="true">📥</span><b>離線包</b></button><button type="button" class="lk-t" data-tool="dict"><span aria-hidden="true">📘</span><b>辭典</b></button></div>`;
   function results(raw) {
     const q = norm(raw), qh = toHira(q), qa = isAscii(q);
     if (!q) return '';
     const pb = PB();
     const ph = pb && pb.search ? pbFind(pb, raw) : [];
-    const phraseFirst = ph.length && !((App.profile().goals || []).includes('exam')) && (ph.some(w=>norm(w.jp)===q) || raw.length>=5 && /[？?]|です|ます|ください|怎麼|如何/.test(raw));
-    const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
+    const phraseFirst = ph.length && !((App.profile().goals || []).includes('exam')) && (ph.some(w=>norm(w.jp)===q) || (raw.length>=5 && /[？?]|です|ます|ください|怎麼|如何/.test(raw) || raw.trim().length>=4 && /^[㐀-鿿，、？?！!\s]+$/.test(raw.trim())));   // 意見 B1：中文整句（太貴了、請寫下來）先給句子
+    const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看・本站整理的旅遊句，尚未經日語母語者逐句審校</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
     const pl = findPlace(q, qh, qa, 4);
     const base = qa ? [] : findBase(raw), ex0 = findExtra(q);
-    const ws = base.concat(findWords(q, qh, qa, 4).filter(w => !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
+    const fw = findWords(q, qh, qa, 4), exact = fw.filter(w => w.nj === q || w.nk === qh);   // 意見 B3：完全相同的詞（すみません）排在活用推回的動詞（住む）前面
+    const ws = exact.concat(base.filter(b => !exact.some(e => e.id === b.id)), fw.filter(w => !exact.includes(w) && !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
@@ -417,6 +422,7 @@
     // 正式全名找不到時，導到詞典裡的常用說法（R10 daily-life R10-04：郵便物等ご不在等連絡票 → 不在票）
     const al = ALIAS.find(x => x[0].test(raw) && norm(x[1]) !== q);
     if (al) h = `<p class="lk-tip lk-alias">🔎 你要找的可能是 <button type="button" class="btn sm" data-aliasq="${esc(al[1])}" lang="ja">${esc(al[1])}</button>${al[2] ? `<small class="muted">（${esc(al[2])}）</small>` : ''}</p>` + h;
+    if (EMER_RE.test(raw)) h = `<button type="button" class="lk-sos" data-pbc="emer"><span aria-hidden="true">🆘</span><span><b>緊急求助頁</b><small>110 警察・119 救護車・24 小時中文熱線・求救句（大字）</small></span></button>` + h;   // 意見 B5：緊急先導向手冊
     h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;
     return h + (busy ? `<p class="lk-tip">⏳ 還在載入更多資料…</p>` : '');
@@ -426,7 +432,7 @@
     params = params || {};
     if (params.view === 'gram' || params.view === 'keigo') return renderGram(el, params.view);
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
-    el.innerHTML = `<section class="lk">
+    el.innerHTML = `<section class="lk">${TOOLBAR}
       <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
       <div id="lk-box"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
@@ -479,6 +485,6 @@
     App.loadScript('js/nav.js').then(fn, () => { if (el) el.innerHTML = '<p class="lk-tip">載入失敗，請稍後再試</p>'; });
   }
 
-  App.register('lookup', { title: '查詞句', icon: '🔍', nav: true, navOrder: 3, render });
+  App.register('lookup', { title: '工具', icon: '🧰', nav: true, navOrder: 2, render });
   window.Lookup = { search: q => { const n = norm(q), qa = isAscii(n); return { places: findPlace(n, toHira(n), qa, 10), ph: PB() && PB().search ? pbFind(PB(), q) : [], words: findWords(n, toHira(n), qa, 10), gram: findGram(n, qa, 10), loan: findLoan(n, qa, 10), mine: findMine(n, 10), hot: findHot(n, 10) }; }, loadMore: () => loadMore(() => { }) };
 })();

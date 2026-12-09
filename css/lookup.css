@@ -132,3 +132,10 @@
 /* 🧳 旅途中：急用分類一鍵直達 */
 .lk-trip{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:6px 0 10px}
 .lk-trip button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+/* V3.35.0 工具區頂端 */
+.lk-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:var(--sp-3)}
+.lk-t{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;padding:6px 2px;word-break:keep-all;line-height:1.25}
+.lk-t span{font-size:1.5em}.lk-t b{font-size:var(--fs-sm)}
+.lk-t.sos{border:2px solid #d0453b;background:rgba(208,69,59,.1)}
+.lk-sos{display:flex;gap:var(--sp-3);align-items:center;width:100%;text-align:left;border:2px solid #d0453b;background:rgba(208,69,59,.1);color:var(--text);border-radius:var(--r-m);padding:var(--sp-3);font:inherit;margin-bottom:var(--sp-3)}
+.lk-sos>span:first-child{font-size:1.8em}.lk-sos b{display:block}.lk-sos small{display:block;color:var(--muted);font-size:var(--fs-sm)}

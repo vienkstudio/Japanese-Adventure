@@ -41,7 +41,7 @@ N.TOOLS.filter(t => t.need === 'pack').forEach(t => {
 });
 
 // 2) 分類
-ok(N.SECTIONS.map(x => x.id).join() === 'home,learn,lookup,me', '側邊樹應＝底部 4 鈕：' + N.SECTIONS.map(x => x.id).join());
+ok(N.SECTIONS.map(x => x.id).join() === 'home,lookup,games,learn,me', '側邊樹應＝底部 5 鈕（V3.35.0 工具／遊戲／學習分區）：' + N.SECTIONS.map(x => x.id).join());
 ok(N.TOOLS.length <= 16, `工具應 ≤16 個，現在 ${N.TOOLS.length}`);
 const homes = {};
 N.SECTIONS.forEach(sec => (sec.tools || []).concat(...(sec.goals || []).map(g => g.tools)).forEach(id => { homes[id] = (homes[id] || 0) + 1; }));

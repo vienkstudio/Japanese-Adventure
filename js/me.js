@@ -89,7 +89,7 @@
     });
   }
 
-  App.register('me', { title: '我的', icon: '👤', nav: true, navOrder: 4, render });
+  App.register('me', { title: '我的', icon: '👤', nav: true, navOrder: 5, render });
   // 學習進度變了（例如在別頁作答後返回）就重畫統計
   document.addEventListener('learnchange', () => { const m = document.getElementById('main'); if (m && m.className === 'route-me') { clearTimeout(render.t); render.t = setTimeout(() => { if (m.className === 'route-me') render(m); }, 300); } });
   window.Me = { counts, isKnown: id => !!(window.Learn && Learn.isLearned && Learn.isLearned(id)) };

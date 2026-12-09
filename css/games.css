@@ -1,0 +1,36 @@
+/* 🎮 遊戲區（js/games.js） */
+.gm{display:flex;flex-direction:column;gap:var(--sp-3)}
+.gm-h{font-size:var(--fs-lg);margin:0}.gm-h small{display:block;font-size:var(--fs-sm);color:var(--muted);font-weight:400;margin-top:4px}
+.gm-h2{font-size:var(--fs-md);margin:var(--sp-2) 0 0}
+.gm-diff{display:flex;gap:var(--sp-2)}.gm-diff button{flex:1;min-height:44px;border:2px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;font-weight:700}
+.gm-diff button.on{border-color:var(--acc);background:var(--acc);color:var(--on-pri)}
+.gm-dnote{margin:0;font-size:var(--fs-sm)}
+.gm-card{border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-2)}
+.gm-ct{display:flex;gap:var(--sp-3);align-items:flex-start}.gm-ct .ic{font-size:2em;line-height:1}
+.gm-ct b{font-size:var(--fs-md)}.gm-ct em{font-style:normal;font-size:var(--fs-sm);background:var(--acc);color:var(--on-pri);border-radius:99px;padding:1px 8px;margin-left:6px}
+.gm-ct small{display:block;color:var(--muted);font-size:var(--fs-sm);line-height:1.4}
+.gm-sc select{font:inherit;min-height:44px;border-radius:var(--r-m);border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 8px;max-width:100%}
+.gm-cf{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2)}
+.gm-more{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2)}
+.gm-m{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;padding:var(--sp-3);min-height:44px}
+.gm-m .ic{font-size:1.5em}.gm-m small{color:var(--muted);font-size:var(--fs-sm);line-height:1.35}
+.gm-hud{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm)}
+.gm-x{opacity:.5;font-weight:700}.gm-x.on{opacity:1;color:var(--acc)}
+.gm-time{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.gm-time i{display:block;height:100%;background:var(--acc);transition:width .25s linear}
+.gm-q{display:flex;flex-direction:column;gap:var(--sp-2)}
+.gm-who{margin:0;font-weight:700}
+.gm-sub{font-size:var(--fs-lg);margin:0}.gm-sub small,.gm-fb small,.gm-o small{display:block;color:var(--muted);font-size:var(--fs-sm)}
+.gm-opts{display:flex;flex-direction:column;gap:var(--sp-2)}
+.gm-o{text-align:left;border:2px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;padding:var(--sp-3);min-height:44px}
+.gm-o.ok{border-color:#2e9d5b;background:rgba(46,157,91,.12)}.gm-o.ng{border-color:#d0453b;background:rgba(208,69,59,.12)}
+.gm-tray{margin:0;font-size:var(--fs-md)}
+.gm-coins{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2)}
+.gm-c{min-height:48px;border-radius:99px;border:2px solid #b08a3c;background:rgba(176,138,60,.12);color:var(--text);font:inherit;font-weight:700}
+.gm-c.bill{border-radius:var(--r-s);border-color:#4b8a6e;background:rgba(75,138,110,.12)}
+.gm-row{display:flex;flex-wrap:wrap;gap:var(--sp-2)}.gm-row .btn{min-height:44px}
+.gm-in{font:inherit;font-size:var(--fs-md);min-height:48px;padding:0 12px;border-radius:var(--r-m);border:2px solid var(--line);background:var(--bg);color:var(--text)}
+.gm-fb{border-radius:var(--r-m);padding:var(--sp-3);border:2px solid #d0453b;background:var(--card)}.gm-fb.ok{border-color:#2e9d5b}
+.gm-fb p{margin:0 0 var(--sp-2)}.gm-fbh{font-weight:700;font-size:var(--fs-md)}
+.gm-end{text-align:center;align-items:center}.gm-stars{font-size:2em;margin:0}.gm-big{font-size:2em;font-weight:800;margin:0}
+.gm-big em{font-style:normal;font-size:.5em;color:var(--acc);margin-left:8px}.gm-big small{font-size:.45em;color:var(--muted);margin-left:8px;font-weight:400}
+.gm-stat{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px}

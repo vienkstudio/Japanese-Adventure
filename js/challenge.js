@@ -630,6 +630,7 @@
     if (LASTG && !LASTG.over && LASTG.L === L && LASTG.t === t && !(params && params.fresh) && LASTG.i < LASTG.qs.length) {
       const G = LASTG; if (G.answered === G.i) G.i++;   // 上次已作答、還沒按下一題
       if (G.i >= G.qs.length) return finish(el, G);
+      if (t === 'mock' && G.paused != null) { G.deadline = Date.now() + G.paused; delete G.paused; }
       if (t === 'mock' && G.deadline) { if (G.deadline <= Date.now()) { G.timeUp = true; return finish(el, G); } startMock(el, G); }
       return play(el, G);
     }
@@ -646,7 +647,21 @@
     }).catch(() => { el.innerHTML = App.failHTML(); });
   }
   function voiceState() { try { return App.voiceOK ? App.voiceOK() : null; } catch (e) { return null; } }
+  // 意見 D3：診斷測驗中途按返回要確認；離開期間計時暫停（G.paused＝剩餘毫秒），回來從同一題接著做
+  let REL = null;
+  function guardMock(G) {
+    if (REL) { REL(); REL = null; }
+    if (G.t !== 'mock' || G.over || !App.guardBack) return;
+    const pause = () => { if (G.deadline && !G.over) { G.paused = Math.max(0, G.deadline - Date.now()); G.deadline = 0; saveRun(G); } stopMock(); stopTimer(); };
+    const out = () => { if (REL) { REL(); REL = null; } pause(); App.back(); };
+    REL = App.guardBack(() => {
+      const q = document.querySelector('.ch-leave-q');
+      if (q) { const m = q.closest('.modal-bg'); if (m) m.remove(); return; }
+      App.modal('<h3 class="ch-leave-q">要離開診斷測驗嗎？</h3><p>作答進度會保存；離開期間計時<b>暫停</b>，回來從這一題接著做。</p>', [{ label: '繼續作答', cls: 'primary' }, { label: '暫停並離開', onClick: out }]);
+    }, () => { REL = null; pause(); });
+  }
   function play(el, G) {
+    guardMock(G);
     stopTimer();
     const q = G.qs[G.i], n = G.qs.length, T = typeOf(G.t);
     const listen = !!q.say, noVoice = listen && voiceState() === false;
@@ -730,6 +745,7 @@
     }
   }
   function finish(el, G) {
+    if (REL) { REL(); REL = null; }
     stopTimer(); stopMock();
     if (G.over) return; G.over = true; dropRun();
     const n = G.qs.length, c = rec(), key = G.L + ':' + G.t;
