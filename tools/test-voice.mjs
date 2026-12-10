@@ -16,6 +16,10 @@ for (const v of V) {
   const miss = hs.filter(h => !fs.existsSync(path.join(ROOT, 'audio/voice', v.id, h + '.mp3'))); ok(!miss.length, v.id + ' 缺音檔 ' + miss.slice(0, 3));
   ok(hs.includes(vhash('いらっしゃいませ。ご注文はお決まりですか？')), v.id + ' 沒有設定頁試聽句');
 }
+// 別名：手冊、店員念假名（kana）也要對到已錄的漢字句
+const AL = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/voice/alias.json'), 'utf8')), LH = new Set(lines.map(x => x.h));
+ok(Object.values(AL).every(h => LH.has(h)), 'alias.json 指到不存在的句子');
+for (const k of ['トイレはどこですか', 'ふくろはいりません', 'いらっしゃいませ']) { const h = AL[vhash(k)] || (LH.has(vhash(k)) ? vhash(k) : null); ok(h && LH.has(h), '假名／去標點念法對不到預錄：' + k); }
 fail.forEach(m => console.log('✗ ' + m));
 console.log(fail.length ? `✗ test-voice：${pass} 通過，${fail.length} 失敗` : `✓ test-voice：${pass} 通過，0 失敗（${V.length} 位預錄男聲）`);
 process.exit(fail.length ? 1 : 0);

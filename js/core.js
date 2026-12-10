@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.36.0';
+  const APP_VERSION = '3.36.1';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -311,7 +311,9 @@
   }
   // V3.36.0 iOS：播放一定要在點擊當下同步呼叫（先 await 下載再播會被擋，退回的裝置語音也會無聲）。
   //   開頁後背景預載聲音清單與句子索引 → 點擊時同步判斷有沒有預錄 → 用同一個已解鎖的 <audio> 直接播網址；沒有就同步改用裝置語音。
-  function clipWarm() { clipLoad().then(V => V.forEach(v => clipIdx(v.id))).catch(() => { }); }
+  // 別名（data/voice/alias.json）：畫面用假名或少了句尾標點念的句子，對到已錄的漢字句（手冊、店員多半念 kana）
+  const clipAlias = () => CLIP.ap || (CLIP.ap = fetch('data/voice/alias.json').then(r => r.ok ? r.json() : {}).then(o => (CLIP.alias = o || {})).catch(() => (CLIP.alias = {})));
+  function clipWarm() { clipAlias(); clipLoad().then(V => V.forEach(v => clipIdx(v.id))).catch(() => { }); }
   const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   function audioEl() { if (!CLIP.au) { CLIP.au = new Audio(); CLIP.au.preload = 'auto'; try { CLIP.au.setAttribute('playsinline', ''); } catch (e) { } } return CLIP.au; }
   let unlocked = false;
@@ -326,7 +328,9 @@
     if (!CLIP.voices) { clipWarm(); return null; }
     const v = voiceId ? CLIP.voices.find(x => x.id === voiceId) : clipVoice(); if (!v) return null;
     const S2 = CLIP.set[v.id]; if (!S2) { clipIdx(v.id); return null; }
-    const h = vhash(text); return S2.has(h) ? { v, url: 'audio/voice/' + v.id + '/' + h + '.mp3' } : null;
+    let h = vhash(text);
+    if (!S2.has(h)) { const A = CLIP.alias || {}, t2 = String(text).normalize('NFKC').trim().replace(/[。．.！!？?…]+$/, ''); h = A[h] || A[vhash(t2)] || (S2.has(vhash(t2 + '。')) ? vhash(t2 + '。') : h); if (!CLIP.alias) clipAlias(); }
+    return S2.has(h) ? { v, url: 'audio/voice/' + v.id + '/' + h + '.mp3' } : null;
   }
   // 同步開始播放；回傳 Promise<boolean>（true＝真的播出來了）。onFail：播放失敗（離線沒快取、被擋）時呼叫
   function startClip(hit, rate, onFail) {
