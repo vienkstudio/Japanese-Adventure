@@ -183,7 +183,7 @@
       if((row[3]!==0 && row[3]!==3) || row[0].length>12)continue;
       if(row[0].length<2 && !(row[3]===0 && lone.has(row[0])))continue;
       // Normalized positions may differ, so only use this to prefilter.
-      if(!normalized.includes(row[0]) && !(row[3]===0 && VEND.test(row[0]) && normalized.includes(row[0][0])))continue;
+      if(!normalized.includes(row[0]) && !(row[3]===0 && VEND.test(row[0]) && normalized.includes(row[0][0])) && !(row[3]===0 && row[0].length>=3 && /^[㐀-鿿々].*い$/.test(row[0]) && normalized.includes(row[0].slice(0,-1))))continue;
       const id=row[1]+':'+row[2];
       if(!candidates.has(id))candidates.set(id,[...row,-row[0].length]);
     }
@@ -201,11 +201,13 @@
         continue;
       }
       // 寫法：主字面或異表記（喋る、殆ど），以文中出現的為準
-      const surf=[w.jp].concat(w.forms).find(f=>{const st=w.pos==='v' && f.length>=2?f.slice(0,-1):f; return text.includes(st);});
+      // V3.36.2 い形容詞也用語幹比對（妬ましさ、疎ましく）；語幹要含漢字或 ≥3 字，避免短平假名誤配
+      const STEM=f=>(w.pos==='v' && f.length>=2) || (w.pos==='i' && /い$/.test(f) && (/[㐀-鿿]/.test(f) ? f.length>=3 : f.length>=4))?f.slice(0,-1):f;
+      const surf=[w.jp].concat(w.forms).find(f=>text.includes(STEM(f)));
       if(!surf || surf.length>12)continue;
       // 含助詞的片語（雨が多い、気分が悪い）會吃掉が／を
       if(/[㐀-鿿々ァ-ヺ][がをにで][㐀-鿿々ぁ-ゖ]/.test(surf))continue;
-      const stem=w.pos==='v' && surf.length>=2?surf.slice(0,-1):surf;
+      const stem=STEM(surf);
       // 平假名詞：詞幹 ≤3 字（ざる、くべ、せられる）都要看左邊界，擋住「待たせられて」被切成 た＋せられて（尊敬）
       const short=/^[ぁ-ゖー]+$/.test(surf) && stem.length<=3;
       let start=text.indexOf(stem), ok=false;

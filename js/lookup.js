@@ -98,6 +98,9 @@
   }
   let GRAM = null;
   const grams = () => GRAM || (GRAM = ((window.MIND && MIND.gram) || []).map(g => ({ id: g.id, lv: g.lv, jp: g.pat, zh: g.zh || '', nj: norm(g.pat) })));
+  // V3.36.0 文法依語言單位類別標示（MIND 的 cat → 助詞／連接・逆接／敬語…）
+  const GCAT = { '助詞': '🔗 助詞', '主題提示': '🔗 助詞', '敬語': '🙇 敬語', '授受': '🙇 授受', '逆接讓步': '➰ 逆接', '原因理由': '➰ 原因', '條件假設': '➰ 條件', '時間先後': '➰ 時間', '列舉舉例': '➰ 列舉', '附帶同時': '➰ 同時' };
+  const gcat = id => { const g = ((window.MIND && MIND.gram) || []).find(x => x.id === id); const k = g && GCAT[g.cat]; return k ? `<span class="chip lk-kind" title="${esc(g.cat)}">${k}</span>` : (g && g.cat ? `<span class="chip lk-kind">🧩 ${esc(g.cat)}</span>` : ''); };
   const lvI = l => { const i = LVS.indexOf(l); return i < 0 ? 9 : i; };
   function findWords(q, qh, qa, n) {
     const out = [];
@@ -320,7 +323,7 @@
     return out;
   }
   function gramRow(g) {
-    return `<details class="lk-g"><summary><b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh || '')}</span>${lvB(g.lv)}</summary>
+    return `<details class="lk-g"><summary><b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh || '')}</span>${lvB(g.lv)}${gcat(g.id)}</summary>
       <div class="lk-gd">${g.conn ? `<p><small>接續</small> ${esc(g.conn)}</p>` : ''}${g.ex.slice(0, 2).map(e => `<p class="ex"><span lang="ja">${esc(e[0])}</span><small>${esc(e[1] || '')}</small></p>`).join('')}${g.note ? `<p class="nt">💡 ${esc(g.note)}</p>` : ''}${g.unit ? `<p class="nt">出自商務情境：${esc(g.unit)}</p>` : ''}${g.id ? `<button type="button" class="lk-all" data-kb="${esc(g.id)}">完整說明與例句 ›</button>` : ''}</div></details>`;
   }
   function gramView(view) {
@@ -430,7 +433,7 @@
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
-    const gmH = gm.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}"><b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${lvB(g.lv)}</button>`).join('')}</div>` : '';
+    const gmH = gm.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}"><b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${lvB(g.lv)}${gcat(g.id)}</button>`).join('')}</div>` : '';
     if (gm0) h += gmH;
     if (!phraseFirst) h += phraseH;
     if (!gm0) h += gmH;
