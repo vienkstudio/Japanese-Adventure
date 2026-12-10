@@ -633,3 +633,15 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 /* V3.36.0 iOS：預錄男聲列的長署名不撐破版面 */
 .st-clip{min-width:0;flex-wrap:wrap}.st-cl-pick{min-width:0}.st-cl-pick b,.st-cl-pick small{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .st-seg{flex-wrap:wrap}.st-seg button{min-width:0;overflow-wrap:anywhere}
+/* V3.36.3 介面整理（雜亂審查）：語音包兩欄、分段間距、無語音提示收合、首頁步驟不斷單字 */
+.st-voice .ob-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.st-voice .ob-opt{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px;row-gap:2px;padding:8px 10px}.st-voice .ob-opt>span:last-child{display:contents}.st-voice .ob-opt small{grid-column:1/-1}
+.st-voice .ob-opt>span:first-child:not(:only-child){width:auto;font-size:1.3em}
+.st-voice .st-lbl{margin-top:var(--sp-4)}
+.st-cl-pick small .muted{display:block;font-size:var(--fs-xs)}
+.voice-warn .vw-how{margin-top:4px;font-size:var(--fs-sm)}.voice-warn .vw-how summary{cursor:pointer;color:var(--warn);font-weight:700;min-height:32px;display:flex;align-items:center}
+.hm-steps li{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+/* 設定頁跳轉列：五顆一排都看得到（原本「語音」被擠出畫面右側） */
+.st-jump{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+.st-jump button{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;min-width:0;white-space:nowrap}
+@media(max-width:480px){.st-jump button{flex-direction:column;gap:0;min-height:48px;font-size:var(--fs-xs);line-height:1.2;border-radius:var(--r-m)}.st-jump button span{font-size:1.25em}}

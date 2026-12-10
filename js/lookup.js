@@ -31,12 +31,14 @@
       CATALOG={q,rows:[],busy:false,error:true};refresh();
     });
   }
-  function catalogHTML(raw, few) {
+  function catalogHTML(raw, few, seen) {
     if(CATALOG.q!==raw)return '';
+    const dup=new Set((seen||[]).map(w=>w.jp+'|'+(w.kana||w.jp)));   // V3.36.3：上方「單字」已列的詞不再重列
+    const all=CATALOG.rows.filter(w=>!dup.has(w.jp+'|'+(w.kana||w.jp)));
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
-    const rows=CATALOG.all?CATALOG.rows:CATALOG.rows.slice(0,few?3:12), hid=CATALOG.rows.length-rows.length;
-    return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi(CATALOG.mode==='parts'?'品名／句子中的詞':'延伸詞典')}<small>日文、讀音或中文</small></h2>${CATALOG.mode==='parts'?`<p class="lk-tip">找不到完整品名或句子。以下是其中可辨識的詞，並非完整品名翻譯。${CATALOG.unmatched?.length?` 尚未辨識：${esc(CATALOG.unmatched.join('、'))}。`:''}${CATALOG.truncated?' 內容較長，僅解析部分。':''}${CATALOG.partial?' 部分詞庫未載入，結果可能不完整。':''}</p>`:''}${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b><small lang="ja">${esc(w.kana)}</small><span class="zh">${esc(w.zh)}</span>${lvB(w.lv)}${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+    const rows=CATALOG.all?all:all.slice(0,few?3:12), hid=all.length-rows.length;
+    return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi(CATALOG.mode==='parts'?'品名／句子中的詞':'延伸詞典')}<small>更多相關詞</small></h2>${CATALOG.mode==='parts'?`<p class="lk-tip">找不到完整品名或句子。以下是其中可辨識的詞，並非完整品名翻譯。${CATALOG.unmatched?.length?` 尚未辨識：${esc(CATALOG.unmatched.join('、'))}。`:''}${CATALOG.truncated?' 內容較長，僅解析部分。':''}${CATALOG.partial?' 部分詞庫未載入，結果可能不完整。':''}</p>`:''}${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${lvB(w.lv)}${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。商品名或整句中若有已收錄詞，會另列出可辨識的部分。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   function catalogCard(w) {
@@ -268,15 +270,16 @@
       <span class="t"><b lang="ja">${esc(p.icon)} ${esc(p.jp)}</b>${p.kana && p.kana !== p.jp ? `<small lang="ja">${esc(p.kana)}</small>` : ''}${rm ? `<small class="rm">${esc(rm)}</small>` : ''}<span class="zh">${esc(p.zh)}<small> ・${esc(p.sub)}</small></span></span><span class="go" aria-hidden="true">📢</span></button>` +
       (p.say ? phRow({ jp: p.say.jp, kana: p.say.kana || '', zh: p.say.zh || '' }) : '');
   }
+  const zhLong = t => String(t || '').length > 12;   // V3.36.3：長中文釋義另起一行，不擠在讀音旁邊
   const lvB = lv => lv ? `<span class="lv-b ${String(lv).toLowerCase()}">${esc(lv)}</span>` : '';
 
   // 旅遊常用句（點一下就大字）：從手冊 ⭐ 必備挑
   const QUICK = ['袋はいりません。', 'これください。', 'これはいくらですか。', 'カードで払えますか。', 'トイレはどこですか。', '免税できますか。'];
   const quick = n => { const pb = PB(); if (!pb || !pb.MUST) return []; return QUICK.map(j => pb.MUST.find(w => w.jp === j)).filter(Boolean).slice(0, n); };
 
-  const TRIP = [['🆘', '緊急', 'c', 'emer'], ['🚃', '交通', 'c', 'move'], ['🏨', '住宿', 'c', 'stay'], ['🥜', '過敏', 's', '過敏'], ['🛂', '遺失', 's', 'なくしました'], ['🚻', '廁所', 's', '廁所'], ['💧', '喝水', 's', 'お水']];
+  const TRIP = [['🚃', '交通', 'c', 'move'], ['🏨', '住宿', 'c', 'stay'], ['🥜', '過敏', 's', '過敏'], ['🛂', '遺失', 's', 'なくしました'], ['🚻', '廁所', 's', '廁所'], ['💧', '喝水', 's', 'お水']];
   // 搜尋框範例依目的（第一個目的優先）
-  const HINT = '查單字：日文、假名、羅馬字、中文或我的備註';
+  const HINT = '日文、假名、羅馬字或中文';   // V3.36.3：375 寬不截字（備註也查得到）
   // 功能卡（js/nav.js 的 NAV.TOOLS）：data-nv＝工具 id；推薦卡第 4 格「上次用的」帶參數（data-last）
   const NV = () => window.NAV || null;
   const navCard = (t, cls) => `<button type="button" class="lk-tool${cls ? ' ' + cls : ''}" data-nv="${esc(t.id)}"${t.last ? ' data-last="1"' : ''}><span class="i" aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b><small>${esc(t.last ? t.lastTxt || '上次用的' : t.desc)}</small></span></button>`;
@@ -291,8 +294,10 @@
     const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h"><span aria-hidden="true">📘</span><b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}</div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
     // 🧳 旅途中：急用的分類一鍵直達手冊（緊急、交通、住宿、過敏、遺失、廁所、喝水）
     const trip = `<h2 class="lk-h">🧳 旅途中<small>急用的句子一鍵打開</small></h2><div class="lk-trip" role="group" aria-label="旅途中常用">${TRIP.map(([i, n, k, v]) => `<button type="button" data-pb${k}="${esc(v)}"><span aria-hidden="true">${i}</span>${esc(n)}</button>`).join('')}</div>`;
-    const travelH = (travel ? emer + trip : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '') + (pb ? `<div class="lk-tools lk-rec">${navCard(pb)}</div>` : '');
-    return (first === 'travel' ? travelH + dictH : dictH + (travel ? travelH : '')) + (travel ? '' : emer);
+    // V3.36.3 介面整理：🆘 緊急、旅遊手冊已在頂端工具列，這裡不再重複一次（emer、pb 留給舊呼叫端）
+    void emer; void pb;
+    const travelH = (travel ? trip : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '');
+    return first === 'travel' ? travelH + dictH : dictH + (travel ? travelH : '');
   }
   // 搜尋結果最上面：功能命中（≤3）；其他功能命中排在內容後面
   function navHits(raw) {
@@ -405,9 +410,9 @@
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
     const units = rows.filter(w => w.kind && !['word', 'phrase'].includes(w.kind) && w.score <= 10).slice(0, 6);
     const fam = rows.filter(w => w.kind === 'word').slice(0, 10);
-    const row = w => `<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${esc(w.zh)}</span>${K[w.kind] && w.kind !== 'word' ? `<span class="chip lk-kind">${K[w.kind][0]} ${esc(K[w.kind][1])}</span>` : ''}${w.family && w.kind === 'word' ? `<small class="lk-relation">${esc(w.family)}${w.relation && w.relation !== w.family ? '・' + esc(w.relation) : ''}</small>` : ''}${w.exampleJp && w.kind !== 'word' ? `<small class="lk-relation" lang="ja">例：${esc(w.exampleJp)}${w.exampleZh ? `（${esc(w.exampleZh)}）` : ''}</small>` : ''}${App.Notes && App.Notes.get(w) ? '<small class="lk-own-note">📝 有備註</small>' : ''}${w.origin === 'self' ? '<span class="chip lk-work" title="本站自編（AI 協助），尚未經人工審校">⚠ 自編・未審</span>' : ''}</button>`;
+    const row = w => `<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${K[w.kind] && w.kind !== 'word' ? `<span class="chip lk-kind">${K[w.kind][0]} ${esc(K[w.kind][1])}</span>` : ''}${w.family && w.kind === 'word' ? `<small class="lk-relation">${esc(w.family)}${w.relation && w.relation !== w.family ? '・' + esc(w.relation) : ''}</small>` : ''}${w.exampleJp && w.kind !== 'word' ? `<small class="lk-relation" lang="ja">例：${esc(w.exampleJp)}${w.exampleZh ? `（${esc(w.exampleZh)}）` : ''}</small>` : ''}${App.Notes && App.Notes.get(w) ? '<small class="lk-own-note">📝 有備註</small>' : ''}${w.origin === 'self' ? '<span class="chip lk-work" title="本站自編（AI 協助），尚未經人工審校">⚠ 自編・未審</span>' : ''}</button>`;
     return {
-      units: units.length ? `<h2 class="lk-h">🧩 語言單位<small>文法・助詞・連接詞・敬語・叮嚀語（例句只當示範）</small></h2><div class="lk-list">${units.map(row).join('')}</div>` : '',
+      units: units.length ? `<h2 class="lk-h">🧩 語言單位<small>文法・助詞・敬語等（例句只當示範）</small></h2><div class="lk-list">${units.map(row).join('')}</div>` : '',
       fam: fam.length ? `<h2 class="lk-h">🧺 詞族<small>同一類的詞一起看</small></h2><div class="lk-list">${fam.map(row).join('')}</div>` : ''
     };
   }
@@ -417,7 +422,7 @@
     const pb = PB();
     const ph = pb && pb.search ? pbFind(pb, raw) : [];
     const phraseFirst = ph.length && !((App.profile().goals || []).includes('exam')) && (ph.some(w=>norm(w.jp)===q) || (raw.length>=5 && /[？?]|です|ます|ください|怎麼|如何/.test(raw) || raw.trim().length>=4 && /^[㐀-鿿，、？?！!\s]+$/.test(raw.trim())));   // 意見 B1：中文整句（太貴了、請寫下來）先給句子
-    const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看・本站整理的旅遊句，尚未經日語母語者逐句審校</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
+    const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div><p class="lk-note">本站整理的旅遊句，尚未經日語母語者逐句審校</p>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
     const pl = findPlace(q, qh, qa, 4);
     const base = qa ? [] : findBase(raw), ex0 = findExtra(q);
     const fw = findWords(q, qh, qa, 4), exact = fw.filter(w => w.nj === q || w.nk === qh);   // 意見 B3：完全相同的詞（すみません）排在活用推回的動詞（住む）前面
@@ -429,7 +434,8 @@
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
-    h += catalogHTML(raw, !!h);   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
+    const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
+    h += catalogHTML(raw, !!h, ws) + (ovH ? ovH.fam : '');   // V3.36.3：詞族緊接在詞典之後（不再落在頁尾）   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
@@ -446,8 +452,7 @@
     // 正式全名找不到時，導到詞典裡的常用說法（R10 daily-life R10-04：郵便物等ご不在等連絡票 → 不在票）
     const al = ALIAS.find(x => x[0].test(raw) && norm(x[1]) !== q);
     if (al) h = `<p class="lk-tip lk-alias">🔎 你要找的可能是 <button type="button" class="btn sm" data-aliasq="${esc(al[1])}" lang="ja">${esc(al[1])}</button>${al[2] ? `<small class="muted">（${esc(al[2])}）</small>` : ''}</p>` + h;
-    const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
-    if (ovH) h = ovH.units + h + ovH.fam;
+    if (ovH) h = ovH.units + h;
     if (EMER_RE.test(raw)) h = `<button type="button" class="lk-sos" data-pbc="emer"><span aria-hidden="true">🆘</span><span><b>緊急求助頁</b><small>110 警察・119 救護車・24 小時中文熱線・求救句（大字）</small></span></button>` + h;   // 意見 B5：緊急先導向手冊
     h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;

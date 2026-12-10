@@ -107,3 +107,10 @@
 .pa-tips .pa-items li{display:flex;align-items:center;gap:var(--sp-2)}
 .pa-say{flex:none;width:40px;height:40px;border:none;border-radius:50%;background:var(--pri-t);color:var(--pri);cursor:pointer}
 .pa-stage{margin:4px 2px 0;font-size:var(--fs-xs)}
+/* V3.36.3 介面整理：地點改整齊兩欄；更多練習每個場景再收一層 */
+.pa-spots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pa-spot{border-radius:var(--r-m);justify-content:flex-start;padding:0 10px;min-width:0;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.pa-spot small{margin-left:auto}
+.pa-xs{border-top:1px solid var(--line2)}.pa-xs>summary{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:700;cursor:pointer;padding:0 4px}
+.pa-xs>summary small{margin-left:auto;color:var(--muted);font-weight:500;font-size:var(--fs-xs);background:var(--chip);border-radius:var(--r-pill);padding:1px 8px}
+.pa-xs .pa-grid{padding:4px 0 var(--sp-3)}

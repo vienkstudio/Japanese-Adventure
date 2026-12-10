@@ -143,3 +143,8 @@
 .lk-relation,.lk-own-note{flex-basis:100%;font-size:var(--fs-xs);color:var(--muted)}
 .lk-own-note{color:var(--pri)}
 .chip.lk-kind{background:var(--chip);color:var(--text)}
+/* V3.36.3 介面整理：標題與說明分行時不把標題拆成單字；長釋義另起一行；審校註記縮小放清單下 */
+.lk-h{flex-wrap:wrap;row-gap:0}.lk-h small{flex:1 1 12em;min-width:0}
+.lk-w .zh.wide{flex-basis:100%;order:2}.lk-w .zh.wide~.chip,.lk-w .zh.wide~.lk-relation,.lk-w .zh.wide~.lk-own-note{order:3}
+.lk-w .zh.wide~.lv-b{order:1;margin-left:auto}
+.lk-note{margin:4px 2px 0;font-size:var(--fs-xs);color:var(--muted)}

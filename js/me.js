@@ -64,7 +64,7 @@
         <div><b>Lv.${lv} ${esc((App.TITLES || [])[lv - 1] || '')}</b><small>${xp} XP・${esc((App.LV_NAMES || {})[p.lv] || '')}</small></div></div>
 
       <button type="button" class="my-due${due ? ' hot' : ''}" data-go="review">
-        <span class="i" aria-hidden="true">📌</span>
+        <span class="i" aria-hidden="true">🔁</span>
         <span><b>${due ? `今天到期 ${due} 個` : '今天沒有到期的 ✓'}</b><small>${due ? '先複習再學新的，記得最牢' : '可以提前複習或看不會清單'}</small></span><span aria-hidden="true">›</span></button>
 
       <div class="my-box"><h2>📊 已學會</h2>

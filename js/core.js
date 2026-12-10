@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.36.2';
+  const APP_VERSION = '3.36.3';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -208,7 +208,7 @@
   }
   const T0 = Date.now();
   let warned = false;
-  const VOICE_TIP = '🔇 這台裝置沒有<b>日文語音</b>，聽力題會改成看文字。安裝方法：Android「設定→語言→文字轉語音→Google 語音→安裝日文」；iPhone「設定→輔助使用→朗讀內容→聲音→日文」；Windows「設定→時間與語言→語音→新增日文」。';
+  const VOICE_TIP = '🔇 這台裝置沒有<b>日文語音</b>，聽力題會改成看文字。<details class="vw-how"><summary>怎麼安裝日文語音</summary>Android「設定→語言→文字轉語音→Google 語音→安裝日文」；iPhone「設定→輔助使用→朗讀內容→聲音→日文」；Windows「設定→時間與語言→語音→新增日文」。</details>';   // V3.36.3：安裝步驟收合，不佔半個畫面
   function voiceWarn() {
     if (warned || voiceOK() !== false) return;
     warned = true;

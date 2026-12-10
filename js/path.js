@@ -537,7 +537,7 @@ function stageLine(ids) {
     const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}"><span aria-hidden="true">${ic}</span> ${esc(n)}</button>`;
     el.innerHTML = `<div class="pa">
       <div class="tabs pa-tabs" role="tablist">${T.all.map(tb).join('')}</div>
-      ${(() => { const pl = window.NAV && NAV.PLACES && NAV.PLACES.find(x => x.id === UI.tab); return pl && pl.desc ? `<p class="pa-hint muted">${esc(pl.icon)} ${esc(pl.name)}：${esc(pl.desc)}</p>` : ''; })()}
+      ${(() => { const pl = window.NAV && NAV.PLACES && NAV.PLACES.find(x => x.id === UI.tab); return pl && pl.desc ? `<p class="pa-hint muted">${esc(pl.icon)} ${esc(pl.name)}・${esc(pl.desc)}</p>` : ''; })()}
       <div class="pa-body"><p class="center muted pa-load">載入中…</p></div></div>`;
     const body = el.querySelector('.pa-body');
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'song') return App.go('songs'); if (b.dataset.tab === 'fun') return App.go('read'); UI.tab = b.dataset.tab; renderPath(el, {}); });
@@ -586,7 +586,7 @@ function stageLine(ids) {
       if (!rows.length) return;
       const n = rows.reduce((a, r) => a + r[1].length, 0);
       const cards = L => L.map((x, j) => `<button type="button" class="pa-card pa-xc" data-pi="@@${j}"><span class="pa-ic" aria-hidden="true">${esc(x.icon || '🎮')}</span><span class="pa-t"><b>${esc(x.label || '')}</b><small>${esc(x.sub || '')}</small></span></button>`).join('');
-      host.innerHTML = `<details class="pa-more-d pa-xd"><summary>🎮 更多練習（${n}）</summary>${rows.map(([u, L], i) => `<h3 class="pa-xh">${esc(u.icon || '')} ${esc(u.title)}</h3><div class="pa-grid">${cards(L).replace(/@@/g, i + '.')}</div>`).join('')}</details>`;
+      host.innerHTML = `<details class="pa-more-d pa-xd"><summary>🎮 更多練習（${n}）</summary>${rows.map(([u, L], i) => `<details class="pa-xs"><summary>${esc(u.icon || '')} ${esc(u.title)}<small>${L.length}</small></summary><div class="pa-grid">${cards(L).replace(/@@/g, i + '.')}</div></details>`).join('')}</details>`;   // V3.36.3：每個場景再收一層，打開不再一次攤出 80 多張卡
       host.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.pi.split('.').map(Number); try { rows[i][1][j].go(); } catch (e) { } });
     };
     if (window.PathExtra) run(); else App.loadScript('js/classic.js').then(run, () => { });

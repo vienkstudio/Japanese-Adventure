@@ -220,7 +220,7 @@
     }
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
-        <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 切換</span></button></div>
+        <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
       <button type="button" class="hm-sos" id="hm-sos"><span aria-hidden="true">🆘</span><b>緊急求助</b><small>110・119・中文熱線・求救句</small></button>
       ${backHTML(dueAll)}
@@ -666,7 +666,7 @@
       box.innerHTML = `<p class="st-lbl">🎙 預錄自然男聲（店員男聲、標準男聲用）</p>
         <div class="st-seg" role="group">${[['random', '🎲 隨機'], ['off', '關閉']].map(([v, n]) => `<button type="button" data-clip="${v}" class="${c.clip === v ? 'on' : ''}" aria-pressed="${c.clip === v}">${n}</button>`).join('')}</div>
         <p class="st-note">${c.clip === 'random' ? '每家店隨機一位；不想聽到的按「不要」排除。' : c.clip === 'off' ? '已關閉：男聲改用裝置語音。' : '固定用選的這位。'}</p>
-        <div class="st-clips">${V.map(v => `<div class="st-clip${c.clip === v.id ? ' on' : ''}${c.clip === 'random' && no.has(v.id) ? ' no' : ''}"><button type="button" class="st-cl-pick" data-clip="${v.id}" aria-pressed="${c.clip === v.id}"><b>${esc(v.name)}</b><small>${esc(v.desc || '')}</small><small class="muted">${esc(v.credit || '')}</small></button>
+        <div class="st-clips">${V.map(v => `<div class="st-clip${c.clip === v.id ? ' on' : ''}${c.clip === 'random' && no.has(v.id) ? ' no' : ''}"><button type="button" class="st-cl-pick" data-clip="${v.id}" aria-pressed="${c.clip === v.id}"><b>${esc(v.name)}</b><small>${esc(v.desc || '')}${v.credit ? `<span class="muted">${esc(v.credit)}</span>` : ''}</small></button>
           <button type="button" class="btn sm" data-cliptry="${v.id}" aria-label="試聽 ${esc(v.name)}">▶️</button>${c.clip === 'random' ? `<button type="button" class="btn sm${no.has(v.id) ? ' on' : ''}" data-clipno="${v.id}" aria-pressed="${no.has(v.id)}">${no.has(v.id) ? '已排除' : '不要'}</button>` : ''}</div>`).join('')}</div>`;
       box.querySelectorAll('[data-clip]').forEach(b => b.onclick = () => {
         const v = b.dataset.clip; App.setClip({ clip: v });
@@ -747,7 +747,7 @@
     const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${n}</button>`).join('')}</div>`;
     el.innerHTML = `<section class="st">
       <h1>⚙️ 設定</h1>
-      <nav class="st-jump" aria-label="跳到">${[['st-daily', '🎯 目標'], ['st-lv', '📶 程度'], ['st-goal', '🧭 目的'], ['st-look', '🎨 字級・外觀'], ['st-voice', '🔊 語音']].map(([id, n]) => `<button type="button" data-jump="${id}">${n}</button>`).join('')}</nav>
+      <nav class="st-jump" aria-label="跳到">${[['st-daily', '🎯 目標'], ['st-lv', '📶 程度'], ['st-goal', '🧭 目的'], ['st-look', '🎨 外觀'], ['st-voice', '🔊 語音']].map(([id, n]) => `<button type="button" data-jump="${id}"><span aria-hidden="true">${n.split(' ')[0]}</span>${n.split(' ')[1]}</button>`).join('')}</nav>
       ${targetBox(p)}
       <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
         <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
