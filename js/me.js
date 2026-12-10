@@ -78,12 +78,13 @@
       </details>
 
       <div class="my-rows">
+        <button type="button" class="st-row" data-go="cards" data-deck="mine">📌 不會清單<small>${(window.Tracker && Tracker.list ? Tracker.list().length : 0)} 個・加強記憶 ›</small></button>
         <button type="button" class="st-row" data-go="cards">🎴 字卡<small>牌組 ›</small></button>
         <button type="button" class="st-row" data-go="settings">⚙️ 設定<small>程度、目的、外觀、語音 ›</small></button>
         <button type="button" class="st-row" data-a="bk">💾 備份／還原<small>${App.saveStatus === 'cloud' ? '已雲端存檔' : '存在這台裝置'}</small></button>
       </div>
     </section>`;
-    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go));
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       if (b.dataset.a === 'bk') return App.backup();
     });

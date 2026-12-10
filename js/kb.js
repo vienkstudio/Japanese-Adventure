@@ -211,7 +211,7 @@
       <button type="button" class="kb-ti${on('conj')}" data-nav="conj">🔁 動詞變化<small>${CONJ.length}</small></button>
       <button type="button" class="kb-ti${on('fav')}" data-nav="fav">⭐ 收藏<small>${Learn.views(e => e.fav).length}</small></button>
       <button type="button" class="kb-ti${on('recent')}" data-nav="recent">🕘 最近開啟</button>
-      <button type="button" class="kb-ti" data-nav="3d">🌳 相依樹</button>
+      <button type="button" class="kb-ti" data-nav="3d">🌳 關聯圖</button>
     </div>`;
   }
 

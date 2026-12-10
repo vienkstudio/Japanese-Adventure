@@ -63,7 +63,7 @@
     if (focus) UI.tab = focus.startsWith('cj:') ? 'conj' : 'gram';
     const paint = () => {
       el.innerHTML = `<section class="mt">
-        <h1 class="mt-t">🌳 相依樹</h1>
+        <h1 class="mt-t">🌳 關聯圖</h1>
         <div class="tabs" role="tablist">${[['gram', '📗 文法'], ['conj', '🔁 動詞變化']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" class="${UI.tab === k ? 'on' : ''}" aria-selected="${UI.tab === k}">${n}</button>`).join('')}</div>
         ${UI.tab === 'gram' && !focus ? `<input type="search" class="mt-q" placeholder="搜尋文法（例：て、可能、～たい）" value="${esc(UI.q)}" aria-label="搜尋文法">` : ''}
         <div class="mt-body">${focus ? focusHTML(focus) : listHTML()}</div></section>`;
@@ -84,7 +84,7 @@
     });
     paint();
   }
-  App.register('tree', { title: '相依樹', icon: '🌳', nav: false, navParent: 'kb', render });
+  App.register('tree', { title: '關聯圖', icon: '🌳', nav: false, navParent: 'kb', render });
   // 舊路由 mind3d（3D 心智圖已改成相依樹）→ 轉址
-  App.register('mind3d', { title: '相依樹', icon: '🌳', nav: false, navParent: 'kb', transient: true, render(el, p) { App.go('tree', p && p.focus ? { focus: p.focus } : {}); } });
+  App.register('mind3d', { title: '關聯圖', icon: '🌳', nav: false, navParent: 'kb', transient: true, render(el, p) { App.go('tree', p && p.focus ? { focus: p.focus } : {}); } });
 })();

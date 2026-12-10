@@ -58,6 +58,7 @@ const dataFiles = [
   ['data/world/index.js', 'self'],
   ...fs.readdirSync(path.join(ROOT, 'data/world')).filter(f => f.endsWith('.js') && f !== 'index.js').sort().map(f => ['data/world/' + f, 'self']),
   ['data/quiz-bank.js', 'self'], ['data/learn-alias.js', 'self'],
+  ['data/vocab-families.js', 'jmdict'],   // V3.36.0 詞族與語言單位（tools/import-vocab-families.mjs 產生；每列另有 attribution）
   ['kana-data.js', 'self'],
 ];
 const textFiles = [

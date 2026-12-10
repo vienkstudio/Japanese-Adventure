@@ -1,0 +1,15 @@
+import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const rd=f=>fs.readFileSync(path.join(root,f),'utf8');
+const words=fs.readdirSync(path.join(root,'data/dictionary')).filter(f=>/^words-.*json$/.test(f)).flatMap(f=>JSON.parse(rd('data/dictionary/'+f)));
+const mixed=words.find(w=>w[10]?.source==='mixed'),self=words.find(w=>w[10]?.source==='self');
+assert.ok(mixed && self,'來源必須區分混合補充及純自編');
+let modal='';const c={console,window:null,setTimeout,clearTimeout,AbortController,App:{esc:s=>String(s||''),bi:s=>s,trackBtn:()=>'',register:()=>{},modal:s=>{modal=s}}};c.window=c;vm.createContext(c);
+const code=rd('js/lookup.js').replace('window.Lookup = { search:', 'window.__card = catalogCard; window.__catalogHTML = catalogHTML; window.__catalogSet = x => {CATALOG=x}; window.Lookup = { search:');
+vm.runInContext(code,c);
+const toObj=w=>({jp:w[0],kana:w[1],zh:w[2],lv:w[5],id:w[6],origin:w[10]?.source});
+c.__card(toObj(mixed));assert.ok(modal.includes('EDRDG')&&modal.includes('Y1Z')&&modal.includes('本站自編補充'));
+c.__card(toObj(self));assert.ok(modal.includes('本站自編（AI協助，待審核）'));
+c.__catalogSet({q:'test',rows:[toObj(mixed),toObj(self)],busy:false,error:false});
+const output=c.__catalogHTML('test',false);assert.ok(output.includes('自編・未審')&&output.includes('JMdict／Tomoshi')&&output.includes('含本站自編補充'));
+console.log('✓ 購物詞卡：混合來源保留EDRDG／Y1Z署名、自編待審標示、純自編來源');

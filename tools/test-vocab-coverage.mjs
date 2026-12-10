@@ -70,7 +70,7 @@ for (const [jp, kana] of [['払い戻し窓口', 'はらいもどしまどぐち
   const top = async (q, n) => (await D.search(q, n || 12)).map(x => x.jp);
   const shrimp = await top('蝦子'); ok(shrimp[0] === 'エビ', '查「蝦子」第一筆應為 エビ：' + shrimp.join('、'));
   const one = await top('蝦'); ok(one[0] === 'エビ', '查「蝦」第一筆應為 エビ：' + one.join('、'));
-  const all = await top('蝦', 40); ok(['桜エビ', 'あまえび', '車エビ', '伊勢エビ'].every(w => all.includes(w)), '查「蝦」要列同系列（櫻花蝦、甜蝦、車蝦、伊勢龍蝦）：' + all.join('、'));
+  const all = await top('蝦', 40); ok([['桜エビ', '桜えび', '桜海老'], ['あまえび', '甘エビ', '甘えび'], ['車エビ', '車海老', '車えび'], ['伊勢エビ', '伊勢海老']].every(g => g.some(w => all.includes(w))), '查「蝦」要列同系列（櫻花蝦、甜蝦、車蝦、伊勢龍蝦）：' + all.join('、'));
   const jin = await top('蝦仁'); ok(jin.includes('むきえび'), '查「蝦仁」要有 むきえび：' + jin.join('、'));
   for (const q of ['roomtour', 'room tour', '房間介紹']) { const r = await top(q); ok(r[0] === 'ルームツアー', `查「${q}」第一筆應為 ルームツアー：` + r.join('、')); }
   const sub = await top('訂閱', 20); ok(sub.includes('チャンネル登録'), '查「訂閱」要有 チャンネル登録：' + sub.join('、'));

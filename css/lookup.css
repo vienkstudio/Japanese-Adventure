@@ -139,3 +139,7 @@
 .lk-t.sos{border:2px solid #d0453b;background:rgba(208,69,59,.1)}
 .lk-sos{display:flex;gap:var(--sp-3);align-items:center;width:100%;text-align:left;border:2px solid #d0453b;background:rgba(208,69,59,.1);color:var(--text);border-radius:var(--r-m);padding:var(--sp-3);font:inherit;margin-bottom:var(--sp-3)}
 .lk-sos>span:first-child{font-size:1.8em}.lk-sos b{display:block}.lk-sos small{display:block;color:var(--muted);font-size:var(--fs-sm)}
+/* V3.36.0 詞族與語言單位 */
+.lk-relation,.lk-own-note{flex-basis:100%;font-size:var(--fs-xs);color:var(--muted)}
+.lk-own-note{color:var(--pri)}
+.chip.lk-kind{background:var(--chip);color:var(--text)}

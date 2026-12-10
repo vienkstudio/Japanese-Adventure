@@ -537,6 +537,7 @@ function stageLine(ids) {
     const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}"><span aria-hidden="true">${ic}</span> ${esc(n)}</button>`;
     el.innerHTML = `<div class="pa">
       <div class="tabs pa-tabs" role="tablist">${T.all.map(tb).join('')}</div>
+      ${(() => { const pl = window.NAV && NAV.PLACES && NAV.PLACES.find(x => x.id === UI.tab); return pl && pl.desc ? `<p class="pa-hint muted">${esc(pl.icon)} ${esc(pl.name)}：${esc(pl.desc)}</p>` : ''; })()}
       <div class="pa-body"><p class="center muted pa-load">載入中…</p></div></div>`;
     const body = el.querySelector('.pa-body');
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'song') return App.go('songs'); if (b.dataset.tab === 'fun') return App.go('read'); UI.tab = b.dataset.tab; renderPath(el, {}); });
@@ -572,6 +573,21 @@ function stageLine(ids) {
       const cards = `<div class="pa-grid">${L.map((x, i) => `<button type="button" class="pa-card pa-xc" data-px="${i}"><span class="pa-ic" aria-hidden="true">${esc(x.icon || '🎮')}</span><span class="pa-t"><b>${esc(x.label || '')}</b><small>${esc(x.sub || '')}</small></span></button>`).join('')}</div>`;
       box.innerHTML = fold ? `<details class="pa-more-d pa-xd"><summary>🎮 更多練習（${L.length}）</summary>${cards}</details>` : `<h3 class="pa-xh">🎮 練習</h3>${cards}`;   // 場景主流程還沒做完：收起來，先做「開始」
       box.querySelectorAll('[data-px]').forEach(b => b.onclick = e => { e.stopPropagation(); try { L[+b.dataset.px].go(); } catch (er) { } });
+    };
+    if (window.PathExtra) run(); else App.loadScript('js/classic.js').then(run, () => { });
+  }
+  // 旅遊分頁的「更多練習」：彙整各場景的情境任務與聽力練習（同一份 PathExtra.list），收在一個摺疊區
+  function allExtras(host, units) {
+    if (!host) return;
+    const run = () => {
+      const X = window.PathExtra; if (!host.isConnected || !X || typeof X.list !== 'function') return;
+      const rows = [];
+      arr(units).forEach(u => { let L = []; try { L = arr(X.list('travel', u.id)).filter(x => x && typeof x.go === 'function'); } catch (e) { } if (L.length) rows.push([u, L]); });
+      if (!rows.length) return;
+      const n = rows.reduce((a, r) => a + r[1].length, 0);
+      const cards = L => L.map((x, j) => `<button type="button" class="pa-card pa-xc" data-pi="@@${j}"><span class="pa-ic" aria-hidden="true">${esc(x.icon || '🎮')}</span><span class="pa-t"><b>${esc(x.label || '')}</b><small>${esc(x.sub || '')}</small></span></button>`).join('');
+      host.innerHTML = `<details class="pa-more-d pa-xd"><summary>🎮 更多練習（${n}）</summary>${rows.map(([u, L], i) => `<h3 class="pa-xh">${esc(u.icon || '')} ${esc(u.title)}</h3><div class="pa-grid">${cards(L).replace(/@@/g, i + '.')}</div>`).join('')}</details>`;
+      host.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.pi.split('.').map(Number); try { rows[i][1][j].go(); } catch (e) { } });
     };
     if (window.PathExtra) run(); else App.loadScript('js/classic.js').then(run, () => { });
   }
@@ -613,7 +629,8 @@ function stageLine(ids) {
       if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——第一屏就是街區地圖；地點清單只有名稱與 ★（不鎖、不排順序）
         html = `<div class="pa-map" id="paMap"><p class="center muted pa-load">🚃 前往街區…</p></div>
           <h3 class="pa-xh">📍 地點</h3><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}"><span aria-hidden="true">${esc(u.icon)}</span>${esc(u.title)}${u.stars ? `<small aria-label="${u.stars} 星">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
-          <div class="pa-chal"><button type="button" class="btn sm" data-go="boot">🎧 聽力特訓</button><button type="button" class="btn sm" data-go="play">🗾 換地區</button></div>`;
+          <div class="pa-chal"><button type="button" class="btn sm" data-go="boot">🎧 聽力特訓</button><button type="button" class="btn sm" data-go="play">🗾 冒險地圖</button></div>
+          <div class="pa-xall"></div>`;
       }
       if (tab === 'kana') html = (window.KanaPrep ? KanaPrep.mini() : '') + '<div class="pa-kt"></div><div class="pa-x"></div>';   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
     }
@@ -623,6 +640,7 @@ function stageLine(ids) {
       const go = () => window.World && World.districtInto ? World.districtInto(m) : null;
       Promise.resolve(window.World && World.districtInto ? 0 : (window.Home && Home.need ? Home.need('play') : App.loadScript('js/world.js'))).then(go).catch(() => { if (m.isConnected) m.innerHTML = '<button type="button" class="btn block" data-go="play">🗾 打開冒險地圖</button>'; });
     }
+    if (tab === 'travel') allExtras(body.querySelector('.pa-xall'), list);
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
     if (tab === 'kana') extras(body, 'kana', 'kana', true);
     else if (tab === 'exam') extras(body, 'exam', lv.toLowerCase());

@@ -66,7 +66,7 @@
   }
   /* ---------- 五十音：小考 ---------- */
   function kana() {
-    const out = [item('x:kquiz', '✏️', '假名小考', '聽音選字、看字選音，10 題', 'kana-quiz', {})];
+    const out = [item('x:kcards', '🎴', '五十音字卡', '平假名、片假名翻卡自評', 'cards', { deck: 'hira' }), item('x:kquiz', '✏️', '假名小考', '聽音選字、看字選音，10 題', 'kana-quiz', {})];
     return out;
   }
   function exam() {

@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.35.0';
+  const APP_VERSION = '3.36.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -65,6 +65,16 @@
     if (!['system', 'light', 'dark'].includes(st.ui.theme)) st.ui.theme = 'system';
     if (!PALETTES.includes(st.ui.palette)) st.ui.palette = 'coral';
     if (!['s', 'm', 'l', 'xl'].includes(st.ui.fs)) st.ui.fs = 'm';
+    // 交接包（V3.32.0 本機版）的個人備註 App.state.wordNotes {id:{text,jp,kana,zh}} → 併入 S.wnote（jp|kana）；同一字兩邊都有就合併文字，不丟任何一邊
+    if (st.wordNotes && typeof st.wordNotes === 'object' && !Array.isArray(st.wordNotes)) {
+      if (!st.wnote || typeof st.wnote !== 'object' || Array.isArray(st.wnote)) st.wnote = {};
+      Object.values(st.wordNotes).forEach(n => {
+        if (!n || !n.jp || !String(n.text || '').trim()) return;
+        const k = String(n.jp) + '|' + String(n.kana || ''), t = String(n.text).trim(), o = st.wnote[k];
+        st.wnote[k] = o ? Object.assign({}, o, { t: o.t.includes(t) ? o.t : (o.t + ' ／ ' + t).slice(0, 2000) }) : { t: t.slice(0, 2000), jp: String(n.jp), kana: String(n.kana || ''), zh: String(n.zh || '').slice(0, 120), at: Date.now() };
+      });
+      delete st.wordNotes;
+    }
     st.v = SCHEMA;
     MIGS.forEach(f => { try { f(st); } catch (e) { console.error(e); } });   // 其他模組的存檔遷移（learn.js）
     return st;
@@ -284,11 +294,11 @@
      S.voice.clip：'random'（預設：排除不要的、其餘隨機，每個店家固定一位）｜聲音 id｜'off'；S.voice.clipNo：不要的聲音 id 陣列。
      只用在男聲（店員男聲、標準男聲語音包）；沒錄到的句子照常用裝置語音 ---- */
   const vhash = s => { s = String(s).normalize('NFKC').trim(); let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
-  const CLIP = { voices: null, idx: {}, p: null, au: null, pickKey: '', pick: '', req: 0 };
+  const CLIP = { voices: null, idx: {}, set: {}, p: null, au: null, pickKey: '', pick: '', req: 0, blob: {} };
   function clipLoad() {
     return CLIP.p || (CLIP.p = fetch('data/voice/voices.json').then(r => r.ok ? r.json() : []).then(v => { CLIP.voices = Array.isArray(v) ? v : []; return CLIP.voices; }).catch(() => (CLIP.voices = [])));
   }
-  const clipIdx = id => CLIP.idx[id] || (CLIP.idx[id] = fetch('data/voice/' + id + '.json').then(r => r.ok ? r.json() : []).then(a => new Set(a)).catch(() => new Set()));
+  const clipIdx = id => CLIP.idx[id] || (CLIP.idx[id] = fetch('data/voice/' + id + '.json').then(r => r.ok ? r.json() : []).then(a => (CLIP.set[id] = new Set(a))).catch(() => (CLIP.set[id] = new Set())));
   function clipCfg() { const c = vcfg(); if (typeof c.clip !== 'string') c.clip = 'random'; if (!Array.isArray(c.clipNo)) c.clipNo = []; return c; }
   function clipVoice() {
     const c = clipCfg(), V = CLIP.voices || [];
@@ -299,21 +309,42 @@
     if (CLIP.pickKey !== key || !ok.some(v => v.id === CLIP.pick)) { CLIP.pickKey = key; CLIP.pick = ok[Math.floor(Math.random() * ok.length)].id; }
     return ok.find(v => v.id === CLIP.pick);
   }
-  // 回傳 Promise<boolean>：有預錄就播放並回 true
-  async function playClip(text, rate, voiceId) {
-    const my = ++CLIP.req;
-    await clipLoad();
-    const v = voiceId ? (CLIP.voices || []).find(x => x.id === voiceId) : clipVoice(); if (!v) return false;
-    const h = vhash(text); if (!(await clipIdx(v.id)).has(h)) return false;
-    try {
-      if (CLIP.au) CLIP.au.pause();
-      const r = await fetch('audio/voice/' + v.id + '/' + h + '.mp3'); if (!r.ok) return false;   // 用 fetch 取整檔（Service Worker 才能快取，聽過的離線也能播）
-      const blob = await r.blob(); if (my !== CLIP.req) return true;   // 已經有更新的朗讀請求：這句不播
-      const url = URL.createObjectURL(blob);
-      const au = CLIP.au = new Audio(url); au.onended = () => URL.revokeObjectURL(url);
-      au.preservesPitch = true; au.playbackRate = clampN((rate || 0.85) / 0.85 * vcfg().rate, 0.5, 2, 1); au.volume = vol('tts');
-      await au.play(); return true;
-    } catch (e) { return false; }
+  // V3.36.0 iOS：播放一定要在點擊當下同步呼叫（先 await 下載再播會被擋，退回的裝置語音也會無聲）。
+  //   開頁後背景預載聲音清單與句子索引 → 點擊時同步判斷有沒有預錄 → 用同一個已解鎖的 <audio> 直接播網址；沒有就同步改用裝置語音。
+  function clipWarm() { clipLoad().then(V => V.forEach(v => clipIdx(v.id))).catch(() => { }); }
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  function audioEl() { if (!CLIP.au) { CLIP.au = new Audio(); CLIP.au.preload = 'auto'; try { CLIP.au.setAttribute('playsinline', ''); } catch (e) { } } return CLIP.au; }
+  let unlocked = false;
+  function unlockAudio() {
+    if (unlocked) return; unlocked = true;
+    try { const a = audioEl(); a.src = SILENT; const p = a.play(); if (p && p.catch) p.catch(() => { unlocked = false; }); } catch (e) { unlocked = false; }
+    try { if (window.speechSynthesis && !speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ja-JP'; speechSynthesis.speak(u); } } catch (e) { }
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => { try { document.addEventListener(ev, unlockAudio, { capture: true, passive: true }); } catch (e) { } });
+  setTimeout(clipWarm, 1200);
+  function clipFor(text, voiceId) {   // 同步：{v, url} 或 null（索引還沒載完也回 null，並觸發載入）
+    if (!CLIP.voices) { clipWarm(); return null; }
+    const v = voiceId ? CLIP.voices.find(x => x.id === voiceId) : clipVoice(); if (!v) return null;
+    const S2 = CLIP.set[v.id]; if (!S2) { clipIdx(v.id); return null; }
+    const h = vhash(text); return S2.has(h) ? { v, url: 'audio/voice/' + v.id + '/' + h + '.mp3' } : null;
+  }
+  // 同步開始播放；回傳 Promise<boolean>（true＝真的播出來了）。onFail：播放失敗（離線沒快取、被擋）時呼叫
+  function startClip(hit, rate, onFail) {
+    const my = ++CLIP.req, a = audioEl();
+    try { a.pause(); } catch (e) { }
+    a.onerror = null; a.src = CLIP.blob[hit.url] || hit.url;
+    a.preservesPitch = true; a.playbackRate = clampN((rate || 0.85) / 0.85 * vcfg().rate, 0.5, 2, 1); a.volume = vol('tts');
+    const fail = () => { if (my === CLIP.req && onFail) onFail(); return false; };
+    a.onerror = () => { fail(); };
+    let p; try { p = a.play(); } catch (e) { return Promise.resolve(fail()); }
+    if (!CLIP.blob[hit.url]) fetch(hit.url).then(r => r.ok ? r.blob() : null).then(b => { if (b) CLIP.blob[hit.url] = URL.createObjectURL(b); }).catch(() => { });   // 讓 Service Worker 快取整檔、這次開著時也能重播
+    return Promise.resolve(p).then(() => true, () => fail());
+  }
+  // 設定頁試聽用；回傳 Promise<boolean>
+  function playClip(text, rate, voiceId) {
+    const hit = clipFor(text, voiceId);
+    if (hit) return startClip(hit, rate);
+    return clipLoad().then(() => clipIdx(voiceId || (clipVoice() || {}).id || '')).then(() => { const h2 = clipFor(text, voiceId); return h2 ? startClip(h2, rate) : false; });
   }
   const clipList = () => clipLoad().then(V => V.map(v => Object.assign({}, v)));
   function setClip(patch) { const c = clipCfg(); if (patch && 'clip' in patch) c.clip = String(patch.clip); if (patch && Array.isArray(patch.clipNo)) c.clipNo = patch.clipNo.slice(); save(); }
@@ -322,12 +353,14 @@
     if (!text) return;
     const male = opts && opts.g ? opts.g === 'm' : (VOICE_PACKS.find(p => p.id === vcfg().pack) || {}).g === 'm';
     if (male && !(opts && opts.noClip) && clipCfg().clip !== 'off') {
-      try { speechSynthesis.cancel(); } catch (e) { }
-      const my = CLIP.req + 1;
-      playClip(text, rate).then(ok => { if (!ok && my === CLIP.req) speakJP(text, rate, Object.assign({}, opts, { noClip: true })); });
-      return;
+      const hit = clipFor(text);   // 同步判斷（iOS 要在點擊當下開始播放）
+      if (hit) {
+        try { speechSynthesis.cancel(); } catch (e) { }
+        startClip(hit, rate, () => speakJP(text, rate, Object.assign({}, opts, { noClip: true })));
+        return;
+      }
     }
-    CLIP.req++; if (CLIP.au) CLIP.au.pause();
+    CLIP.req++; if (CLIP.au) try { CLIP.au.pause(); } catch (e) { }
     if (voiceOK() === false) { voiceWarn(); return; }
     speechSynthesis.cancel();
     const t = opts && opts.g ? Object.assign({ chunk: false, caption: false }, voiceFor({ g: opts.g, rate: rate || 0.85, pitch: opts.pitch })) : ttsVoice(rate || 0.85);
@@ -775,7 +808,7 @@
     key: nkey,
     get(w) { const n = w && S.wnote && S.wnote[nkey(w)]; return n ? n.t : ''; },
     set(w, t) {
-      t = String(t || '').trim().slice(0, 500); const k = nkey(w);
+      t = String(t || '').trim().slice(0, 2000); const k = nkey(w);
       if (!S.wnote || typeof S.wnote !== 'object') S.wnote = {};
       if (t) S.wnote[k] = { t, jp: String(w.jp || ''), kana: String(w.kana || ''), zh: String(w.zh || '').slice(0, 120), at: Date.now() }; else delete S.wnote[k];
       save();
@@ -791,7 +824,7 @@
     edit(w, after) {
       const cur = this.get(w);
       modal(`<h2>📝 備註：<span lang="ja">${esc(w.jp)}</span></h2>${w.kana && w.kana !== w.jp ? `<p lang="ja">${esc(w.kana)}</p>` : ''}${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
-        <textarea class="wnote-ta" rows="4" maxlength="500" placeholder="寫下你的記法、例句、在哪裡看到……（查詞句可搜尋）" aria-label="備註內容" style="width:100%;font:inherit">${esc(cur)}</textarea>`,
+        <textarea class="wnote-ta" rows="4" maxlength="2000" placeholder="寫下你的記法、例句、在哪裡看到……（查詞句可搜尋）" aria-label="備註內容" style="width:100%;font:inherit">${esc(cur)}</textarea>`,
         [{ label: '儲存', cls: 'primary', onClick: () => { Notes.set(w, ta.value); toast(ta.value.trim() ? '📝 已存備註' : '已刪除備註', 'ok'); after && after(); } },
          ...(cur ? [{ label: '刪除備註', onClick: () => { Notes.set(w, ''); toast('已刪除備註'); after && after(); } }] : []),
          { label: '取消' }]);
@@ -953,7 +986,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, playClip, clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

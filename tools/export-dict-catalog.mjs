@@ -14,20 +14,22 @@ export function exportCatalog(db, output) {
   let count=0;
   // 異表記（vocabulary_forms：常寫假名詞的漢字寫法等）也進索引，指向同一列
   const formsOf=db.prepare("SELECT form FROM vocabulary_forms WHERE vocabulary_id=? AND kind IN ('kanji','variant')");
-  for (const r of db.prepare("SELECT v.id,v.headword jp,v.reading kana,v.jlpt lv,v.verb_group grp,v.learn_id,p.code pos,i.extra FROM content_items i JOIN vocabulary v ON v.id=i.item_id JOIN categories p ON p.id=v.pos_id WHERE i.content_id=? AND v.review_status<>'停用' ORDER BY i.sort").iterate(content.id)) {
+  for (const r of db.prepare("SELECT v.id,v.headword jp,v.reading kana,v.jlpt lv,v.verb_group grp,v.learn_id,p.code pos,i.extra FROM content_items i JOIN vocabulary v ON v.id=i.item_id LEFT JOIN categories p ON p.id=v.pos_id WHERE i.content_id=? AND v.review_status<>'停用' ORDER BY i.sort").iterate(content.id)) {
     const meanings=senses.all(r.id), first=meanings[0]?.sense_set;
     const zh=meanings.filter(x=>x.sense_set===first).map(x=>x.zh).join('；');
     let x={}; try{x=JSON.parse(r.extra || '{}');}catch{}
     const forms=formsOf.all(r.id).map(f=>f.form).filter(f=>f && f!==r.jp);
     const b=parseInt(bucket(r.jp),16), n=rows[b].length;
     // 欄位 7＝常用（JMdict common；本站既有詞也算），同音詞排序用；8＝工作專業術語（查詢排後面、閱讀不自動補）；9＝異表記
-    const row=[r.jp,r.kana,zh,r.pos,r.grp || '',r.lv || '',r.learn_id,(x.common || x.existing)?1:0,x.work?1:0,forms];
-    if(x.editorial) row.push({source:x.source || 'self',review:x.review || '待審核'});
+    const row=[r.jp,r.kana,zh,r.pos || '',r.grp || '',r.lv || '',r.learn_id,(x.common || x.existing)?1:0,x.work?1:0,forms];
+    if(x.editorial || x.attribution) row.push({source:x.source || 'self',review:x.review || '待審核',topics:x.travel_topics || [],...(x.attribution?{attribution:x.attribution}:{}),...(!r.pos?{posUnspecified:true}:{})});
     rows[b].push(row);
     const keys=new Map([[normalize(r.jp),0]]);
     if(!keys.has(normalize(r.kana)))keys.set(normalize(r.kana),1);
     if(r.pos==='v' && r.jp.length>=2 && !keys.has(normalize(r.jp.slice(0,-1)))) keys.set(normalize(r.jp.slice(0,-1)),3);
     for(const f of forms){ if(!keys.has(normalize(f)))keys.set(normalize(f),0); if(r.pos==='v' && f.length>=2 && !keys.has(normalize(f.slice(0,-1))))keys.set(normalize(f.slice(0,-1)),3); }
+    // 自編繁中同義詞由SQLite content_items.extra保存，和詞義一樣進索引。
+    for(const alias of x.zh_aliases || []) if(alias && !keys.has(normalize(alias))) keys.set(normalize(alias),2);
     const segs=zh.split(/[；;，,／/（()）]/).map(x=>x.trim()).filter(Boolean);
     // 中文詞義：2～32 字整段；單一漢字（蝦、魚）也收，才查得到 エビ
     for(const meaning of segs.filter(x=>(x.length>=2 && x.length<=32) || /^[一-鿿]$/.test(x))) if(!keys.has(normalize(meaning))) keys.set(normalize(meaning),2);

@@ -629,3 +629,7 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .hm-all{color:var(--acc);border-style:dashed}
 @media (min-width:900px){.hm{max-width:760px}.hm-3{grid-template-columns:1fr 1fr}.gm{max-width:760px;margin:0 auto}}
 .sum-why{font-size:var(--fs-sm);margin:6px 0 0;line-height:1.45;text-align:left}
+.pa-hint{margin:var(--sp-2) 0 var(--sp-3);font-size:var(--fs-sm)}
+/* V3.36.0 iOS：預錄男聲列的長署名不撐破版面 */
+.st-clip{min-width:0;flex-wrap:wrap}.st-cl-pick{min-width:0}.st-cl-pick b,.st-cl-pick small{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.st-seg{flex-wrap:wrap}.st-seg button{min-width:0;overflow-wrap:anywhere}

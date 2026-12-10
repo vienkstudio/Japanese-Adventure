@@ -668,7 +668,15 @@
         <p class="st-note">${c.clip === 'random' ? '每家店隨機一位；不想聽到的按「不要」排除。' : c.clip === 'off' ? '已關閉：男聲改用裝置語音。' : '固定用選的這位。'}</p>
         <div class="st-clips">${V.map(v => `<div class="st-clip${c.clip === v.id ? ' on' : ''}${c.clip === 'random' && no.has(v.id) ? ' no' : ''}"><button type="button" class="st-cl-pick" data-clip="${v.id}" aria-pressed="${c.clip === v.id}"><b>${esc(v.name)}</b><small>${esc(v.desc || '')}</small><small class="muted">${esc(v.credit || '')}</small></button>
           <button type="button" class="btn sm" data-cliptry="${v.id}" aria-label="試聽 ${esc(v.name)}">▶️</button>${c.clip === 'random' ? `<button type="button" class="btn sm${no.has(v.id) ? ' on' : ''}" data-clipno="${v.id}" aria-pressed="${no.has(v.id)}">${no.has(v.id) ? '已排除' : '不要'}</button>` : ''}</div>`).join('')}</div>`;
-      box.querySelectorAll('[data-clip]').forEach(b => b.onclick = () => { App.setClip({ clip: b.dataset.clip }); if (b.dataset.clip !== 'random' && b.dataset.clip !== 'off') App.playClip(CLIP_DEMO, 0.85, b.dataset.clip); clipBox(el); });
+      box.querySelectorAll('[data-clip]').forEach(b => b.onclick = () => {
+        const v = b.dataset.clip; App.setClip({ clip: v });
+        if (v !== 'off') {
+          const pk = App.voicePacks().find(x => x.on);
+          if (pk && pk.gender !== 'm') { App.setVoice({ pack: 'std_m' }); App.toast('👨 已改用「標準男聲」語音包，預錄男聲才會出聲', 'ok'); }   // V3.36.0：選了預錄男聲卻還是女聲包＝切換沒反應
+          App.playClip(CLIP_DEMO, 0.85, v === 'random' ? '' : v);
+        }
+        settings(el);
+      });
       box.querySelectorAll('[data-cliptry]').forEach(b => b.onclick = () => App.playClip(CLIP_DEMO, 0.85, b.dataset.cliptry));
       box.querySelectorAll('[data-clipno]').forEach(b => b.onclick = () => { const s2 = new Set(App.clipCfg().clipNo), id = b.dataset.clipno; s2.has(id) ? s2.delete(id) : s2.add(id); if (s2.size >= V.length) { App.toast('至少要留一位'); return; } App.setClip({ clipNo: [...s2] }); clipBox(el); });
     });
@@ -677,7 +685,15 @@
     if (!App.voicePacks) return;
     clipBox(el);
     const q = s => el.querySelector(s), again = () => settings(el);
-    el.querySelectorAll('[data-vpack]').forEach(b => b.onclick = () => { const k = App.voicePacks().find(x => x.id === b.dataset.vpack); if (k && k.missing && k.gender === 'm' && App.maleGuide) return App.maleGuide(ok => { if (ok) { App.setVoice({ pack: 'std_m' }); App.speak(VOICE_DEMO); } again(); }); App.setVoice({ pack: b.dataset.vpack }); App.speak(VOICE_DEMO); again(); });
+    // V3.36.0：有預錄男聲時，裝置沒有男聲也能切到男聲語音包（試聽用預錄句；沒錄到的句子才用裝置語音，並說明）
+    el.querySelectorAll('[data-vpack]').forEach(b => b.onclick = () => {
+      const k = App.voicePacks().find(x => x.id === b.dataset.vpack); if (!k) return;
+      const clips = !!(App.clipReady && App.clipReady() && App.clipCfg().clip !== 'off');
+      if (k.missing && k.gender === 'm' && !clips && App.maleGuide) return App.maleGuide(ok => { if (ok) { App.setVoice({ pack: 'std_m' }); App.speak(VOICE_DEMO); } again(); });
+      App.setVoice({ pack: k.id }); App.speak(k.gender === 'm' ? CLIP_DEMO : VOICE_DEMO);
+      if (k.missing && k.gender === 'm') App.toast('🎙 有預錄的句子用自然男聲；這台裝置沒有日文男聲，沒錄到的句子會用裝置語音', 'ok');
+      again();
+    });
     const mg = q('#st-mguide'); if (mg) mg.onclick = () => App.maleGuide(() => again());
     q('#st-vuri').onchange = e => { App.setVoice({ voiceURI: e.target.value }); App.speak(VOICE_DEMO); };
     [['#st-vrate', 'rate'], ['#st-vpitch', 'pitch']].forEach(([s, k]) => {

@@ -30,7 +30,7 @@
     }));
     return result;
   }
-  async function records(matches) {
+  async function records(matches, withRefs=false) {
     const groups=new Map();
     for(const m of matches){if(!groups.has(m[1]))groups.set(m[1],[]);groups.get(m[1]).push(m);}
     const rows=await pool([...groups],async([b,refs])=>{
@@ -39,7 +39,7 @@
         const r=data[m[2]];
         if(!Array.isArray(r)||r.length<7)return null;
         // 欄位 7 常用、8 工作專業術語、9 異表記（舊版匯出沒有這三欄：視為常用、非專業、無異表記）
-        return {jp:r[0],kana:r[1],zh:r[2],pos:r[3],grp:r[4],lv:r[5],id:r[6],common:r.length>7?!!r[7]:true,work:!!r[8],forms:Array.isArray(r[9])?r[9]:[],origin:r[10] && r[10].source || '',review:r[10] && r[10].review || '',key:m[0],type:m[3],score:m[4] || 0};
+        return {jp:r[0],kana:r[1],zh:r[2],pos:r[3],grp:r[4],lv:r[5],id:r[6],common:r.length>7?!!r[7]:true,work:!!r[8],forms:Array.isArray(r[9])?r[9]:[],origin:r[10] && r[10].source || '',review:r[10] && r[10].review || '',attribution:r[10] && r[10].attribution || '',key:m[0],type:m[3],score:m[4] || 0,...(withRefs?{catalogRef:m[1]+':'+m[2]}:{})};
       }).filter(Boolean);
     });
     return rows.flat().sort((a,b)=>a.score-b.score);
@@ -90,6 +90,75 @@
     const rows=await records(matches.slice(0,Math.min(limit>=40?150:60,limit*3)));
     return rows.sort((a,b)=>rank(a)-rank(b)||a.jp.length-b.jp.length).slice(0,limit);
   }
+  // 沒有完整詞條的品名／整句，另回傳其中可辨識的詞；不冒充完整品名命中。
+  async function searchParts(value, limit=12) {
+    const full=normalize(value), q=full.slice(0,240);
+    const empty={rows:[],unmatched:[],partial:false,truncated:full.length>240};
+    if(q.length<2)return empty;
+    const allBuckets=[...new Set([...q].filter(c=>/[\p{L}]/u.test(c)).map(bucket))];
+    const ids=allBuckets.slice(0,32);
+    const loaded=await pool(ids,async id=>{
+      try{return {rows:await get('index',id)};}catch(error){return {error};}
+    });
+    if(loaded.length && loaded.every(x=>x.error))throw loaded[0].error;
+    let partial=loaded.some(x=>x.error), limited=allBuckets.length>ids.length, total=0;
+    const spans=Array.from({length:q.length},()=>new Map());
+    outer: for(const item of loaded)for(const row of item.rows || []){
+      const key=row[0];
+      if(row[3]>2 || !key || key.length>q.length || key.length>80)continue;
+      if(key.length<2)continue; // 整品名解析不猜單字漢字，單字漢字仍可用一般搜尋。
+      if(/^[\x00-\x7f]+$/.test(key) && (!/[a-z]/i.test(key) || key.length<2))continue;
+      let at=q.indexOf(key);
+      while(at>=0){
+        const end=at+key.length;
+        // 英文片段需有字界，避免把品牌或未知英文字任意切成縮寫。
+        if(!/^[a-z]/i.test(key) || !/[a-z]/i.test(q[at-1] || '') && !/[a-z]/i.test(q[end] || '')){
+          if(!spans[at].has(end))spans[at].set(end,{start:at,end,key,refs:new Map()});
+          const span=spans[at].get(end), id=row[1]+':'+row[2], old=span.refs.get(id);
+          if(!old || row[3]<old[3])span.refs.set(id,row);
+          if(++total>=4000){limited=true;break outer;}
+        }
+        at=q.indexOf(key,at+1);
+      }
+    }
+    // 品名分詞先排除罕見詞／專業詞，避免北海道「産」＋「生食用」誤切成「産生」。
+    const candidates=new Map();
+    for(const list of spans)for(const span of list.values())for(const [id,row] of span.refs)if(!candidates.has(id))candidates.set(id,row);
+    const refsToRead=[...candidates.values()].sort((a,b)=>b[0].length-a[0].length).slice(0,384);
+    if(candidates.size>refsToRead.length)limited=true;
+    const known=await records(refsToRead,true), allowed=new Set(known.filter(w=>w.common && !w.work).map(w=>w.catalogRef));
+    for(const list of spans)for(const [end,span] of list){
+      for(const id of span.refs.keys())if(!allowed.has(id))span.refs.delete(id);
+      if(!span.refs.size)list.delete(end);
+    }
+    // 先選覆蓋最多字元的非重疊詞，再偏好長詞，避免同時塞進重疊的單字碎片。
+    const dp=Array(q.length+1);dp[q.length]={covered:0,shape:0,parts:[]};
+    for(let i=q.length-1;i>=0;i--){
+      let best=dp[i+1];
+      for(const span of spans[i].values()){
+        const tail=dp[span.end], len=span.end-span.start;
+        const candidate={covered:tail.covered+len,shape:tail.shape+len*len,parts:[span,...tail.parts]};
+        if(candidate.covered>best.covered || candidate.covered===best.covered && candidate.shape>best.shape)best=candidate;
+      }
+      dp[i]=best;
+    }
+    const chosen=dp[0].parts.slice(0,40), refs=[], positions=new Map(), mask=Array(q.length).fill(false);
+    chosen.forEach((span,i)=>{
+      for(let j=span.start;j<span.end;j++)mask[j]=true;
+      const options=[...span.refs.values()].sort((a,b)=>a[3]-b[3]);
+      for(const row of options.filter(r=>r[3]===options[0][3]).slice(0,3)){
+        const id=row[1]+':'+row[2];if(!positions.has(id)){positions.set(id,span.key);refs.push([...row,i*10+row[3]]);}
+      }
+    });
+    const allRows=await records(refs), rows=allRows.slice(0,limit).map(w=>({...w,component:true}));
+    const unmatched=[];let text='';
+    for(let i=0;i<=q.length;i++){
+      if(i<q.length && !mask[i] && /[\p{L}\p{N}]/u.test(q[i]))text+=q[i];
+      else if(text){unmatched.push(text);text='';}
+    }
+    return {rows,unmatched:unmatched.slice(0,12),partial,truncated:empty.truncated || limited || allRows.length>limit || dp[0].parts.length>chosen.length};
+  }
+
   // 純平假名短詞（≤3 字）只在「左邊是句首、標點、片假名或常見助詞」時才補：擋住 驚くべき→くべ、せざる→ざる、許しませぬ→ませ，保留 うざい、ころ
   const LEFT_OK=/[\s、。，．！？!?「」『』（）()…ァ-ヺーはがをにでともへや]/;   // 不含 よ、ね、か：よくねる 的よ 是「よく」的一部分
   async function forText(value, unknown) {
@@ -150,5 +219,5 @@
     }
     return out;
   }
-  window.DictCatalog={search,forText,normalize,bucket};
+  window.DictCatalog={search,searchParts,forText,normalize,bucket};
 })();

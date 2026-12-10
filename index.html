@@ -47,7 +47,7 @@
   L([r('path', '學習', '🧭', { nav: true, navOrder: 4 }), r('path-unit', '學習', '🧭', { navParent: 'path' })], ['js/classic.js', 'js/path.js'], ['css/path.css', 'css/kana.css']);
   L([r('kana-quiz', '假名測驗', '✏️', { navParent: 'path' })], K.concat(['js/kana-lesson.js', 'js/classic.js']), ['css/kana.css']);
   L([r('act', '練習', '▶', { navParent: 'path' })], PH.concat(['js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js']), ['css/activity.css']);
-  L([r('lookup', '工具', '🧰', { nav: true, navOrder: 2 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'js/lookup.js']), ['css/lookup.css']);
+  L([r('lookup', '工具', '🧰', { nav: true, navOrder: 2 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'data/vocab-families.js', 'js/vocab-overlay.js', 'js/lookup.js']), ['css/lookup.css']);
   L([r('games', '遊戲', '🎮', { nav: true, navOrder: 3 }), r('game', '遊戲', '🎮', { navParent: 'games' })], ['data/drills.js', 'data/phrasebook-data.js', 'js/games.js'], ['css/games.css']);
   L([r('me', '我的', '👤', { nav: true, navOrder: 5 })], ['js/me.js'], ['css/lookup.css']);
   L([r('offline', '離線準備', '📥')], ['js/offline.js']);
@@ -61,7 +61,7 @@
   // 知識庫（kb、kb-page）；tree＝相依樹（文法先修、動詞變化來源；舊 mind3d 轉址）
   const MIND = ['data/mind/taxonomy.js', 'data/mind/conj.js', 'data/mind/grammar.js'];
   L([r('kb', '辭典', '📘', { navParent: 'lookup' }), r('kb-page', '辭典', '📘', { navParent: 'lookup' }), r('mind', '辭典', '📘', { navParent: 'lookup', transient: true })], PH.concat(LO, MIND, ['data/mind/grammar-ex.js', 'js/kb.js']), ['css/kb.css']);
-  L([r('tree', '相依樹', '🌳', { navParent: 'lookup' }), r('mind3d', '相依樹', '🌳', { navParent: 'lookup', transient: true })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-tree.js'], ['css/kb.css']);
+  L([r('tree', '關聯圖', '🌳', { navParent: 'lookup' }), r('mind3d', '關聯圖', '🌳', { navParent: 'lookup', transient: true })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-tree.js'], ['css/kb.css']);
   // 閱讀與歌曲（含商務短文 data/reading/biz.js）
   L([r('read', '文章・新聞', '📄', { navParent: 'lookup' }), r('read-article', '閱讀', '📄', { navParent: 'lookup' }),
     r('songs', '跟唱', '🎶', { navParent: 'lookup' }), r('song', '跟唱', '🎶', { navParent: 'lookup' })],
