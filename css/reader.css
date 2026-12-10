@@ -291,7 +291,3 @@ input[type=file].rd-in{padding:8px}
 .rd-card .rd-refs{text-align:left;margin:var(--sp-2) 0;padding-top:var(--sp-2);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center}
 .rd-card .rd-refs .rd-sh{width:100%}
 .rd-card .rd-refs a{text-decoration:none}
-
-/* V3.36.4 整句機器翻譯 */
-.sg-mt{margin:2px 0 0;font-size:var(--fs-sm);color:var(--text);line-height:1.45;opacity:.9}
-.sg-mt span{font-size:.85em;margin-right:2px}

@@ -406,11 +406,9 @@
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
         <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">${s.lines.some(l => l.zh) ? '中文' : '逐詞中文'}</button>
-        <button type="button" data-t="mt" aria-pressed="${P.mt !== false}" class="${P.mt !== false ? 'on' : ''}" title="機器翻譯（MyMemory），僅供參考">🤖 整句翻譯</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
       </div>
       <div class="sg-help muted rd-tip"></div>
-      <p class="muted rd-tip sg-mtnote" ${P.mt !== false && s.lines.some(l => !l.zh) ? '' : 'hidden'}>🤖 沒有中文的句子用機器翻譯（MyMemory）自動翻成繁中，僅供參考；歌詞文字會送到該服務。想改成自己的翻譯，按 ✏️ 填「中文翻譯」。</p>
       <div class="sg-lyr rd-doc mine ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''}" lang="ja"></div>
       ${s.demo || s.src.type === 'tts' || (hasLyrics && s.lines.every(l => l.t != null)) ? '' : `<div class="sg-auto rd-box"><button type="button" class="btn primary sg-find">🔍 自動找${hasLyrics ? '時間軸' : '歌詞與時間軸'}</button><button type="button" class="btn sg-paste">📋 自己貼歌詞</button><div class="rd-row"><label class="rd-lbl">歌名<input class="rd-in sg-q" lang="ja" value="${esc(guessTitle(s).track || '')}"></label><label class="rd-lbl">歌手<input class="rd-in sg-a" lang="ja" value="${esc(guessTitle(s).artist || '')}"></label></div><p class="muted rd-tip sg-fst" role="status"></p></div>`}
       <div class="sg-vocab"></div>
@@ -456,8 +454,7 @@
     V.root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
       const k = b.dataset.t, v = !b.classList.contains('on');
       b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); setPref(k, v); V.P[k] = v;
-      if (k !== 'follow' && k !== 'mt') $('.sg-lyr').classList.toggle(k, v);
-      if (k === 'mt') { $('.sg-mtnote').hidden = !v || !s.lines.some(l => !l.zh); drawLines(V); if (v) autoMT(V); }
+      if (k !== 'follow') $('.sg-lyr').classList.toggle(k, v);
     });
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
     $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; } setTimeout(() => syncPlay(V), 60); };
@@ -607,45 +604,6 @@
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }
     drawLines(V);
-    if (m === 'sing') autoMT(V);
-  }
-  /* V3.36.4 整句機器翻譯：歌詞沒有中文的句子，用 MyMemory（免金鑰、可跨網域）逐句 ja→zh-TW；結果存在這首歌（s.mt），下次不用再翻。
-     使用者選定「自動整句翻譯」（2026-12-11）。額度用完或離線就停，保留 🌐 Google 翻譯外連。 */
-  const MT_URL = 'https://api.mymemory.translated.net/get';
-  let mtStop = 0;
-  async function mtOne(jp) {
-    const r = await fetch(MT_URL + '?langpair=ja|zh-TW&q=' + encodeURIComponent(String(jp).slice(0, 450)));
-    if (!r.ok) { const e = new Error('http ' + r.status); if (r.status === 429) e.quota = 1; throw e; }
-    const j = await r.json(), t = j && j.responseData && String(j.responseData.translatedText || '').trim();
-    if (j && (j.quotaFinished || +j.responseStatus === 429 || /MYMEMORY WARNING|QUOTA/i.test(t || ''))) { const e = new Error('quota'); e.quota = 1; throw e; }
-    if (!t || +j.responseStatus !== 200 || /^(INVALID|NO QUERY)/i.test(t)) throw new Error('bad');
-    return t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-  }
-  const mtSig = s => s.lines.map(l => l.jp).join('|');
-  async function autoMT(V) {
-    const s = V.s;
-    if (V.P.mt === false || V.mtRun || s.demo || Date.now() < mtStop || !navigator.onLine) return;
-    if (!Array.isArray(s.mt) || s.mt.length !== s.lines.length || s.mtSig !== mtSig(s)) { s.mt = s.lines.map(() => ''); s.mtSig = mtSig(s); }
-    const todo = s.lines.map((l, i) => i).filter(i => !s.lines[i].zh && !s.mt[i] && /[ぁ-ゖァ-ヺ㐀-鿿]/.test(s.lines[i].jp));
-    if (!todo.length) return;
-    V.mtRun = true; let n = 0, redraw = 0;
-    const seen = new Map();
-    try {
-      for (const i of todo) {
-        if (!V.root || !V.root.isConnected || V.P.mt === false) break;
-        const jp = s.lines[i].jp.trim();
-        s.mt[i] = seen.has(jp) ? seen.get(jp) : await mtOne(jp);
-        seen.set(jp, s.mt[i]); n++;
-        if (++redraw >= 4) { redraw = 0; drawLines(V); if (V.cur >= 0) setCur(V, V.cur); }
-      }
-    } catch (e) {
-      if (e && e.quota) { mtStop = Date.now() + 6 * 3600e3; toast('🤖 今天的免費機器翻譯額度用完了，明天再試；可先按 🌐 用 Google 翻譯'); }
-      else if (n === 0) toast('🤖 機器翻譯暫時連不上，可按 🌐 用 Google 翻譯');
-    } finally {
-      V.mtRun = false;
-      if (n && V.root && V.root.isConnected) { drawLines(V); if (V.cur >= 0) setCur(V, V.cur); }
-      if (n) putSong(s);
-    }
   }
 
   /* ---------- 歌詞 ---------- */
@@ -657,7 +615,7 @@
       const tm = V.mode === 'mark' ? `<span class="sg-adj"><button type="button" class="sg-mini" data-adj="${i}:-0.2" aria-label="提早 0.2 秒">−</button><span class="sg-t">${fmt(l.t)}</span><button type="button" class="sg-mini" data-adj="${i}:0.2" aria-label="延後 0.2 秒">＋</button></span>` : '';
       return `<div class="sg-line${i === V.cur ? ' on' : ''}${V.mode === 'mark' && i === V.mark ? ' next' : ''}${l.zh ? '' : ' nozh'}" data-i="${i}">
         <button type="button" class="sg-no" data-jump="${i}" aria-label="第 ${i + 1} 句">${i + 1}</button>
-        <div class="sg-tx"><div class="sg-jp">${body}</div>${l.zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh)}</div>` : (V.P.mt !== false && s.mt && s.mt[i] ? `<div class="sg-mt" lang="zh-Hant"><span aria-label="機器翻譯">🤖</span> ${esc(s.mt[i])}</div>` : '')}${tm}</div>
+        <div class="sg-tx"><div class="sg-jp">${body}</div>${l.zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh)}</div>` : ''}${tm}</div>
         <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${l.zh ? '' : `<a class="rd-say sg-tr" href="${App.trUrl(l.jp)}" target="_blank" rel="noopener noreferrer" aria-label="用 Google 翻譯看這句（開新分頁）" title="整句翻譯（Google 翻譯）">🌐</a>`}${App.trackBtn(lineItem(V, i), true)}</span>
       </div>`;
     }).join('');
