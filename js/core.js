@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.36.4';
+  const APP_VERSION = '3.36.5';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -353,6 +353,40 @@
   const clipList = () => clipLoad().then(V => V.map(v => Object.assign({}, v)));
   function setClip(patch) { const c = clipCfg(); if (patch && 'clip' in patch) c.clip = String(patch.clip); if (patch && Array.isArray(patch.clipNo)) c.clipNo = patch.clipNo.slice(); save(); }
   // opts：{g:'f'|'m', pitch}＝指定角色聲音（店員）；不給就用使用者的語音包
+  /* V3.36.5 對話選項鑑別度（使用者回報：選項常是「謝謝／好的／可以」，或兩三個都對）
+     tuneChoices(step, pool) → { opts, goal, auto }
+       auto：正解全是萬用應答（ありがとうございます、わかりました、はい、お願いします…）→ 不出選擇題，直接當「你說」帶過
+       goal：兩個以上正解 → 隨機定一個「你想做的事」，另一個正解變成「說得通但不是你要的」
+       不相干的固定寒暄（顧客說いらっしゃいませ、對店員說お大事に）→ 換成同段對話別句的回答（答非所問，要聽懂才分得出） */
+  const GENERIC_RE = /^(?:(?:はい|ええ|いいえ|いえ|あ|じゃあ)[、，]?\s*)?(?:(?:ありがとうございます|ありがとうございました|ありがとう|どうも|わかりました|分かりました|かしこまりました|お願いします|おねがいします|どうぞ|いただきます|大丈夫です|結構です|けっこうです|いいですよ|いえいえ|はい|いいえ|すみません)[。！!、\s]*)+$/;
+  const isGenericReply = t => GENERIC_RE.test(String(t || '').trim());
+  const SET_PHRASE = /^(ごちそうさま(でした)?|いただきます|いらっしゃいませ|おやすみなさい|お大事に|どういたしまして|はじめまして|初めまして|おかえりなさい|いってきます|いってらっしゃい(ませ)?|お邪魔します|お先に失礼します|お疲れ様でした|おはようございます|こんにちは|こんばんは|さようなら|ただいま|お世話になりました|お世話になります|よろしくお願いします)[。！!]?$/;
+  const PHRASE_FAM = [/いただきます|ごちそうさま/, /いってきます|いってらっしゃい/, /お世話にな/, /おはよう|こんにちは|こんばんは|おやすみ/, /お疲れ様|お先に失礼/, /はじめまして|初めまして/];
+  function tuneChoices(st, pool) {
+    const cs = (Array.isArray(st && st.choices) ? st.choices : []).filter(c => c && c.jp);
+    const good = cs.filter(c => c.correct);
+    if (!good.length) return { opts: cs.slice(), goal: '', auto: null };
+    if (good.every(c => isGenericReply(c.jp))) return { opts: cs.slice(), goal: '', auto: good[0] };
+    const said = cs.map(c => c.jp).concat(String(st.jp || ''));
+    const used = new Set(cs.map(c => c.jp));
+    const cand = shuffle((pool || []).filter(c => c && c.jp && !used.has(c.jp) && !isGenericReply(c.jp) && !SET_PHRASE.test(c.jp)));
+    let opts = cs.map(c => {
+      if (c.correct || !SET_PHRASE.test(c.jp)) return Object.assign({}, c);
+      if (PHRASE_FAM.some(f => f.test(c.jp) && said.some(x => x !== c.jp && f.test(x)))) return Object.assign({}, c);   // 時機對比（吃前／吃後、出門／送行）有教學意義，保留
+      const r = cand.shift();
+      return r ? { jp: r.jp, kana: r.kana, zh: r.zh, romaji: r.romaji, correct: false, feedback: '這句是在回別的問題，和對方剛剛說的對不上' } : Object.assign({}, c);
+    });
+    let goal = '';
+    const g2 = opts.filter(c => c.correct);
+    if (g2.length >= 2) {
+      const pick = g2.filter(c => !isGenericReply(c.jp) && c.zh); const tgt = pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
+      if (tgt) {
+        goal = String(tgt.zh).replace(/[。！!]$/, '');
+        opts = opts.map(c => c.correct && c !== tgt ? Object.assign({}, c, { correct: false, feedback: '這句也說得通，但你想說的是：「' + goal + '」' }) : c);
+      }
+    }
+    return { opts, goal, auto: null };
+  }
   function speakJP(text, rate, opts) {
     if (!text) return;
     const male = opts && opts.g ? opts.g === 'm' : (VOICE_PACKS.find(p => p.id === vcfg().pack) || {}).g === 'm';
@@ -990,7 +1024,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, tuneChoices, isGenericReply, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

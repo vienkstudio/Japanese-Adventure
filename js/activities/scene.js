@@ -37,7 +37,10 @@
         }
         const ds = shuf(scs.flatMap(sc => arr(sc.dialogues).filter(d => arr(d.steps).some(goodOf)).map(d => ({ sc, d })))).slice(0, p.dialogs || 1);
         if (!ds.length) return resolve({ results: [] });
-        const steps = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => Object.assign({ sc: sc.name, icon: sc.icon, title: d.title }, s)));
+        const steps0 = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => Object.assign({ sc: sc.name, icon: sc.icon, title: d.title }, s)));
+        // V3.36.5 鑑別度：萬用應答不出題（auto）、兩個正解定一個目標（goal）、不相干寒暄換成同場景別句的回答
+        const replyPool = ds.flatMap(({ sc }) => arr(sc.dialogues).flatMap(d => arr(d.steps).flatMap(x => arr(x.choices).filter(c => c.correct))));
+        const steps = steps0.map(s => { const t = App.tuneChoices ? App.tuneChoices(s, replyPool) : { opts: arr(s.choices), goal: '', auto: null }; return Object.assign({}, s, { choices: t.opts, goal: t.goal, auto: t.auto }); });
         const it = (x, src) => ctx.item({ jp: x.jp, kana: x.kana, zh: x.zh, romaji: x.romaji, source: src }, 'phrase');
         const AS = ctx.assist(), aid = AS.kana, ro = AS.ro;   // 零基礎、全提示：另加羅馬字
         const bare = t => String(t || '').replace(/[。、？！?!\s　]/g, '');
@@ -49,9 +52,11 @@
         const who = s => s.speaker || '店員', ico = s => s.emoji || '🧑‍💼';
         const heardOk = s => s.speaker !== '你' && s.jp && !/^（/.test(s.jp);
         // 聽力：對方說完先問「他說了什麼？」，只考前 n 句（其他句直接回應）
-        const listenAt = new Set(shuf(steps.map((s, i) => heardOk(s) ? i : -1).filter(i => i >= 0)).slice(0, p.n == null ? 2 : p.n));
+        // 不出回應題的句子（萬用應答）優先考聽力：要聽懂對方問什麼
+        const nL = p.n == null ? 2 : p.n, autoI = steps.map((s, i) => s.auto && heardOk(s) ? i : -1).filter(i => i >= 0);
+        const listenAt = new Set(shuf(autoI).slice(0, Math.max(nL, Math.min(autoI.length, 4))).concat(shuf(steps.map((s, i) => heardOk(s) && !s.auto ? i : -1).filter(i => i >= 0))).slice(0, Math.max(nL, Math.min(autoI.length, 4))));
         const zhPool = all.flatMap(sc => arr(sc.dialogues).flatMap(d => arr(d.steps).map(s => s.zh))).filter(Boolean);
-        const total = steps.length + listenAt.size;
+        const total = steps.filter(s => !s.auto).length + listenAt.size;
         const said = [];
         let k = 0, done = 0;
         const head = s => `<p class="ac-ask">${esc((s.icon || '') + ' ' + (s.sc || ''))}${s.title ? '・' + esc(s.title) : ''}</p>`;
@@ -62,11 +67,13 @@
           const s = steps[k];
           if (!s) return review();
           if (listenAt.has(k)) return listen(s);
+          if (s.auto) return autoReply(s);
           respond(s);
         };
         const listen = s => {
           ctx.progress(done, total);
-          const dis = shuf(zhPool.filter(z => z !== s.zh && !steps.some(x => x.zh === z))).filter((z, i, a) => a.indexOf(z) === i).slice(0, 3);
+          const core = z => String(z).replace(/[（(][^）)]*[）)]|[。！？!?，、\s]/g, ''), sz = core(s.zh);   // V3.36.5：去掉互相包含的近似句（謝謝光臨！／謝謝光臨！歡迎再來。）
+          const dis = shuf(zhPool.filter(z => z !== s.zh && !steps.some(x => x.zh === z) && !core(z).includes(sz) && !sz.includes(core(z)))).filter((z, i, a) => a.findIndex(y => core(y).includes(core(z)) || core(z).includes(core(y))) === i).slice(0, 3);
           const opts = shuf([s.zh].concat(dis));
           el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s, false, noVoice ? 'zh' : true)}</div>
             <p class="ac-ask">${esc(who(s))}說了什麼？</p>
@@ -82,8 +89,20 @@
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
             fb.innerHTML = `<p>${ok ? '✓ 聽懂了！' : '✗ 他說的是：' + esc(s.zh)}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(s.jp)}</span></div>`;
-            ctx.advance(ok, el, () => respond(s), 900);
+            ctx.advance(ok, el, () => (s.auto ? autoReply(s) : respond(s)), 900);
           });
+        };
+        // 萬用應答（謝謝、好的、麻煩你）：不出選擇題，直接帶過
+        const autoReply = s => {
+          if (!ctx.alive()) return resolve({ results: ctx.results });
+          const o = s.auto;
+          if (!noVoice && !listenAt.has(k)) ctx.say(s.kana || s.jp);
+          said.push(line(who(s), ico(s), s) + line('你', '🙋', o, true));
+          el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}</div><p class="ac-ask sc-auto">這句只要客氣回應就好 👍</p>
+            <div class="ac-act"><button type="button" class="btn primary block" id="sc-next">繼續 ▶</button></div>`;
+          bindSay(el);
+          const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
+          el.querySelector('#sc-next').onclick = () => { k++; turn(); };
         };
         // 你回應：從選項挑一句
         const respond = s => {
@@ -92,8 +111,8 @@
           const opts = shuf(arr(s.choices));
           let miss = false;
           el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s)}</div>
-            <p class="ac-ask">你要怎麼回？</p>
-            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o.jp)}${aid ? `<span class="sc-oz">${esc(o.zh || '')}</span>` : ''}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
+            <p class="ac-ask">你要怎麼回？</p>${s.goal ? `<p class="sc-goal">🎯 你想說：${esc(s.goal)}</p>` : ''}
+            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o.jp)}${aid && !s.goal ? `<span class="sc-oz">${esc(o.zh || '')}</span>` : ''}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
           bindSay(el);
           if (!noVoice && !listenAt.has(k)) ctx.say(s.kana || s.jp);
           const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;

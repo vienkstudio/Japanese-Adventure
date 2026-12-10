@@ -173,7 +173,11 @@
       const s = steps[i];
       bubble('npc', `${s.emoji || '🙂'} ${s.speaker || '對方'}`, s.jp, s.kana, s.romaji, s.zh);
       App.speak(s.kana || s.jp);
-      const cs = arr(s.choices);
+      // V3.36.5 鑑別度：萬用應答不出題、兩個正解定目標、不相干寒暄換成別句回答
+      const tn = App.tuneChoices ? App.tuneChoices(s, steps.flatMap(x => arr(x.choices).filter(c => c.correct))) : { opts: arr(s.choices), goal: '', auto: null };
+      const cs = tn.opts;
+      if (tn.auto) { bubble('me', '🧳 我', tn.auto.jp, tn.auto.kana, tn.auto.romaji, tn.auto.zh); res.first++; opts.onStep && opts.onStep(true); fb.innerHTML = '<span class="muted">這句只要客氣回應就好 👍</span>'; nextBtn(); return; }
+      if (tn.goal) fb.innerHTML = `<p class="sc-goal">🎯 你想說：${esc(tn.goal)}</p>`;
       const hasCorrect = cs.some(c => c.correct);
       const isOK = c => hasCorrect ? !!c.correct : true;
       const nextBtn = () => {
@@ -188,7 +192,7 @@
       App.shuffle(cs).forEach(c => {
         const btn = document.createElement('button');
         btn.className = 'choice';
-        btn.innerHTML = `<span class="jp">${esc(c.jp)}</span>${c.kana && c.kana !== c.jp ? `<span class="t-aid jp">${esc(c.kana)}</span>` : ''}${c.zh ? `<span class="t-aid">${esc(c.zh)}</span>` : ''}`;
+        btn.innerHTML = `<span class="jp">${esc(c.jp)}</span>${c.kana && c.kana !== c.jp ? `<span class="t-aid jp">${esc(c.kana)}</span>` : ''}${c.zh && !tn.goal ? `<span class="t-aid">${esc(c.zh)}</span>` : ''}`;
         btn.onclick = () => {
           if (finished || btn.disabled) return;
           if (isOK(c)) {

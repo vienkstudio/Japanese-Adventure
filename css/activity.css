@@ -150,3 +150,7 @@
 .sc-hid{color:var(--muted);font-weight:500;font-size:var(--fs-sm)}
 .sc-b .sc-z{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .sc-full{max-height:none}
+
+/* V3.36.5 對話目標 */
+.sc-goal{margin:6px auto 2px;padding:6px 12px;border-radius:var(--r-m);background:var(--pri-t);color:var(--pri);font-weight:700;text-align:center;width:fit-content;max-width:100%}
+.sc-auto{font-size:var(--fs-sm)}

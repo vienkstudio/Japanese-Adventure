@@ -690,8 +690,9 @@
       const ok = rest.length ? { jp: 'そうですか。じゃあ、それ以外でお願いします', kana: 'そうですか。じゃあ、それいがいでおねがいします' } : { jp: 'そうですか。じゃあ、大丈夫です', kana: 'そうですか。じゃあ、だいじょうぶです' };
       const cs = [Object.assign(ok, { correct: true }),
         { jp: 'じゃあ、売り切れをください', kana: 'じゃあ、うりきれをください', fb: '「売り切れ」是「賣完了」，沒辦法點喔' },
-        { jp: 'いただきます', kana: 'いただきます', fb: '開動前才說這句' },
-        { jp: 'いらっしゃいませ', kana: 'いらっしゃいませ', fb: '這是店員迎客說的' }];
+        // V3.36.5 鑑別度：干擾句要和「賣完了」有關，不放不相干的寒暄
+        { jp: 'じゃあ、それをもう一つください', kana: 'じゃあ、それをもうひとつください', fb: '賣完了就沒辦法再點這樣' },
+        rest.length ? { jp: 'じゃあ、全部やめます', kana: 'じゃあ、ぜんぶやめます', fb: '只有一樣賣完，其他的還是可以點' } : { jp: 'じゃあ、それ以外でお願いします', kana: 'じゃあ、それいがいでおねがいします', fb: '你只點了這一樣，沒有「其他的」可以點' }];
       sayStep(App.shuffle(cs), () => App.wordItem({ jp: ok.jp, kana: ok.kana, zh: '店員說賣完了 → ' + (rest.length ? '那其他的就好' : '那就不用了'), hint: '小意外：賣完了' }, sc.name, 'phrase'), () => {
         if (rest.length) return answer(rest);
         npc(pane.querySelector('#mChat'), { jp: '申し訳ございません。またお願いします。', kana: 'もうしわけございません。またおねがいします', zh: '真的很抱歉，請再光臨。' });
@@ -752,9 +753,10 @@
       const add = c => { if (!cs.some(x => x.jp === c.jp)) cs.push(c); };
       q.wants.filter(x => x !== w && x.ok.jp !== w.ok.jp).forEach(x => add(Object.assign({}, x.ok, { fb: `這是「${x.zh}」的說法` })));
       App.shuffle(q.wrong || []).forEach(add);
-      // 選項不足 4 個時，補上常見但用錯場合的句子
-      App.shuffle([{ jp: 'いらっしゃいませ', kana: 'いらっしゃいませ', fb: '這是店員迎客時說的' }, { jp: 'いただきます', kana: 'いただきます', fb: '開動前才說這句' },
-        { jp: 'ごちそうさまでした', kana: 'ごちそうさまでした', fb: '吃完要走時才說' }, { jp: 'おやすみなさい', kana: 'おやすみなさい', fb: '這是「晚安」' }]).forEach(c => { if (cs.length < 4) add(c); });
+      // V3.36.5 選項不足：先補同任務其他問題的回答（答非所問，要聽懂才分得出）；還不足 3 個才補用錯場合的寒暄
+      App.shuffle(m.qs.filter(x => x !== q).flatMap(x => x.wants.map(y => y.ok)).filter(c => c && !(App.isGenericReply && App.isGenericReply(c.jp)))).forEach(c => { if (cs.length < 4) add(Object.assign({}, c, { correct: false, fb: '這句是回答別的問題用的' })); });
+      if (cs.length < 3) App.shuffle([{ jp: 'いらっしゃいませ', kana: 'いらっしゃいませ', fb: '這是店員迎客時說的' }, { jp: 'いただきます', kana: 'いただきます', fb: '開動前才說這句' },
+        { jp: 'ごちそうさまでした', kana: 'ごちそうさまでした', fb: '吃完要走時才說' }, { jp: 'おやすみなさい', kana: 'おやすみなさい', fb: '這是「晚安」' }]).forEach(c => { if (cs.length < 3) add(c); });
       sayStep(App.shuffle(cs.slice(0, 4)), () => App.wordItem({ jp: w.ok.jp, kana: w.ok.kana, zh: (line ? `店員問「${line.zh}」→ ` : '') + w.zh, hint: '情境：' + m.name }, sc.name, 'phrase'), () => {
         const fb = pane.querySelector('#mFb');
         npc(pane.querySelector('#mChat'), w.reply || OKR[0]);
