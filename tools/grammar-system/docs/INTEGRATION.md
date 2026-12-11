@@ -89,7 +89,7 @@ node tools/export-sql.mjs --verify # 產出 db/001-grammar-match.sql，並在記
 | 元件 | 說明 |
 |---|---|
 | `segment` | 分段、副歌去重（同一行只送一次）、略過空行／英文／♪ |
-| `providers` | `gtx`、`myMemory`（免金鑰機翻）、`anthropic`（自備金鑰；整首上下文＋信達雅準則＋文法提示，要求回等長 JSON）、`mock`（測試） |
+| `providers` | `anthropic`（V3.37.1 起只留此項；gtx、myMemory 已依使用者決定移除）（自備金鑰；整首上下文＋信達雅準則＋文法提示，要求回等長 JSON）、`mock`（測試） |
 | `translateSong(lines,{provider,sys,expect,cache,batch,retries,signal,onProgress,glossary,title})` | 分批、退避重試、批次失敗降級逐句、快取、可中止；已有使用者中文的行不送出、不覆蓋 |
 | 品質旗標 | 空白／原樣／殘留假名／簡體字（自動簡轉繁並標記）／長度異常／術語表不符／**文法語意**（原文命中某文法點而譯文缺少該文法應有的中文線索，例如「〜てから」被譯成「…前」） |
 | `merge(songLines,result)` | 只填空的 `zh`，加 `zs:'mt'`；不動 `jp`／`t` |

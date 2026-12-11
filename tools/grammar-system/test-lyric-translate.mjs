@@ -94,14 +94,9 @@ ok(reqBody.model.startsWith('claude-'), '預設模型');
 const noKey = await LT.translateSong(['手を洗ってから行こう'], { provider: LT.providers.anthropic({ fetch: fakeFetch }), sleep, retries: 0 });
 ok(noKey.lines[0].flags.includes('failed'), '缺金鑰應標 failed 而非丟例外');
 
-sec('I. 免金鑰供應者的回應解析（以假 fetch）');
-const mm = LT.providers.myMemory({ fetch: async () => ({ ok: true, json: async () => ({ responseData: { translatedText: '先洗手再走吧' }, responseStatus: 200 }) }) });
-ok((await mm.translate([{ jp: 'x' }], { to: 'zh-TW' }))[0] === '先洗手再走吧', 'myMemory 解析');
-const mmQuota = LT.providers.myMemory({ fetch: async () => ({ ok: true, json: async () => ({ responseData: { translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS' }, responseStatus: 429 }) }) });
-let qerr = null; try { await mmQuota.translate([{ jp: 'x' }], {}); } catch (e) { qerr = e; }
-ok(qerr, 'myMemory 額度用完應丟錯而不是把警告當譯文');
-const gt = LT.providers.gtx({ fetch: async () => ({ ok: true, json: async () => ([[['先洗手', '手を洗って'], ['再走吧', 'から行こう']]]) }) });
-ok((await gt.translate([{ jp: 'x' }], {}))[0] === '先洗手再走吧', 'gtx 解析（多段合併）');
+sec('I. 整首翻譯只用 Claude（V3.37.1 使用者決定：移除 MyMemory、Google 免金鑰機翻）');
+ok(Object.keys(LT.providers).sort().join() === 'anthropic,mock', '供應者只剩 anthropic＋mock：' + Object.keys(LT.providers));
+ok(!/mymemory|googleapis/i.test(fs.readFileSync(path.join(PKG, 'js', 'lyric-translate.js'), 'utf8') + fs.readFileSync(path.join(PKG, 'js', 'grammar-ui.js'), 'utf8')), '程式不得再連 MyMemory／Google 翻譯');
 
 sec('L. 文法反查譯文（用主站已審例句驗證線索表）');
 const EXPECT = createRequire(import.meta.url)(path.join(PKG, 'data', 'grammar-expect.js')).EXPECT;
@@ -125,8 +120,7 @@ ok(!/apiKey\s*=\s*['"][A-Za-z0-9_-]{10,}/.test(src), '不得內嵌金鑰');
 
 if (process.argv.includes('--net')) {
   sec('K. 連網冒煙（單一中性短句；不傳任何歌詞）');
-  try { const t = await LT.providers.myMemory().translate([{ jp: '今日は天気がいいですね' }], { to: 'zh-TW' }); console.log('  myMemory →', t[0]); ok(!!t[0], 'myMemory 有回應'); } catch (e) { console.log('  myMemory 無法連線：' + e.message); }
-  try { const t = await LT.providers.gtx().translate([{ jp: '今日は天気がいいですね' }], { to: 'zh-TW' }); console.log('  gtx →', t[0]); ok(!!t[0], 'gtx 有回應'); } catch (e) { console.log('  gtx 無法連線：' + e.message); }
+  console.log('  （免金鑰供應者已移除；Claude 需金鑰，不做連網冒煙）');
 }
 console.log(`\n結果：${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

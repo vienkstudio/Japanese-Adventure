@@ -79,7 +79,7 @@
   /* ---------- 整首翻譯 ---------- */
   let KEY = '';   // Claude API 金鑰：只在這個變數（記憶體），重新整理就消失
   const TCACHE = new Map();
-  const PROV = [['mymemory', 'MyMemory（免金鑰）'], ['gtx', 'Google 翻譯（免金鑰）'], ['anthropic', 'Claude（自備 API 金鑰）']];
+  // V3.37.1 使用者決定：整首翻譯只用 Claude（自備金鑰），不再提供其他免金鑰機翻
   // 品質旗標（重新計算，不另存）：空白／原樣／殘留假名／簡體／長度異常／文法語意缺線索
   function flags(jp, zh) {
     if (!window.LyricTranslate || !zh) return [];
@@ -95,31 +95,28 @@
       const empty = s.lines.filter(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)).length;
       const bg = document.createElement('div'); bg.className = 'modal-bg';
       bg.innerHTML = `<div class="modal gs-tr"><h2>🌏 整首翻譯</h2>
-        <p class="muted">把還沒有中文的 ${empty} 句送到翻譯服務（副歌重複的句子只送一次）。已經有中文的句子不會被改。翻好的句子標「機翻」，抓到可能有錯的標「參考」，都可以按 ✏️ 修改。</p>
-        <p class="muted">⚠ 歌詞會送到你選的翻譯服務；不按「開始翻譯」就不會送出。</p>
-        <div class="gs-provs" role="radiogroup" aria-label="翻譯服務">${PROV.map(([k, n], i) => `<label><input type="radio" name="gsprov" value="${k}"${i === 0 ? ' checked' : ''}> ${n}</label>`).join('')}</div>
-        <label class="rd-lbl gs-key" hidden>Claude API 金鑰（只留在這次開啟的記憶體，不會存檔或備份）<input type="password" class="rd-in" autocomplete="off" value="${esc(KEY)}"></label>
+        <p class="muted">把還沒有中文的 ${empty} 句送到 Claude 翻譯（副歌重複的句子只送一次）。已經有中文的句子不會被改。翻好的句子標「機翻」，抓到可能有錯的標「參考」，都可以按 ✏️ 修改。</p>
+        <p class="muted">⚠ 歌詞會送到 Claude（Anthropic）；不按「開始翻譯」就不會送出。需要你自己的 API 金鑰。</p>
+        <label class="rd-lbl gs-key">Claude API 金鑰（只留在這次開啟的記憶體，不會存檔或備份）<input type="password" class="rd-in" autocomplete="off" value="${esc(KEY)}"></label>
         <p class="gs-st muted" role="status"></p>
         <div class="modal-btns"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-go>開始翻譯</button></div></div>`;
       document.body.appendChild(bg);
       const $ = q => bg.querySelector(q), st = $('.gs-st');
       let ac = null, busy = false;
       const close = v => { if (ac) ac.abort(); bg.remove(); res(v); };
-      bg.querySelectorAll('[name=gsprov]').forEach(r => r.onchange = () => { $('.gs-key').hidden = r.value !== 'anthropic' || !r.checked; });
       $('[data-x]').onclick = () => close(null);
       $('[data-go]').onclick = async () => {
         if (busy) return;
-        const pv = bg.querySelector('[name=gsprov]:checked').value;
-        if (pv === 'anthropic') { KEY = $('.gs-key input').value.trim(); if (!KEY) { st.textContent = '請輸入 API 金鑰，或改用免金鑰的翻譯服務。'; return; } }
+        KEY = $('.gs-key input').value.trim(); if (!KEY) { st.textContent = '請輸入 Claude API 金鑰。'; return; }
         busy = true; $('[data-go]').disabled = true; st.textContent = '準備中…';
         try {
           await loadTr();
-          const T = LyricTranslate, provider = pv === 'anthropic' ? T.providers.anthropic({ apiKey: KEY }) : pv === 'gtx' ? T.providers.gtx() : T.providers.myMemory();
+          const T = LyricTranslate, provider = T.providers.anthropic({ apiKey: KEY });
           ac = new AbortController();
-          const r = await T.translateSong(s.lines, { provider, sys: SYS, expect: GrammarExpect.EXPECT, cache: TCACHE, title: s.title, batch: pv === 'anthropic' ? 40 : 12, signal: ac.signal, onProgress: p => { st.textContent = `翻譯中… ${p.done}／${p.total}`; if (onProgress) onProgress(p); } });
+          const r = await T.translateSong(s.lines, { provider, sys: SYS, expect: GrammarExpect.EXPECT, cache: TCACHE, title: s.title, batch: 40, signal: ac.signal, onProgress: p => { st.textContent = `翻譯中… ${p.done}／${p.total}`; if (onProgress) onProgress(p); } });
           ac = null;
           const lines = T.merge(s.lines, r), got = r.lines.filter(x => x.zs === 'mt' && x.zh).length;
-          if (!got) { st.textContent = r.stats.failed ? '翻譯服務沒有回應（可能額度用完或網路中斷），請稍後再試或換一個服務。' : '沒有需要翻譯的句子。'; busy = false; $('[data-go]').disabled = false; return; }
+          if (!got) { st.textContent = r.stats.failed ? '翻譯服務沒有回應（可能額度用完或網路中斷），請稍後再試，或確認金鑰與額度。' : '沒有需要翻譯的句子。'; busy = false; $('[data-go]').disabled = false; return; }
           bg.remove(); res({ lines, stats: r.stats, provider: r.provider });
         } catch (e) {
           st.textContent = '翻譯失敗：' + (e && e.message ? e.message : '請稍後再試'); busy = false; $('[data-go]').disabled = false;
