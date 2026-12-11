@@ -90,8 +90,9 @@
   });
 
   // 熱門精選：一鍵匯入（YouTube 官方影片＋LRCLIB 逐句時間歌詞；使用者指定的例外，見 docs/資料來源.md）
-  // [歌名, 歌手, YouTube id, 影片秒數, LRCLIB id]：固定和這支 MV 長度相符的時間軸版本
-  const HOT = [["アイドル","YOASOBI","ZRtdQ81jPUQ",226,7159727],["夜に駆ける","YOASOBI","by4SYYWlhEs",261,9203852],["Bling-Bang-Bang-Born","Creepy Nuts","mLW35YMzELE",172,8248862],["ライラック","Mrs. GREEN APPLE","QjrkrVmC-8M",303,24754735],["ケセラセラ","Mrs. GREEN APPLE","Jy-QS27q7lA",314,16310136],["怪獣の花唄","Vaundy","UM9XNpgrqVk",233,19912792],["Lemon","米津玄師","SX_ViT4Ra7k",274,8948466],["KICK BACK","米津玄師","M2cckDmNLMI",227,10451203],["新時代","Ado","1FliVTcX8bQ",237,29694107],["唱","Ado","pgXpM4l_MwI",189,20169960],["Pretender","Official髭男dism","TQ8WlA2GXbk",336,29363557],["Subtitle","Official髭男dism","hN5MBlGv2Ac",322,36160284],["水平線","back number","iqEr3P78fz8",312,34777897],["SPECIALZ","King Gnu","fhzKLBZJC3w",241,8426482],["はいよろこんで","こっちのけんと","jzi6RNVEOtA",163,33555395],["晩餐歌","tuki.","oZpYEEcvu5I",220,36140303],["ドライフラワー","優里","kzZ6KXDM1RI",288,20605926],["紅蓮華","LiSA","x1FV6IrjZCY",235,29931709],["群青","YOASOBI","Y4nEEZwckuU",262,8996513],["ベテルギウス","優里","cbqvxDTLMps",291,39334885],["青と夏","Mrs. GREEN APPLE","-MKfbxHy_NA",273,20430644],["オトノケ","Creepy Nuts","tRwHpyOq4P4",196,15897258],["さよーならまたいつか！","米津玄師","-wb2PAx6aEs",208,36434512]];
+  // [歌名, 歌手, YouTube id, 影片秒數, LRCLIB id, MV 前奏位移秒數]：固定和這支 MV 長度相符的時間軸版本；
+  // LRCLIB 是照「專輯音檔」對時，MV 若多了片頭，第 6 欄＝整首歌詞要往後移的秒數（V3.38.4，使用者實測：怪獣の花唄 第一句 9.4 秒、オトノケ 6 秒）
+  const HOT = [["アイドル","YOASOBI","ZRtdQ81jPUQ",226,7159727],["夜に駆ける","YOASOBI","by4SYYWlhEs",261,9203852],["Bling-Bang-Bang-Born","Creepy Nuts","mLW35YMzELE",172,8248862],["ライラック","Mrs. GREEN APPLE","QjrkrVmC-8M",303,24754735],["ケセラセラ","Mrs. GREEN APPLE","Jy-QS27q7lA",314,16310136],["怪獣の花唄","Vaundy","UM9XNpgrqVk",233,19912792,9.07],["Lemon","米津玄師","SX_ViT4Ra7k",274,8948466],["KICK BACK","米津玄師","M2cckDmNLMI",227,10451203],["新時代","Ado","1FliVTcX8bQ",237,29694107],["唱","Ado","pgXpM4l_MwI",189,20169960],["Pretender","Official髭男dism","TQ8WlA2GXbk",336,29363557],["Subtitle","Official髭男dism","hN5MBlGv2Ac",322,36160284],["水平線","back number","iqEr3P78fz8",312,34777897],["SPECIALZ","King Gnu","fhzKLBZJC3w",241,8426482],["はいよろこんで","こっちのけんと","jzi6RNVEOtA",163,33555395],["晩餐歌","tuki.","oZpYEEcvu5I",220,36140303],["ドライフラワー","優里","kzZ6KXDM1RI",288,20605926],["紅蓮華","LiSA","x1FV6IrjZCY",235,29931709],["群青","YOASOBI","Y4nEEZwckuU",262,8996513],["ベテルギウス","優里","cbqvxDTLMps",291,39334885],["青と夏","Mrs. GREEN APPLE","-MKfbxHy_NA",273,20430644],["オトノケ","Creepy Nuts","tRwHpyOq4P4",196,15897258,5.44],["さよーならまたいつか！","米津玄師","-wb2PAx6aEs",208,36434512]];
   // 對外：Songs.importHot(x)，x＝'yt:<id>'｜YouTube id｜歌名｜HOT 索引 → 匯入後回傳歌曲 id（不是熱門歌回傳 null）
   function hotRow(x) {
     if (typeof x === 'number') return HOT[x] || null;
@@ -99,17 +100,19 @@
     return HOT.find(h => h[2] === k || h[0] === k) || null;
   }
   function importHotX(x) { const h = hotRow(x); return h ? importHot.apply(null, h) : Promise.resolve(null); }
-  async function importHot(t, a, yt, dur, lrc) {
+  async function importHot(t, a, yt, dur, lrc, off) {
+    off = +off || 0;
     const id = 'yt:' + yt, old = await getSong(id);
     // 已有歌詞：自己對過時的不動；舊版自動匯入、時間軸超過影片長度（挑錯版本）的才換成固定版本
-    if (old && old.lines.length && (old.synced || !(lastT(old) > dur + 1 || (old.lrc && old.lrc.id !== lrc)))) return id;
+    if (old && old.lines.length && (old.synced || !(lastT(old) > dur + 1 || (old.lrc && (old.lrc.id !== lrc || (old.lrc.off || 0) !== off))))) return id;
     const L = (lrc && await LinkImport.lyricsById(lrc).catch(() => null)) || await LinkImport.lyrics(t, a, dur).catch(() => null);
     const s = old || { id, title: `${t}（${a}）`, src: { type: 'yt', yt }, lines: [] };
     s.src.dur = dur;
     if (L && L.lines.length) {
+      if (off && L.timed) L.lines.forEach(l => { if (l.t != null) l.t = Math.round((l.t + off) * 100) / 100; });
       if (old && old.lines.length && L.timed) retime(s, L.lines);
       else mergeLyrics(s, L.lines);
-      if (L.timed) { s.auto = true; s.lrc = { id: L.id, dur: L.dur }; }
+      if (L.timed) { s.auto = true; s.lrc = { id: L.id, dur: L.dur, off }; }
     }
     s.timeWarn = timeWarn(s);
     await putSong(s);
@@ -147,9 +150,9 @@
     el.querySelector('#sgNew').onclick = () => App.go('songs', { mode: 'new' });
     el.querySelectorAll('[data-hot]').forEach(b => b.onclick = async () => {
       if (b.disabled) return;
-      const [t, a, yt, dur, lrc] = HOT[+b.dataset.hot], sm = b.querySelector('small'), old = sm.textContent;
+      const [t, a, yt, dur, lrc, off] = HOT[+b.dataset.hot], sm = b.querySelector('small'), old = sm.textContent;
       b.disabled = true; sm.textContent = '匯入歌詞中…';
-      try { const id = await importHot(t, a, yt, dur, lrc); if (b.isConnected) App.go('song', { id }); }
+      try { const id = await importHot(t, a, yt, dur, lrc, off); if (b.isConnected) App.go('song', { id }); }
       catch (e) { if (b.isConnected) { sm.textContent = '匯入失敗，請稍後再試'; setTimeout(() => { if (sm.isConnected) sm.textContent = old; }, 4000); } }
       finally { b.disabled = false; }
     });
@@ -435,6 +438,7 @@
           <button type="button" class="sg-b" data-ab="one" aria-label="單句循環">🔁</button>
           <button type="button" class="sg-b" data-ab="x" aria-label="取消循環">✕</button>
           ${hasRec ? '<button type="button" class="sg-b sg-recb" aria-label="錄音跟唱目前這句">🎤</button>' : ''}
+          <span class="sg-offs" role="group" aria-label="整首歌詞時間"><button type="button" class="sg-b" data-off="-0.5" aria-label="歌詞太慢：整首提早 0.5 秒" title="歌詞太慢：整首提早 0.5 秒">⏪</button><button type="button" class="sg-b" data-off="0.5" aria-label="歌詞太快：整首延後 0.5 秒" title="歌詞太快：整首延後 0.5 秒">⏩</button></span>
           <span class="sg-ab muted"></span>
         </div>
         <button type="button" class="btn primary block sg-markb" hidden>👆 第 1 句開始了</button>
@@ -478,6 +482,13 @@
       toast(`✅ 已翻譯 ${r.lines.filter(l => l.zs === 'mt').length} 句（機翻，可按 ✏️ 修改）`, 'ok');
       cleanup(V); songView(el, s.id);
     };
+    // 整首歌詞時間位移（MV 片頭和音檔不同時）：每按一次整首 ±0.5 秒，存回這首
+    V.root.querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
+      const d = +b.dataset.off; if (!s.lines.some(l => l.t != null)) { toast('這首還沒有時間軸'); return; }
+      s.lines.forEach(l => { if (l.t != null) l.t = Math.max(0, Math.round((l.t + d) * 100) / 100); });
+      s.off = Math.round(((s.off || 0) + d) * 100) / 100; s.synced = true; s.timeWarn = false; showWarn(V); V.dirty = true; saveSoon(V);
+      V.cur = -2; toast(`歌詞整首${s.off >= 0 ? '延後' : '提早'} ${Math.abs(s.off)} 秒`);
+    });
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
     $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; } setTimeout(() => syncPlay(V), 60); };
     V.root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
@@ -639,7 +650,6 @@
       return `<div class="sg-line${i === V.cur ? ' on' : ''}${V.mode === 'mark' && i === V.mark ? ' next' : ''}${l.zh ? '' : ' nozh'}" data-i="${i}">
         <button type="button" class="sg-no" data-jump="${i}" aria-label="第 ${i + 1} 句">${i + 1}</button>
         <div class="sg-tx"><div class="sg-jp">${body}</div>${V.gram && window.GrammarUI ? GrammarUI.lineHTML(V.gram.lines[i]) : ''}${l.zh || autoZh(V, i) ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh || autoZh(V, i))}</div>` : ''}${tm}</div>
-        <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${App.trackBtn(lineItem(V, i), true)}</span>
       </div>`;
     }).join('');
     if (V.mode === 'mark') updMarkBtn(V);
@@ -650,8 +660,6 @@
     if (gm) { if (V.P2.playing()) V.P2.pause(); GrammarUI.card(gm.dataset.gid, !!gm.dataset.gref); return; }
     const j = e.target.closest('[data-jump]');
     if (j) { jumpTo(V, +j.dataset.jump); return; }
-    const sy = e.target.closest('[data-say]');
-    if (sy) { const i = +sy.dataset.say; if (V.P2.kind === 'tts') V.P2.playLine(i); else { if (V.P2.playing()) V.P2.pause(); App.speak(V.s.lines[i].jp, V.rate < 1 ? .6 : .85); } return; }
     const ad = e.target.closest('[data-adj]');
     if (ad) {
       const [i, d] = ad.dataset.adj.split(':'); const l = V.s.lines[+i];
@@ -703,10 +711,6 @@
     return V.auto[i];
   }
   const autoZh = (V, i) => (autoRes(V, i) || {}).zh || '';
-  function lineItem(V, i) {
-    const l = V.s.lines[i];
-    return App.wordItem({ jp: l.jp, kana: '', zh: l.zh || autoZh(V, i) || '（尚無翻譯，可自填）', hint: `出自《${V.s.title}》第 ${i + 1} 句` }, '🎵 歌曲', 'phrase');
-  }
   // 本曲單字（與閱讀共用 Reader.vocabList）
   function drawVocab(V) {
     const box = V.$('.sg-vocab'); if (!box || !V.s.lines.length || !Reader.vocabList) return;

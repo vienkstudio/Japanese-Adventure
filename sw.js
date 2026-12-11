@@ -1,5 +1,5 @@
 // 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
-const VERSION = 'jpq-v3.38.3';
+const VERSION = 'jpq-v3.38.4';
 // 外殼：一定要全部存好才算安裝成功（失敗＝這次不更新，舊版繼續用、下次開啟再試）
 const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './js/core.js', './js/learn.js', './js/game.js', './js/home.js', './js/kana-guide.js', './js/nav.js', './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png', './offline-manifest.json'];

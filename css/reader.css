@@ -175,7 +175,7 @@ input[type=file].rd-in{padding:8px}
 .sg-tx{flex:1;min-width:0}
 .sg-jp{font-size:var(--fs-lg);line-height:2.2;overflow-wrap:anywhere;padding-top:2px}
 .sg-zh{margin:0}
-.sg-say{margin-top:0}
+
 .sg-tr{margin-top:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .sg-plain rt{font-size:var(--fs-xs);color:var(--muted)}
 .sg-adj{display:inline-flex;align-items:center;gap:var(--sp-1);margin-top:var(--sp-1)}
@@ -237,8 +237,8 @@ input[type=file].rd-in{padding:8px}
   .sg-line{transition:none}
 }
 /* 歌曲：每句加入不會清單、自動找歌詞、本曲單字 */
-.sg-acts{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
-.sg-acts .track-btn,.sg-acts [data-track]{min-width:44px;min-height:44px}
+
+
 .sg-auto{margin:var(--sp-2) 0;display:flex;flex-direction:column;gap:var(--sp-2)}
 .sg-auto .rd-row{gap:var(--sp-2)}
 .sg-auto .rd-lbl{flex:1;min-width:0}
