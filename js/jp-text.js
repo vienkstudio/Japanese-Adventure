@@ -623,7 +623,7 @@
     senP = senP || loadOpt('data/reading/senses.js', 'JP_SENSES');
     return senP.then(() => {
       const base = (t && (t.base || t.s)) || '', own = String((t && t.zh) || '');
-      const raw = (window.JP_SENSES || {})[base];
+      const raw = (window.LYRIC_LEX && LYRIC_LEX.senses || {})[base] || (window.JP_SENSES || {})[base];   // 歌詞補充詞庫：資料庫全部義項優先
       if (raw) return raw.split('‖').map(g => { const m = g.match(/^([ぁ-ゖー]+)：(.*)$/); return { kana: m ? m[1] : '', list: (m ? m[2] : g).split('｜').filter(Boolean) }; });
       return own.includes('｜') ? [{ kana: '', list: own.split('｜').filter(Boolean) }] : [];
     });
@@ -974,7 +974,36 @@
       const parts = [...t.s].map((c, d) => { const cs = DICT.get(c); if (!cs) return null; let b = cs[0]; for (const x of cs) if (x.cost < b.cost) b = x; return /^(n|pron|adv|na)$/.test(b.e.pos) && b.form === 'dict' ? mkToken(c, t.i + d, { t: 'w', c: b, all: cs }) : null; });
       if (parts.every(Boolean)) { out.splice(k, 1, ...parts); k += parts.length - 1; }
     }
-    return postFix(out, text);
+    return applyRules(postFix(out, text), text);
+  }
+  // 歌詞補充詞庫（data/reading/lyric-lex.js，tools/export-lyric-lex.mjs）：補充詞（讀音鍵讓片假名寫法也查得到）、口語縮寫、上下文挑義項
+  let lyricP = null, RULES = [];
+  const reOrNull = x => (!x || x === '*') ? null : new RegExp(x);
+  function useLyricLex(L) {
+    if (!L || L.used) return;
+    L.used = true;
+    (L.words || []).forEach(([jp, kana, zh, pos, grp]) => { if (!BYBASE.has(jp)) addEntry({ jp, raw: jp, kana, zh, pos, grp, lv: 'x', ext: 1 }, 1.1); });
+    // 口語縮寫（やな＝嫌な、とこ＝ところ）：比助詞串便宜，整段當一個詞
+    (L.colloq || []).forEach(([s, kana, zh, pos, std]) => addEntry({ jp: s, raw: s, kana, zh, pos, lv: 'x', ext: 1, std }, .45));
+    RULES = (L.rules || []).map(([base, form, prev, next, zh]) => ({ base, form: form && form !== '*' ? new RegExp('^(' + form + ')$') : null, prev: reOrNull(prev), next: reOrNull(next), zh }));
+  }
+  function lyricLex() {
+    if (window.LYRIC_LEX) { useLyricLex(window.LYRIC_LEX); return Promise.resolve(true); }
+    return lyricP || (lyricP = ready(true).then(() => App.loadScript('data/reading/lyric-lex.js')).then(() => { useLyricLex(window.LYRIC_LEX); return true; }).catch(() => { lyricP = null; return false; }));
+  }
+  // 上下文挑義項：寿命の通りに＝按照（不是街道）、君は抜けてる＝迷糊（不是脫落）
+  function applyRules(out, text) {
+    if (!RULES.length) return out;
+    for (const t of out) {
+      if (t.sym || !t.known) continue;
+      for (const r of RULES) {
+        if (r.base !== t.base || (r.form && !r.form.test(t.form || 'dict'))) continue;
+        if (r.prev && !r.prev.test(text.slice(0, t.i).split(/[。！？!?\n]/).pop())) continue;
+        if (r.next && !r.next.test(text.slice(t.i + t.s.length))) continue;
+        t.glx = r.zh; t.ctx = r.zh; break;
+      }
+    }
+    return out;
   }
   // 斷詞後修正（評審 v16 P0）：名詞＋がい…（君がいなくなった）是「が＋いる」，不是「がい＝害處」；と＋思う／言う 的と是引用
   const KANA_NAMES = new Set('トム メアリー ジョン ケン アン ケイト メイ ボブ ベン ジャック ジョージ マイク ポール ピーター デイビッド デビッド マイケル ジェームズ ロバート リチャード トーマス フレッド ネッド テッド ジェーン ジュディ ジュリア ジェシー ジェシカ リサ ルーシー ナンシー キャシー ケイティ ベティ アリス エマ エミリー サラ ダン ダニエル ニック スミス ジョンソン トニー ロベルト マリア マリー アンナ ハンナ リー ルイ ルイス カール ハンス ピエール ヘレン ローラ リンダ スーザン メグ ベス ジル ジョー ジョーンズ クリス アレックス ハリー ヘンリー エドワード チャールズ ウィリアム リリー ソフィア オリビア イチロー タトエバ'.split(' '));
@@ -1530,7 +1559,7 @@
   }
   window.JPText = {
     isFunc,
-    ready, enrich, needsEnrich:text=>expansionSpans(text).length>0, ensureGrammar, tokenize, ruby, rubyText, lookup, romaji: R2, toHira, hasKanji, sentences, findGrammar, findPhrases, setUser, userLv, lvRank, lvKeep,
+    ready, enrich, lyricLex, needsEnrich:text=>expansionSpans(text).length>0, ensureGrammar, tokenize, ruby, rubyText, lookup, romaji: R2, toHira, hasKanji, sentences, findGrammar, findPhrases, setUser, userLv, lvRank, lvKeep,
     POS_ZH, FORM_ZH, esc, numRead, gloss, senses, kanji,
     get size() { return DICT.size; },
     get levels() { return [...builtLv]; },

@@ -603,7 +603,7 @@ function stageLine(ids) {
       const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
       const doneN = lessons.filter(u => u.complete).length;
       html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label><p class="muted">這裡只切換日檢練習等級；首頁程度決定預設與提示，字詞目標範圍只追蹤計數。</p>
-        <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 30 題診斷</button>` : ''}</div>
+        <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button><button type="button" class="btn sm" data-go="glesson">📗 文法循序課</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 30 題診斷</button>` : ''}</div>
         <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
         ${grid(w.shown, nx)}${w.more}
         <div class="pa-x"></div>`;

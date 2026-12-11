@@ -425,8 +425,10 @@
     const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div><p class="lk-note">本站整理的旅遊句，尚未經日語母語者逐句審校</p>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
     const pl = findPlace(q, qh, qa, 4);
     const base = qa ? [] : findBase(raw), ex0 = findExtra(q);
+    // 文法卡（GrammarSys.search）：查的是慣用說法（すみません）或句子裡用到文法句型時，排在單字之前；下方文法清單不重列
+    const GS = window.GrammarUI && GrammarUI.now(), gsr = GS && !qa ? GS.search(raw).filter(x => x.rank <= 1).slice(0, 2) : [];
     const fw = findWords(q, qh, qa, 4), exact = fw.filter(w => w.nj === q || w.nk === qh);   // 意見 B3：完全相同的詞（すみません）排在活用推回的動詞（住む）前面
-    const ws = exact.concat(base.filter(b => !exact.some(e => e.id === b.id)), fw.filter(w => !exact.includes(w) && !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
+    const ws = exact.concat(base.filter(b => !exact.some(e => e.id === b.id)), fw.filter(w => !exact.includes(w) && !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3).filter(g => !gsr.some(x => x.id === g.id)), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
@@ -453,6 +455,8 @@
     const al = ALIAS.find(x => x[0].test(raw) && norm(x[1]) !== q);
     if (al) h = `<p class="lk-tip lk-alias">🔎 你要找的可能是 <button type="button" class="btn sm" data-aliasq="${esc(al[1])}" lang="ja">${esc(al[1])}</button>${al[2] ? `<small class="muted">（${esc(al[2])}）</small>` : ''}</p>` + h;
     if (ovH) h = ovH.units + h;
+    const gsH = gsr.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}<small>${esc(gsr[0].why)}</small></h2>${gsr.map(x => GS.cardHTML(x.id) + `<button type="button" class="lk-all" data-kb="${esc(x.id)}">完整說明與例句 ›</button>`).join('')}` : '';
+    if (gsH) h = phraseFirst ? h.replace('<details class="lk-more">', gsH + '<details class="lk-more">') : gsH + h;
     if (EMER_RE.test(raw)) h = `<button type="button" class="lk-sos" data-pbc="emer"><span aria-hidden="true">🆘</span><span><b>緊急求助頁</b><small>110 警察・119 救護車・24 小時中文熱線・求救句（大字）</small></span></button>` + h;   // 意見 B5：緊急先導向手冊
     h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;
@@ -480,6 +484,7 @@
     const kick = () => {
       searchCatalog(UI.q,refresh);
       if (!UI.q.trim()) return;
+      if (window.GrammarUI && !GrammarUI.now()) GrammarUI.ready().then(refresh).catch(() => { });   // 文法卡：第一次查詢才載文法庫
       const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
       p.then(() => { p.done = true; refresh(); });
     };

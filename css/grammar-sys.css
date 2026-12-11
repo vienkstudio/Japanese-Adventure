@@ -1,0 +1,17 @@
+/* 文法系統樣式（預寫）：歌詞標註 mark、文法卡、「參考」標籤。只用 tokens.css 既有變數，缺值時有備援色。 */
+.gs-m { background: none; color: inherit; border-bottom: 2px solid var(--accent, #14b8a6); cursor: pointer; padding: 0 1px; border-radius: 2px; }
+.gs-m.gs-r { border-bottom-style: dotted; border-bottom-color: var(--muted, #94a3b8); }   /* 參考級：虛線，視覺上較不確定 */
+.gs-m:focus-visible { outline: 2px solid var(--accent, #14b8a6); outline-offset: 2px; }
+.gs-card { background: var(--card, rgba(127,127,127,.12)); border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 12px; padding: 12px 14px; margin: 8px 0; line-height: 1.55; }
+.gs-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gs-h b { font-size: 1.15em; }
+.gs-lv { font-size: .78em; padding: 1px 7px; border-radius: 999px; background: var(--accent, #14b8a6); color: var(--on-accent, #04201c); font-weight: 600; }
+.gs-ref { font-size: .78em; padding: 1px 7px; border-radius: 999px; border: 1px dashed var(--muted, #94a3b8); color: var(--muted, #94a3b8); }
+.gs-zh { margin-top: 4px; }
+.gs-conn, .gs-note { margin-top: 4px; font-size: .92em; color: var(--muted, #94a3b8); }
+.gs-ex { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+.gs-ex small { color: var(--muted, #94a3b8); }
+.gs-cmp { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line, rgba(127,127,127,.25)); font-size: .92em; }
+.gs-cmp p { margin: 4px 0 0; }
+.gs-wrong { margin: 6px 0; padding: 8px 10px; border-left: 3px solid var(--bad, #ef4444); background: rgba(239,68,68,.08); border-radius: 0 8px 8px 0; font-size: .92em; }
+@media (max-width: 480px) { .gs-card { padding: 10px 12px; } .gs-m { padding-bottom: 1px; } }   /* 手機：標註字下方留點空間，比較好點 */

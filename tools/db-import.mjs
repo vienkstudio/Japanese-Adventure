@@ -59,6 +59,7 @@ const dataFiles = [
   ...fs.readdirSync(path.join(ROOT, 'data/world')).filter(f => f.endsWith('.js') && f !== 'index.js').sort().map(f => ['data/world/' + f, 'self']),
   ['data/quiz-bank.js', 'self'], ['data/learn-alias.js', 'self'],
   ['data/vocab-families.js', 'jmdict'],   // V3.36.0 詞族與語言單位（tools/import-vocab-families.mjs 產生；每列另有 attribution）
+  ...['grammar-match', 'grammar-lookup', 'grammar-expect', 'grammar-extra', 'grammar-core'].map(f => ['data/' + f + '.js', 'self']),   // V3.37.0 文法系統套件（grammar-system-pack-20261211；DB 表見 db/001-grammar-match.sql）
   ['kana-data.js', 'self'],
 ];
 const textFiles = [

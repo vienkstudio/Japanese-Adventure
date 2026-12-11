@@ -98,6 +98,10 @@ input[type=file].rd-in{padding:8px}
 .rd-gl{font-size:max(var(--fs-xs),.6em)}
 .rd-doc.z.mine .rd-gl{display:block;color:var(--acc-d)}
 .sg-lyr.z .sg-line:not(.nozh) .rd-gl{display:none}
+.rd-doc.z.mine .rd-gl.rd-gram{color:var(--muted);opacity:.85}
+.rd-doc:not(.g) .rd-gl.rd-gram{display:none}
+.sg-src{display:inline-block;font-size:var(--fs-xs);padding:0 .4em;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:middle;line-height:1.5}
+.sg-azh{font-style:normal}
 .rd-say{flex:none;min-width:44px;min-height:44px;border:none;background:transparent;border-radius:var(--r-pill);cursor:pointer;font-size:var(--fs-md);vertical-align:middle;color:var(--text)}
 .rd-say:hover{background:var(--chip)}
 .rd-nb{white-space:nowrap}

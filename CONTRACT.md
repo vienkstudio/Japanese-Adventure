@@ -154,7 +154,7 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 | `path`（nav 2）、`path-unit` | path.js | 學習分頁與單元。單元流程：①先看一遍（字卡只看答案、按「下一張」，不自評）→②小考（每一項都考；學會＝最後一次答對）→ 旅遊另有排句子、進店實戰 |
 | `act` | activity.js | 活動框架 `{steps, title, back, next, lv}`；結算 `Activity.endScreen`。`App.showResult` 用同一套版面 |
 | `play`、`event` | world.js、world-quest.js | 冒險地圖：params `{r, d, s}` 或 `{map:1}`（選地區）；狀況題 |
-| `songs`、`song` | songs.js | 歌曲：熱門歌、我的歌、跟唱 |
+| `songs`、`song` | songs.js | 歌曲：熱門歌、我的歌、跟唱；每句逐詞中文（文法詞灰字）＋整句中文（手填優先，沒有就顯示「自動」：js/lyric-zh.js） |
 | `read`、`read-article` | reader.js | 閱讀：文章、新聞、匯入網址 |
 | `lookup`（nav 3） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
 | `kb`、`kb-page`、`tree` | kb.js、mind-tree.js | 辭典；`tree`＝相依樹。舊 `mind`、`mind3d`（`#mind3d` 深連結）轉址保留 |
@@ -258,3 +258,10 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - `js/lookup.js`（查：單一搜尋＋依目的工具卡，3D 與匯入網址為實驗入口）、`js/me.js`（我的：複習、統計、成就、御朱印、設定、經典練習、備份）。
 - `World.shopSim(el,{shop,goal,items})`、`World.shopsByType()`、`World.shopPhrases(id)`、`World.loadShop(id)`。
 - 回歸測試：`node tools/test-romaji.mjs`、`node tools/test-jptext.mjs`、`node tools/test-activity.mjs`、`node tools/check-world.mjs`。
+
+## 歌詞翻譯系統（V3.37.0 起）
+- `data/reading/lyric-lex.js`（`window.LYRIC_LEX`）由 `node tools/export-lyric-lex.mjs` 從 `db/japanese.sqlite`＋`tools/src/lyric/`（`words.txt` 補充詞、`colloquial.tsv` 口語縮寫、`sense-rules.tsv` 上下文挑義項）產生，不要手改；`--check` 檢查是否過期。歌曲頁延遲載入。
+- `JPText.lyricLex()`：載入並登記補充詞（含讀音鍵，片假名寫法 ジャマモノ→邪魔者 也查得到）、口語縮寫（やな＝嫌な、とこ＝ところ）、規則（寿命の通りに＝按照、君は抜けてる＝迷糊）；規則結果寫在 token 的 `glx`／`ctx`。`JPText.senses` 先用 `LYRIC_LEX.senses`（資料庫全部義項）。
+- `js/lyric-zh.js`（`window.LyricZh.line(jp, tokens)` → `{zh, src}`）：整句中文。`src`：`pair` 與站內雙語例句相同、`mix` 部分分句相同、`auto` 依上下文拼句。**不連外部翻譯服務**。畫面標「自動」，手填 `zh` 一律優先、標「手填」。
+- `reader.js` 文法詞（`part|aux|cop`）顯示灰色短中文 `.rd-gram`；閱讀與歌曲顯示列新增「文法詞」開關（偏好鍵 `g`，預設開）。
+- 回歸測試：`node --max-old-space-size=2048 tools/test-lyric.mjs`。

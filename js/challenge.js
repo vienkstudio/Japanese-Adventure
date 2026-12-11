@@ -412,7 +412,8 @@
       const dis = pick([p1, p2, cand], 3, (y, o) => !o.some(z => z.p === y.p || z.p.includes(y.p) || y.p.includes(z.p))).map(y => y.p);
       const s = x.ex[0], k = s.indexOf(x.p);
       const body = `<div class="ch-sent jp">${esc(s.slice(0, k))}<span class="ch-blank">（　　）</span>${esc(s.slice(k + x.p.length))}</div>` + (zhOK(B.L) ? `<p class="muted center">${esc(x.ex[1])}</p>` : '');
-      return build({ k: 'form', key: 'g' + x.i, ask: '（　　）裡放什麼最適合？', body, explain: gramExplain(x), item: gramItem(x), mk: ['g', x.i] }, x.p, dis);
+      // gx：答錯時給 GrammarUI.explainHTML 解釋其他選項（挖空句、句意、正解文法）
+      return build({ k: 'form', key: 'g' + x.i, ask: '（　　）裡放什麼最適合？', body, explain: gramExplain(x), item: gramItem(x), mk: ['g', x.i], gx: { s: s.slice(0, k) + '（　）' + s.slice(k + x.p.length), zh: x.ex[1] || '', ref: g.id, lv: B.L } }, x.p, dis);
     },
     // 文法意思：句型的中文意思（字卡已用掉例句、或句型挖不了空時，仍考到本課文法）
     gmean(B, used, x0) {
@@ -731,6 +732,8 @@
       const nx = el.querySelector('#ch-next');
       nx.onclick = () => { if (last) finish(el, G); else { G.i++; saveRun(G); play(el, G); window.scrollTo(0, 0); } };
       try { nx.focus({ preventScroll: true }); } catch (e) { }
+      // 答錯：文法題補「其他選項為什麼不對」、詞彙題補例句（GrammarUI；載入失敗就只顯示原本的解說）
+      if (!ok && window.GrammarUI) { const why = el.querySelector('#ch-fb .ch-why'); GrammarUI.explainHTML(q).then(h => { if (h && why && why.isConnected) why.insertAdjacentHTML('beforeend', h); }).catch(() => { }); }
       setTimeout(() => { try { el.querySelector('#ch-fb').scrollIntoView({ block: 'nearest', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') }); } catch (e) { } }, 60);
     };
     el.querySelectorAll('.choice').forEach(b => b.onclick = () => answer(+b.dataset.i));

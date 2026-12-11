@@ -300,6 +300,15 @@
 
   /* ---------------- 共用：詞的 HTML 與查詞卡（歌曲也用） ---------------- */
   const CONTENT = /^(n|v|i|na|adv|pron|name|exp|int|conj|pre|num|unk|ctr|suf)$/;
+  // 文法詞（助詞、助動詞、斷定）：灰色短中文（の＝的、ように＝為了…），可在顯示「文法詞」關閉
+  const GRAM_POS = /^(part|aux|cop)$/;
+  function gramZh(g) {
+    g = String(g || '').trim();
+    const inner = g.match(/^[（(]([^）)]*)[）)]$/);
+    if (inner) g = inner[1];
+    g = g.replace(/（[^）]*）|\([^)]*\)/g, '').split(/[／/；;，,]/)[0].trim();
+    return g.length > 6 ? g.slice(0, 6) : g;
+  }
   // 句讀、右括號黏在前一個詞後面（避免出現在行首）
   const CLOSE = /^[、。，．！？!?」』）)】〕…ー～〜]+$/;
   function tokensHTML(tokens, key) {
@@ -319,7 +328,7 @@
       // 逐詞中文：辭書形意思＋活用語意（JPText.gloss：忘れられない→忘記不了、会いたかった→好想見面）
       const g0 = t.zh ? (JPText.gloss ? JPText.gloss(t) : String(t.zh).split(/[；;，,（(]/)[0].slice(0, 8)) : '';
       // 否定形：「見えない」顯示「不 看得見」；字典沒有的漢字詞顯示「未收錄」（整詞保留）
-      const gl = CONTENT.test(t.pos) && t.zh && t.pos !== 'num' ? `<span class="rd-gl">${esc(g0)}</span>` : t.unreg ? '<span class="rd-gl rd-unreg">未收錄</span>' : '';
+      const gl = CONTENT.test(t.pos) && t.zh && t.pos !== 'num' ? `<span class="rd-gl">${esc(g0)}</span>` : t.unreg ? '<span class="rd-gl rd-unreg">未收錄</span>' : GRAM_POS.test(t.pos || '') && t.zh && gramZh(g0) ? `<span class="rd-gl rd-gram">${esc(gramZh(g0))}</span>` : '';
       const og = window.Loan && Loan.isKata(t.s) ? Loan.label(t.s) : '';
       return `<span class="rd-w${lv}${tracked}${t.known ? '' : ' unk'}" data-k="${key}:${k}"><span class="rd-s">${JPText.ruby(t.s, t.pos === 'num' && /[0-9０-９]/.test(t.s) && String(t.kana || '').length > 6 ? '' : t.kana)}</span><span class="rd-ro">${esc(t.romaji || '')}</span>${gl}${og ? `<span class="rd-og" lang="en">${esc(og)}</span>` : ''}</span>`;
     });
@@ -442,11 +451,12 @@
           <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
           <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
           <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文翻譯</button>
+          <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞下面的灰色小字">文法詞</button>
         </div>
         <button type="button" class="btn ghost rd-all" aria-label="朗讀全文">🔊</button>
         <button type="button" class="btn sm primary rd-topdone" aria-label="讀完了">✔ 讀完</button>
       </div>
-      <div class="rd-doc ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${A.daily ? 'daily' : 'mine'}">
+      <div class="rd-doc ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.g !== false ? 'g' : ''} ${A.daily ? 'daily' : 'mine'}">
         <div class="rd-meta">${A.lv ? lvBadge(A.lv) : '<span class="chip">我的文章</span>'}<span class="muted">${len} 字</span>${A.url ? `<a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>` : ''}${licOf(A.url)}</div>
         <h1 class="rd-title" lang="ja">${A.icon ? `<span aria-hidden="true">${A.icon}</span> ` : ''}<span class="rd-tt">${tokensHTML(S.titleTk, 't')}</span></h1>
         ${A.zh ? `<div class="rd-zh rd-tzh">${esc(A.zh)}</div>` : ''}

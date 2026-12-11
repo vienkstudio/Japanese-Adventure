@@ -310,7 +310,7 @@
   }
 
   /* ---------- 📥 離線狀態：手冊＋緊急句由 sw.js 安裝時預快取；完整的「旅遊必備包」在首頁「📥 離線準備」（js/offline.js）下載並逐檔核對 ---------- */
-  const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'data/vocab-families.js', 'js/vocab-overlay.js', 'js/lookup.js', 'css/lookup.css', 'index.html'];
+  const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'data/vocab-families.js', 'data/grammar-match.js', 'data/grammar-lookup.js', 'data/grammar-expect.js', 'data/grammar-extra.js', 'data/grammar-core.js', 'js/grammar-sys.js', 'js/lyric-translate.js', 'css/grammar-sys.css', 'js/vocab-overlay.js', 'js/lookup.js', 'css/lookup.css', 'data/grammar-match.js', 'data/grammar-lookup.js', 'data/grammar-extra.js', 'data/grammar-core.js', 'data/grammar-expect.js', 'js/grammar-sys.js', 'js/lyric-translate.js', 'js/grammar-ui.js', 'css/grammar-sys.css', 'index.html'];
   const hasAll = fs => Promise.all(fs.map(f => caches.match(new URL(f, location.href).href, { ignoreSearch: true }))).then(rs => rs.every(Boolean));
   function offlineBox(el) {
     const box = el.querySelector('#pb-off'); if (!box) return;
