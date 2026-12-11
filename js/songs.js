@@ -411,7 +411,6 @@
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
         <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button>
-        <button type="button" data-t="az" aria-pressed="${!!P.az}" class="${P.az ? 'on' : ''}" title="沒有中文的句子，用站內例句配對＋拼句產生參考中文（預設關閉，品質有限）">自動中文</button>
         <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">文法詞</button>
         <button type="button" data-t="gs" aria-pressed="${!!P.gs}" class="${P.gs ? 'on' : ''}" title="這句用到的文法句型（點開看文法卡）">語法</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
@@ -466,10 +465,10 @@
       b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); setPref(k, v); V.P[k] = v;
       if (k !== 'follow') $('.sg-lyr').classList.toggle(k, v);
       if (k === 'gs') { $('.sg-gsum').hidden = !v; if (v) gramOn(V); }
-      if (k === 'az') drawLines(V);
+      if (k === 'z' && v) autoZhAll(V);
     });
     if (P.gs) gramOn(V);
-    if (s.lines.some(l => l.zs === 'mt') && window.GrammarUI) GrammarUI.loadTr().then(() => { V.flg = null; drawLines(V); }).catch(() => { });
+    if (P.z) autoZhAll(V);   // 中文開著：沒有中文的句子自動整首翻譯（V3.38.3；同一首只送一次，存回本機）
     if ($('.sg-trans')) $('.sg-trans').onclick = async () => {
       if (V.P2.playing()) V.P2.pause();
       const r = await GrammarUI.translateDialog(s);
@@ -639,7 +638,7 @@
       const tm = V.mode === 'mark' ? `<span class="sg-adj"><button type="button" class="sg-mini" data-adj="${i}:-0.2" aria-label="提早 0.2 秒">−</button><span class="sg-t">${fmt(l.t)}</span><button type="button" class="sg-mini" data-adj="${i}:0.2" aria-label="延後 0.2 秒">＋</button></span>` : '';
       return `<div class="sg-line${i === V.cur ? ' on' : ''}${V.mode === 'mark' && i === V.mark ? ' next' : ''}${l.zh ? '' : ' nozh'}" data-i="${i}">
         <button type="button" class="sg-no" data-jump="${i}" aria-label="第 ${i + 1} 句">${i + 1}</button>
-        <div class="sg-tx"><div class="sg-jp">${body}</div>${V.gram && window.GrammarUI ? GrammarUI.lineHTML(V.gram.lines[i]) : ''}${l.zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh)} ${zhTag(V, i)}</div>` : V.P.az && autoZh(V, i) ? `<div class="rd-zh sg-zh sg-azh" lang="zh-Hant">${esc(autoZh(V, i))} <span class="sg-src" title="${autoSrc(V, i)}">自動</span></div>` : ''}${tm}</div>
+        <div class="sg-tx"><div class="sg-jp">${body}</div>${V.gram && window.GrammarUI ? GrammarUI.lineHTML(V.gram.lines[i]) : ''}${l.zh || autoZh(V, i) ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(l.zh || autoZh(V, i))}</div>` : ''}${tm}</div>
         <span class="sg-acts"><button type="button" class="rd-say sg-say" data-say="${i}" aria-label="朗讀這句">🔊</button>${App.trackBtn(lineItem(V, i), true)}</span>
       </div>`;
     }).join('');
@@ -674,14 +673,6 @@
     if (wasOn) V.P2.pause();
     Reader.wordCard(t, { title: V.s.title, sentence: line.jp, zh: line.zh, source: '🎵 歌曲', onClose: () => { w.classList.remove('sel'); markTracked(V); if (wasOn && !V.dead) { wasOn = false; V.P2.play(); setTimeout(() => syncPlay(V), 60); } } });
   }
-  // 整句中文的來源標籤：手填／機翻（整首翻譯，zs:'mt'）；機翻句有品質旗標的加「參考」（旗標每次重算，不另存）
-  function zhTag(V, i) {
-    const l = V.s.lines[i];
-    if (l.zs !== 'mt') return '<span class="sg-src">手填</span>';
-    V.flg = V.flg || {};
-    const f = V.flg[i] || (V.flg[i] = window.GrammarUI ? GrammarUI.flags(l.jp, l.zh) : []);
-    return '<span class="sg-src" title="整首翻譯（機器翻譯）">機翻</span>' + (f.length ? `<span class="sg-src gs-ref" title="${esc(GrammarUI.flagText(f))}">參考</span>` : '');
-  }
   // 語法標註（第四層）：整首一次算（副歌同一行只算一次），結果不寫入歌曲資料
   function gramOn(V) {
     if (!window.GrammarUI) return;
@@ -692,6 +683,18 @@
       V.flg = null; drawLines(V);
     }).catch(() => toast('文法資料載入失敗，請確認網路或已下載內容'));
   }
+  // 整首自動翻譯：Google（失敗改 MyMemory），已有中文（手填或翻過）的句子不送、不覆蓋；離線或失敗時保留站內拼句中文
+  function autoZhAll(V) {
+    const s = V.s;
+    if (V.trDone || s.demo || !window.GrammarUI || !GrammarUI.autoTr || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    if (!s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp))) return;
+    V.trDone = true;
+    GrammarUI.autoTr(s).then(async lines => {
+      if (!lines || V.dead) return;
+      s.lines = lines; await putSong(s);
+      if (V.root && V.root.isConnected) { drawLines(V); const b = V.$('.sg-trb'); if (b && !s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp))) b.remove(); }
+    }).catch(e => console.warn('autoTr', e));
+  }
   // 整句中文（自動）：LyricZh 依例句配對＋上下文拼句；每句只算一次（重新斷詞時清空 V.auto）
   function autoRes(V, i) {
     if (!window.LyricZh || !V.tokens[i]) return null;
@@ -700,10 +703,9 @@
     return V.auto[i];
   }
   const autoZh = (V, i) => (autoRes(V, i) || {}).zh || '';
-  const autoSrc = (V, i) => ({ pair: '和站內例句相同', mix: '部分分句和站內例句相同，其餘依上下文拼句', auto: '依上下文拼句' })[(autoRes(V, i) || {}).src] || '';
   function lineItem(V, i) {
     const l = V.s.lines[i];
-    return App.wordItem({ jp: l.jp, kana: '', zh: l.zh || (V.P.az && autoZh(V, i) ? autoZh(V, i) + '（自動）' : '（尚無翻譯，可自填）'), hint: `出自《${V.s.title}》第 ${i + 1} 句` }, '🎵 歌曲', 'phrase');
+    return App.wordItem({ jp: l.jp, kana: '', zh: l.zh || autoZh(V, i) || '（尚無翻譯，可自填）', hint: `出自《${V.s.title}》第 ${i + 1} 句` }, '🎵 歌曲', 'phrase');
   }
   // 本曲單字（與閱讀共用 Reader.vocabList）
   function drawVocab(V) {

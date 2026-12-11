@@ -80,7 +80,7 @@
   let KEY = '';   // Claude API 金鑰：只在這個變數（記憶體），重新整理就消失
   const TCACHE = new Map();
   // V3.38.1 使用者：用內建系統一次把整首歌翻完（預設免金鑰 Google 機翻，和 grammar-system 套件 translate-demo 相同；Claude 選用）
-  const PROV = [['gtx', 'Google 翻譯（免金鑰，預設）'], ['mymemory', 'MyMemory（免金鑰）'], ['anthropic', 'Claude（自備 API 金鑰）']];
+  const PROV = [['auto', 'Google 翻譯（免金鑰，預設；連不上自動改用 MyMemory）'], ['mymemory', 'MyMemory（免金鑰）'], ['anthropic', 'Claude（自備 API 金鑰）']];
   // 品質旗標（重新計算，不另存）：空白／原樣／殘留假名／簡體／長度異常／文法語意缺線索
   function flags(jp, zh) {
     if (!window.LyricTranslate || !zh) return [];
@@ -115,7 +115,7 @@
         busy = true; $('[data-go]').disabled = true; st.textContent = '準備中…';
         try {
           await loadTr();
-          const T = LyricTranslate, provider = pv === 'anthropic' ? T.providers.anthropic({ apiKey: KEY }) : pv === 'gtx' ? T.providers.gtx() : T.providers.myMemory();
+          const T = LyricTranslate, provider = pv === 'anthropic' ? T.providers.anthropic({ apiKey: KEY }) : pv === 'auto' ? T.providers.auto() : T.providers.myMemory();
           ac = new AbortController();
           const r = await T.translateSong(s.lines, { provider, sys: SYS, expect: GrammarExpect.EXPECT, cache: TCACHE, title: s.title, batch: pv === 'anthropic' ? 40 : 12, signal: ac.signal, onProgress: p => { st.textContent = `翻譯中… ${p.done}／${p.total}`; if (onProgress) onProgress(p); } });
           ac = null;
@@ -129,6 +129,15 @@
     });
   }
 
+  // 歌曲開啟時自動補中文（不開對話框）：沒有中文的句子用 Google（失敗改 MyMemory）整首一次翻；回傳新 lines，沒翻到回傳 null
+  let TRBUSY = null;
+  function autoTr(s) {
+    if (TRBUSY) return TRBUSY;
+    TRBUSY = loadTr().then(() => LyricTranslate.translateSong(s.lines, { provider: LyricTranslate.providers.auto(), sys: SYS, expect: GrammarExpect.EXPECT, cache: TCACHE, title: s.title, batch: 12, retries: 1 }))
+      .then(r => (r.lines.some(x => x.zs === 'mt' && x.zh) ? LyricTranslate.merge(s.lines, r) : null))
+      .finally(() => { TRBUSY = null; });
+    return TRBUSY;
+  }
   /* ---------- 循序課（核心 60 條）：路由 glesson ---------- */
   const LVS = ['N5', 'N4', 'N3'];
   const UI = { lv: 'N5' };
@@ -221,5 +230,5 @@
     }
   });
 
-  window.GrammarUI = { ready, now, card, explainHTML, lineHTML, summaryHTML, translateDialog, loadTr, flags, flagText };
+  window.GrammarUI = { ready, now, card, explainHTML, lineHTML, summaryHTML, translateDialog, autoTr, loadTr, flags, flagText };
 })();

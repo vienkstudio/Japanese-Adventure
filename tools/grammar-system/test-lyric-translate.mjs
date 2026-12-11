@@ -100,8 +100,10 @@ ok((await mm.translate([{ jp: 'x' }], { to: 'zh-TW' }))[0] === '先洗手再走�
 const mmQuota = LT.providers.myMemory({ fetch: async () => ({ ok: true, json: async () => ({ responseData: { translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS' }, responseStatus: 429 }) }) });
 let qerr = null; try { await mmQuota.translate([{ jp: 'x' }], {}); } catch (e) { qerr = e; }
 ok(qerr, 'myMemory 額度用完應丟錯而不是把警告當譯文');
-const gt = LT.providers.gtx({ fetch: async () => ({ ok: true, json: async () => ([[['先洗手', '手を洗って'], ['再走吧', 'から行こう']]]) }) });
-ok((await gt.translate([{ jp: 'x' }], {}))[0] === '先洗手再走吧', 'gtx 解析（多段合併）');
+const gt = LT.providers.gtx({ fetch: async u => ({ ok: true, json: async () => (u.includes('clients5.google.com') && (u.match(/&q=/g) || []).length === 2 ? ['先洗手再走吧', ['再一次', 'ja']] : []) }) });
+ok(JSON.stringify(await gt.translate([{ jp: 'x' }, { jp: 'y' }], {})) === JSON.stringify(['先洗手再走吧', '再一次']), 'gtx：clients5 端點整批一個請求、兩種回傳格式');
+const au = LT.providers.auto({ fetch: async u => u.includes('google') ? Promise.reject(new Error('CORS')) : ({ ok: true, json: async () => ({ responseData: { translatedText: '備援' }, responseStatus: 200 }) }) });
+ok((await au.translate([{ jp: 'x' }], {}))[0] === '備援', 'auto：Google 失敗改用 MyMemory');
 
 sec('L. 文法反查譯文（用主站已審例句驗證線索表）');
 const EXPECT = createRequire(import.meta.url)(path.join(PKG, 'data', 'grammar-expect.js')).EXPECT;

@@ -98,16 +98,23 @@
     } };
   }
 
+  // Google 免金鑰：translate.googleapis.com 的 client=gtx 在瀏覽器被 CORS 擋（只在 Node 能用），改用有 CORS 的 clients5 端點；
+  // 一次可帶多個 q（整批一個請求），回傳字串陣列（sl=auto 時是 [譯文, 語言] 陣列）
   function gtx(o) {
     const F = (o && o.fetch) || (typeof fetch === 'function' ? fetch : null);
     return { name: 'gtx', translate: async (items, ctx) => {
-      const out = [];
-      for (const it of items) {
-        const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=' + (ctx.to || 'zh-TW') + '&dt=t&q=' + encodeURIComponent(it.jp);
-        const r = await F(u); if (!r.ok) throw new Error('gtx HTTP ' + r.status);
-        const j = await r.json(); out.push(((j && j[0]) || []).map(x => x[0]).join(''));
-      }
-      return out;
+      const u = 'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=ja&tl=' + (ctx.to || 'zh-TW') + items.map(it => '&q=' + encodeURIComponent(it.jp)).join('');
+      const r = await F(u); if (!r.ok) throw new Error('Google HTTP ' + r.status);
+      const j = await r.json(); const a = Array.isArray(j) ? j : [];
+      return items.map((_, k) => { const x = a[k]; return Array.isArray(x) ? (typeof x[0] === 'string' ? x[0] : (x[0] || []).map(y => y[0]).join('')) : String(x == null ? '' : x); });
+    } };
+  }
+  // 預設：先用 Google，整批失敗（被擋、額度、斷線）就改用 MyMemory，之後同一次翻譯都走 MyMemory
+  function auto(o) {
+    const g = gtx(o), m = myMemory(o); let down = false;
+    return { name: 'auto', translate: async (items, ctx) => {
+      if (!down) { try { return await g.translate(items, ctx); } catch (e) { down = true; } }
+      return m.translate(items, ctx);
     } };
   }
 
@@ -195,5 +202,5 @@
     });
   }
 
-  return { segment, check, grammarFlags, fixSimplified, buildPrompt, parseJsonArray, providers: { mock, myMemory, gtx, anthropic }, translateSong, merge, hash, norm };
+  return { segment, check, grammarFlags, fixSimplified, buildPrompt, parseJsonArray, providers: { mock, myMemory, gtx, auto, anthropic }, translateSong, merge, hash, norm };
 });
