@@ -2,7 +2,7 @@
  *
  * 做法：整首歌一次處理，不逐曲手譯。
  *   1. segment      分段＋去重（副歌同一行只譯一次）、略過非日文行（英文／♪）
- *   2. 供應者       只留 anthropic（自備金鑰，整首上下文＋信達雅提示＋文法提示）、mock（測試）
+ *   2. 供應者       myMemory／gtx（免金鑰機翻）、anthropic（自備金鑰，整首上下文＋信達雅提示＋文法提示）、mock（測試）
  *   3. translateSong 分批、重試（退避）、批次失敗降級成逐句、快取、可中止、不覆蓋使用者自己填的中文
  *   4. check        品質檢查：空白／原樣／殘留假名／簡體字／長度異常／術語表不符 → 旗標，交給 UI 標「參考」
  *   5. merge        把結果寫回 [{jp,zh,t}]：只填空的 zh，並以 zs 標來源（user／mt）
@@ -73,6 +73,34 @@
   /* ---------- 供應者：translate(items, ctx) → Promise<string[]>，長度須等於 items ---------- */
   // items＝[{jp, prev, next, hint:[{text,pat,zh}]}]；ctx＝{to, title, glossary}
   const mock = (fn) => ({ name: 'mock', translate: async (items, ctx) => items.map((it, i) => (typeof fn === 'function' ? fn(it, i, ctx) : (fn || {})[it.jp] || '')) });
+
+  function myMemory(o) {
+    const F = (o && o.fetch) || (typeof fetch === 'function' ? fetch : null);
+    return { name: 'mymemory', translate: async (items, ctx) => {
+      const out = [];
+      for (const it of items) {
+        const u = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(it.jp) + '&langpair=ja|' + (ctx.to || 'zh-TW');
+        const r = await F(u); if (!r.ok) throw new Error('MyMemory HTTP ' + r.status);
+        const j = await r.json(); const t = j && j.responseData && j.responseData.translatedText;
+        if (!t || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t) || j.responseStatus >= 400 && j.responseStatus !== '200') throw new Error('MyMemory：' + (t || j.responseStatus));
+        out.push(t);
+      }
+      return out;
+    } };
+  }
+
+  function gtx(o) {
+    const F = (o && o.fetch) || (typeof fetch === 'function' ? fetch : null);
+    return { name: 'gtx', translate: async (items, ctx) => {
+      const out = [];
+      for (const it of items) {
+        const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=' + (ctx.to || 'zh-TW') + '&dt=t&q=' + encodeURIComponent(it.jp);
+        const r = await F(u); if (!r.ok) throw new Error('gtx HTTP ' + r.status);
+        const j = await r.json(); out.push(((j && j[0]) || []).map(x => x[0]).join(''));
+      }
+      return out;
+    } };
+  }
 
   /* LLM：整首歌上下文＋信達雅準則＋文法提示，要求回傳等長 JSON 陣列 */
   const STYLE = '你是日文歌詞譯者，翻成繁體中文（台灣用語）。準則：【信】忠實原意，不增不漏、不誤解；日文常省略主詞，依上下文補出最合理的人稱，但不要憑空添加情節。【達】通順自然的中文歌詞語感，不逐字硬翻、不翻譯腔；保留語氣（疑問、感嘆、懇求、命令）。【雅】盡量保留意象與修辭（比喻、季節、顏色、擬聲），用詞凝練，不口水化；不為押韻犧牲原意。專有名詞（人名、歌名、地名）保持原文或通行譯名。不要加註解、不要加引號。';
@@ -158,5 +186,5 @@
     });
   }
 
-  return { segment, check, grammarFlags, fixSimplified, buildPrompt, parseJsonArray, providers: { mock, anthropic }, translateSong, merge, hash, norm };
+  return { segment, check, grammarFlags, fixSimplified, buildPrompt, parseJsonArray, providers: { mock, myMemory, gtx, anthropic }, translateSong, merge, hash, norm };
 });
