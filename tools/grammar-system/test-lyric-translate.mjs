@@ -115,6 +115,11 @@ ok(tot >= 80 && (tot - miss) / tot >= 0.97, '線索表對主站例句涵蓋率 <
 const gf = LT.grammarFlags('手を洗ってから、ごはんを食べます', '吃飯前要洗手', sys, EXPECT);
 ok(gf.join() === 'grammar:〜てから', '「てから」被譯成「…前」應被抓到');
 ok(LT.grammarFlags('手を洗ってから、ごはんを食べます', '洗完手後再吃飯', sys, EXPECT).length === 0, '正確譯文不應誤報');
+// V3.38.2 誤報修正：參考級命中（〜たい／〜みたいだ、〜まま）不反查；さながら（宛如）不是〜ながら
+ok(LT.grammarFlags('この手に掴みたい', '我想用這雙手抓住', sys, EXPECT).length === 0, '掴みたい 不應標〜みたいだ');
+ok(LT.grammarFlags('思うがままに進む', '隨心所欲地前進', sys, EXPECT).length === 0, '思うがまま 不應標〜まま');
+ok(LT.grammarFlags('さながら正義の味方', '宛如正義的夥伴', sys, EXPECT).length === 0, 'さながら 不應標〜ながら');
+ok(LT.grammarFlags('歩きながら話す', '走路說話', sys, EXPECT).some(f => f === 'grammar:〜ながら'), '真正的〜ながら 漏譯仍要標');
 const rg = await LT.translateSong(['手を洗ってから、ごはんを食べます'], { provider: LT.providers.mock(() => '吃飯前要洗手'), sys, expect: EXPECT, sleep });
 ok(rg.lines[0].flags.includes('grammar:〜てから') && rg.stats.flagged === 1, '整首流程應帶出文法旗標並計入 flagged');
 

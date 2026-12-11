@@ -63,10 +63,19 @@
   function grammarFlags(jp, zh, sys, expect) {
     if (!sys || !expect) return [];
     const out = [], seen = new Set();
-    sys.annotate(jp).forEach(h => h.ids.forEach(id => {
-      const pat = String(id).replace(/^gram:/, ''); if (seen.has(pat) || !expect[pat]) return; seen.add(pat);
-      if (!new RegExp(expect[pat]).test(zh)) out.push('grammar:' + pat);
-    }));
+    // 確定命中（conf 'ok'）逐一反查；「參考」級只在「多個可能的文法都有線索表、且譯文一個線索都沒有」才標
+    // （掴みたい＝〜たい或〜みたいだ，譯文有「想」就不標；思うがまま 這類單一參考級不標，避免誤報）
+    sys.annotate(jp).forEach(h => {
+      const pats = h.ids.map(id => String(id).replace(/^gram:/, ''));
+      if (h.conf !== 'ok') {
+        if (pats.length < 2 || !pats.every(p => expect[p]) || pats.some(p => new RegExp(expect[p]).test(zh))) return;
+        const p = pats[0]; if (!seen.has(p)) { seen.add(p); out.push('grammar:' + p); } return;
+      }
+      pats.forEach(pat => {
+        if (seen.has(pat) || !expect[pat]) return; seen.add(pat);
+        if (!new RegExp(expect[pat]).test(zh)) out.push('grammar:' + pat);
+      });
+    });
     return out;
   }
 
