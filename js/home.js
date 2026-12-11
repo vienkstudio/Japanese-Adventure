@@ -533,7 +533,7 @@
     const mo = el.querySelector('#tdMore'); if (mo) mo.onclick = () => { RUN = null; lesson(el, { goal: R.goal, more: 1 }); };
   }
 
-  /* ---------- 首次開啟：直接選程度，或 3 題簡單定位 ---------- */
+  /* ---------- 首次開啟：先問目的，再用診斷判斷程度（V3.38.0 意A2） ---------- */
   // 每級 2 題（第 1 題假名）：該級兩題都對才往上一級；答錯停在上一級（會 N3 題、不會 N2 題 → 日常會話≈N3）
   const QUIZ = [
     { lv: 'kana', q: 'ね', sub: '這個假名怎麼念？', a: ['ne', 're', 'wa', 'nu'] },
@@ -558,54 +558,81 @@
   function bindQuickHelp(el) {
     el.querySelectorAll('[data-ob-help]').forEach(b => b.onclick = () => App.go(b.dataset.obHelp === 'emergency' ? 'phrasebook' : 'lookup', b.dataset.obHelp === 'emergency' ? { cat: 'emer' } : {}));
   }
+  // V3.38.0 意A2 使用者決定：首次（或「新開始」）先問目的 → 再用診斷判斷程度；也能說「完全沒學過」或自己選程度
+  //   舊存檔：profile.placed 已是 true，不會再進這個流程（程度、目的都保留）
   function onboard(el, retake) {
-    // 首次選程度：隱藏底部導覽與頂列按鈕，必須先選（core.render 換頁時自動解除）
+    if (!App.profile().placed) document.body.classList.add('ob-mode');
+    if (retake && !restart) return levelPick(el, true);   // 設定頁「重新選程度」：只改程度
+    return goalAsk(el, !!retake);
+  }
+  // 自己選程度（6 級）
+  function levelPick(el, retake) {
     if (!App.profile().placed) document.body.classList.add('ob-mode');
     el.innerHTML = `<section class="ob">
       ${quickHelp()}
-      <h1>${retake ? '重新選程度' : 'ようこそ！歡迎 👋'}</h1>
+      <h1>${retake ? '重新選程度' : '自己選程度'}</h1>
       <p class="lead">你的日文大概到哪裡？選一個最接近的（之後隨時能在「我的」→ 設定改，進度不會歸零）</p>
       <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt" data-lv="${id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
       <button type="button" class="btn ob-skip" id="ob-quiz">🤔 不確定？做幾題幫你判斷（最多 ${QUIZ.length} 題）</button>
-      ${retake ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
+      ${retake && App.profile().placed ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
     </section>`;
     bindQuickHelp(el);
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => choose(b.dataset.lv, el));
     const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { restart = false; document.body.classList.remove('ob-mode'); render(el); };
     el.querySelector('#ob-quiz').onclick = () => quiz(el, 0);
   }
+  // 目的選好之後：診斷判斷程度（預設），或「完全沒學過」、自己選
+  function diagAsk(el) {
+    document.body.classList.add('ob-mode');
+    el.innerHTML = `<section class="ob">
+      ${quickHelp()}
+      <h1>接下來幫你判斷程度</h1>
+      <p class="lead">做幾題（最多 ${QUIZ.length} 題，不會就選「不知道」），自動決定從哪裡開始。</p>
+      <button type="button" class="btn primary block" id="ob-quiz">🧪 開始診斷</button>
+      <button type="button" class="btn block" id="ob-zero">🌱 完全沒學過日文（從五十音開始）</button>
+      <button type="button" class="btn ghost block" id="ob-self">我自己選程度</button>
+    </section>`;
+    bindQuickHelp(el);
+    el.querySelector('#ob-quiz').onclick = () => quiz(el, 0);
+    el.querySelector('#ob-zero').onclick = () => choose('zero', el);
+    el.querySelector('#ob-self').onclick = () => levelPick(el, false);
+  }
+  let flowGoals = null;   // 本次流程剛選的目的（決定選完程度後去哪）
   function choose(lv, el) {
-    const first = !App.profile().placed;
+    const inFlow = !!flowGoals || !App.profile().placed || restart;
     App.setProfile({ lv });
     App.toast(`程度：${App.LV_NAMES[lv]}${lv === 'zero' ? '・先從五十音開始' : ''}`, 'ok');
-    if ((first || restart) && el) { const re = restart; restart = false; return goalAsk(el, re); }   // 首次或「新開始」：接著選目的
-    App.go('home');
+    const sel = flowGoals || [], re = restart; flowGoals = null; restart = false;
+    if (!inFlow || !el) return App.go('home');
+    const reading = sel.length && sel.every(g => g === 'fun');
+    App.go(reading && !re ? 'path' : 'home', reading && !re ? { goal: 'fun' } : {});
+    if (!re && !reading) setTimeout(() => App.toast('👇 從「📚 練」的大按鈕開始第一課；急用時按上方「🆘」或「查・用」', 'ok'), 400);   // 意見 C4：先看到首頁（查／玩／練），不直接進課
   }
-  // 首次開啟第二題：學日文的目的（可複選，存 profile.goals；決定首頁快查入口與推薦）
+  // 首次開啟第一題：學日文的目的（可複選，存 profile.goals；決定首頁快查入口與推薦）
   const goalList = sel => GOALS.map(([id, ic, n, d]) => `<button type="button" class="ob-opt${sel.includes(id) ? ' on' : ''}" data-goal="${id}" aria-pressed="${sel.includes(id)}"><span aria-hidden="true">${ic}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('');
   function goalAsk(el, re) {
     document.body.classList.add('ob-mode');
     const sel = re ? (App.profile().goals || []).filter(g => GOALS.some(x => x[0] === g)) : [];   // 新開始：預先勾選上次的目的
     el.innerHTML = `<section class="ob">
-      <h1>學日文是為了？</h1>
       ${quickHelp()}
-      <p class="lead">可以選好幾個，首頁會依這個推薦（之後能在「我的」→ 設定改）</p>
+      <h1>${re ? '學日文是為了？' : 'ようこそ！歡迎 👋<br>學日文是為了？'}</h1>
+      <p class="lead">可以選好幾個，首頁會依這個推薦（之後能在「我的」→ 設定改）；選完再幫你判斷程度</p>
       <div class="ob-list">${goalList(sel)}</div>
-      <button type="button" class="btn primary block" id="ob-go"${sel.length ? '' : ' disabled'}>選好了，開始！</button><p class="ob-hint muted center"${sel.length ? ' hidden' : ''}>至少選一個</p>
+      <button type="button" class="btn primary block" id="ob-go"${sel.length ? '' : ' disabled'}>選好了，下一步</button><p class="ob-hint muted center"${sel.length ? ' hidden' : ''}>至少選一個</p>
       <button type="button" class="btn ghost block" id="ob-any">還不確定，先都看看</button>
       ${re ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
     </section>`;
     bindQuickHelp(el);
     const go = el.querySelector('#ob-go');
-    el.querySelector('#ob-any').onclick = () => { App.setProfile({ goals: GOALS.map(g => g[0]) }); App.go('home'); };   // 評審 v18：目的頁加「還不確定」
+    el.querySelector('#ob-any').onclick = () => { const g = GOALS.map(x => x[0]); App.setProfile({ goals: g }); flowGoals = g; diagAsk(el); };   // 評審 v18：目的頁加「還不確定」
     el.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
       const g = b.dataset.goal, i = sel.indexOf(g);
       if (i < 0) sel.push(g); else sel.splice(i, 1);
       b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0);
       go.disabled = !sel.length; el.querySelector('.ob-hint').hidden = !!sel.length;
     });
-    const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { document.body.classList.remove('ob-mode'); App.go('home'); render(el); };
-    go.onclick = () => { App.setProfile({ goals: sel.slice() }); const reading = sel.every(g => g === 'fun'); App.go(reading && !re ? 'path' : 'home', reading && !re ? { goal: 'fun' } : {}); if (!re && !reading) setTimeout(() => App.toast('👇 從「📚 練」的大按鈕開始第一課；急用時按上方「🆘」或「查・用」', 'ok'), 400); };   // 意見 C4：先看到首頁（查／玩／練），不直接進課
+    const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { restart = false; document.body.classList.remove('ob-mode'); App.go('home'); render(el); };
+    go.onclick = () => { App.setProfile({ goals: sel.slice() }); flowGoals = sel.slice(); diagAsk(el); };
   }
   function quiz(el, i) {
     if (i >= QUIZ.length) return result(el, 'n1');
@@ -631,7 +658,7 @@
       <button type="button" class="btn ghost block" id="ob-back">我自己選</button>
     </section>`;
     el.querySelector('#ob-ok').onclick = () => choose(lv, el);
-    el.querySelector('#ob-back').onclick = () => onboard(el, App.profile().placed);
+    el.querySelector('#ob-back').onclick = () => levelPick(el, App.profile().placed);
   }
 
   /* ---------- 設定頁 ---------- */

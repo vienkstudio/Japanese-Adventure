@@ -207,10 +207,13 @@
     el.onclick = null;
     el.querySelector('[data-start]').onclick = step;
   }
+  const GL_OFF = true;
   App.register('glesson', {
     title: '文法循序課', icon: '📗', nav: false, navParent: 'path',
     render(el, p) {
       p = p || {};
+      // V3.38.0 使用者決定：202 條文法規則與循序課題目人工複核前先下架（入口已移除；舊連結只顯示說明）
+      if (GL_OFF) { el.innerHTML = '<div class="panel center"><p>📗 文法循序課正在人工複核，暫停開放。</p><p class="muted">查詞時的文法卡、日檢答錯解釋仍可使用。</p><button type="button" class="btn primary">回學習地圖</button></div>'; el.querySelector('button').onclick = () => App.go('path'); return; }
       el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
       ready().then(sys => { if (!el.isConnected) return; if (p.id) lessonView(el, sys, p.id); else listView(el, sys); })
         .catch(() => { el.innerHTML = App.failHTML ? App.failHTML() : '<p class="center">載入失敗</p>'; });

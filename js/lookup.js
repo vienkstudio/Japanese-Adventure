@@ -456,9 +456,11 @@
     if (al) h = `<p class="lk-tip lk-alias">🔎 你要找的可能是 <button type="button" class="btn sm" data-aliasq="${esc(al[1])}" lang="ja">${esc(al[1])}</button>${al[2] ? `<small class="muted">（${esc(al[2])}）</small>` : ''}</p>` + h;
     if (ovH) h = ovH.units + h;
     const gsH = gsr.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}<small>${esc(gsr[0].why)}</small></h2>${gsr.map(x => GS.cardHTML(x.id) + `<button type="button" class="lk-all" data-kb="${esc(x.id)}">完整說明與例句 ›</button>`).join('')}` : '';
-    if (gsH) h = phraseFirst ? h.replace('<details class="lk-more">', gsH + '<details class="lk-more">') : gsH + h;
+    // V3.38.0 E8：文法卡排在單字區塊之後（查詢先出單字）
+    const afterWords = (x, ins) => { const r = /<h2 class="lk-h">📘[\s\S]*?<div class="lk-list">[\s\S]*?<\/div>/g; let m, end = -1; while ((m = r.exec(x))) end = r.lastIndex; return end < 0 ? null : x.slice(0, end) + ins + x.slice(end); };
+    if (gsH) h = phraseFirst ? h.replace('<details class="lk-more">', gsH + '<details class="lk-more">') : (afterWords(h, gsH) || gsH + h);
     if (EMER_RE.test(raw)) h = `<button type="button" class="lk-sos" data-pbc="emer"><span aria-hidden="true">🆘</span><span><b>緊急求助頁</b><small>110 警察・119 救護車・24 小時中文熱線・求救句（大字）</small></span></button>` + h;   // 意見 B5：緊急先導向手冊
-    h = nv.pills + h + nv.more;   // 「要找」膠囊在搜尋框下一行；單字仍是第一個結果區塊（E8）；其他功能命中放在內容後面
+    h = h + nv.pills + nv.more;   // V3.38.0 E8：「要找」膠囊移到結果後面，單字永遠是第一個結果區塊
     if (!h) return busy ? `<p class="lk-tip">⏳ 搜尋中…</p>` : `<p class="lk-tip">找不到「${esc(raw)}」，換個說法試試（中文、日文、羅馬字都可以）</p>`;
     return h + (busy ? `<p class="lk-tip">⏳ 還在載入更多資料…</p>` : '');
   }

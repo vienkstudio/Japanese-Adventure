@@ -42,6 +42,7 @@
   // 原句填空可用：使用者在閱讀／歌曲裡遇到這個詞的原句（ex.own），句中找得到這個詞
   function clozeable(it) {
     if (!it || (it.type !== 'vocab' && it.type !== 'phrase')) return null;
+    if (/歌曲|🎵/.test(it.source || '')) return null;   // V3.38.0 G5：不要歌詞填空（從歌曲收的詞不出原句填空）
     const e = (it.ex || []).find(x => x && x.own && x.jp); if (!e) return null;
     const w = [e.w, it.jp, it.kana].find(k => k && e.jp.indexOf(k) >= 0); if (!w) return null;
     if (norm(e.jp) === norm(w)) return null;   // 整句就是這個詞：挖空沒意義

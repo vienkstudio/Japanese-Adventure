@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.37.1';
+  const APP_VERSION = '3.38.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -655,7 +655,7 @@
     main.className = 'route-' + (routes[name] ? name : 'home');
     document.body.classList.remove('ob-mode');   // 首次程度選擇模式（home.js 設定）：換頁就解除
     window.scrollTo(0, 0);
-    renderNav();
+    renderNav(); jzWatch();
     try { r.render(main, params); }
     catch (e) { console.error(e); main.innerHTML = `<div class="panel"><h2>😵 頁面發生錯誤</h2><pre>${esc(e.stack || e)}</pre></div>`; }
     try { document.dispatchEvent(new CustomEvent('routechange', { detail: { name: routes[name] ? name : 'home', params: params || {} } })); } catch (e) { }   // 側邊樹、麵包屑、繼續上次（js/nav.js）
@@ -714,6 +714,42 @@
     const ja = JA_UI[zh], m = jzMode();
     if (!ja || m === 'zh') return esc(zh);
     return m === 'mix' ? `${esc(zh)}<small class="bi-ja" lang="ja">${esc(ja)}</small>` : `<span lang="ja">${esc(ja)}</span><small class="bi-zh">${esc(zh)}</small>`;
+  }
+  // V3.38.0 話10：日中比例也套到首頁與內容（標題、按鈕、題目提示）。整段文字和下表完全相同才換，句子本體不動
+  const JA_CT = Object.assign({}, JA_UI, {
+    '今天的練習': '今日の練習', '你現在想…': '今、何をしたい？', '查・用': '調べる・使う', '玩': '遊ぶ', '練': '練習', '緊急求助': '緊急ヘルプ',
+    '開始今日練習': '今日の練習を始める', '繼續今日練習': '今日の練習を続ける', '再練一次': 'もう一度', '完成最後的實戰練習': '最後の実践練習へ',
+    '重選程度與目的': 'レベルと目的を選び直す', 
+    '繼續': '次へ', '開始': 'スタート', '關閉': '閉じる', '取消': 'キャンセル', '確定': 'OK', '看答案': '答えを見る', '下一題': '次の問題', '跳過': 'スキップ',
+    '你要怎麼回？': 'どう答える？', '看整段對話': '会話全体を見る', '怎麼念？': '読み方は？', '這是什麼意思？': 'どういう意味？', '聽懂了！': '聞き取れた！',
+    '說得好！': 'いいね！', '走進店裡': '店に入る', '繼續學': '続ける', '回首頁': 'ホームへ', '學習地圖': '学習マップ',
+    '旅途中': '旅行中', '外來語': '外来語', '熱門歌': '人気の歌', '相關功能': '関連機能', '語言單位': '文法・表現', '詞族': '関連語', '地名・景點': '地名・観光地',
+    '日檢挑戰': 'JLPTチャレンジ', '文章': '文章', '我的文章與歌曲': 'マイ記事と歌', '跟唱': '一緒に歌う', '對時': 'タイミング合わせ', '讀音': '読み', '羅馬字': 'ローマ字', '中文': '中国語訳',
+    '自動捲動': '自動スクロール', '整首翻譯': '全文翻訳', '入門講義': '入門講義', '50 音訓練表': '五十音練習表', '五十音表': '五十音表', '假名測驗': '仮名テスト'
+  });
+  const JZ_SKIP = '[lang="ja"],input,textarea,select,script,style,code,pre,[data-jzt],.bi-ja,.bi-zh,.jp';
+  const JZ_RE = /^(\s*[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9]*?)([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9][^]*?)(\s*[›▶➜→]*\s*)$/u;
+  function jzApply(root) {
+    const m = jzMode(); if (m === 'zh' || !root) return;
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hit = [];
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const t = n.nodeValue; if (!t || t.length > 40 || !/[\u4e00-\u9fff]/.test(t)) continue;
+      const pe = n.parentElement; if (!pe || pe.closest(JZ_SKIP)) continue;
+      const r = t.match(JZ_RE); if (!r) continue;
+      const zh = r[2].replace(/\s+$/, ''), ja = JA_CT[zh]; if (!ja || ja === zh) continue;
+      hit.push([n, r[1], zh, ja, r[3]]);
+    }
+    hit.forEach(([n, pre, zh, ja, suf]) => {
+      const sp = document.createElement('span'); sp.dataset.jzt = '1';
+      sp.innerHTML = esc(pre) + (m === 'ja' ? `<span lang="ja">${esc(ja)}</span><small class="bi-zh">${esc(zh)}</small>` : `${esc(zh)}<small class="bi-ja" lang="ja">${esc(ja)}</small>`) + esc(suf);
+      n.parentNode.replaceChild(sp, n);
+    });
+  }
+  let JZ_OB = null, JZ_Q = 0;
+  function jzWatch() {
+    const main = document.getElementById('main'); if (!main || JZ_OB || typeof MutationObserver === 'undefined') return;
+    JZ_OB = new MutationObserver(() => { if (JZ_Q || jzMode() === 'zh') return; JZ_Q = requestAnimationFrame(() => { JZ_Q = 0; try { jzApply(main); } catch (e) { } }); });
+    JZ_OB.observe(main, { childList: true, subtree: true });
   }
   function setJz(m) { S.ui = S.ui || {}; if (['zh', 'mix', 'ja'].includes(m)) S.ui.jz = m; else delete S.ui.jz; applyTheme(); save(); renderNav(); }
   function applyTheme() {

@@ -5,7 +5,7 @@
    原檔內的互連連結（日文講義.html ⇄ 50音訓練表.html）改成 App 路由；頁尾加「下一步」：講義 → 訓練表 → 分行單元（或今日課）。
    初學者引導 window.KanaPrep：
      done() -> 講義與訓練表都看過（App.state.kanaPrep = {guide, drill, skip}）
-     need() -> 恆為 false（舊介面相容）；mini() -> 五十音分頁兩張小卡；bind(el, then) 綁定按鈕
+     need() -> 初學者且講義、訓練表沒看完（V3.38.0 C4）；gate() -> 分行單元的先行提示；mini() -> 五十音分頁兩張小卡；bind(el, then) 綁定按鈕
    本檔由 index.html 直接載入（很小）；原檔腳本要的 KANA、speak 等在 render 時補載 kana-data.js。
    ========================================================= */
 (function () {
@@ -16,7 +16,9 @@
   const KanaPrep = {
     state: st,
     done: () => { const s = st(); return !!(s.skip || (s.guide && s.drill)); },
-    need: () => false,   // 講義、訓練表改為選讀，不再擋今日課與單元
+    // V3.38.0 C4 使用者決定：初學者（還沒學過任何假名、也沒看完講義與訓練表）先看講義、訓練表才進分行練習；可按「我已經會了」跳過
+    need: () => { if (KanaPrep.done()) return false; const L = window.Learn; return !(L && L.kanaLearned && L.kanaLearned().length); },
+    gate() { return `<div class="kp-gate panel"><p><b>📌 第一次學五十音：先看講義與訓練表</b></p><p class="muted">講義用圖解和諧音帶你認字，訓練表練筆順與發音，看完再進分行練習。</p><div class="kp-mini"><button type="button" class="btn primary" data-kp="guide">🎓 先看入門講義</button><button type="button" class="btn" data-kp="drill">🎯 50 音訓練表</button></div><button type="button" class="btn ghost sm" data-kp="skip">我已經會了，直接練習</button></div>`; },
     mark(k) { st()[k] = Date.now(); App.save(); },
     // 五十音分頁常駐兩張小卡（選讀：講義、訓練表）
     mini() { return `<div class="kp-mini"><button type="button" data-kp="guide">🎓 入門講義</button><button type="button" data-kp="drill">🎯 50 音訓練表</button></div>`; },

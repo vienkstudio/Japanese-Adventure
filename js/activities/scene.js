@@ -42,20 +42,25 @@
         const replyPool = ds.flatMap(({ sc }) => arr(sc.dialogues).flatMap(d => arr(d.steps).flatMap(x => arr(x.choices).filter(c => c.correct))));
         const steps = steps0.map(s => { const t = App.tuneChoices ? App.tuneChoices(s, replyPool) : { opts: arr(s.choices), goal: '', auto: null }; return Object.assign({}, s, { choices: t.opts, goal: t.goal, auto: t.auto }); });
         const it = (x, src) => ctx.item({ jp: x.jp, kana: x.kana, zh: x.zh, romaji: x.romaji, source: src }, 'phrase');
-        const AS = ctx.assist(), aid = AS.kana, ro = AS.ro;   // 零基礎、全提示：另加羅馬字
+        const AS = ctx.assist(), aid = AS.kana, ro = AS.ro;   // aid 只管假名，中文一律藏在 💡（D8）   // 零基礎、全提示：另加羅馬字
         const bare = t => String(t || '').replace(/[。、？！?!\s　]/g, '');
         const roOf = x => x.romaji || (ctx.romaji ? ctx.romaji({ jp: x.jp, kana: x.kana || x.jp, type: 'phrase' }) : '');
         const line = (who, ic, x, me, hide) => `<div class="sc-l${me ? ' me' : ''}"><span class="sc-who" aria-hidden="true">${esc(ic)}</span><div class="sc-b"><small>${esc(who)}</small>
-          ${hide === true ? '<b class="sc-hid">（先聽，看不到字）</b>' : `<b class="jp" lang="ja">${esc(x.jp)}</b>${aid && x.kana && bare(x.kana) !== bare(x.jp) ? `<i class="jp" lang="ja">${esc(x.kana)}</i>` : ''}${ro && roOf(x) ? `<i class="sc-ro">${esc(roOf(x))}</i>` : ''}${aid && hide !== 'zh' ? `<span class="sc-z">${esc(x.zh || '')}</span>` : ''}`}</div>
+          ${hide === true ? '<b class="sc-hid">（先聽，看不到字）</b>' : `<b class="jp" lang="ja">${esc(x.jp)}</b>${aid && x.kana && bare(x.kana) !== bare(x.jp) ? `<i class="jp" lang="ja">${esc(x.kana)}</i>` : ''}${ro && roOf(x) ? `<i class="sc-ro">${esc(roOf(x))}</i>` : ''}${hide !== 'zh' && x.zh ? `<button type="button" class="sc-hint" aria-label="看中文" title="看中文">💡</button><span class="sc-z" hidden>${esc(x.zh)}</span>` : ''}`}</div>
           <button type="button" class="sc-say" data-say="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button></div>`;
-        const bindSay = host => host.querySelectorAll('[data-say]').forEach(b => b.onclick = () => ctx.say(b.dataset.say));
+        // V3.38.0 D8 全日文：中文預設隱藏，按 💡 才顯示
+        const bindSay = host => { host.querySelectorAll('[data-say]').forEach(b => b.onclick = () => ctx.say(b.dataset.say)); host.querySelectorAll('.sc-hint').forEach(b => b.onclick = () => { const z = b.nextElementSibling; if (z) { z.hidden = !z.hidden; b.setAttribute('aria-pressed', !z.hidden); } }); };
         const who = s => s.speaker || '店員', ico = s => s.emoji || '🧑‍💼';
         const heardOk = s => s.speaker !== '你' && s.jp && !/^（/.test(s.jp);
         // 聽力：對方說完先問「他說了什麼？」，只考前 n 句（其他句直接回應）
         // 不出回應題的句子（萬用應答）優先考聽力：要聽懂對方問什麼
         const nL = p.n == null ? 2 : p.n, autoI = steps.map((s, i) => s.auto && heardOk(s) ? i : -1).filter(i => i >= 0);
-        const listenAt = new Set(shuf(autoI).slice(0, Math.max(nL, Math.min(autoI.length, 4))).concat(shuf(steps.map((s, i) => heardOk(s) && !s.auto ? i : -1).filter(i => i >= 0))).slice(0, Math.max(nL, Math.min(autoI.length, 4))));
-        const zhPool = all.flatMap(sc => arr(sc.dialogues).flatMap(d => arr(d.steps).map(s => s.zh))).filter(Boolean);
+        const listenAt = noVoice ? new Set() : new Set(shuf(autoI).slice(0, Math.max(nL, Math.min(autoI.length, 4))).concat(shuf(steps.map((s, i) => heardOk(s) && !s.auto ? i : -1).filter(i => i >= 0))).slice(0, Math.max(nL, Math.min(autoI.length, 4))));
+        // 聽力選項用日文；干擾項取同場景（同店家／同場景其他對話）對方說的話，不夠才用同一段對話的其他句
+        const theirs = d => arr(d.steps).filter(heardOk).map(x => x.jp);
+        const curD = new Set(ds.map(x => x.d));
+        const jpSame = [...new Set(ds.flatMap(({ sc }) => arr(sc.dialogues).filter(d => !curD.has(d)).flatMap(theirs)))];
+        const jpCur = [...new Set(ds.flatMap(({ d }) => theirs(d)))];
         const total = steps.filter(s => !s.auto).length + listenAt.size;
         const said = [];
         let k = 0, done = 0;
@@ -72,23 +77,25 @@
         };
         const listen = s => {
           ctx.progress(done, total);
-          const core = z => String(z).replace(/[（(][^）)]*[）)]|[。！？!?，、\s]/g, ''), sz = core(s.zh);   // V3.36.5：去掉互相包含的近似句（謝謝光臨！／謝謝光臨！歡迎再來。）
-          const dis = shuf(zhPool.filter(z => z !== s.zh && !steps.some(x => x.zh === z) && !core(z).includes(sz) && !sz.includes(core(z)))).filter((z, i, a) => a.findIndex(y => core(y).includes(core(z)) || core(z).includes(core(y))) === i).slice(0, 3);
-          const opts = shuf([s.zh].concat(dis));
+          const core = z => String(z).replace(/[（(][^）)]*[）)]|[。、！？!?，\s　]/g, ''), sj = core(s.jp);   // 去掉互相包含的近似句
+          const okD = z => z !== s.jp && core(z) && !core(z).includes(sj) && !sj.includes(core(z));
+          const dis = shuf(jpSame.filter(okD)).concat(shuf(jpCur.filter(okD))).filter((z, i, a) => a.findIndex(y => core(y).includes(core(z)) || core(z).includes(core(y))) === i).slice(0, 3);
+          const opts = shuf([s.jp].concat(dis));
           el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s, false, noVoice ? 'zh' : true)}</div>
             <p class="ac-ask">${esc(who(s))}說了什麼？</p>
-            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block" data-o="${i}">${esc(o)}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
+            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o)}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
           bindSay(el);
           if (!noVoice) ctx.say(s.kana || s.jp);
           const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
           el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
-            const ok = opts[+b.dataset.o] === s.zh;
-            el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (opts[+x.dataset.o] === s.zh) x.classList.add('ok'); });
+            const ok = opts[+b.dataset.o] === s.jp;
+            el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (opts[+x.dataset.o] === s.jp) x.classList.add('ok'); });
             if (!ok) b.classList.add('ng');
             ctx.sfx(ok, b); ctx.mark(it(s, s.sc), ok ? 2 : 0); done++;
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 聽懂了！' : '✗ 他說的是：' + esc(s.zh)}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(s.jp)}</span></div>`;
+            fb.innerHTML = `<p>${ok ? '✓ 聽懂了！' : '✗ 正確是上面標綠色的那句'}</p>${s.zh ? `<div class="ac-exp"><button type="button" class="sc-hint" aria-label="看中文">💡</button><span class="sc-z" hidden>${esc(s.zh)}</span></div>` : ''}`;
+            bindSay(fb);
             ctx.advance(ok, el, () => (s.auto ? autoReply(s) : respond(s)), 900);
           });
         };
@@ -112,7 +119,7 @@
           let miss = false;
           el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s)}</div>
             <p class="ac-ask">你要怎麼回？</p>${s.goal ? `<p class="sc-goal">🎯 你想說：${esc(s.goal)}</p>` : ''}
-            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o.jp)}${aid && !s.goal ? `<span class="sc-oz">${esc(o.zh || '')}</span>` : ''}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
+            <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o.jp)}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
           bindSay(el);
           if (!noVoice && !listenAt.has(k)) ctx.say(s.kana || s.jp);
           const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
