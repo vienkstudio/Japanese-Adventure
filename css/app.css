@@ -652,3 +652,31 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .nv-go{display:flex;align-items:center;gap:8px;flex:1;min-height:44px;cursor:pointer;color:inherit}
 .nv-go:hover{text-decoration:underline}
 body.ob-mode .nv-fix{display:none!important}
+/* V3.39.1 載入骨架畫面 */
+.skel{display:flex;flex-direction:column;gap:12px;padding:24px 4px}
+.skel i{display:block;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:300% 100%;animation:skel 1.2s ease-in-out infinite}
+.skel .sk-h{height:28px;width:60%}.skel .sk-b{height:72px;border-radius:var(--r-m)}.skel i:nth-child(3){width:85%}
+@keyframes skel{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.my-due{display:flex;align-items:center;gap:var(--sp-3);width:100%;border:none;border-radius:var(--r-l);background:var(--card);color:var(--text);box-shadow:var(--shadow);padding:var(--sp-4);min-height:64px;font:inherit;text-align:left;cursor:pointer;margin-bottom:var(--sp-3)}.my-due.hot{background:var(--pri);color:var(--on-pri)}.my-due .i{font-size:1.6em}.my-due small{display:block;opacity:.85}
+/* V3.39.1 首頁情境模式＋區塊調整 */
+.hm-modes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--sp-2);padding-bottom:2px}.hm-modes::-webkit-scrollbar{display:none}
+.hm-modes button{flex:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;white-space:nowrap}
+.hm-modes button.on{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.hm-blk{margin-bottom:var(--sp-3)}
+.hm-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.hm-qb{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:92px;padding:10px 4px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;text-align:center}
+.hm-qb>span{font-size:1.8em}.hm-qb b{font-size:var(--fs-md)}.hm-qb small{font-size:var(--fs-xs);color:var(--muted)}
+.hm-qb.sos{border:2px solid #d0453b;background:rgba(208,69,59,.1)}
+.hm-big{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:72px;padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);color:var(--text);font:inherit;text-align:left}
+.hm-big.hot{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}.hm-big .ic{font-size:2em}.hm-big>span:last-child{flex:1;min-width:0}.hm-big b{display:block;font-size:var(--fs-md)}.hm-big small{display:block;opacity:.8}
+.hm-prog{display:block;height:6px;margin-top:6px;border-radius:3px;background:linear-gradient(90deg,var(--pri) var(--p),var(--chip) var(--p))}
+.hm-ed{display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:4px;border:1px dashed var(--pri);border-radius:var(--r-s);font-size:var(--fs-sm)}.hm-ed b{flex:1}
+.hm-ed button{min-height:36px;min-width:40px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--card);color:var(--text);font:inherit}
+.wl-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}.wl-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-s)}.wl-row span{flex:1}.wl-new{display:flex;gap:6px}.wl-new .rd-in{flex:1;min-width:0}.wl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+/* V3.39.1 講義卡片化 */
+.kg-pg{position:sticky;top:calc(64px + env(safe-area-inset-top,0px));z-index:5;background:var(--bg);padding:6px 0}
+.kg-prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}.kg-prog i{display:block;height:100%;background:var(--pri)}
+.kg-toc summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.kg-toc ol{margin:0;padding-left:20px}.kg-toc button{border:none;background:none;color:var(--text);font:inherit;min-height:40px;text-align:left}.kg-toc button.on{color:var(--pri-d);font-weight:800}
+.kg-pn{display:flex;justify-content:space-between;gap:8px;margin:12px 0}.kg-pn .btn{flex:1}

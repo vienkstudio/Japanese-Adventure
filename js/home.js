@@ -35,7 +35,12 @@
   }
   const ready = n => { const t = T[n]; return !t || (t.js.every(s => jsDone[s]) && t.css.every(h => cssOK[h])); };
   const need = n => T[n] ? needSrc(T[n].js, T[n].css) : Promise.resolve();
-  const LOADING = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+  // V3.39.1（UI/UX 審查 #13）：載入時顯示骨架畫面（不是空白「載入中…」）
+  const LOADING = '<div class="skel" role="status" aria-busy="true"><span class="vh">載入中…</span><i class="sk-h"></i><i></i><i></i><i class="sk-b"></i><i class="sk-b"></i><i></i></div>';
+  // 常用頁閒置時預先載入（學習、我的、複習、講義），點下去不必等
+  const PRE = ['path', 'me', 'review', 'kana-guide'];
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500));
+  setTimeout(() => PRE.forEach((n, i) => setTimeout(() => idle(() => { if (T[n] && !ready(n)) need(n).catch(() => { }); }), i * 1500)), 3000);
   function loadFailure(el, retry) {
     el.innerHTML = '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
     el.querySelector('[data-load-retry]').onclick = retry;
@@ -192,6 +197,49 @@
     if (out.length < 4) out.splice(out.length - 1, 0, { ic: '🔁', t: '複習', d: '今天沒有到期，可以先練別的', go: () => App.go('review') });
     return out.slice(0, 4);
   }
+  /* ---------- V3.39.1 情境模式（UI/UX 審查 #5 #6）：決定首頁區塊預設順序；使用者可排序／隱藏 ---------- */
+  const MODES = [['song', '🎵', '想唱歌'], ['exam', '📝', '考日檢'], ['pre', '🧳', '旅遊前'], ['trip', '🗾', '旅遊中'], ['casual', '🎲', '隨意玩']];
+  const MODE_GOALS = { song: ['fun'], exam: ['exam'], pre: ['travel'], trip: ['travel'], casual: ['travel', 'fun'] };
+  const BLK_NAME = { rv: '今日待複習', quick: '急用（求助・手冊・查詞・離線）', scenes: '出發前場景進度', song: '繼續跟唱', roll: '來一題', three: '查・用／玩', today: '今天的練習', cont: '繼續上次', all: '全部課程' };
+  const LAY0 = {
+    song: ['song', 'rv', 'three', 'today', 'cont', 'all', 'roll', 'scenes', 'quick'],
+    exam: ['rv', 'today', 'cont', 'three', 'all', 'song', 'roll', 'scenes', 'quick'],
+    pre: ['scenes', 'rv', 'today', 'three', 'cont', 'all', 'quick', 'song', 'roll'],
+    trip: ['quick', 'three', 'cont', 'rv', 'all', 'scenes', 'today', 'song', 'roll'],
+    casual: ['roll', 'three', 'song', 'rv', 'today', 'cont', 'all', 'scenes', 'quick']
+  };
+  const HIDE0 = { song: ['roll', 'scenes', 'quick'], exam: ['song', 'roll', 'scenes', 'quick'], pre: ['song', 'roll'], trip: ['today', 'song', 'roll'], casual: ['scenes', 'quick'] };
+  let hmEdit = false;
+  const hst = () => App.state.home || (App.state.home = {});
+  function homeMode(p) {
+    const h = hst(); if (h.mode && LAY0[h.mode]) return h.mode;
+    const g = (p || App.profile()).goals || [];   // 舊存檔：依原本的目的推一個
+    return g.includes('exam') ? 'exam' : g.includes('travel') ? 'pre' : g.every(x => x === 'fun' || x === 'song') ? 'song' : 'pre';
+  }
+  function homeLay(m) {
+    const L = (hst().lay || {})[m] || {}, base = LAY0[m];
+    const order = (L.order || []).filter(id => base.includes(id)).concat(base.filter(id => !(L.order || []).includes(id)));
+    return { order, hide: (L.hide || HIDE0[m]).filter(id => base.includes(id)) };
+  }
+  function saveLay(m, H) { const h = hst(); h.lay = h.lay || {}; h.lay[m] = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
+  function setMode(m) {
+    if (!LAY0[m]) return; const h = hst(); h.mode = m;
+    const keepWork = (App.profile().goals || []).includes('work');
+    App.setProfile({ goals: MODE_GOALS[m].concat(keepWork ? ['work'] : []) });
+    App.save();
+  }
+  function sceneProg() {
+    const P = window.NAV && NAV.packs ? NAV.packs() : [];
+    const st = id => App.stars ? App.stars('path:tr-' + id) : 0;
+    return { total: P.length, done: P.filter(x => st(x[0])).length, next: P.find(x => !st(x[0])) || null };
+  }
+  function roll() {
+    const P = window.NAV && NAV.packs ? NAV.packs() : [], r = Math.floor(Math.random() * 4);
+    if (r === 0) return App.go('games');
+    if (r === 1) return App.go('songs');
+    if (r === 2 && P.length) return App.go('path-unit', { id: 'tr-' + P[Math.floor(Math.random() * P.length)][0] });
+    const t = window.NAV && NAV.byId && NAV.byId('kana-test'); return t ? NAV.go(t) : App.go('games');
+  }
   let lvOpen = false;
   function render(el) {
     const p = App.profile();
@@ -218,23 +266,39 @@
         ${g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : ''}
       </div>`;
     }
+    const M = homeMode(p), H = homeLay(M), songL = App.state.songLast, SC = sceneProg();
+    const B = {
+      rv: `<button type="button" class="hm-rv${dueAll ? ' hot' : ''}" id="hm-rv"><span aria-hidden="true">🔁</span><b>今日待複習 ${dueAll}</b><small>${dueAll ? '一點開始（約 ' + Math.max(1, Math.round(dueAll / 6)) + ' 分鐘）' : '今天沒有到期的字'}</small></button>`,
+      quick: `<div class="hm-quick"><button type="button" data-q="sos" class="hm-qb sos"><span aria-hidden="true">🆘</span><b>緊急求助</b><small>110・119・求救句</small></button><button type="button" data-q="book" class="hm-qb"><span aria-hidden="true">📖</span><b>旅遊手冊</b><small>給店員看的句子</small></button><button type="button" data-q="find" class="hm-qb"><span aria-hidden="true">🔍</span><b>查詞句</b><small>日文・中文・羅馬字</small></button></div>${offBtn()}`,
+      scenes: `<button type="button" class="hm-big" id="hm-scene"><span class="ic" aria-hidden="true">🧳</span><span><b>出發前：場景完成 ${SC.done}／${SC.total}</b><small>${SC.next ? '下一個：' + esc(SC.next[2]) + ' ›' : '全部完成 🎉 可以再挑戰 ★★★'}</small><i class="hm-prog" style="--p:${SC.total ? Math.round(SC.done / SC.total * 100) : 0}%"></i></span></button>`,
+      song: `<button type="button" class="hm-big" id="hm-song"><span class="ic" aria-hidden="true">🎵</span><span><b>${songL && songL.id ? '繼續跟唱：' + esc(songL.title || '') : '唱一首日文歌'}</b><small>${songL && songL.id ? '從上次那首接著唱 ›' : '熱門歌一鍵匯入，看懂歌詞 ›'}</small></span></button>`,
+      roll: `<button type="button" class="hm-big hot" id="hm-roll"><span class="ic" aria-hidden="true">🎲</span><span><b>來一題</b><small>隨機：小遊戲、一首歌、一個場景或五十音小考</small></span></button>`,
+      three: `<h2 class="hm-h">你現在想…</h2><div class="hm-3"><button type="button" class="hm-3b" id="hm-use"><span class="ic" aria-hidden="true">🧰</span><b>查・用</b><small>查詞句、給店員看的句子、離線包</small></button><button type="button" class="hm-3b" id="hm-play"><span class="ic" aria-hidden="true">🎮</span><b>玩</b><small>點餐大冒險、收銀快打、聽寫快手</small></button></div>`,
+      today: goalHTML ? `<h2 class="hm-h">📚 練<small>每天排好的新學＋複習</small></h2>${goalHTML}` : '',
+      cont: contHTML(),
+      all: `<button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>`
+    };
+    const blk = id => B[id] ? `<div class="hm-blk" data-b="${id}">${hmEdit ? `<div class="hm-ed"><b>${esc(BLK_NAME[id])}</b><button type="button" data-mv="${id}:-1" aria-label="上移">↑</button><button type="button" data-mv="${id}:1" aria-label="下移">↓</button><button type="button" data-hide="${id}" aria-label="${H.hide.includes(id) ? '顯示' : '隱藏'}">${H.hide.includes(id) ? '👁 顯示' : '🙈 隱藏'}</button></div>` : ''}${hmEdit && H.hide.includes(id) ? '' : B[id]}</div>` : '';
     el.innerHTML = `<section class="hm">
+      <div class="hm-modes" role="radiogroup" aria-label="現在的情況">${MODES.map(m => `<button type="button" role="radio" data-mode="${m[0]}" aria-checked="${m[0] === M}" class="${m[0] === M ? 'on' : ''}"><span aria-hidden="true">${m[1]}</span>${esc(m[2])}</button>`).join('')}</div>
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
-      ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
-      <button type="button" class="hm-rv${dueAll ? ' hot' : ''}" id="hm-rv"><span aria-hidden="true">🔁</span><b>今日待複習 ${dueAll}</b><small>${dueAll ? '一點開始（約 ' + Math.max(1, Math.round(dueAll / 6)) + ' 分鐘）' : '今天沒有到期的字'}</small></button>
+      ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；不確定可以做幾題診斷。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}<button type="button" id="hm-diag" style="grid-column:1/-1">🧪 做幾題幫我判斷</button></div>` : ''}
       ${backHTML(dueAll)}
-      <h2 class="hm-h">你現在想…</h2>
-      <div class="hm-3">
-        <button type="button" class="hm-3b" id="hm-use"><span class="ic" aria-hidden="true">🧰</span><b>查・用</b><small>查詞句、給店員看的句子、離線包</small></button>
-        <button type="button" class="hm-3b" id="hm-play"><span class="ic" aria-hidden="true">🎮</span><b>玩</b><small>點餐大冒險、收銀快打、聽寫快手</small></button>
-      </div>
-      <h2 class="hm-h">📚 練<small>每天排好的新學＋複習</small></h2>
-      ${goalHTML}
-      ${contHTML()}
-      <button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>
-      <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
+      ${H.order.filter(id => hmEdit || !H.hide.includes(id)).map(blk).join('')}
+      <div class="hm-foot"><button type="button" class="btn ghost" id="hm-edit">${hmEdit ? '✓ 完成調整' : '✏️ 調整首頁'}</button><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button></div>
     </section>`;
+    // V3.39.1（UI/UX 審查 #5 #6）：情境模式切換、區塊排序／隱藏（存在 App.state.home，隨備份）
+    el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); render(el); });
+    const on0 = (sel, f) => { const x = el.querySelector(sel); if (x) x.onclick = f; };
+    on0('#hm-edit', () => { hmEdit = !hmEdit; render(el); });
+    el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const [id, d] = b.dataset.mv.split(':'), o = H.order, k = o.indexOf(id), t = k + +d; if (t < 0 || t >= o.length) return; o.splice(k, 1); o.splice(t, 0, id); saveLay(M, H); render(el); });
+    el.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => { const id = b.dataset.hide, k = H.hide.indexOf(id); if (k < 0) H.hide.push(id); else H.hide.splice(k, 1); saveLay(M, H); render(el); });
+    el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; if (q === 'sos') App.go('phrasebook', { cat: 'emer' }); else if (q === 'book') App.go('phrasebook'); else App.go('lookup', { focus: 1 }); });
+    on0('#hm-scene', () => SC.next ? App.go('path-unit', { id: 'tr-' + SC.next[0] }) : App.go('path', { tab: 'travel' }));
+    on0('#hm-song', () => songL && songL.id ? App.go('song', { id: songL.id }) : App.go('songs'));
+    on0('#hm-roll', () => roll());
+    on0('#hm-diag', () => { lvOpen = false; document.body.classList.add('ob-mode'); quiz(el, 0); });
     const q = s => el.querySelector(s), on = (s, f) => { const x = q(s); if (x) x.onclick = f; };
     on('#hm-lv', () => { lvOpen = !lvOpen; render(el); });
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lvOpen = false; App.setProfile({ lv: b.dataset.lv }); App.toast(`程度：${App.LV_NAMES[b.dataset.lv]}（進度保留）`, 'ok'); render(el); });
@@ -572,7 +636,7 @@
   function onboard(el, retake) {
     if (!App.profile().placed) document.body.classList.add('ob-mode');
     if (retake && !restart) return levelPick(el, true);   // 設定頁「重新選程度」：只改程度
-    return goalAsk(el, !!retake);
+    return modeAsk(el, !!retake);
   }
   // 自己選程度（6 級）
   function levelPick(el, retake) {
@@ -619,6 +683,31 @@
   }
   // 首次開啟第一題：學日文的目的（可複選，存 profile.goals；決定首頁快查入口與推薦）
   const goalList = sel => GOALS.map(([id, ic, n, d]) => `<button type="button" class="ob-opt${sel.includes(id) ? ' on' : ''}" data-goal="${id}" aria-pressed="${sel.includes(id)}"><span aria-hidden="true">${ic}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('');
+  // V3.39.1（UI/UX 審查 #5）：首次只問一屏「現在的情況」，點一下直接進首頁；程度預設從五十音開始，首頁「程度」可改或做診斷
+  const MODE_DESC = { song: '看懂歌詞、跟唱', exam: 'N5–N1 單字、文法、模擬題', pre: '出發前把旅遊場景練起來', trip: '人在日本：求助、問路、給店員看', casual: '沒目的，隨便玩一題' };
+  function modeAsk(el, re) {
+    document.body.classList.add('ob-mode');
+    el.innerHTML = `<section class="ob">
+      <h1>${re ? '現在的情況？' : 'ようこそ！歡迎 👋<br>現在的情況？'}</h1>
+      <p class="lead">點一下就開始；首頁最上面隨時可以換。</p>
+      <div class="ob-list">${MODES.map(([id, ic, n]) => `<button type="button" class="ob-opt" data-m="${id}"><span aria-hidden="true">${ic}</span><span><b>${esc(n)}</b><small>${esc(MODE_DESC[id])}</small></span></button>`).join('')}</div>
+      <button type="button" class="btn ghost block" id="ob-work">💼 工作・商務日文</button>
+      ${re ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
+    </section>`;
+    const done = m => {
+      setMode(m);
+      if (m === 'work') { hst().mode = 'exam'; App.setProfile({ goals: ['work'] }); }
+      const first = !App.profile().placed;
+      if (first) App.setProfile({ lv: 'zero' }); else App.setProfile({});
+      restart = false; flowGoals = null; document.body.classList.remove('ob-mode'); App.save();
+      if (m === 'trip') App.go('home'); else App.go('home');
+      render(el);
+      if (first) setTimeout(() => App.toast('先從五十音開始；已經會日文？點上方「程度」換或做診斷', 'ok'), 400);
+    };
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => done(b.dataset.m));
+    el.querySelector('#ob-work').onclick = () => done('work');
+    const cx = el.querySelector('#ob-cancel'); if (cx) cx.onclick = () => { restart = false; document.body.classList.remove('ob-mode'); render(el); };
+  }
   function goalAsk(el, re) {
     document.body.classList.add('ob-mode');
     const sel = re ? (App.profile().goals || []).filter(g => GOALS.some(x => x[0] === g)) : [];   // 新開始：預先勾選上次的目的

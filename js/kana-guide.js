@@ -21,7 +21,7 @@
     gate() { return `<div class="kp-gate panel"><p><b>📌 第一次學五十音：先看講義與訓練表</b></p><p class="muted">講義用圖解和諧音帶你認字，訓練表練筆順與發音，看完再進分行練習。</p><div class="kp-mini"><button type="button" class="btn primary" data-kp="guide">🎓 先看入門講義</button><button type="button" class="btn" data-kp="drill">🎯 50 音訓練表</button></div><button type="button" class="btn ghost sm" data-kp="skip">我已經會了，直接練習</button></div>`; },
     mark(k) { st()[k] = Date.now(); App.save(); },
     // 五十音分頁常駐兩張小卡（選讀：講義、訓練表）
-    mini() { return `<div class="kp-mini"><button type="button" data-kp="guide">🎓 入門講義</button><button type="button" data-kp="drill">🎯 50 音訓練表</button></div>`; },
+    mini() { return `<div class="kp-mini"><button type="button" data-kp="guide">🎓 五十音入門（講義）</button><button type="button" data-kp="drill">🎯 50 音訓練表</button></div>`; },
     bind(el, then, onSkip) {
       el.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => {
         const k = b.dataset.kp;
@@ -85,6 +85,7 @@
         get body() { return root; }, get documentElement() { return document.documentElement; }
       };
       try { new Function('document', code)(D); } catch (e) { console.error(e); }
+      if (name === 'kana-guide') pager(root, el, next, params);   // V3.39.1 每屏一節＋進度條＋章節列＋記住位置
       // 訓練表測驗：答對／答錯接全站音效與學習紀錄（kana:あ）
       if (name === 'kana-drill') root.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('#qc button'); if (!b) return;
@@ -102,6 +103,7 @@
     const startTxt = then === 'today' ? '開始今日練習' : then ? '回到這一行' : nx ? '開始 ' + String(nx.title).split('：')[0] : '開始あ行';
     const goStart = () => then && then !== 'today' ? App.go('path-unit', { id: then }) : then === 'today' ? App.go('today') : App.go('path-unit', { id: nx ? nx.id : 'kana-k1' });
     if (name === 'kana-guide') {
+      next.hidden = true;   // 只在最後一節出現（pager 控制）
       next.innerHTML = `<button type="button" class="btn primary block" data-n="drill">下一步：50 音訓練表 →</button>`;
       next.querySelector('[data-n]').onclick = () => { KanaPrep.mark('guide'); App.go('kana-drill', then ? { then } : {}); };
     } else {
@@ -109,6 +111,34 @@
       next.querySelector('[data-n=go]').onclick = () => { KanaPrep.mark('drill'); goStart(); };
     }
   }
-  App.register('kana-guide', { title: '入門講義', icon: '🎓', nav: false, navParent: 'path', render: (el, p) => render(el, p, 'kana-guide') });
+  /* V3.39.1（UI/UX 審查 #7 #8）：講義手機卡片化——每屏一節（原檔 10 個 section），頂端進度條、章節列表可跳、讀過打勾、記住位置；
+     最後一屏才出現「下一步：50 音訓練表」，章節列最後兩項接訓練表與分行練習，五十音入門成為一條路線 */
+  function pager(root, el, next, params) {
+    const secs = [...root.querySelectorAll('.kg-body section')]; if (secs.length < 2) { next.hidden = false; return; }
+    const s = st(); s.read = Array.isArray(s.read) ? s.read : [];
+    const intro = [...root.querySelector('.kg-body .wrap, .kg-body').children].filter(x => x.tagName !== 'SECTION' && !x.querySelector('section'));
+    const title = i => (secs[i].querySelector('h2') || {}).textContent || '第 ' + (i + 1) + ' 節';
+    const bar = document.createElement('div'); bar.className = 'kg-pg';
+    el.querySelector('.kg').insertBefore(bar, el.querySelector('.kg-host'));
+    const foot = document.createElement('div'); foot.className = 'kg-pn';
+    el.querySelector('.kg').insertBefore(foot, next);
+    let i = Math.min(Math.max(0, +s.pos || 0), secs.length - 1);
+    const show = () => {
+      secs.forEach((x, k) => { x.hidden = k !== i; x.style.display = k === i ? '' : 'none'; });
+      intro.forEach(x => { x.style.display = i === 0 ? '' : 'none'; });
+      if (!s.read.includes(i)) s.read.push(i);
+      s.pos = i; if (i === secs.length - 1) s.guide = s.guide || Date.now(); App.save();
+      bar.innerHTML = `<div class="kg-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${secs.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round((i + 1) / secs.length * 100)}%"></i></div>
+        <details class="kg-toc"><summary>📑 ${i + 1}／${secs.length}　${App.esc(title(i))}</summary><ol>${secs.map((x, k) => `<li><button type="button" data-k="${k}" class="${k === i ? 'on' : ''}">${s.read.includes(k) ? '✓ ' : ''}${App.esc(title(k))}</button></li>`).join('')}<li><button type="button" data-to="drill">🎯 50 音訓練表 ›</button></li><li><button type="button" data-to="units">🔤 分行練習 ›</button></li></ol></details>`;
+      foot.innerHTML = `<button type="button" class="btn" data-d="-1"${i ? '' : ' disabled'}>‹ 上一節</button>${i < secs.length - 1 ? '<button type="button" class="btn primary" data-d="1">下一節 ›</button>' : ''}`;
+      next.hidden = i !== secs.length - 1;
+      bar.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { i = +b.dataset.k; show(); top(); });
+      bar.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { KanaPrep.mark('guide'); b.dataset.to === 'drill' ? App.go('kana-drill', params.then ? { then: params.then } : {}) : App.go('path', { tab: 'kana' }); });
+      foot.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { i = Math.min(secs.length - 1, Math.max(0, i + +b.dataset.d)); show(); top(); });
+    };
+    const top = () => { try { el.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); } catch (e) { } };
+    show();
+  }
+  App.register('kana-guide', { title: '五十音入門', icon: '🎓', nav: false, navParent: 'path', render: (el, p) => render(el, p, 'kana-guide') });
   App.register('kana-drill', { title: '50 音訓練表', icon: '🎯', nav: false, navParent: 'path', render: (el, p) => render(el, p, 'kana-drill') });
 })();

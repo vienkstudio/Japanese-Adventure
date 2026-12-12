@@ -193,7 +193,12 @@
     ['N5', 'N4', 'N3', 'N2', 'N1'].forEach(lv => (L[lv] || []).forEach(e => { const f = window.Learn && Learn.lexForm ? Learn.lexForm(e) : { jp: e[0], kana: e[1] || '' }; out.push({ id: window.Learn && Learn.rowId ? Learn.rowId(e) : 'word:' + f.jp, kind: 'word', jp: f.jp, kana: f.kana, romaji: '', zh: e[2], hint: window.Loan && Loan.label(f.jp, 1) ? Loan.label(f.jp, 1) : '', ex: '', exzh: '', emoji: '', lv, source: 'JLPT ' + lv }); }));
     return out;
   }
+  // V3.39.1（UI/UX 審查 #9）：自訂清單（App.WLists）與自動清單「📝 有備註」也是牌組
+  const allDecks = () => DECKS.concat(App.Notes && App.Notes.all().length ? [['notes', '📝', '有備註']] : [], App.WLists ? App.WLists.lists().map(L => ['ul:' + L.id, '📂', L.name]) : []);
+  const noteCard = (n, kind) => ({ id: (kind || 'note') + ':' + n.jp + '|' + (n.kana || ''), kind: 'mine', jp: n.jp, kana: n.kana || '', romaji: '', zh: n.zh || '', hint: n.t || '', ex: '', exzh: '', emoji: '', lv: 'x' });
   function deckCards(k) {
+    if (k === 'notes') return App.Notes ? App.Notes.all().map(n => noteCard(n)) : [];
+    if (String(k).startsWith('ul:')) return App.WLists ? App.WLists.items(k.slice(3)).map(n => Object.assign(noteCard(n, 'ul'), { hint: App.Notes ? App.Notes.get(n) : '' })) : [];
     if (KANA_DECK[k]) return kanaCards(k);
     if (k === 'mine') return Tracker.list().map(t => ({ id: t.id, kind: 'mine', jp: t.jp, kana: t.kana || '', romaji: t.romaji || '', zh: t.zh || '', hint: t.hint || '', ex: '', exzh: '', emoji: t.emoji || '', lv: (window.CARDS && CARDS.levelOf ? CARDS.levelOf(t.jp, 'word') : 'x') || 'x', source: t.source || '不會清單' }));
     if (k === 'jlpt') return jlptCards();
@@ -220,7 +225,7 @@
     const cnt = lv => all.filter(c => c.lv === lv).length;
     const c = list[UI.ci];
     const LVS = ['N5', 'N4', 'N3', 'N2', 'N1', 'x'];
-    body.innerHTML = `<div class="tabs">${DECKS.map(([k, i, n]) => `<button data-dk="${k}" class="${UI.deck === k ? 'on' : ''}">${i} ${n}</button>`).join('')}</div>
+    body.innerHTML = `<div class="tabs">${allDecks().map(([k, i, n]) => `<button data-dk="${k}" class="${UI.deck === k ? 'on' : ''}">${i} ${n}</button>`).join('')}</div>${String(UI.deck).startsWith('ul:') ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這個清單</button><small class="muted">在任何單字卡按「📂 加入清單」就會加進來</small></div>` : ''}
       <details class="c-filt"${UI.lvF !== 'all' || UI.dF !== 'all' ? ' open' : ''}><summary>篩選${UI.lvF !== 'all' || UI.dF !== 'all' ? '（已套用）' : ''}</summary>
       ${KANA_DECK[UI.deck] || UI.deck === 'mine' || UI.deck === 'sent' ? '' : `<div class="tabs" style="margin-top:0"><button data-lf="all" class="${UI.lvF === 'all' ? 'on' : ''}">全部級 ${all.length}</button>${LVS.filter(cnt).map(l => `<button data-lf="${l}" class="${UI.lvF === l ? 'on' : ''}">${CARDS.LV_NAME[l]} ${cnt(l)}</button>`).join('')}</div>`}
       <div class="tabs" style="margin-top:0">${[['all', '全部'], ['3', '😵 困難'], ['2', '🤔 普通'], ['1', '😊 簡單'], ['0', '未評']].map(([k, n]) => `<button data-df="${k}" class="${UI.dF === k ? 'on' : ''}">${n} ${k === 'all' ? '' : all.filter(x => diffOf(x.id) === +k).length}</button>`).join('')}</div>
@@ -244,6 +249,12 @@
         ${list.length >= 4 ? `<button class="btn primary block c-quiz" id="cQuiz">✏️ 考考看：這副牌 ${Math.min(10, list.length)} 題四選一</button>` : ''}`
         : `<div class="panel center muted">${UI.deck === 'jlpt' && !(window.MIND && MIND.lex && MIND.lex.N1) ? '📗 載入詞庫中…' : UI.deck === 'mine' ? '不會清單還是空的，答錯或按「＋ 不會清單」就會加進來。' : UI.deck === 'sent' ? '還沒有句卡：在冒險的店裡說對一句就會收集。' : '這個條件下沒有字卡，換個篩選吧！'}</div>`}`;
     const re = () => cardsView(body);
+    const wid = String(UI.deck).startsWith('ul:') ? UI.deck.slice(3) : null;
+    if (wid) {
+      const L = App.WLists.lists().find(x => x.id === wid);
+      body.querySelector('#wlRen').onclick = () => { App.modal(`<h2>清單改名</h2><input class="rd-in wl-rn" maxlength="30" value="${esc(L ? L.name : '')}" aria-label="清單名稱" style="width:100%">`, [{ label: '儲存', cls: 'primary', onClick: () => { const v = [...document.querySelectorAll('.wl-rn')].pop(); App.WLists.rename(wid, v && v.value); re(); } }, { label: '取消' }]); };
+      body.querySelector('#wlDel').onclick = () => { App.modal(`<h2>刪除「${esc(L ? L.name : '')}」？</h2><p>只刪清單，單字本身、備註、不會清單都不受影響。</p>`, [{ label: '刪除', cls: 'primary', onClick: () => { App.WLists.remove(wid); UI.deck = 'mine'; UI.ci = 0; re(); } }, { label: '取消' }]); };
+    }
     body.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => { UI.deck = b.dataset.dk; UI.lvF = 'all'; UI.ci = 0; re(); });
     body.querySelectorAll('[data-lf]').forEach(b => b.onclick = () => { UI.lvF = b.dataset.lf; UI.ci = 0; re(); });
     body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { UI.dF = b.dataset.df; UI.ci = 0; re(); });
@@ -285,7 +296,7 @@
     });
   }
 
-  App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'review', render(el, p) { if (p && p.deck && DECKS.some(d => d[0] === p.deck)) { UI.deck = p.deck; UI.lvF = 'all'; UI.ci = 0; } el.innerHTML = '<div class="sec-t" style="margin-top:4px">🎴 字卡</div><div id="pBody"></div>'; cardsView(el.querySelector('#pBody')); } });
+  App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'review', render(el, p) { if (p && p.deck && allDecks().some(d => d[0] === p.deck)) { UI.deck = p.deck; UI.lvF = 'all'; UI.ci = 0; } const dn = window.Learn ? Learn.due(15).length : 0; el.innerHTML = '<div class="sec-t" style="margin-top:4px">🎴 字卡</div><button type="button" class="my-due' + (dn ? ' hot' : '') + '" id="cdRv"><span class="i" aria-hidden="true">🔁</span><span><b>今日待複習 ' + dn + '</b><small>' + (dn ? '到期的字在這裡一起複習（字卡只是作答方式）' : '今天沒有到期的；下面牌組可自由翻看') + '</small></span><span aria-hidden="true">›</span></button><div id="pBody"></div>'; el.querySelector('#cdRv').onclick = () => App.go('review'); cardsView(el.querySelector('#pBody')); } });
 
   /* =========================================================
      路由：menu — 互動情境遊戲（params {id, m}）

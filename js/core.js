@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.38.5';
+  const APP_VERSION = '3.39.1';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -807,7 +807,7 @@
     defs.forEach(([name, def]) => register(name, Object.assign({}, def, {
       lazy: true,
       render(el) {
-        el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+        el.innerHTML = '<div class="skel" role="status" aria-busy="true"><span class="vh">載入中…</span><i class="sk-h"></i><i></i><i></i><i class="sk-b"></i><i></i></div>';
         load().then(() => { if (CUR && CUR.name === name && routes[name] && !routes[name].lazy) render(); })
           .catch(() => { el.innerHTML = failHTML(); });
       }
@@ -905,13 +905,46 @@
       const ta = [...document.querySelectorAll('.wnote-ta')].pop(); if (ta) ta.focus();
     }
   };
+  // V3.39.1（UI/UX 審查 #9）：單字自訂清單（S.wlists＝{lists:[{id,name,at}], items:{清單id:{備註鍵:{jp,kana,zh,at}}}}，隨備份）
+  const WLists = {
+    st() { if (!S.wlists || typeof S.wlists !== 'object') S.wlists = { lists: [], items: {} }; if (!Array.isArray(S.wlists.lists)) S.wlists.lists = []; if (!S.wlists.items) S.wlists.items = {}; return S.wlists; },
+    lists() { return this.st().lists.slice(); },
+    add(name) { name = String(name || '').trim().slice(0, 30); if (!name) return null; const L = { id: 'l' + Date.now().toString(36), name, at: Date.now() }; this.st().lists.push(L); save(); return L; },
+    rename(id, name) { const L = this.st().lists.find(x => x.id === id); name = String(name || '').trim().slice(0, 30); if (L && name) { L.name = name; save(); } },
+    remove(id) { const s = this.st(); s.lists = s.lists.filter(x => x.id !== id); delete s.items[id]; save(); },
+    has(id, w) { const m = this.st().items[id]; return !!(m && m[nkey(w)]); },
+    toggle(id, w) { const s = this.st(), k = nkey(w); s.items[id] = s.items[id] || {}; if (s.items[id][k]) delete s.items[id][k]; else s.items[id][k] = { jp: String(w.jp || ''), kana: String(w.kana || ''), zh: String(w.zh || '').slice(0, 120), at: Date.now() }; save(); return !!s.items[id][k]; },
+    items(id) { return Object.entries(this.st().items[id] || {}).map(([k, v]) => Object.assign({ k }, v)).sort((a, b) => (b.at || 0) - (a.at || 0)); },
+    count(w) { const k = nkey(w), s = this.st(); return s.lists.filter(L => s.items[L.id] && s.items[L.id][k]).length; },
+    pick(w) {
+      const draw = () => {
+        const Ls = WLists.lists();
+        return `<h2>📂 加入清單：<span lang="ja">${esc(w.jp)}</span></h2>${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
+          <div class="wl-list">${Ls.length ? Ls.map(L => `<label class="wl-row"><input type="checkbox" data-wl="${esc(L.id)}"${WLists.has(L.id, w) ? ' checked' : ''}> <span>${esc(L.name)}</span><small class="muted">${WLists.items(L.id).length} 個</small></label>`).join('') : '<p class="muted">還沒有清單，先在下面新增一個。</p>'}</div>
+          <div class="wl-new"><input class="rd-in wl-in" maxlength="30" placeholder="新清單名稱（例：拉麵店、N4 動詞）" aria-label="新清單名稱"><button type="button" class="btn sm" data-wlnew>＋ 新增</button></div>`;
+      };
+      modal(draw(), [{ label: '完成', cls: 'primary', onClick: () => document.querySelectorAll('[data-wlist="' + nkey(w) + '"]').forEach(x => { const n = WLists.count(w); x.classList.toggle('on', !!n); x.textContent = n ? '📂 清單 ' + n : '📂 加入清單'; }) }]);
+      const box = [...document.querySelectorAll('.modal')].pop();
+      const bind = () => {
+        box.querySelectorAll('[data-wl]').forEach(c => c.onchange = () => { WLists.toggle(c.dataset.wl, w); });
+        const nb = box.querySelector('[data-wlnew]'), inp = box.querySelector('.wl-in');
+        const mk = () => { const L = WLists.add(inp.value); if (!L) { inp.focus(); return; } WLists.toggle(L.id, w); const btns = box.querySelector('.modal-btns'); const tmp = document.createElement('div'); tmp.innerHTML = draw(); [...box.children].forEach(ch => { if (ch !== btns) ch.remove(); }); [...tmp.children].forEach(ch => box.insertBefore(ch, btns)); bind(); toast('📂 已加入「' + L.name + '」', 'ok'); };
+        nb.onclick = mk; inp.onkeydown = e => { if (e.key === 'Enter') mk(); };
+      };
+      bind();
+    }
+  };
+  const WB = new Map();
   function noteBtn(w, after) {
     if (!w || !w.jp) return '';
     const k = nkey(w); NB.set(k, { w, after });
     const has = !!Notes.get(w);
-    return `<button type="button" class="track-btn wnote-btn${has ? ' on' : ''}" data-wnote="${esc(k)}">${has ? '📝 我的備註' : '📝 加備註'}</button>${has ? `<p class="wnote-show">📝 ${esc(Notes.get(w))}</p>` : ''}`;
+    WB.set(k, w); const ln = WLists.count(w);
+    return `<button type="button" class="track-btn wnote-btn${has ? ' on' : ''}" data-wnote="${esc(k)}">${has ? '📝 我的備註' : '📝 加備註'}</button><button type="button" class="track-btn wlist-btn${ln ? ' on' : ''}" data-wlist="${esc(k)}">${ln ? '📂 清單 ' + ln : '📂 加入清單'}</button>${has ? `<p class="wnote-show">📝 ${esc(Notes.get(w))}</p>` : ''}`;
   }
   document.addEventListener('click', e => {
+    const lb = e.target.closest && e.target.closest('[data-wlist]');
+    if (lb) { e.stopPropagation(); const w = WB.get(lb.dataset.wlist); if (!w) return; const pm = lb.closest('.modal-bg'); if (pm) pm.remove(); WLists.pick(w); return; }
     const b = e.target.closest && e.target.closest('[data-wnote]');
     if (!b) return;
     e.stopPropagation();
@@ -1068,7 +1101,7 @@
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
     profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
-    trackBtn, noteBtn, Notes, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
+    trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）
     onMigrate(fn) { MIGS.push(fn); let ch = false; try { ch = fn(S); } catch (e) { console.error(e); } if (ch) save(); }
