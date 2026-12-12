@@ -307,6 +307,8 @@
       top.appendChild(box);
     }
     const fb = document.getElementById('nvFind'); if (fb) fb.hidden = curName === 'lookup';   // 查詞頁本身就有搜尋框，頂列不重複
+    // V3.40.2（介面對照 P0①）：子頁頂列只留「← 標題」＋🆘；🔍、🔥Lv 只在底部分頁的主頁（首頁、工具、遊戲、學習、我的）
+    document.body.classList.toggle('nv-sub', !/^(home|lookup|games|path|me)$/.test(curName));
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');
     if (!cb) { cb = document.createElement('button'); cb.id = 'nvCrumb'; cb.type = 'button'; cb.className = 'nv-crumb'; cb.onclick = () => { const L = locate(curName, curP); if (!L || !L.sec) return; if (L.goal) App.go(L.goal.route || 'path', L.goal.route && L.goal.route !== 'path' ? (L.goal.params || {}) : { tab: L.goal.id }); else App.go(L.sec.route); }; if (logo) logo.after(cb); else top.appendChild(cb); }
