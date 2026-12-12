@@ -201,14 +201,9 @@
   const MODES = [['song', '🎵', '想唱歌'], ['exam', '📝', '考日檢'], ['pre', '🧳', '旅遊前'], ['trip', '🗾', '旅遊中'], ['casual', '🎲', '隨意玩']];
   const MODE_GOALS = { song: ['fun'], exam: ['exam'], pre: ['travel'], trip: ['travel'], casual: ['travel', 'fun'] };
   const BLK_NAME = { rv: '今日待複習', quick: '急用（求助・手冊・查詞・離線）', scenes: '出發前場景進度', song: '繼續跟唱', roll: '來一題', three: '查・用／玩', today: '今天的練習', cont: '繼續上次', all: '全部課程' };
-  const LAY0 = {
-    song: ['song', 'rv', 'three', 'today', 'cont', 'all', 'roll', 'scenes', 'quick'],
-    exam: ['rv', 'today', 'cont', 'three', 'all', 'song', 'roll', 'scenes', 'quick'],
-    pre: ['scenes', 'rv', 'today', 'three', 'cont', 'all', 'quick', 'song', 'roll'],
-    trip: ['quick', 'three', 'cont', 'rv', 'all', 'scenes', 'today', 'song', 'roll'],
-    casual: ['roll', 'three', 'song', 'rv', 'today', 'cont', 'all', 'scenes', 'quick']
-  };
-  const HIDE0 = { song: ['roll', 'scenes', 'quick'], exam: ['song', 'roll', 'scenes', 'quick'], pre: ['song', 'roll'], trip: ['today', 'song', 'roll'], casual: ['scenes', 'quick'] };
+  // V3.39.2 使用者：「首頁太多沒必要的」——每個情境只留一個主區塊＋今天的練習；查詞、玩、全部課程交給底部分頁，複習與繼續上次移到工具頁
+  const LAY0 = { song: ['song', 'today'], exam: ['today'], pre: ['scenes', 'today'], trip: ['quick'], casual: ['roll', 'today'] };
+  const HIDE0 = { song: [], exam: [], pre: [], trip: [], casual: [] };
   let hmEdit = false;
   const hst = () => App.state.home || (App.state.home = {});
   function homeMode(p) {
@@ -217,7 +212,7 @@
     return g.includes('exam') ? 'exam' : g.includes('travel') ? 'pre' : g.every(x => x === 'fun' || x === 'song') ? 'song' : 'pre';
   }
   function homeLay(m) {
-    const L = (hst().lay || {})[m] || {}, base = LAY0[m];
+    const L = {}, base = LAY0[m];   // 不再套舊的自訂排序（區塊已精簡）
     const order = (L.order || []).filter(id => base.includes(id)).concat(base.filter(id => !(L.order || []).includes(id)));
     return { order, hide: (L.hide || HIDE0[m]).filter(id => base.includes(id)) };
   }
@@ -284,9 +279,8 @@
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；不確定可以做幾題診斷。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}<button type="button" id="hm-diag" style="grid-column:1/-1">🧪 做幾題幫我判斷</button></div>` : ''}
-      ${backHTML(dueAll)}
       ${H.order.filter(id => hmEdit || !H.hide.includes(id)).map(blk).join('')}
-      <div class="hm-foot"><button type="button" class="btn ghost" id="hm-edit">${hmEdit ? '✓ 完成調整' : '✏️ 調整首頁'}</button><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button></div>
+
     </section>`;
     // V3.39.1（UI/UX 審查 #5 #6）：情境模式切換、區塊排序／隱藏（存在 App.state.home，隨備份）
     el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); render(el); });

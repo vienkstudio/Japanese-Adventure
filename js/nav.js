@@ -306,6 +306,7 @@
       box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
       top.appendChild(box);
     }
+    const fb = document.getElementById('nvFind'); if (fb) fb.hidden = curName === 'lookup';   // 查詞頁本身就有搜尋框，頂列不重複
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');
     if (!cb) { cb = document.createElement('button'); cb.id = 'nvCrumb'; cb.type = 'button'; cb.className = 'nv-crumb'; cb.onclick = () => { const L = locate(curName, curP); if (!L || !L.sec) return; if (L.goal) App.go(L.goal.route || 'path', L.goal.route && L.goal.route !== 'path' ? (L.goal.params || {}) : { tab: L.goal.id }); else App.go(L.sec.route); }; if (logo) logo.after(cb); else top.appendChild(cb); }

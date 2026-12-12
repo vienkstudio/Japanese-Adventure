@@ -133,7 +133,7 @@
 .lk-trip{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:6px 0 10px}
 .lk-trip button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
 /* V3.35.0 工具區頂端 */
-.lk-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:var(--sp-3)}
+.lk-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:var(--sp-3)}
 .lk-t{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;padding:6px 2px;word-break:keep-all;line-height:1.25}
 .lk-t span{font-size:1.5em}.lk-t b{font-size:var(--fs-sm)}
 .lk-t.sos{border:2px solid #d0453b;background:rgba(208,69,59,.1)}
@@ -148,3 +148,4 @@
 .lk-w .zh.wide{flex-basis:100%;order:2}.lk-w .zh.wide~.chip,.lk-w .zh.wide~.lk-relation,.lk-w .zh.wide~.lk-own-note{order:3}
 .lk-w .zh.wide~.lv-b{order:1;margin-left:auto}
 .lk-note{margin:4px 2px 0;font-size:var(--fs-xs);color:var(--muted)}
+.lk-cont{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;min-height:48px;margin-bottom:var(--sp-2);padding:8px 12px;border:1px solid var(--pri);border-radius:var(--r-m);background:var(--pri-t);color:var(--text);font:inherit;text-align:left}.lk-cont small{color:var(--muted);flex-basis:100%}.lk-cont span{margin-left:auto}

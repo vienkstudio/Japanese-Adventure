@@ -404,7 +404,7 @@
   ];
   const EMER_RE = /救護|救命|急救|警察|報警|受傷|生病|發燒|医院|醫院|病院|火災|失火|地震|被偷|搶劫|不見|掉了|遺失|弄丟|迷路|過敏|緊急|求救|help|110|119|救急|警察|なくし|落とし/i;
   // 工具區頂端：現場最常用的 4 個入口（不計 XP、不問程度）
-  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t sos" data-pbc="emer"><span aria-hidden="true">🆘</span><b>緊急求助</b></button><button type="button" class="lk-t" data-tool="phrasebook"><span aria-hidden="true">💬</span><b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline"><span aria-hidden="true">📥</span><b>離線包</b></button><button type="button" class="lk-t" data-tool="dict"><span aria-hidden="true">📘</span><b>辭典</b></button></div>`;
+  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook"><span aria-hidden="true">💬</span><b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline"><span aria-hidden="true">📥</span><b>離線包</b></button><button type="button" class="lk-t" data-tool="dict"><span aria-hidden="true">📘</span><b>辭典</b></button></div>`;
   function ovHTML(raw) {
     if (!window.VocabOverlay) return null;
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
@@ -469,11 +469,14 @@
     params = params || {};
     if (params.view === 'gram' || params.view === 'keigo') return renderGram(el, params.view);
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
-    el.innerHTML = `<section class="lk">${TOOLBAR}
+    // V3.39.2 使用者：「在工具中跳出前次進度就好」——繼續上次放這裡，首頁不再放複習／繼續上次
+    const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
+    el.innerHTML = `<section class="lk">
       <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
-      <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
+      <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>${cont}${TOOLBAR}
       <div id="lk-box"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
+    const lc = el.querySelector('#lkCont'); if (lc) lc.onclick = () => App.go(C.name, C.params || {});
     if (params.focus) setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);   // 頂列 🔍 進來直接可打字
     let t = null, rt = null, last = '';   // t＝打字防抖；rt＝資料載入後重畫（分開，免得載入回呼取消打字的查詢）
     const paint = force => {
