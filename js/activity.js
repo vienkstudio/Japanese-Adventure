@@ -163,6 +163,7 @@
       clearTimeout(hideT);
       if (combo >= 2) {
         h.textContent = '🔥 ' + combo + ' 連擊'; h.hidden = false; h.classList.remove('out');
+        if (combo >= 3 && App.mascot) h.insertAdjacentHTML('afterbegin', App.mascot('cheer', 28));   // V3.42.0 P2⑨ 連擊時吉祥物跳一下
         bounce(h, 'pop');
       } else if (!h.hidden) {
         h.classList.add('out');

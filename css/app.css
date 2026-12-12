@@ -699,3 +699,16 @@ body.nv-sub #playerChip,body.nv-sub #nvFind{display:none!important}
 .tabs .ico,[role=tab] .ico{width:1.2em;height:1.2em}
 /* V3.41.0 手機已不顯示 ☰：主頁頂列改回 Logo（吉祥物），子頁由 ← 取代 */
 @media (max-width:1023px){body:not(.nv-sub) #top .logo{display:flex!important}body:not(.nv-sub) #top .logo .t{display:none}}
+/* V3.42.0（介面對照 P2⑨）吉祥物回饋動畫：答對彈跳、加油搖頭、連擊／升級舉手跳；≤600ms，尊重「減少動態」 */
+.mascot.m-ok{animation:mBounce .5s ease-out}
+.mascot.m-ng{animation:mShake .45s ease-in-out}
+.mascot.m-cheer{animation:mJump .6s ease-out}
+.ac-combo .mascot{vertical-align:middle;margin-right:2px}
+@keyframes mBounce{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes mShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes mJump{0%{transform:translateY(0)}40%{transform:translateY(-10px)}70%{transform:translateY(0)}85%{transform:translateY(-3px)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.mascot{animation:none!important}}
+:root[data-motion=reduce] .mascot{animation:none!important}
+/* V3.42.0（介面對照 P2⑩）首頁只留一顆最亮的主鈕（開始今日練習）：SOS 改淡紅底紅字，宮格和今天的練習之間留空 */
+#nvSos{background:var(--err-t,#fde2e2);color:var(--err);border:1px solid var(--err)}
+.hm-cats{margin-bottom:var(--s-4)}

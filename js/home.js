@@ -882,7 +882,7 @@
       <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
         <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
         <p class="st-lbl">提示（讀音、中文、答案提示）</p>${seg('assist', p.assist, [['full', '全部顯示'], ['some', '只給讀音'], ['none', '不要提示']])}
-        <p class="st-lbl">介面文字（日文／中文比例）</p>${seg('jz', (App.state.ui || {}).jz || 'auto', [['auto', '依程度自動'], ['zh', '中文'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}
+        <p class="st-lbl">介面文字（日文／中文比例）</p>${seg('jz', (App.state.ui || {}).jz || 'zh', [['zh', '只有中文（預設）'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}
         <p class="st-note">自動：零基礎～N4 用中文；N3 中文旁附日文；N2、N1 以日文為主、附小字中文。程度切換時，提示（讀音／中文）也會跟著換預設。</p>
         <p class="st-note">改程度只會換內容與提示，進度、星星、XP 都保留。</p>
         <button type="button" class="btn block" id="st-quiz">🤔 重新做定位測驗</button>
