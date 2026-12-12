@@ -133,20 +133,19 @@
     s.lines = lines.map(l => ({ jp: l.jp, zh: zh.get(norm(l.jp)) || l.zh || '', t: l.t }));
   }
   function listView(el) {
+    // V3.41.0（介面對照 P1⑦）內容先：第一屏是熱門歌封面牆＋我的歌；匯入收進右上「＋」
     el.innerHTML = `<div class="sg-home">
-      <div class="sg-head"><h2 class="rd-h2">🎵 歌曲跟唱</h2></div>
-      <form id="sgImport">
+      <div class="sg-head sg-head2"><h2 class="rd-h2">🎵 歌曲</h2><button type="button" class="sg-add" id="sgAdd" aria-expanded="false" aria-controls="sgImport" aria-label="新增歌曲">＋</button></div>
+      <form id="sgImport" hidden>
         <label class="rd-lbl">歌曲網址<input class="rd-in" type="url" id="sgLink" inputmode="url" placeholder="YouTube、YouTube Music 或音訊檔網址" required></label>
         <div class="rd-row"><button type="submit" id="sgFetch" class="btn primary">一鍵匯入歌曲</button><button type="button" class="btn" id="sgNew">上傳音檔或貼歌詞</button></div>
         <p class="rd-tip" id="sgImportStatus" role="status" aria-live="polite"></p>
       </form>
-      <p class="muted rd-tip">YouTube 會自動帶入標題，再用歌名與歌手找日文歌詞與逐句時間。沒有找到時，可以自己貼歌詞。</p>
-      <h3 class="rd-h3">我的歌</h3>
-      <div class="rd-list" id="sgMine"><p class="muted rd-tip">讀取中…</p></div>
-      <h3 class="rd-h3">🔥 熱門精選 <small class="muted">點一下自動匯入影片與逐句歌詞</small></h3>
-      <div class="rd-list sg-hot">${HOT.map(([t, a, yt], k) => `<button type="button" class="rd-item" data-hot="${k}"><span class="rd-ic sg-hn" aria-hidden="true">${k + 1}</span><span class="rd-it"><b lang="ja">${esc(t)}</b><small class="muted" lang="ja">${esc(a)}</small></span><span class="rd-go" aria-hidden="true">▶</span></button>`).join('')}</div>
-      <p class="muted rd-tip">儲存的歌曲留在這台裝置。YouTube 與音訊網址播放時需要連網。</p>
+      <section id="sgMineS" hidden><h3 class="rd-h3">我的歌</h3><div class="rd-list" id="sgMine"></div></section>
+      <h3 class="rd-h3">熱門歌</h3>
+      <div class="sg-wall" role="list" aria-label="熱門歌">${HOT.map(([t, a, yt], k) => `<button type="button" role="listitem" class="sg-cov" data-hot="${k}"><span class="sg-img"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(yt)}/mqdefault.jpg" onerror="this.remove()"><i aria-hidden="true">${k + 1}</i></span><b lang="ja">${esc(t)}</b><small class="muted" lang="ja">${esc(a)}</small></button>`).join('')}</div>
     </div>`;
+    { const ab = el.querySelector('#sgAdd'), fm = el.querySelector('#sgImport'); ab.onclick = () => { fm.hidden = !fm.hidden; ab.setAttribute('aria-expanded', String(!fm.hidden)); ab.textContent = fm.hidden ? '＋' : '✕'; if (!fm.hidden) fm.querySelector('#sgLink').focus(); }; }
     el.querySelector('#sgNew').onclick = () => App.go('songs', { mode: 'new' });
     el.querySelectorAll('[data-hot]').forEach(b => b.onclick = async () => {
       if (b.disabled) return;
@@ -187,7 +186,8 @@
     el.querySelectorAll('[data-song]').forEach(b => b.onclick = () => App.go('song', { id: b.dataset.song }));
     songIndex().then(idx => {
       const box = el.querySelector('#sgMine'); if (!box) return;
-      if (!idx.length) { box.innerHTML = '<p class="muted rd-tip">還沒有歌曲。可以用網址、音檔或歌詞新增一首。</p>'; return; }
+      if (!idx.length) { return; }
+      const ms = el.querySelector('#sgMineS'); if (ms) ms.hidden = false;   // 有歌才顯示「我的歌」，放在封面牆上面
       const cl = App.state.cleared || {};
       // 同一首歌有好幾個版本（原唱＋翻唱）：副標寫出是哪個版本，避免三首一模一樣
       const base = t => norm(String(t || '').replace(/（.*$/, ''));
@@ -401,22 +401,29 @@
     });
     const hasRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     el.innerHTML = `<div class="sg-page">
-      <div class="sg-head"><h2 class="rd-h2" lang="ja">${esc(s.title)}</h2>${s.demo ? '' : '<button type="button" class="btn ghost sg-edit" aria-label="編輯">✏️</button>'}</div>
+      <div class="sg-head"><h2 class="rd-h2" lang="ja">${esc(s.title)}</h2></div>
       ${s.license ? `<p class="muted rd-tip sg-lic">歌詞：<a href="${esc(s.url || '')}" target="_blank" rel="noopener">${esc(s.license)}</a>${s.note ? '　' + esc(s.note) : ''}</p>` : ''}
       ${s.cover ? `<p class="sg-sub muted" lang="ja">🎤 翻唱：${esc(s.cover.by || '（未知）')}${s.cover.orig ? `・原曲 ${esc(s.cover.orig)}` : ''}</p>` : ''}
       <div class="sg-media"></div>
       <p class="rd-warn sg-twarn" role="status" hidden></p>
+      <!-- V3.41.0（介面對照 P1⑦）播放頁預設只露 ▶、速度、練完這首、讀音、中文、⋯；其他收進「⋯ 更多」 -->
+      <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="rd-tg sg-tg" role="group" aria-label="顯示">
+        <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
+        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button></div>
+        <button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
+      <div class="sg-more" hidden>
+      ${s.demo ? '' : '<button type="button" class="btn ghost sm sg-edit">✏️ 編輯歌曲</button>'}
       <div class="tabs sg-modes" role="tablist" ${hasLyrics ? '' : 'hidden'}>
         <button type="button" data-mode="sing" class="on" role="tab">🎤 跟唱</button>
         ${s.src.type === 'tts' ? '' : '<button type="button" data-mode="mark" role="tab">⏱ 對時</button>'}
       </div>
       <div class="rd-tg sg-tg" role="group" aria-label="顯示" ${hasLyrics ? '' : 'hidden'}>
-        <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
-        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button>
         <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">文法詞</button>
         <button type="button" data-t="gs" aria-pressed="${!!P.gs}" class="${P.gs ? 'on' : ''}" title="這句用到的文法句型（點開看文法卡）">語法</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
+      </div>
+      <div class="sg-more2"></div>
       </div>
       ${hasLyrics && !s.demo && window.GrammarUI && s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)) ? '<div class="sg-trb"><button type="button" class="btn sm sg-trans">🌏 整首翻譯</button></div>' : ''}
       <div class="sg-help muted rd-tip"></div>
@@ -429,7 +436,8 @@
         <div class="sg-ctl-row">
           <button type="button" class="sg-b sg-play" aria-label="播放">▶</button>
           <span class="sg-time" aria-live="off">${s.src.type === 'tts' ? '' : '0:00.0'}</span>
-          <div class="sg-rates" role="group" aria-label="速度">${RATES.map(r => `<button type="button" data-rate="${r}" class="${r === 1 ? 'on' : ''}">${r}×</button>`).join('')}</div>
+          <button type="button" class="sg-b sg-rate1" aria-label="播放速度（點一下切換）">1×</button>
+          <div class="sg-rates" role="group" aria-label="速度" hidden>${RATES.map(r => `<button type="button" data-rate="${r}" class="${r === 1 ? 'on' : ''}">${r}×</button>`).join('')}</div>
           <button type="button" class="btn primary sg-finish" ${hasLyrics ? '' : 'hidden'}>✔ 練完這首</button>
         </div>
         <div class="sg-ctl-row sg-row2" ${hasLyrics ? '' : 'hidden'}>
@@ -489,6 +497,10 @@
       s.off = Math.round(((s.off || 0) + d) * 100) / 100; s.synced = true; s.timeWarn = false; showWarn(V); V.dirty = true; saveSoon(V);
       V.cur = -2; toast(`歌詞整首${s.off >= 0 ? '延後' : '提早'} ${Math.abs(s.off)} 秒`);
     });
+    // V3.41.0：⋯ 更多（模式、其他顯示切換、A-B 循環、錄音、整首位移、編輯）；速度改單鈕輪流切換
+    { const more = $('.sg-more'), mb = $('.sg-moreb'), r2 = $('.sg-row2'); if (r2 && more) more.querySelector('.sg-more2').appendChild(r2);
+      if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
+      const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
     $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; } setTimeout(() => syncPlay(V), 60); };
     V.root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {

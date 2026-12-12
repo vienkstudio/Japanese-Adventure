@@ -375,10 +375,10 @@
             advance(ok, host, go, ms) {
               let gone = false;
               const g = () => { if (gone || closed || !root.isConnected) return; gone = true; go(); };
-              if (ok) { setTimeout(g, ms || 600); return; }
+              if (ok) { const f = host.querySelector('.ac-fb.ok'); if (f && App.mascot && !f.querySelector('.mascot')) f.insertAdjacentHTML('afterbegin', App.mascot('ok', 48)); setTimeout(g, ms || 600); return; }
               const d = document.createElement('div'); d.className = 'ac-act ac-dock';
               d.innerHTML = '<button type="button" class="btn primary block ac-go">繼續 ▶</button>';
-              host.appendChild(d);
+              { const fb = host.querySelector('.ac-fb.ng'); (fb || host).appendChild(d); if (fb && App.mascot && !fb.querySelector('.mascot')) fb.insertAdjacentHTML('afterbegin', App.mascot('ng', 48)); }   // V3.41.0 練習模板：「繼續」放進底部滑出的回饋條
               const b = d.querySelector('.ac-go'); b.onclick = g;
               try { b.focus({ preventScroll: true }); } catch (e) { }
             }

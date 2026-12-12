@@ -178,7 +178,7 @@
     const st = Learn.stats();
     if (!st.learning && !st.review && !st.mastered && !Tracker.list(true).length) {
       el.innerHTML = `<div class="panel rv-empty">
-        <div class="rv-big" aria-hidden="true">📌</div>
+        <div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
         <h2>今日待複習 0</h2>
         <p>上課、學習單元學過的字句，會照「答對越多次、隔越久」自動排進這裡。</p>
         <button type="button" class="btn primary" data-go="path">🧭 去學習新的</button>

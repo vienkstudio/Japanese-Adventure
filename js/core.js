@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.40.2';
+  const APP_VERSION = '3.41.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -670,8 +670,29 @@
     play: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
     read: 'M4 5h11v14H6.5A2.5 2.5 0 0 1 4 16.5V5zM15 9h5v8a2 2 0 0 1-2 2h-3M7 9h5M7 12.5h5M7 16h3',
     kb: 'M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5',
-    review: 'M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7'
+    review: 'M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7',
+    // V3.41.0（介面對照 P1④）全站同一套線性圖示（24 格、2px 線、圓端點），取代當圖示用的系統 emoji
+    song: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 9l11-2',
+    exam: 'M9 4h6v3H9zM9 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H15M8.5 13l2.5 2.5 4.5-5',
+    travel: 'M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M8 8v12M16 8v12',
+    book: 'M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14',
+    kana: 'M4 5h16v14H4zM8.5 9h5M11 7v6.5c0 1.5-1 2.5-2.5 2.5S6.5 15 7.5 13.5 11 11 13.5 11s3 1.5 3 2.5-1 2.5-3 2.5',
+    work: 'M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16M11 13v2h2v-2',
+    sos: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6',
+    offline: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
+    dict: 'M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zM5 18a2 2 0 0 1 2-2h11M9 8h6',
+    chat: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 4v-4H6a2 2 0 0 1-2-2zM8 9h8M8 12h5',
+    plus: 'M12 5v14M5 12h14'
   };
+  const ico = (n, cls) => NAV_SVG[n] ? `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : '';
+  // V3.41.0 吉祥物「富士爪」：Logo 的富士山肉球加上臉；mood＝ok（笑）、ng（加油）、cheer（舉手）、idle
+  function mascot(mood, size) {
+    const m = mood || 'idle', z = size || 64;
+    const face = m === 'ng' ? '<path d="M25 42l4 2M39 42l-4 2" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><circle cx="27" cy="46" r="2.2" style="fill:var(--card)"/><circle cx="37" cy="46" r="2.2" style="fill:var(--card)"/><path d="M28.5 53c2-1.5 5-1.5 7 0" style="stroke:var(--card);stroke-width:2.2;stroke-linecap:round;fill:none"/>'
+      : '<path d="M24.5 46c1-2 4-2 5 0M34.5 46c1-2 4-2 5 0" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><path d="M28 51c2 2.5 6 2.5 8 0" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><circle cx="22" cy="50" r="2.2" style="fill:var(--pri);opacity:.6"/><circle cx="42" cy="50" r="2.2" style="fill:var(--pri);opacity:.6"/>';
+    const toes = m === 'cheer' ? '<circle cx="10" cy="14" r="6.5"/><circle cx="24" cy="8" r="6.5"/><circle cx="40" cy="8" r="6.5"/><circle cx="54" cy="14" r="6.5"/>' : '<circle cx="15" cy="20" r="6.5"/><circle cx="26" cy="11" r="6.5"/><circle cx="38" cy="11" r="6.5"/><circle cx="49" cy="20" r="6.5"/>';
+    return `<svg class="mascot m-${m}" width="${z}" height="${z}" viewBox="0 0 64 64" role="img" aria-label="富士爪"><g style="fill:var(--pri)">${toes}</g><path d="M32 24c-4 0-6 3-8.5 7.5L12 50c-2 4 0 8 5 8h30c5 0 7-4 5-8L40.5 31.5C38 27 36 24 32 24z" style="fill:var(--text)"/><path d="M32 24c-4 0-6 3-8.5 7.5l-3.2 5.3 4.2-2.6 3.5 3 4-3.4 4 3.4 3.5-3 4.2 2.6-3.2-5.3C38 27 36 24 32 24z" style="fill:var(--card)"/>${face}</svg>`;
+  }
   function renderNav() {
     const nav = document.getElementById('nav');
     if (!nav) return;
@@ -1100,7 +1121,7 @@
     get saveStatus() { return CL.status; },
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
-    profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
+    ico, mascot, profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
     trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）

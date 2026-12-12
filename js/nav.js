@@ -301,7 +301,7 @@
     // V3.39.0（UI/UX 審查 #4）：頂列固定 🔍 搜尋、🆘 緊急求助，任何頁 1 點
     if (!document.getElementById('nvSos')) {
       const box = document.createElement('span'); box.className = 'nv-fix';
-      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">🔍</button><button type="button" id="nvSos" class="icon-btn nv-fb nv-sos" aria-label="緊急求助">🆘</button>';
+      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">' + App.ico('lookup') + '</button><button type="button" id="nvSos" class="icon-btn nv-fb nv-sos" aria-label="緊急求助">' + App.ico('sos') + '<b>SOS</b></button>';
       box.querySelector('#nvFind').onclick = () => App.go('lookup', { focus: 1 });
       box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
       top.appendChild(box);

@@ -158,3 +158,14 @@
 /* V3.36.5 對話目標 */
 .sc-goal{margin:6px auto 2px;padding:6px 12px;border-radius:var(--r-m);background:var(--pri-t);color:var(--pri);font-weight:700;text-align:center;width:fit-content;max-width:100%}
 .sc-auto{font-size:var(--fs-sm)}
+/* V3.41.0（介面對照 P1⑤）練習共用模板：頂部進度條、中間題目、答完從底部滑出綠／紅回饋條（含說明與「繼續」主鈕）；練習時隱藏底部分頁 */
+.ac-fb.ok,.ac-fb.ng{position:fixed;left:0;right:0;bottom:0;z-index:70;margin:0;padding:var(--s-3) var(--s-3) calc(var(--s-3) + env(safe-area-inset-bottom,0px));border-radius:var(--r-l) var(--r-l) 0 0;text-align:left;box-shadow:0 -6px 20px var(--shade);animation:acUp .22s ease-out}
+.ac-fb.ok{background:var(--ok-t);border-top:3px solid var(--ok)}.ac-fb.ng{background:var(--err-t);border-top:3px solid var(--err)}
+.ac-fb.ok>p,.ac-fb.ng>p{font-size:var(--t-h)}
+.ac-fb .ac-dock{margin-top:var(--s-2)}
+@media(min-width:720px){.ac-fb.ok,.ac-fb.ng{left:50%;transform:translateX(-50%);max-width:680px}}
+@keyframes acUp{from{transform:translateY(100%)}to{transform:none}}
+@media(min-width:720px){@keyframes acUp{from{transform:translate(-50%,100%)}to{transform:translateX(-50%)}}}
+@media(prefers-reduced-motion:reduce){.ac-fb.ok,.ac-fb.ng{animation:none}}
+.ac:has(.ac-fb.ok),.ac:has(.ac-fb.ng){padding-bottom:240px}
+body:has(.ac) #nav{display:none}

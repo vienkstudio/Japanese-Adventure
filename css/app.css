@@ -687,3 +687,15 @@ body.ob-mode .nv-fix{display:none!important}
 body.nv-sub #playerChip,body.nv-sub #nvFind{display:none!important}
 @media(max-width:1023px){#nvMenu{display:none!important}}
 #top .in{min-width:0}.nv-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* V3.41.0 SVG 圖示與吉祥物 */
+.ico{width:1.5em;height:1.5em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.hm-cat .ic .ico{width:32px;height:32px;color:var(--pri)}
+.lk-t .ico{width:28px;height:28px;color:var(--pri)}
+.nv-fb .ico{width:22px;height:22px}
+#nvSos{display:inline-flex;align-items:center;gap:2px;background:var(--err);color:#fff;border-color:var(--err);padding:0 8px;width:auto;border-radius:var(--r-pill,999px)}#nvSos b{font-size:var(--t-cap);letter-spacing:.02em}#nvSos .ico{width:18px;height:18px}
+.mascot{flex:none;display:inline-block}
+.ac-fb .mascot{float:left;margin:0 var(--s-2) 0 0}
+.empty-m{display:flex;align-items:center;gap:var(--s-2)}
+.tabs .ico,[role=tab] .ico{width:1.2em;height:1.2em}
+/* V3.41.0 手機已不顯示 ☰：主頁頂列改回 Logo（吉祥物），子頁由 ← 取代 */
+@media (max-width:1023px){body:not(.nv-sub) #top .logo{display:flex!important}body:not(.nv-sub) #top .logo .t{display:none}}

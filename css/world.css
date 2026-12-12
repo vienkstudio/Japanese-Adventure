@@ -85,10 +85,10 @@
 .wd-bt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .wd-bt b{font-size:.92em}.wd-bt small{font-size:.8em;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .wd-go{color:var(--pri);font-weight:800}.wd-miss{color:var(--pri);font-weight:800;flex:none}
-.wd-chip{display:inline-flex;align-items:center;gap:2px;background:var(--chip);color:var(--text);border-radius:999px;padding:1px 8px;font-size:13px;white-space:nowrap}
+.wd-chip{display:inline-flex;align-items:center;gap:2px;background:var(--chip);color:var(--text);border-radius:999px;padding:1px 8px;font-size:var(--t-cap);white-space:nowrap}
 .wd-chip.ok{background:var(--acc-t);color:var(--acc-d);font-weight:700}
 .wd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.wd-next{color:var(--muted);font-size:13px}
+.wd-next{color:var(--muted);font-size:var(--t-cap)}
 
 /* 互動面板 */
 .wd-sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;max-width:640px;margin:0 auto;max-height:58%;display:flex;flex-direction:column;background:var(--card);color:var(--text);border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.22);animation:wd-up .18s ease-out}
@@ -102,9 +102,9 @@
 .wd-sub{margin:12px 0 6px;font-weight:800;font-size:.9em}
 .wd-tx{display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.35;text-align:left;min-width:0}
 .wd-tx b{font-size:1.05em}
-.wd-k,.wd-z,.wd-it i,.wd-tile i,.wd-qn i{font-style:normal;font-size:13px;color:var(--muted)}
+.wd-k,.wd-z,.wd-it i,.wd-tile i,.wd-qn i{font-style:normal;font-size:var(--t-cap);color:var(--muted)}
 .wd-z{color:var(--acc-d)}
-.wd-peek{border:none;background:var(--chip);color:var(--muted);border-radius:999px;font:inherit;font-size:13px;padding:2px 10px;margin-top:2px;cursor:pointer;min-height:44px}
+.wd-peek{border:none;background:var(--chip);color:var(--muted);border-radius:999px;font:inherit;font-size:var(--t-cap);padding:2px 10px;margin-top:2px;cursor:pointer;min-height:44px}
 .wd-spk{flex:none;width:44px;height:44px;border:none;border-radius:50%;background:var(--chip);font-size:1.1em;cursor:pointer}
 .wd-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px}
 .wd-acts .btn{margin:0;min-height:44px}
@@ -113,7 +113,7 @@
 .wd-npc,.wd-msg{display:flex;align-items:flex-start;gap:8px;margin:0 36px 8px 0}
 .wd-face{flex:none;width:48px;height:48px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:1.7em}
 .wd-bub{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--chip);border-radius:4px 16px 16px 16px;padding:8px 10px}
-.wd-bub small{flex-basis:100%;font-size:13px;color:var(--muted);line-height:1}
+.wd-bub small{flex-basis:100%;font-size:var(--t-cap);color:var(--muted);line-height:1}
 .wd-bub .wd-tx{flex:1}
 .wd-goal{margin:8px 0;font-size:.95em}
 .wd-need{margin:6px 0;background:var(--acc-t);color:var(--acc-d);border-radius:10px;padding:6px 10px;font-size:.9em}
@@ -141,7 +141,7 @@
 
 /* 組句 */
 .wd-model{background:var(--acc-t);border-radius:12px;padding:6px 10px;margin:6px 0}
-.wd-model small{display:block;font-size:13px;color:var(--acc-d)}
+.wd-model small{display:block;font-size:var(--t-cap);color:var(--acc-d)}
 .wd-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:60px;border:2px dashed var(--line2);border-radius:14px;padding:6px;margin:8px 0}
 .wd-bank{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .wd-ph{color:var(--muted);font-size:.9em;margin:auto}
@@ -159,9 +159,9 @@
 .wd-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr));gap:6px}
 .wd-it{position:relative;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:1px;border:2px solid var(--line2);border-radius:14px;background:var(--card);color:var(--text);font:inherit;min-height:88px;padding:6px 4px;cursor:pointer;text-align:center;line-height:1.25}
 .wd-it .e{font-size:1.6em}.wd-it b{font-size:.9em}.wd-it .z{color:var(--acc-d)}
-.wd-it .p,.wd-br .p{font-size:13px;font-weight:800;color:var(--pri)}
+.wd-it .p,.wd-br .p{font-size:var(--t-cap);font-weight:800;color:var(--pri)}
 .wd-it.on{border-color:var(--pri);background:var(--pri-t)}
-.wd-it em{position:absolute;top:-6px;right:-4px;background:var(--pri);color:var(--on-pri);border-radius:999px;font-style:normal;font-size:13px;font-weight:800;padding:0 6px}
+.wd-it em{position:absolute;top:-6px;right:-4px;background:var(--pri);color:var(--on-pri);border-radius:999px;font-style:normal;font-size:var(--t-cap);font-weight:800;padding:0 6px}
 .wd-it em[hidden]{display:none}
 /* 選品面板＋叫店員／結帳鈕一起固定在面板底部，按鈕不會被蓋住 */
 .wd-foot{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom,0px));z-index:1;margin:8px -14px calc(-14px - env(safe-area-inset-bottom,0px));padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line2);box-shadow:0 -4px 12px rgba(0,0,0,.08)}
@@ -194,7 +194,7 @@
 .wd-main{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
 .wd-mb,.wd-ints button{display:flex;flex-direction:column;align-items:center;gap:1px;border:none;border-radius:14px;background:var(--pri-t);color:var(--text);font:inherit;min-height:64px;padding:8px 6px;cursor:pointer;text-align:center;line-height:1.25}
 .wd-mb>span,.wd-ints button>span{font-size:1.4em}
-.wd-mb small,.wd-ints small{font-size:13px;color:var(--muted)}
+.wd-mb small,.wd-ints small{font-size:var(--t-cap);color:var(--muted)}
 .wd-mb.quest{background:var(--gold);color:var(--on-gold)}.wd-mb.quest small{color:var(--on-gold);opacity:.8}
 .wd-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
 .wd-ints button{background:var(--chip)}
@@ -215,7 +215,7 @@
 .wd-m{display:flex;align-items:center;gap:10px;border:2px solid var(--line2);border-radius:14px;background:var(--card);color:var(--text);font:inherit;min-height:56px;padding:6px 10px;cursor:pointer;text-align:left}
 .wd-m .ic{font-size:1.5em;flex:none}
 .wd-m .t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.wd-m .t small{font-size:13px;color:var(--muted)}
+.wd-m .t small{font-size:var(--t-cap);color:var(--muted)}
 .wd-m .st{color:var(--gold);letter-spacing:1px;flex:none}
 .wd-m.done{background:var(--acc-t);border-color:var(--acc)}
 .wd-m.on{border-color:var(--pri)}
@@ -225,7 +225,7 @@
 .wd-lvs{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .wd-lvs button{display:grid;grid-template-columns:48px 1fr;column-gap:8px;align-items:center;border:2px solid var(--line2);border-radius:14px;background:var(--card);color:var(--text);font:inherit;min-height:56px;padding:6px 10px;cursor:pointer;text-align:left}
 .wd-lvs button b{grid-row:1/3;font-size:1.2em;color:var(--acc-d)}
-.wd-lvs button small{font-size:13px;color:var(--muted)}
+.wd-lvs button small{font-size:var(--t-cap);color:var(--muted)}
 .wd-lvs button.on{border-color:var(--acc);background:var(--acc-t)}
 
 /* ===== 狀況題 ===== */
@@ -327,7 +327,7 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .jp-map .inset{fill:color-mix(in srgb,var(--wd-sea) 70%,var(--card));stroke:var(--line2);stroke-width:.4;stroke-dasharray:1.2 .8}
 .jp-map .lead{stroke:var(--pri);stroke-width:.4;opacity:.75}
 .jp-map .pin{fill:var(--pri);stroke:var(--card);stroke-width:.4}
-.jp-node .no{font-style:normal;font-size:13px;color:var(--muted);line-height:1}
+.jp-node .no{font-style:normal;font-size:var(--t-cap);color:var(--muted);line-height:1}
 /* 店員表情：預設微笑；開心時瞇眼張嘴；疑惑時嘴型改變（不再是怒眉） */
 .wd-pt .ck-e1,.wd-pt .ck-m1,.wd-pt .ck-m2{display:none}
 .mood-happy .wd-pt .ck-e0,.mood-happy .wd-pt .ck-m0{display:none}
@@ -337,9 +337,9 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 :root[data-theme=dark] .wd-bg{filter:brightness(.8) saturate(.85)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .wd-bg{filter:brightness(.8) saturate(.85)}}
 /* 零基礎：羅馬字、詞塊中文 */
-.wd-r,.wd-tile i.wd-r{overflow-wrap:anywhere;font-style:normal;font-size:13px;color:var(--muted);letter-spacing:.02em}
-.wd-tile i.wd-tz{font-style:normal;font-size:13px;color:var(--acc-d)}
-.wd-quick i{display:block;font-style:normal;font-size:13px;color:var(--muted)}
+.wd-r,.wd-tile i.wd-r{overflow-wrap:anywhere;font-style:normal;font-size:var(--t-cap);color:var(--muted);letter-spacing:.02em}
+.wd-tile i.wd-tz{font-style:normal;font-size:var(--t-cap);color:var(--acc-d)}
+.wd-quick i{display:block;font-style:normal;font-size:var(--t-cap);color:var(--muted)}
 /* 日文不要斷在字中間 */
 .wd-pick .jp,.wd-items3 .jp,.wd-legend .jp,.wd-it .jp,.wd-tile .jp,.wd-card b,.wd-quick b{word-break:keep-all;line-break:strict;overflow-wrap:anywhere}
 .wd-pick[hidden]{display:none}
@@ -358,10 +358,10 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
   body.wd-focus:has(#main.route-play) #nav,body.wd-focus:has(#main.route-play) #playerChip{display:none}
 }
 /* 店內首頁：今日推薦店、離開 */
-.wd-day{font-size:13px;font-weight:700;color:var(--acc-d);background:var(--acc-t);border-radius:999px;padding:1px 8px;margin-left:4px}
+.wd-day{font-size:var(--t-cap);font-weight:700;color:var(--acc-d);background:var(--acc-t);border-radius:999px;padding:1px 8px;margin-left:4px}
 .wd-nextshop{display:flex;align-items:center;gap:10px;width:100%;border:none;border-radius:14px;background:var(--pri-t);color:var(--text);font:inherit;min-height:52px;padding:6px 12px;margin-top:8px;cursor:pointer;text-align:left}
 .wd-nextshop>span:first-child{color:var(--pri);font-weight:900}
-.wd-nextshop small{display:block;font-size:13px;color:var(--muted)}
+.wd-nextshop small{display:block;font-size:var(--t-cap);color:var(--muted)}
 .wd-leave{justify-content:center}
 /* 御朱印帳：還沒蓋的店是灰色剪影 */
 .gs-ghost span{filter:grayscale(1) brightness(.6);opacity:.4}
@@ -374,7 +374,7 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .wd-seal-st .ic{font-size:2.4em;line-height:1}
 .wd-seal-st b{font-size:1.15em;writing-mode:horizontal-tb;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wd-seal-st i{font-style:normal;font-weight:900;letter-spacing:.3em}
-.wd-seal-st small{font-size:13px}
+.wd-seal-st small{font-size:var(--t-cap)}
 .wd-seal-av{font-size:1.6em;vertical-align:middle}
 .wd-seal-xp{font-weight:900;color:var(--pri)}
 .wd-seal-b{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -388,8 +388,8 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .tg-cell.ok{border:2px solid var(--pri);background:var(--pri-t);color:var(--pri)}
 .tg-cell.ok span{filter:none;opacity:1}
 .tg-grid.gs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
-.gs-grid .tg-cell{width:auto;min-width:0;height:auto;aspect-ratio:1;font-size:13px}
-.gs-grid .tg-cell small{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-grid .tg-cell{width:auto;min-width:0;height:auto;aspect-ratio:1;font-size:var(--t-cap)}
+.gs-grid .tg-cell small{font-size:var(--t-cap);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wd-og{display:block;font-size:var(--fs-xs);color:var(--acc-d);font-style:italic;line-height:1.3;font-weight:400}
 
 /* ===== v5 插畫地圖（js/world-art.js）：街區底圖一張 SVG，格子透明只負責點擊；店內區域卡、日本地圖徽章 ===== */

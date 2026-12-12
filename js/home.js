@@ -279,7 +279,7 @@
     };
     const TSUB = { song: songL && songL.id ? '繼續：' + (songL.title || '') : '熱門歌・看懂歌詞', exam: dueAll ? '待複習 ' + dueAll : 'N5–N1 單字文法', pre: '場景 ' + SC.done + '／' + SC.total, trip: '給店員看的句子', casual: '小遊戲' };
     // V3.40.2（介面對照 P0②）：宮格與學習子分頁、底部分頁同名同圖示、同一個目的地，一個功能只有一個名字
-    const TNAME = { song: ['🎵', '歌曲'], exam: ['📝', '日檢'], pre: ['🧳', '旅遊'], trip: ['📖', '旅遊手冊'], casual: ['🎮', '遊戲'] };
+    const TNAME = { song: [App.ico('song'), '歌曲'], exam: [App.ico('exam'), '日檢'], pre: [App.ico('travel'), '旅遊'], trip: [App.ico('book'), '旅遊手冊'], casual: [App.ico('games'), '遊戲'] };   // V3.41.0 SVG 圖示
     const TGO = { song: () => App.go('songs'), exam: () => App.go('path', { tab: 'exam' }), pre: () => App.go('path', { tab: 'travel' }), trip: () => App.go('phrasebook'), casual: () => App.go('games') };
     const blk = id => B[id] ? `<div class="hm-blk" data-b="${id}">${B[id]}</div>` : '';
     el.innerHTML = `<section class="hm">

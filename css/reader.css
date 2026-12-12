@@ -295,3 +295,11 @@ input[type=file].rd-in{padding:8px}
 .rd-card .rd-refs{text-align:left;margin:var(--sp-2) 0;padding-top:var(--sp-2);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center}
 .rd-card .rd-refs .rd-sh{width:100%}
 .rd-card .rd-refs a{text-decoration:none}
+/* V3.41.0 歌曲封面牆 */
+.sg-head2{display:flex;align-items:center;justify-content:space-between}.sg-add{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:var(--t-h);line-height:1}
+.sg-wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-3) var(--s-2);margin:var(--s-2) 0 var(--s-3)}@media(min-width:720px){.sg-wall{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sg-cov{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0;border:none;background:none;color:var(--text);font:inherit;text-align:left}.sg-cov b,.sg-cov small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sg-cov small{font-size:var(--t-cap)}
+.sg-img{position:relative;display:block;aspect-ratio:16/9;border-radius:var(--r-m);overflow:hidden;background:var(--chip)}.sg-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.sg-img i{position:absolute;left:6px;bottom:4px;font-style:normal;font-weight:800;color:#fff;text-shadow:0 1px 3px #000a}
+.sg-cov[disabled]{opacity:.6}
+.sg-quick{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0}.sg-quick .sg-tg{flex:1;margin:0}.sg-moreb{min-width:44px;min-height:40px;border-radius:var(--r-pill,999px);border:1px solid var(--line);background:var(--card);color:var(--text);font-size:var(--t-h);line-height:1}.sg-moreb.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.sg-more{border:1px dashed var(--line);border-radius:var(--r-m);padding:var(--s-2);margin-bottom:var(--s-2);display:flex;flex-direction:column;gap:var(--s-2)}.sg-more[hidden]{display:none}.sg-more .sg-row2{display:flex;flex-wrap:wrap;gap:6px}.sg-more .sg-tg{flex-wrap:wrap;overflow:visible}.sg-rate1{min-width:52px}

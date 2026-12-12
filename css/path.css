@@ -16,7 +16,7 @@
 .pa-card.done .pa-n{color:var(--ok)}
 .pa-tag{flex-basis:100%;order:-1;margin-bottom:-4px;font-size:var(--fs-xs);font-weight:800;color:var(--pri-d)}
 .pa-card.next{flex-wrap:wrap}   /* 「建議下一個」獨佔一行，不壓圖示與標題 */
-.pa-ic{font-size:26px;line-height:1.1;flex:none}
+.pa-ic{font-size:var(--t-big);line-height:1.1;flex:none}
 .pa-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .pa-t b{font-size:var(--fs-md);line-height:1.3}
 .pa-t small{font-size:var(--fs-xs);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -30,7 +30,7 @@
 .pa-uh{display:flex;align-items:center;gap:var(--sp-3);margin:var(--sp-3) 0 var(--sp-2)}
 .pa-uh h1{margin:0;font-size:var(--fs-xl)}
 .pa-uh p{margin:2px 0 0;font-size:var(--fs-sm)}
-.pa-uh .pa-ic{font-size:36px}
+.pa-uh .pa-ic{font-size:2.25rem}
 .pa-uh .pa-st{margin-left:auto;font-size:var(--fs-md)}
 .pa-prog{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);font-weight:700;color:var(--muted)}
 .pa-steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:var(--sp-3) 0}
@@ -114,3 +114,12 @@
 .pa-xs{border-top:1px solid var(--line2)}.pa-xs>summary{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:700;cursor:pointer;padding:0 4px}
 .pa-xs>summary small{margin-left:auto;color:var(--muted);font-weight:500;font-size:var(--fs-xs);background:var(--chip);border-radius:var(--r-pill);padding:1px 8px}
 .pa-xs .pa-grid{padding:4px 0 var(--sp-3)}
+/* V3.41.0 日檢路徑 */
+.ep-head{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0}.ep-bar{flex:1;height:8px;border-radius:4px;background:var(--chip);overflow:hidden}.ep-bar i{display:block;height:100%;background:var(--pri)}.ep-head small{color:var(--muted);font-size:var(--t-cap)}
+.ep{list-style:none;margin:0;padding:0 0 0 22px;position:relative}.ep::before{content:"";position:absolute;left:20px;top:8px;bottom:8px;border-left:3px dotted var(--line);z-index:0}.ep-ring{z-index:1}
+.ep-n{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin:var(--s-2) 0}.ep-n>button:first-child{display:flex;align-items:center;gap:var(--s-3);min-height:52px;border:none;background:none;color:var(--text);font:inherit;text-align:left;padding:0;margin-left:-22px;min-width:0;flex:1}
+.ep-ring{flex:none;position:relative;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--pri) var(--p),var(--chip) 0)}.ep-ring i{position:absolute;inset:5px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:var(--t-cap)}
+.ep-n.ok .ep-ring i{background:var(--pri);color:var(--on-pri)}
+.ep-t{display:flex;flex-direction:column;min-width:0}.ep-t b{font-size:var(--t-body)}.ep-t small{color:var(--muted);font-size:var(--t-cap)}
+.ep-n.cur{background:var(--card);border:2px solid var(--pri);border-radius:var(--r-l);padding:var(--s-3);margin-left:-22px;box-shadow:var(--shadow)}.ep-n.cur>button:first-child{margin-left:0}.ep-n.cur .ep-ring{width:64px;height:64px}.ep-n.cur .ep-ring i{inset:7px;font-size:var(--t-h)}.ep-n.cur .ep-t b{font-size:var(--t-h)}.ep-go{width:100%}
+.ep-fold summary{min-height:44px;display:flex;align-items:center;color:var(--muted);cursor:pointer;font-size:var(--t-cap)}

@@ -534,7 +534,8 @@ function stageLine(ids) {
     if (window.NAV && NAV.refresh) NAV.refresh('path', Object.assign({}, params, { tab: UI.tab }));   // 麵包屑、側邊樹跟著畫面上的分頁
     if (params.lv) UI.lv = String(params.lv).toUpperCase();
     const inRest = T.rest.some(t => t[0] === UI.tab), open = UI.open || inRest;
-    const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}"><span aria-hidden="true">${ic}</span> ${esc(n)}</button>`;
+    const TICO = { kana: 'kana', travel: 'travel', exam: 'exam', work: 'work', fun: 'read', song: 'song' };   // V3.41.0 分頁與首頁宮格同一套 SVG 圖示
+    const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}">${App.ico(TICO[id]) || `<span aria-hidden="true">${ic}</span>`} ${esc(n)}</button>`;
     el.innerHTML = `<div class="pa">
       <div class="tabs pa-tabs" role="tablist">${T.all.map(tb).join('')}</div>
       ${(() => { const pl = window.NAV && NAV.PLACES && NAV.PLACES.find(x => x.id === UI.tab); return pl && pl.desc ? `<p class="pa-hint muted">${esc(pl.icon)} ${esc(pl.name)}・${esc(pl.desc)}</p>` : ''; })()}
@@ -592,6 +593,21 @@ function stageLine(ids) {
     if (window.PathExtra) run(); else App.loadScript('js/classic.js').then(run, () => { });
   }
   const grid = (list, nx, one) => `<div class="pa-grid${one ? ' one' : ''}">${list.map(u => card(u, nx && u.id === nx.id)).join('')}</div>`;
+  // V3.41.0（介面對照 P1⑥）日檢改路徑：每級一條路，只放大目前節點，前後各露 2 個，其他收起；
+  //   標題只寫文法（中文意思放進目前節點），進度用圓環，不再每張寫「已學 0／10」
+  function examPath(L, nx, lv) {
+    if (!L.length) return '';
+    const k = Math.max(0, nx ? L.findIndex(u => u.id === nx.id) : L.length - 1), done = L.filter(u => u.complete).length;
+    const sp = t => { const m = String(t || '').replace(/^N\d[・・ ]\s*/, '').split(/[：:]/); return { g: m[0].trim(), zh: m.slice(1).join('：').trim() }; };
+    const pct = u => u.total ? Math.round(u.done / u.total * 100) : u.complete ? 100 : 0;
+    const node = (u, i) => { const t = sp(u.title), p = pct(u), cur = i === k;
+      return `<li class="ep-n${cur ? ' cur' : ''}${u.complete ? ' ok' : ''}"><button type="button" data-u="${esc(u.id)}" aria-label="第 ${i + 1} 課 ${esc(t.g)}${u.complete ? '（完成）' : cur ? '（目前）' : ''}"><span class="ep-ring" style="--p:${p}%" aria-hidden="true"><i>${u.complete ? '✓' : i + 1}</i></span><span class="ep-t"><b lang="ja">${esc(t.g)}</b>${cur && t.zh ? `<small>${esc(t.zh)}</small>` : ''}</span></button>${cur ? `<button type="button" class="btn primary ep-go" data-u="${esc(u.id)}">${u.done ? '繼續' : '開始'}</button>` : ''}</li>`; };
+    const lo = Math.max(0, k - 2), hi = Math.min(L.length, k + 3);
+    const before = L.slice(0, lo), after = L.slice(hi);
+    const fold = (arr, off, lab) => arr.length ? `<details class="ep-fold"><summary>${lab}（${arr.length}）</summary><ol class="ep">${arr.map((u, j) => node(u, off + j)).join('')}</ol></details>` : '';
+    return `<div class="ep-head"><b>${esc(lv)} 路徑</b><span class="ep-bar" aria-label="完成 ${done}／${L.length}"><i style="width:${Math.round(done / L.length * 100)}%"></i></span><small>${done}／${L.length}</small></div>
+      ${fold(before, 0, '前面的課')}<ol class="ep">${L.slice(lo, hi).map((u, j) => node(u, lo + j)).join('')}</ol>${fold(after, hi, '後面的課')}`;
+  }
   function paint(body, tab) {
     const lv = (UI.lv || lvNow()).toUpperCase();
     const list = units(tab, { lv });
@@ -602,10 +618,9 @@ function stageLine(ids) {
     if (tab === 'exam') {
       const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
       const doneN = lessons.filter(u => u.complete).length;
-      html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label><p class="muted">這裡只切換日檢練習等級；首頁程度決定預設與提示，字詞目標範圍只追蹤計數。</p>
+      html = `<label class="pa-lv"><span>等級</span><select data-lvsel aria-label="日檢等級">${LVS.map(L => `<option value="${L}"${L === lv ? ' selected' : ''}>${L}${L === lvNow() ? '（我的程度）' : ''}</option>`).join('')}</select></label>
         <div class="pa-chal"><button type="button" class="btn sm" data-go="challenge">🏆 日檢挑戰</button>${mock ? `<button type="button" class="btn sm" data-u="${esc(mock.id)}">🏁 ${esc(lv)} 30 題診斷</button>` : ''}</div>
-        <p class="pa-note">已完成 ${doneN}／${lessons.length}</p>
-        ${grid(w.shown, nx)}${w.more}
+        ${examPath(lessons, nx, lv)}
         <div class="pa-x"></div>`;
     } else if (tab === 'work') {
       const cur = nx ? nx.group : list[0].group, open = UI.bz == null ? cur : UI.bz;
