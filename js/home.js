@@ -204,7 +204,8 @@
   // V3.39.2 使用者：「首頁太多沒必要的」——每個情境只留一個主區塊＋今天的練習；查詞、玩、全部課程交給底部分頁，複習與繼續上次移到工具頁
   // 預設精簡（每個情境只開主區塊＋今天的練習）；其他區塊預設關，使用者在「✏️ 自訂首頁」打開、排序（存 App.state.home.lay2，隨備份）
   const ALL_B = ['song', 'scenes', 'quick', 'roll', 'today', 'rv', 'cont', 'three', 'all'];
-  const SHOW0 = { song: ['song', 'today'], exam: ['today'], pre: ['scenes', 'today'], trip: ['quick'], casual: ['roll', 'today'] };
+  // V3.40.0 使用者選樣稿 B：五類宮格常駐首頁，下面只放今天的練習；其他區塊在「自訂首頁」打開（不再分情境存，一份就好）
+  const SHOW0 = { song: ['today'], exam: ['today'], pre: ['today'], trip: ['today'], casual: ['today'] };
   const LAY0 = Object.fromEntries(Object.keys(SHOW0).map(m => [m, SHOW0[m].concat(ALL_B.filter(x => !SHOW0[m].includes(x)))]));
   const HIDE0 = Object.fromEntries(Object.keys(SHOW0).map(m => [m, ALL_B.filter(x => !SHOW0[m].includes(x))]));
   let hmEdit = false;
@@ -215,11 +216,11 @@
     return g.includes('exam') ? 'exam' : g.includes('travel') ? 'pre' : g.every(x => x === 'fun' || x === 'song') ? 'song' : 'pre';
   }
   function homeLay(m) {
-    const L = (hst().lay2 || {})[m] || {}, base = LAY0[m];
+    const L = hst().lay3 || {}, base = LAY0[m];
     const order = (L.order || []).filter(id => base.includes(id)).concat(base.filter(id => !(L.order || []).includes(id)));
     return { order, hide: (L.hide || HIDE0[m]).filter(id => base.includes(id)) };
   }
-  function saveLay(m, H) { const h = hst(); h.lay2 = h.lay2 || {}; h.lay2[m] = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
+  function saveLay(m, H) { const h = hst(); h.lay3 = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
   function setMode(m) {
     if (!LAY0[m]) return; const h = hst(); h.mode = m;
     const keepWork = (App.profile().goals || []).includes('work');
@@ -276,22 +277,24 @@
       cont: contHTML(),
       all: `<button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>`
     };
+    const TSUB = { song: songL && songL.id ? '繼續：' + (songL.title || '') : '熱門歌・看懂歌詞', exam: dueAll ? '待複習 ' + dueAll : 'N5–N1 單字文法', pre: '場景 ' + SC.done + '／' + SC.total, trip: '求助・給店員看', casual: '來一題' };
+    const TGO = { song: () => songL && songL.id ? App.go('song', { id: songL.id }) : App.go('songs'), exam: () => App.go('path', { tab: 'exam' }), pre: () => SC.next ? App.go('path-unit', { id: 'tr-' + SC.next[0] }) : App.go('path', { tab: 'travel' }), trip: () => App.go('phrasebook'), casual: () => roll() };
     const blk = id => B[id] ? `<div class="hm-blk" data-b="${id}">${B[id]}</div>` : '';
     el.innerHTML = `<section class="hm">
-      <div class="hm-modes" role="radiogroup" aria-label="現在的情況">${MODES.map(m => `<button type="button" role="radio" data-mode="${m[0]}" aria-checked="${m[0] === M}" class="${m[0] === M ? 'on' : ''}"><span aria-hidden="true">${m[1]}</span>${esc(m[2])}</button>`).join('')}</div>
+      <div class="hm-tiles" role="group" aria-label="五個類組">${MODES.map(m => `<button type="button" data-hmt="${m[0]}" class="hm-tile${m[0] === 'casual' ? ' wide' : ''}"><span class="ic" aria-hidden="true">${m[1]}</span><b>${esc(m[2])}</b><small>${esc(TSUB[m[0]])}</small></button>`).join('')}</div>
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；不確定可以做幾題診斷。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}<button type="button" id="hm-diag" style="grid-column:1/-1">🧪 做幾題幫我判斷</button></div>` : ''}
-      ${hmEdit ? `<div class="hm-edp" role="group" aria-label="自訂首頁"><p><b>✏️ 自訂首頁</b><small>勾選要顯示的區塊，↑↓ 排順序（只影響「${esc((MODES.find(x => x[0] === M) || [])[2] || '')}」）</small></p>${H.order.map((id, k) => `<div class="hm-edr"><label><input type="checkbox" data-hide="${id}"${H.hide.includes(id) ? '' : ' checked'}> ${esc(BLK_NAME[id])}</label><button type="button" data-mv="${id}:-1" aria-label="上移"${k ? '' : ' disabled'}>↑</button><button type="button" data-mv="${id}:1" aria-label="下移"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}<div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button><button type="button" class="btn primary sm" id="hm-edit">完成</button></div></div>` : ''}
+      ${hmEdit ? `<div class="hm-edp" role="group" aria-label="自訂首頁"><p><b>✏️ 自訂首頁</b><small>勾選要顯示的區塊，↑↓ 排順序</small></p>${H.order.map((id, k) => `<div class="hm-edr"><label><input type="checkbox" data-hide="${id}"${H.hide.includes(id) ? '' : ' checked'}> ${esc(BLK_NAME[id])}</label><button type="button" data-mv="${id}:-1" aria-label="上移"${k ? '' : ' disabled'}>↑</button><button type="button" data-mv="${id}:1" aria-label="下移"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}<div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button><button type="button" class="btn primary sm" id="hm-edit">完成</button></div></div>` : ''}
       ${H.order.filter(id => !H.hide.includes(id)).map(blk).join('')}
       ${hmEdit ? '' : '<button type="button" class="hm-cust" id="hm-edit">✏️ 自訂首頁</button>'}
 
     </section>`;
     // V3.39.1（UI/UX 審查 #5 #6）：情境模式切換、區塊排序／隱藏（存在 App.state.home，隨備份）
-    el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); render(el); });
+    el.querySelectorAll('[data-hmt]').forEach(b => b.onclick = () => { const m = b.dataset.hmt; if (hst().mode !== m) setMode(m); TGO[m](); });   // 點類組直接進去，同時記為目前情境（影響今日練習的目的）
     const on0 = (sel, f) => { const x = el.querySelector(sel); if (x) x.onclick = f; };
     on0('#hm-edit', () => { hmEdit = !hmEdit; render(el); });
-    on0('#hm-reset', () => { const h = hst(); if (h.lay2) delete h.lay2[M]; App.save(); render(el); });
+    on0('#hm-reset', () => { delete hst().lay3; App.save(); render(el); });
     el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const [id, d] = b.dataset.mv.split(':'), o = H.order, k = o.indexOf(id), t = k + +d; if (t < 0 || t >= o.length) return; o.splice(k, 1); o.splice(t, 0, id); saveLay(M, H); render(el); });
     el.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => { const id = b.dataset.hide, k = H.hide.indexOf(id); if (k < 0) H.hide.push(id); else H.hide.splice(k, 1); saveLay(M, H); render(el); });
     el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; if (q === 'sos') App.go('phrasebook', { cat: 'emer' }); else if (q === 'book') App.go('phrasebook'); else App.go('lookup', { focus: 1 }); });
