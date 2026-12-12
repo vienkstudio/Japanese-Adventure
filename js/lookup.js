@@ -474,6 +474,7 @@
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
       <div id="lk-box"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
+    if (params.focus) setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);   // 頂列 🔍 進來直接可打字
     let t = null, rt = null, last = '';   // t＝打字防抖；rt＝資料載入後重畫（分開，免得載入回呼取消打字的查詢）
     const paint = force => {
       const q = UI.q.trim();

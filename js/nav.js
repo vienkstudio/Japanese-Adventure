@@ -213,31 +213,31 @@
   const nodeBtn = (o, act) => `<button type="button" class="nv-n${act ? ' on' : ''}" data-r="${esc(o.route || '')}" data-p="${esc(JSON.stringify(o.params || {}))}"${o.tool ? ` data-t="${esc(o.tool)}"` : ''}><span aria-hidden="true">${esc(o.icon || '•')}</span><span>${esc(o.name)}</span></button>`;
   function groupHTML(sec) {
     const k = sec.id + ':g', open = OPEN.has(k);
-    if (sec.group === 'packsFlat') return `<p class="nv-lab">🧳 旅遊場景</p>${packs().map(([id, ic, n]) => nodeBtn({ route: 'path-unit', params: { id: 'tr-' + id }, icon: ic, name: n }, curName === 'path-unit' && String(curP.id || '').startsWith('tr-' + id))).join('')}<p class="nv-lab">🧰 工具</p>`;
+    if (sec.group === 'packsFlat') return `${packs().slice(0, 6).map(([id, ic, n]) => nodeBtn({ route: 'path-unit', params: { id: 'tr-' + id }, icon: ic, name: n }, curName === 'path-unit' && String(curP.id || '').startsWith('tr-' + id))).join('')}${packs().length > 6 ? nodeBtn({ route: 'path', params: { tab: 'travel' }, icon: '⋯', name: `全部 ${packs().length} 個場景` }, false) : ''}`;
     if (sec.group === 'biz') return nodeBtn({ route: 'biz', icon: '🗂️', name: '商務閱讀' }, curName === 'biz');
     if (sec.group === 'levels') return `${LVL.map(L => nodeBtn({ route: 'path', params: { tab: 'exam', lv: L }, icon: '🪜', name: L + ' 單元' }, curName === 'path' && String(curP.lv || '').toUpperCase() === L)).join('')}`;
-    if (sec.group === 'kana') {
-      const KU = window.Path && Path.units ? (() => { try { return Path.units('kana'); } catch (e) { return []; } })() : [];
-      return `<details class="nv-g" data-g="${k}" data-lazy="kana"${open ? ' open' : ''}><summary>🔤 依行學${KU.length ? '（' + KU.length + '）' : ''}</summary>${KU.length ? KU.map(u => nodeBtn({ route: 'path-unit', params: { id: u.id }, icon: u.complete ? '✓' : '•', name: u.title }, curName === 'path-unit' && curP.id === u.id)).join('') : '<p class="nv-load">展開時載入…</p>'}</details>`;
-    }
+    if (sec.group === 'kana') return nodeBtn({ route: 'path', params: { tab: 'kana' }, icon: '🔤', name: '依行學' }, false);   // V3.39.0 側欄不再巢狀「展開時載入…」
     return '';
   }
   function treeHTML() {
     const here = locate(curName, curP), hs = here && here.sec ? here.sec.id : '', hg = here && here.goal ? here.goal.id : '';
     const tn = t => nodeBtn({ route: t.route || '', params: t.params, icon: t.icon, name: t.name, tool: t.id }, here && here.tool && (here.tool.id === t.id || here.tool.parent === t.id));
     const tools = list => (list || []).map(byId).filter(Boolean).map(tn).join('');
+    // V3.39.0（UI/UX 審查 #1 #2）：名稱本身可點直接前往、右側箭頭才展開；沒有子項的不做成可展開
     const goalHTML = g => {
-      const k = 'learn:' + g.id, op = OPEN.has(k) || hg === g.id;
-      return `<details class="nv-g nv-goal" data-g="${esc(k)}"${op ? ' open' : ''}><summary class="${hg === g.id ? 'on' : ''}"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</summary>
-        <button type="button" class="nv-n nv-all" data-r="${esc(g.route || 'path')}" data-p="${esc(JSON.stringify(g.params || {}))}">前往${esc(g.name)}${g.route === 'path' ? '分頁' : ''} ›</button>${groupHTML(Object.assign({}, g, { id: 'learn-' + g.id }))}${tools(g.tools)}</details>`;
+      const k = 'learn:' + g.id, op = OPEN.has(k) || hg === g.id, inner = groupHTML(Object.assign({}, g, { id: 'learn-' + g.id })) + tools(g.tools);
+      const go = `<span class="nv-go" role="link" tabindex="0" data-r="${esc(g.route || 'path')}" data-p="${esc(JSON.stringify(g.params || {}))}"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</span>`;
+      if (!inner) return nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id);
+      return `<details class="nv-g nv-goal" data-g="${esc(k)}"${op ? ' open' : ''}><summary class="${hg === g.id ? 'on' : ''}">${go}</summary>${inner}</details>`;
     };
     return `<div class="nv-head"><b>🗂️ 全部內容</b><button type="button" class="nv-x" data-x aria-label="關閉選單">✕</button></div>
       <nav class="nv-tree" aria-label="全部內容">${SECTIONS.map(sec => {
         if (sec.id === 'home') return `<div class="nv-sec">${nodeBtn({ route: 'home', icon: '🏠', name: '首頁' }, hs === 'home')}</div>`;
         const open = OPEN.has(sec.id) || hs === sec.id || (sec.id === 'learn' && !OPEN.has('learn:closed'));   // 學習預設展開（6 個目的）
-        const head = sec.id === 'learn' ? '' : nodeBtn({ route: sec.route, icon: sec.id === 'me' ? '📊' : sec.id === 'home' ? '🏠' : '🔍', name: sec.id === 'me' ? '學習紀錄' : sec.id === 'home' ? '首頁' : '搜尋' }, curName === sec.route && !(here && here.tool) && !(curP && (curP.view || curP.pick)));
-        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span aria-hidden="true">${sec.icon}</span>${esc(sec.name)}</summary>
-          ${head}${sec.goals ? sec.goals.map(goalHTML).join('') : tools(sec.tools)}${sec.id === 'lookup' ? nodeBtn({ route: 'phrasebook', params: { cat: 'emer' }, icon: '🆘', name: '緊急求助' }, curName === 'phrasebook' && curP.cat === 'emer') : ''}</details>`;
+        const inner = (sec.goals ? sec.goals.map(goalHTML).join('') : tools(sec.tools)) + (sec.id === 'lookup' ? nodeBtn({ route: 'phrasebook', params: { cat: 'emer' }, icon: '🆘', name: '緊急求助' }, curName === 'phrasebook' && curP.cat === 'emer') : '');
+        if (!inner) return `<div class="nv-sec">${nodeBtn({ route: sec.route, icon: sec.icon, name: sec.name }, hs === sec.id)}</div>`;
+        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span class="nv-go" role="link" tabindex="0" data-r="${esc(sec.route)}" data-p="{}"><span aria-hidden="true">${sec.icon}</span>${esc(sec.name)}</span></summary>
+          ${inner}</details>`;
       }).join('')}</nav>`;
   }
   function paintTree() {
@@ -258,8 +258,11 @@
         App.loadScript('js/classic.js').then(() => App.loadScript('js/path.js')).then(() => Path.load('kana')).then(paintTree).catch(() => { });
       } else if (d.open && d.dataset.lazy === 'kana' && window.Path && Path.load && d.querySelector('.nv-load')) Path.load('kana').then(paintTree).catch(() => { });
     }, true);
+    drawer.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('.nv-go'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.click(); } });
     drawer.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) return close();
+      const g = e.target.closest('.nv-go');
+      if (g) { e.preventDefault(); if (!isWide()) close(true); let p = {}; try { p = JSON.parse(g.dataset.p || '{}'); } catch (er) { } App.go(g.dataset.r || 'home', p); return; }
       const b = e.target.closest('.nv-n'); if (!b) return;
       const t = b.dataset.t ? byId(b.dataset.t) : null;
       if (!isWide()) close(true);
@@ -294,6 +297,14 @@
       mb = document.createElement('button'); mb.id = 'nvMenu'; mb.type = 'button'; mb.className = 'icon-btn nv-menu'; mb.setAttribute('aria-label', '全部內容（選單）'); mb.textContent = '☰ 選單';
       mb.onclick = () => document.body.classList.contains('nv-open') && !isWide() ? close() : open();
       top.insertBefore(mb, top.firstChild);
+    }
+    // V3.39.0（UI/UX 審查 #4）：頂列固定 🔍 搜尋、🆘 緊急求助，任何頁 1 點
+    if (!document.getElementById('nvSos')) {
+      const box = document.createElement('span'); box.className = 'nv-fix';
+      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">🔍</button><button type="button" id="nvSos" class="icon-btn nv-fb nv-sos" aria-label="緊急求助">🆘</button>';
+      box.querySelector('#nvFind').onclick = () => App.go('lookup', { focus: 1 });
+      box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
+      top.appendChild(box);
     }
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');

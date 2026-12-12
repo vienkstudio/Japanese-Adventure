@@ -619,8 +619,8 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .st-cl-pick{flex:1;display:flex;flex-direction:column;align-items:flex-start;border:none;background:transparent;color:var(--text);font:inherit;text-align:left;min-height:44px;cursor:pointer}
 .st-cl-pick small{font-size:var(--fs-sm)}
 /* V3.35.0 首頁：🆘＋查・玩・練 */
-.hm-sos{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:52px;border:2px solid #d0453b;background:rgba(208,69,59,.1);color:var(--text);border-radius:var(--r-m);padding:var(--sp-2) var(--sp-3);font:inherit;text-align:left;flex-wrap:wrap}
-.hm-sos>span{font-size:1.5em}.hm-sos b{font-size:var(--fs-md);white-space:nowrap;word-break:keep-all}.hm-sos small{color:var(--muted);font-size:var(--fs-sm)}
+.hm-rv{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:52px;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:var(--r-m);padding:var(--sp-2) var(--sp-3);font:inherit;text-align:left;flex-wrap:wrap}
+.hm-rv.hot{border-color:var(--pri);background:var(--pri-t)}.hm-rv>span{font-size:1.5em}.hm-rv b{font-size:var(--fs-md);white-space:nowrap;word-break:keep-all}.hm-rv small{color:var(--muted);font-size:var(--fs-sm)}
 .hm-back{margin:0;padding:var(--sp-2) var(--sp-3);border-radius:var(--r-m);background:var(--card);border:1px dashed var(--acc)}
 .hm-3{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
 .hm-3b{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:96px;border:2px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;padding:var(--sp-3)}
@@ -645,3 +645,10 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 .st-jump{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
 .st-jump button{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;min-width:0;white-space:nowrap}
 @media(max-width:480px){.st-jump button{flex-direction:column;gap:0;min-height:48px;font-size:var(--fs-xs);line-height:1.2;border-radius:var(--r-m)}.st-jump button span{font-size:1.25em}}
+/* V3.39.0 UI/UX 審查：頂列固定 🔍🆘；側欄名稱可點、箭頭展開 */
+.nv-fix{display:flex;gap:6px;margin-left:auto;flex:none}
+.nv-fb{min-width:44px;min-height:44px;font-size:1.15em}
+.nv-sos{background:var(--bad-t,#fde2e2);color:var(--bad,#c62828)}
+.nv-go{display:flex;align-items:center;gap:8px;flex:1;min-height:44px;cursor:pointer;color:inherit}
+.nv-go:hover{text-decoration:underline}
+body.ob-mode .nv-fix{display:none!important}

@@ -222,7 +222,7 @@
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；日檢頁可另選練習等級，字詞目標只用來追蹤進度。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}</div>` : ''}
-      <button type="button" class="hm-sos" id="hm-sos"><span aria-hidden="true">🆘</span><b>緊急求助</b><small>110・119・中文熱線・求救句</small></button>
+      <button type="button" class="hm-rv${dueAll ? ' hot' : ''}" id="hm-rv"><span aria-hidden="true">🔁</span><b>今日待複習 ${dueAll}</b><small>${dueAll ? '一點開始（約 ' + Math.max(1, Math.round(dueAll / 6)) + ' 分鐘）' : '今天沒有到期的字'}</small></button>
       ${backHTML(dueAll)}
       <h2 class="hm-h">你現在想…</h2>
       <div class="hm-3">
@@ -231,7 +231,6 @@
       </div>
       <h2 class="hm-h">📚 練<small>每天排好的新學＋複習</small></h2>
       ${goalHTML}
-      ${dueAll && (d.done || funOnly) ? `<button type="button" class="hm-due" id="hm-due">🔁 有 <b>${dueAll}</b> 個字快忘了：先複習（約 ${Math.max(1, Math.round(dueAll / 6))} 分鐘）›</button>` : ''}
       ${contHTML()}
       <button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>
       <div class="hm-foot"><button type="button" class="btn ghost" id="hm-st">⚙️ 設定</button><button type="button" class="btn ghost" id="hm-new">🔄 重選程度與目的</button></div>
@@ -246,7 +245,7 @@
     on('#hm-cont', () => { const c = window.NAV && NAV.cont(); if (c) App.go(c.name, c.params || {}); });
     el.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { const t = TILES[+b.dataset.tile]; App.go(t[3], Object.assign({}, t[4])); });
     on('#hm-st', () => App.go('settings'));
-    on('#hm-sos', () => App.go('phrasebook', { cat: 'emer' }));
+    on('#hm-rv', () => App.go('review'));   // V3.39.0 UI/UX 審查 #10–#12：複習只有這一個入口數字（Learn.due(15)，與我的、紅點同一個）
     on('#hm-use', () => App.go('lookup'));
     on('#hm-play', () => App.go('games'));
     on('#hm-due', () => App.go('review'));
