@@ -436,9 +436,18 @@
       if (!curIs('today')) return;
       // 重新整理／關掉再開：同一天同一目的沿用原本排好的清單（只剩還沒做完的），不重排一批新的
       let sv = null; try { sv = JSON.parse(localStorage.getItem('jpq-today-run') || 'null'); } catch (e) { sv = null; }
-      if (!params.more && sv && sv.key === key && Array.isArray(sv.fresh)) { const f = new Set(sv.fresh), d = new Set(sv.due || []); Q.fresh = Q.fresh.filter(x => f.has(x.id)); Q.due = Q.due.filter(x => d.has(x.id) || f.has(x.id)); }
-      else try { localStorage.setItem('jpq-today-run', JSON.stringify({ key, fresh: Q.fresh.map(x => x.id), due: Q.due.map(x => x.id) })); } catch (e) { }
-      RUN = { key, goal, Q, phase: 'run', cnt: {}, qg: {}, t0: Date.now(), due: new Set(Q.due.map(x => x.id)), neu: new Set(Q.fresh.map(x => x.id)) };
+      // V3.38.5 精確續題：也記下排好的順序與每個項目做到哪（cnt／qg），重新整理後跳過做過的，接在下一題
+      let cnt = {}, qg = {};
+      if (!params.more && sv && sv.key === key && Array.isArray(sv.fresh)) {
+        const ord = a => { const m = new Map(a.map((id, i) => [id, i])); return x => m.has(x.id) ? m.get(x.id) : 1e9; };
+        const of = ord(sv.fresh), od = ord(sv.due || []), f = new Set(sv.fresh), d = new Set(sv.due || []);
+        Q.fresh = Q.fresh.filter(x => f.has(x.id)).sort((a, b) => of(a) - of(b)); Q.due = Q.due.filter(x => d.has(x.id) || f.has(x.id)).sort((a, b) => od(a) - od(b));
+        const ok = new Set(Q.fresh.concat(Q.due).map(x => x.id));   // 資料改版後不存在的 id 直接丟掉
+        for (const id in (sv.cnt || {})) if (ok.has(id) && sv.cnt[id] > 0) cnt[id] = Math.min(2, +sv.cnt[id] || 0);
+        for (const id in (sv.qg || {})) if (ok.has(id)) qg[id] = sv.qg[id];
+      }
+      else try { localStorage.setItem('jpq-today-run', JSON.stringify({ key, fresh: Q.fresh.map(x => x.id), due: Q.due.map(x => x.id), cnt: {}, qg: {} })); } catch (e) { }
+      RUN = { key, goal, Q, phase: 'run', cnt, qg, t0: Date.now(), due: new Set(Q.due.map(x => x.id)), neu: new Set(Q.fresh.map(x => x.id)) };
       if (pend) { Object.assign(RUN, { phase: 'end', saved: 1, sum: { learned: d0.learned || 0, rev: d0.reviewed || 0 } }); return endView(el); }
       if (!Q.due.length && !Q.fresh.length) return finishLesson(el);
       runLesson(el);
@@ -457,6 +466,7 @@
     R.cnt[id] = (R.cnt[id] || 0) + 1;
     if (R.neu.has(id) && R.cnt[id] >= 2 && ev.detail.e) R.qg[id] = ev.detail.e.g;
     dayRec().prog = progOf(R);
+    try { const sv = JSON.parse(localStorage.getItem('jpq-today-run') || 'null'); if (sv && sv.key === R.key) { sv.cnt = R.cnt; sv.qg = R.qg; localStorage.setItem('jpq-today-run', JSON.stringify(sv)); } } catch (e) { }
   });
   function progOf(R) {
     const Q = R.Q, { fc, qz } = doneSets(R);
