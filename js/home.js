@@ -277,24 +277,24 @@
       cont: contHTML(),
       all: `<button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>`
     };
-    const TSUB = { song: songL && songL.id ? '繼續：' + (songL.title || '') : '熱門歌・看懂歌詞', exam: dueAll ? '待複習 ' + dueAll : 'N5–N1 單字文法', pre: '場景 ' + SC.done + '／' + SC.total, trip: '給店員看的句子', casual: '小遊戲' };
+    const TSUB = { song: songL && songL.id ? '繼續：' + (songL.title || '') : '熱門歌・看懂歌詞', exam: dueAll ? '待複習 ' + dueAll : 'N5–N1 單字文法', dict: '單字・文法・敬語', drill: '五十音・場景・聽力', pre: '場景 ' + SC.done + '／' + SC.total, trip: '給店員看的句子', casual: '小遊戲' };
     // V3.40.2（介面對照 P0②）：宮格與學習子分頁、底部分頁同名同圖示、同一個目的地，一個功能只有一個名字
-    const TNAME = { song: [App.ico('song'), '歌曲'], exam: [App.ico('exam'), '日檢'], pre: [App.ico('travel'), '旅遊'], trip: [App.ico('book'), '旅遊手冊'], casual: [App.ico('games'), '遊戲'] };   // V3.41.0 SVG 圖示
-    const TGO = { song: () => App.go('songs'), exam: () => App.go('path', { tab: 'exam' }), pre: () => App.go('path', { tab: 'travel' }), trip: () => App.go('phrasebook'), casual: () => App.go('games') };
+    const TNAME = { song: [App.ico('song'), '歌曲'], exam: [App.ico('exam'), '日檢'], dict: [App.ico('dict'), '辭典'], drill: [App.ico('drill'), '練習'], pre: [App.ico('travel'), '旅遊'], trip: [App.ico('book'), '旅遊手冊'], casual: [App.ico('games'), '遊戲'] };   // V3.41.0 SVG 圖示
+    const TGO = { song: () => App.go('songs'), exam: () => App.go('path', { tab: 'exam' }), dict: () => App.go('path', { tab: 'dict' }), drill: () => App.go('path', { tab: 'drill' }), pre: () => App.go('path', { tab: 'travel' }), trip: () => App.go('phrasebook'), casual: () => App.go('games') };
     const blk = id => B[id] ? `<div class="hm-blk" data-b="${id}">${B[id]}</div>` : '';
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
       ${hst().lvTip && !lvOpen ? '<p class="hm-tip"><span>先從五十音開始；已經會了？點右上換程度</span><button type="button" id="hm-tipx" aria-label="關閉說明">✕</button></p>' : ''}
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；不確定可以做幾題診斷。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}<button type="button" id="hm-diag" style="grid-column:1/-1">🧪 做幾題幫我判斷</button></div>` : ''}
-      <div class="hm-cats" role="group" aria-label="五個類組">${MODES.map(m => `<button type="button" data-hmt="${m[0]}" class="hm-cat${m[0] === 'casual' ? ' wide' : ''}"><span class="ic" aria-hidden="true">${TNAME[m[0]][0]}</span><b>${esc(TNAME[m[0]][1])}</b><small>${esc(TSUB[m[0]])}</small></button>`).join('')}</div>
+      <div class="hm-cats" role="group" aria-label="類組">${['song', 'exam', 'dict', 'drill', 'pre', 'trip', 'casual'].map(m => [m]).map(m => `<button type="button" data-hmt="${m[0]}" class="hm-cat${m[0] === 'casual' ? ' wide' : ''}"><span class="ic" aria-hidden="true">${TNAME[m[0]][0]}</span><b>${esc(TNAME[m[0]][1])}</b><small>${esc(TSUB[m[0]])}</small></button>`).join('')}</div>
       ${hmEdit ? `<div class="hm-edp" role="group" aria-label="自訂首頁"><p><b>✏️ 自訂首頁</b><small>勾選要顯示的區塊，↑↓ 排順序</small></p>${H.order.map((id, k) => `<div class="hm-edr"><label><input type="checkbox" data-hide="${id}"${H.hide.includes(id) ? '' : ' checked'}> ${esc(BLK_NAME[id])}</label><button type="button" data-mv="${id}:-1" aria-label="上移"${k ? '' : ' disabled'}>↑</button><button type="button" data-mv="${id}:1" aria-label="下移"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}<div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button><button type="button" class="btn primary sm" id="hm-edit">完成</button></div></div>` : ''}
       ${H.order.filter(id => !H.hide.includes(id)).map(blk).join('')}
       ${hmEdit ? '' : '<button type="button" class="hm-cust" id="hm-edit">✏️ 自訂首頁</button>'}
 
     </section>`;
     // V3.39.1（UI/UX 審查 #5 #6）：情境模式切換、區塊排序／隱藏（存在 App.state.home，隨備份）
-    el.querySelectorAll('[data-hmt]').forEach(b => b.onclick = () => { const m = b.dataset.hmt; if (hst().mode !== m) setMode(m); TGO[m](); });   // 點類組直接進去，同時記為目前情境（影響今日練習的目的）
+    el.querySelectorAll('[data-hmt]').forEach(b => b.onclick = () => { const m = b.dataset.hmt; if (LAY0[m] && hst().mode !== m) setMode(m); TGO[m](); });   // 點類組直接進去，同時記為目前情境（影響今日練習的目的）
     const on0 = (sel, f) => { const x = el.querySelector(sel); if (x) x.onclick = f; };
     on0('#hm-edit', () => { hmEdit = !hmEdit; render(el); });
     on0('#hm-reset', () => { delete hst().lay3; App.save(); render(el); });

@@ -123,3 +123,6 @@
 .ep-t{display:flex;flex-direction:column;min-width:0}.ep-t b{font-size:var(--t-body)}.ep-t small{color:var(--muted);font-size:var(--t-cap)}
 .ep-n.cur{background:var(--card);border:2px solid var(--pri);border-radius:var(--r-l);padding:var(--s-3);margin-left:-22px;box-shadow:var(--shadow)}.ep-n.cur>button:first-child{margin-left:0}.ep-n.cur .ep-ring{width:64px;height:64px}.ep-n.cur .ep-ring i{inset:7px;font-size:var(--t-h)}.ep-n.cur .ep-t b{font-size:var(--t-h)}.ep-go{width:100%}
 .ep-fold summary{min-height:44px;display:flex;align-items:center;color:var(--muted);cursor:pointer;font-size:var(--t-cap)}
+/* V3.43.1 練習不再收進小按鈕：標題放大、各場景一列 */
+.pa-xh{font-size:var(--fs-md);color:var(--text);font-weight:800}
+.pa-xbox{background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);margin:0 0 var(--sp-3);padding:0 var(--sp-3)}.pa-xbox>.pa-xs:first-child{border-top:0}

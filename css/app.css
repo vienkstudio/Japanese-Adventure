@@ -731,3 +731,6 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 /* V3.42.0（介面對照 P2⑩）首頁只留一顆最亮的主鈕（開始今日練習）：SOS 改淡紅底紅字，宮格和今天的練習之間留空 */
 #nvSos{background:var(--err-t,#fde2e2);color:var(--err);border:1px solid var(--err)}
 .hm-cats{margin-bottom:var(--s-4)}
+/* V3.43.1 首頁 7 格（加辭典、練習）：寬螢幕 4 欄，遊戲占 2 格 */
+@media(min-width:720px){.hm-cats{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-cat.wide{grid-column:span 2}}
+@media(max-width:719px){.hm-cats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.hm-cat{min-height:84px;padding:8px 4px}.hm-cat .ic .ico{width:28px;height:28px}.hm-cat.wide{min-height:52px}}

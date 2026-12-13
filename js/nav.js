@@ -116,6 +116,8 @@
     { id: 'kana', group: 'kana', tools: ['kana-guide', 'kana-test'] },
     { id: 'travel', group: 'packsFlat', tools: ['play', 'boot'] },   // 紅隊 v2：聽力特訓要有固定入口   // 聽力特訓在各場景的「練習」裡   // 對話、情境任務在各場景的「練習」裡   // 評審 v18：場景包不再多摺一層（找觀光 5→4 步）
     { id: 'exam', group: 'levels', tools: ['chal'] },
+    { id: 'dict', icon: '📘', name: '辭典', route: 'path', params: { tab: 'dict' }, tools: [] },   // V3.43.1 使用者：辭典、練習和日檢平行
+    { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: [] },
     { id: 'work', group: 'biz', tools: ['dict~2'] },   // 評審 v18：商務底下直接有敬語、商務文章
     { id: 'song', tools: [] },   // 歌曲、閱讀分頁本身就是功能入口，不再重複列「跟唱」「文章・新聞」
     { id: 'fun', tools: [] }
