@@ -491,7 +491,7 @@ div.nv-sec>.nv-n{padding-left:10px;font-weight:800;font-size:var(--fs-md)}
 .nv-n.nv-all{padding-left:24px;color:var(--pri-d);font-weight:700}
 .nv-g .nv-g{margin-left:8px}
 
-.kg-next{max-height:72px}
+.kg-next{max-height:72px}.kg-next .btn:not(.block){flex:none;white-space:nowrap}
 .kg-next .btn.block{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:48px}
 [data-fs=xl] .kg-next .btn.block,[data-fs=l] .kg-next .btn.block{font-size:var(--fs-md)}
 @media(max-width:480px){#top .in.nv-has-crumb .logo{display:none}}
@@ -687,6 +687,25 @@ body.ob-mode .nv-fix{display:none!important}
 body.nv-sub #playerChip,body.nv-sub #nvFind{display:none!important}
 @media(max-width:1023px){#nvMenu{display:none!important}}
 #top .in{min-width:0}.nv-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ===== V3.43.0 介面重審修正 ===== */
+[hidden]{display:none!important}   /* U04：.btn 等元件自訂 display 會蓋過 hidden 屬性 */
+@media(max-width:768px){body:has(.ch-play) #nav,body:has(.kn-qc) #nav{display:none}}   /* U05 U12 */
+.bk-msg{margin:6px 0;padding:8px 12px;border-radius:var(--r-s);background:var(--ok-t);color:var(--text);font-size:var(--fs-sm)}.bk-msg.ng{background:var(--err-t)}
+.bk-cmp{display:grid;gap:8px;margin:8px 0}.bk-cmp p{margin:0;padding:8px 12px;border:1px solid var(--line2);border-radius:var(--r-s)}.bk-cmp small{display:block;color:var(--muted)}
+.hm-tip{display:flex;align-items:center;gap:8px;margin:0 0 var(--s-2);padding:4px 4px 4px 12px;border-radius:var(--r-m);background:var(--pri-t);font-size:var(--fs-sm)}.hm-tip span{flex:1}.hm-tip button{flex:none;width:44px;height:44px;border:none;background:none;color:var(--text);font:inherit;cursor:pointer}
+.hm-tip~.hm-cats{margin-bottom:0}.hm-tip~.hm-cats .hm-cat:not(.wide){min-height:84px;padding-block:6px}.hm-tip~.hm-cats .hm-cat.wide{min-height:48px}
+details.st-note summary::before{content:"▸ "}details.st-note[open] summary::before{content:"▾ "}
+.st-seg button small{display:block;font-size:var(--fs-xs);font-weight:400;color:var(--muted)}details.st-note summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.modal:focus,.pb-full:focus{outline:none}
+/* U29 觸控 44px */
+.hm-edr label{min-height:44px}.hm-edr input[type=checkbox]{width:24px;height:24px;flex:none}.hm-edr button{min-width:44px;min-height:44px}
+.nv-crumb,.hm-lv,.kg-toc button{min-height:44px}
+/* U30 小字對比 4.5:1 */
+.lv-b.n4,.kb-lv.n4{background:color-mix(in srgb,var(--n4) 78%,#fff)}.lv-b.n1,.kb-lv.n1{background:color-mix(in srgb,var(--n1) 78%,#fff)}.lv-b.n2,.kb-lv.n2{background:color-mix(in srgb,var(--n2) 88%,#fff)}
+/* U25 日文為主＋特大字：分頁可橫捲、底部分頁縮字，不重疊不截斷 */
+[data-fs=xl] .pa-tabs{overflow-x:auto;flex-wrap:nowrap}[data-fs=xl] .pa-tabs button{flex:0 0 auto;min-width:72px;padding:6px 10px}
+[data-jz=ja] #nav a,[data-jz=mix] #nav a{letter-spacing:-.02em}
+@media(max-width:768px){[data-fs=xl] #nav a{font-size:.6rem}[data-fs=xl][data-jz=ja] #nav a{font-size:.52rem}}
 /* V3.41.0 SVG 圖示與吉祥物 */
 .ico{width:1.5em;height:1.5em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .hm-cat .ic .ico{width:32px;height:32px;color:var(--pri)}

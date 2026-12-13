@@ -67,7 +67,7 @@ SCENES.push(
       { speaker:'店員', emoji:'🧑‍💼', jp:'いらっしゃいませ。', kana:'いらっしゃいませ', romaji:'irasshaimase', zh:'歡迎光臨。',
         choices:[
           { jp:'すみません、水はどこですか？', kana:'すみません、みずはどこですか', zh:'不好意思，水在哪裡？', correct:true, feedback:'「すみません」先引起注意，再用「〜はどこですか」問位置。' },
-          { jp:'すみません、トイレはどこですか？', kana:'すみません、といれはどこですか', zh:'不好意思，廁所在哪裡？', correct:true, feedback:'很多便利商店可以借廁所，記得先問一聲。' },
+          { jp:'すみません、トイレはどこですか？', kana:'すみません、といれはどこですか', zh:'不好意思，廁所在哪裡？', correct:true, nofit:true, feedback:'很多便利商店可以借廁所，記得先問一聲。' },
           { jp:'いらっしゃいませ', kana:'いらっしゃいませ', zh:'歡迎光臨', correct:false, feedback:'客人不需要回「いらっしゃいませ」，那是店員的台詞。' }
         ] },
       { speaker:'店員', emoji:'🧑‍💼', jp:'あちらの冷蔵庫にございます。', kana:'あちらのれいぞうこにございます', romaji:'achira no reizōko ni gozaimasu', zh:'在那邊的冰箱裡。',
@@ -213,7 +213,7 @@ SCENES.push(
       { speaker:'店員', emoji:'👩‍💼', jp:'いらっしゃいませ。ご注文はお決まりですか？', kana:'いらっしゃいませ。ごちゅうもんはおきまりですか', romaji:'irasshaimase. gochūmon wa okimari desu ka', zh:'歡迎光臨，請問決定好要點什麼了嗎？',
         choices:[
           { jp:'カフェラテをひとつください', kana:'かふぇらてをひとつください', zh:'請給我一杯拿鐵', correct:true, feedback:'「品名＋をひとつください」是最基本的點餐句型。' },
-          { jp:'まだです。少し待ってください', kana:'まだです。すこしまってください', zh:'還沒，請稍等', correct:true, feedback:'還沒想好可以請店員等一下。' },
+          { jp:'まだです。少し待ってください', kana:'まだです。すこしまってください', zh:'還沒，請稍等', correct:true, nofit:true, feedback:'還沒想好可以請店員等一下。' },
           { jp:'いただきます', kana:'いただきます', zh:'我開動了', correct:false, feedback:'還沒點餐呢，「いただきます」是開動時才說。' }
         ] },
       { speaker:'店員', emoji:'👩‍💼', jp:'ホットとアイス、どちらになさいますか？', kana:'ほっととあいす、どちらになさいますか', romaji:'hotto to aisu, dochira ni nasaimasu ka', zh:'要熱的還是冰的呢？',
@@ -298,7 +298,7 @@ SCENES.push(
       { speaker:'店員', emoji:'👩‍⚕️', jp:'何かお探しですか？', kana:'なにかおさがしですか', romaji:'nanika osagashi desu ka', zh:'請問在找什麼嗎？',
         choices:[
           { jp:'目薬はどこにありますか？', kana:'めぐすりはどこにありますか', zh:'眼藥水在哪裡？', correct:true, feedback:'「〜はどこにありますか」問商品位置。' },
-          { jp:'日焼け止めを探しています', kana:'ひやけどめをさがしています', zh:'我在找防曬乳', correct:true, feedback:'「〜を探しています」＝我在找～。' },
+          { jp:'日焼け止めを探しています', kana:'ひやけどめをさがしています', zh:'我在找防曬乳', correct:true, nofit:true, feedback:'「〜を探しています」＝我在找～。' },
           { jp:'おかえりなさい', kana:'おかえりなさい', zh:'歡迎回家', correct:false, feedback:'這是家人回家時說的話，用錯場合了。' }
         ] },
       { speaker:'店員', emoji:'👩‍⚕️', jp:'目薬でしたら、こちらの棚にございます。', kana:'めぐすりでしたら、こちらのたなにございます', romaji:'megusuri deshitara, kochira no tana ni gozaimasu', zh:'眼藥水的話，在這邊的架子上。',
@@ -323,7 +323,7 @@ SCENES.push(
         ] },
       { speaker:'藥劑師', emoji:'🧑‍⚕️', jp:'こちらの薬はいかがですか？一日三回、食後に飲んでください。', kana:'こちらのくすりはいかがですか？いちにちさんかい、しょくごにのんでください', romaji:'kochira no kusuri wa ikaga desu ka? ichinichi sankai, shokugo ni nonde kudasai', zh:'這款藥如何？一天三次，飯後服用。',
         choices:[
-          { jp:'一回何錠ですか？', kana:'いっかいなんじょうですか', zh:'一次吃幾顆？', correct:true, feedback:'「錠（じょう）」是藥錠的量詞。' },
+          { jp:'一回何錠ですか？', kana:'いっかいなんじょうですか', zh:'一次吃幾顆？', correct:true, nofit:true, feedback:'「錠（じょう）」是藥錠的量詞。' },
           { jp:'わかりました、これにします', kana:'わかりました、これにします', zh:'了解，我買這個', correct:true, feedback:'「これにします」＝我決定要這個。' },
           { jp:'替え玉ください', kana:'かえだまください', zh:'請幫我加麵', correct:false, feedback:'這是拉麵店加麵用的，跟買藥無關。' }
         ] },
@@ -338,7 +338,7 @@ SCENES.push(
       { speaker:'店員', emoji:'👩‍💼', jp:'ポイントカードはお持ちですか？', kana:'ぽいんとかーどはおもちですか', romaji:'pointo kādo wa omochi desu ka', zh:'請問有集點卡嗎？',
         choices:[
           { jp:'持っていません', kana:'もっていません', zh:'沒有', correct:true, feedback:'沒有卡就這樣回答。' },
-          { jp:'作れますか？', kana:'つくれますか', zh:'可以辦一張嗎？', correct:true, feedback:'常來的話可以問能不能辦卡。' },
+          { jp:'作れますか？', kana:'つくれますか', zh:'可以辦一張嗎？', correct:true, nofit:true, feedback:'常來的話可以問能不能辦卡。' },
           { jp:'お箸をください', kana:'おはしをください', zh:'請給我筷子', correct:false, feedback:'藥妝店不會附筷子，答非所問。' }
         ] },
       { speaker:'店員', emoji:'👩‍💼', jp:'こちらの商品、免税になさいますか？', kana:'こちらのしょうひん、めんぜいになさいますか', romaji:'kochira no shōhin, menzei ni nasaimasu ka', zh:'這些商品要辦免稅嗎？',
@@ -431,7 +431,7 @@ SCENES.push(
       { speaker:'店員', emoji:'🙋‍♂️', jp:'はい、お伺いします。', kana:'はい、おうかがいします', romaji:'hai, oukagai shimasu', zh:'好的，請說（我來為您點餐）。',
         choices:[
           { jp:'おすすめは何ですか？', kana:'おすすめはなんですか', zh:'推薦什麼呢？', correct:true, feedback:'問店員推薦，常能吃到當季好料。' },
-          { jp:'焼き鳥の盛り合わせをください', kana:'やきとりのもりあわせをください', zh:'請給我烤雞串拼盤', correct:true, feedback:'「盛り合わせ」是綜合拼盤，一次吃多種口味。' },
+          { jp:'焼き鳥の盛り合わせをください', kana:'やきとりのもりあわせをください', zh:'請給我烤雞串拼盤', correct:true, nofit:true, feedback:'「盛り合わせ」是綜合拼盤，一次吃多種口味。' },
           { jp:'いらっしゃいませ', kana:'いらっしゃいませ', zh:'歡迎光臨', correct:false, feedback:'這是店員迎客的話，客人不會說。' }
         ] },
       { speaker:'店員', emoji:'🙋‍♂️', jp:'本日のおすすめは刺身の盛り合わせです。', kana:'ほんじつのおすすめはさしみのもりあわせです', romaji:'honjitsu no osusume wa sashimi no moriawase desu', zh:'今天推薦的是生魚片拼盤。',
@@ -450,7 +450,7 @@ SCENES.push(
     { title:'結帳', steps:[
       { speaker:'店員', emoji:'🙋‍♂️', jp:'お会計、三名様で9,600円です。', kana:'おかいけい、さんめいさまできゅうせんろっぴゃくえんです', romaji:'okaikei, sanmei-sama de kyūsen roppyaku en desu', zh:'三位總共 9,600 圓。',
         choices:[
-          { jp:'カードで払えますか？', kana:'かーどではらえますか', zh:'可以刷卡嗎？', correct:true, feedback:'有些小居酒屋只收現金，先確認比較保險。' },
+          { jp:'カードで払えますか？', kana:'かーどではらえますか', zh:'可以刷卡嗎？', correct:true, nofit:true, feedback:'有些小居酒屋只收現金，先確認比較保險。' },
           { jp:'別々に払えますか？', kana:'べつべつにはらえますか', zh:'可以分開付嗎？', correct:true, feedback:'想各付各的就這樣問。' },
           { jp:'免税できますか？', kana:'めんぜいできますか', zh:'可以免稅嗎？', correct:false, feedback:'在店內吃喝的餐飲不能免稅，免稅是購物用的。' }
         ] },
@@ -517,7 +517,7 @@ SCENES.push(
       { speaker:'店員', emoji:'💁‍♀️', jp:'こちらのシャツ、今セール中なんですよ。', kana:'こちらのしゃつ、いませーるちゅうなんですよ', romaji:'kochira no shatsu, ima sēru-chū nan desu yo', zh:'這件襯衫現在正在特價喔。',
         choices:[
           { jp:'試着してもいいですか？', kana:'しちゃくしてもいいですか', zh:'可以試穿嗎？', correct:true, feedback:'日本尺寸偏小，買前先試穿最安心。' },
-          { jp:'ほかの色はありますか？', kana:'ほかのいろはありますか', zh:'有其他顏色嗎？', correct:true, feedback:'「ほかの〜」＝其他的～。' },
+          { jp:'ほかの色はありますか？', kana:'ほかのいろはありますか', zh:'有其他顏色嗎？', correct:true, nofit:true, feedback:'「ほかの〜」＝其他的～。' },
           { jp:'お大事に', kana:'おだいじに', zh:'請保重', correct:false, feedback:'這是對生病的人說的，用錯場合了。' }
         ] },
       { speaker:'店員', emoji:'💁‍♀️', jp:'試着室はこちらです。靴はお脱ぎください。', kana:'しちゃくしつはこちらです。くつはおぬぎください', romaji:'shichakushitsu wa kochira desu. kutsu wa onugi kudasai', zh:'試衣間在這邊，請脫鞋。',
@@ -531,7 +531,7 @@ SCENES.push(
       { speaker:'店員', emoji:'💁‍♀️', jp:'サイズはいかがですか？', kana:'さいずはいかがですか', romaji:'saizu wa ikaga desu ka', zh:'尺寸還合適嗎？',
         choices:[
           { jp:'ちょっと小さいです', kana:'ちょっとちいさいです', zh:'有點小', correct:true, feedback:'「ちょっと」＝有點，說明不合身。' },
-          { jp:'ちょうどいいです', kana:'ちょうどいいです', zh:'剛剛好', correct:true, feedback:'「ちょうどいい」＝剛剛好。' },
+          { jp:'ちょうどいいです', kana:'ちょうどいいです', zh:'剛剛好', correct:true, nofit:true, feedback:'「ちょうどいい」＝剛剛好。' },
           { jp:'おいしいです', kana:'おいしいです', zh:'很好吃', correct:false, feedback:'「おいしい」是形容食物的，衣服不能用。' }
         ] },
       { speaker:'店員', emoji:'💁‍♀️', jp:'では、ワンサイズ大きいものをお持ちしますね。', kana:'では、わんさいずおおきいものをおもちしますね', romaji:'dewa, wan saizu ōkii mono o omochi shimasu ne', zh:'那我幫您拿大一號的來。',
@@ -543,7 +543,7 @@ SCENES.push(
       { speaker:'店員', emoji:'💁‍♀️', jp:'よくお似合いですよ。', kana:'よくおにあいですよ', romaji:'yoku oniai desu yo', zh:'很適合您喔。',
         choices:[
           { jp:'ありがとうございます。これにします', kana:'ありがとうございます。これにします', zh:'謝謝，我就買這件', correct:true, feedback:'被稱讚先道謝，再說「これにします」決定購買。' },
-          { jp:'うーん、ちょっと考えます', kana:'うーん、ちょっとかんがえます', zh:'嗯…我再考慮一下', correct:true, feedback:'委婉表示先不買，日本店員不會強迫推銷。' },
+          { jp:'うーん、ちょっと考えます', kana:'うーん、ちょっとかんがえます', zh:'嗯…我再考慮一下', correct:true, nofit:true, feedback:'委婉表示先不買，日本店員不會強迫推銷。' },
           { jp:'どういたしまして', kana:'どういたしまして', zh:'不客氣', correct:false, feedback:'被稱讚時說聲謝謝就好；「どういたしまして」是回別人道謝用的' }
         ] },
       { speaker:'店員', emoji:'💁‍♀️', jp:'お会計は6,600円です。免税のお手続きをされますか？', kana:'おかいけいはろくせんろっぴゃくえんです。めんぜいのおてつづきをされますか', romaji:'okaikei wa rokusen roppyaku en desu. menzei no otetsuzuki o saremasu ka', zh:'總共 6,600 圓。要辦理免稅手續嗎？',

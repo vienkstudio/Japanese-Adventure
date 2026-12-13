@@ -31,8 +31,9 @@
       CATALOG={q,rows:[],busy:false,error:true};refresh();
     });
   }
-  function catalogHTML(raw, few, seen) {
+  function catalogHTML(raw, few, seen, covered) {
     if(CATALOG.q!==raw)return '';
+    if(CATALOG.mode==='parts'&&covered)return '';   // V3.43.0 U17：整串已由單字（活用）或文法解釋，不再硬拆成碎片（食べました→真下）
     const dup=new Set((seen||[]).map(w=>w.jp+'|'+(w.kana||w.jp)));   // V3.36.3：上方「單字」已列的詞不再重列
     const all=CATALOG.rows.filter(w=>!dup.has(w.jp+'|'+(w.kana||w.jp)));
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
@@ -437,7 +438,8 @@
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
     const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
-    h += catalogHTML(raw, !!h, ws) + (ovH ? ovH.fam : '');   // V3.36.3：詞族緊接在詞典之後（不再落在頁尾）   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
+    const covered = ex0.some(x => norm(x.jp) === q) || ws.some(w => w.via || w.nj === q || w.nk === qh) || findGram(q, qa, 5).some(g => norm(g.jp).replace(/[〜~～]/g, '') === q) || gsr.some(x => norm(x.jp || x.name || '').replace(/[〜~～]/g, '') === q);
+    h += catalogHTML(raw, !!h, ws, covered) + (ovH ? ovH.fam : '');   // V3.36.3：詞族緊接在詞典之後（不再落在頁尾）   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
@@ -449,7 +451,7 @@
     h += hotH;
     if (my.length) h += `<h2 class="lk-h">⭐ 我的文章與歌曲</h2><div class="lk-list">${my.map(x => `<button type="button" class="lk-w" data-mine="${x.k}:${esc(x.id)}"><span aria-hidden="true">${x.k === 'song' ? '🎵' : '📄'}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
     if (phraseFirst) h = phraseH + `<details class="lk-more"><summary>詞義與更多結果</summary>${h}</details>`;
-    const busy = more && !more.done;
+    const busy = !(more && more.done) || CATALOG.q !== raw.trim() || CATALOG.busy;   // U18：各來源都回來之前不說「找不到」
     const nv = navHits(raw);
     // 正式全名找不到時，導到詞典裡的常用說法（R10 daily-life R10-04：郵便物等ご不在等連絡票 → 不在票）
     const al = ALIAS.find(x => x[0].test(raw) && norm(x[1]) !== q);
@@ -492,7 +494,7 @@
       if (!UI.q.trim()) return;
       if (window.GrammarUI && !GrammarUI.now()) GrammarUI.ready().then(refresh).catch(() => { });   // 文法卡：第一次查詢才載文法庫
       const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
-      p.then(() => { p.done = true; refresh(); });
+      const fin = () => { p.done = true; refresh(); }; p.then(fin, fin);
     };
     const keepQ = () => { if (App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };
     inp.oninput = () => { UI.q = inp.value; clearTimeout(t); t = setTimeout(() => { paint(); kick(); keepQ(); }, 150); };

@@ -44,6 +44,32 @@
   const fetchDoc = f => CACHE[f] || (CACHE[f] = fetch(encodeURI(f)).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch(e => { delete CACHE[f]; throw e; }));
   // 原檔樣式：:root／html／body 換成 shadow 內的容器
   const scopeCSS = css => css.replace(/:root\b/g, ':host').replace(/(^|[}\s,])html\s*\{/g, '$1:host{').replace(/(^|[}\s,])body(?=[\s{,:.])/g, '$1.kg-body');
+  /* V3.43.0 U24：講義、訓練表跟著深色主題。原檔是淺色紙本配色，深色時把亮底換成卡片色、深字換成文字色；只套用在螢幕，列印仍是原本配色 */
+  const isDark = () => getComputedStyle(document.documentElement).colorScheme.includes('dark');
+  const lum = h => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); const n = parseInt(h, 16); return ((n >> 16 & 255) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
+  const toDark = css => css.replace(/(^|[;{\s"])(background(?:-color)?|color|border(?:-[a-z]+)?|fill|stroke)(\s*:\s*)([^;}"]*)/g, (m, a, p, c, v) => a + p + c + v
+    .replace(/var\(--red\)/g, x => p.startsWith('background') ? '#b8392f' : x).replace(/var\(--blue\)/g, x => p.startsWith('background') ? '#2f6fb5' : x)
+    .replace(/\bred\b(?!\))/g, x => p === 'color' ? '#ff8a7d' : x)
+    .replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, h => { const l = lum(h);
+      if (p.startsWith('background')) return l > .8 ? (l > .985 ? 'var(--card)' : 'var(--chip)') : h;
+      if (p === 'color') return l > .9 ? h : l < .25 ? 'var(--text)' : l < .7 && !/d6453d|2f6fb5|2e8b57|f08a5d/i.test(h) ? 'var(--muted)' : /d6453d/i.test(h) ? '#ff8a7d' : /2f6fb5/i.test(h) ? '#8ab8f0' : h;
+      if (p.startsWith('border')) return l > .75 ? 'var(--line2)' : h;
+      return h; }));
+  const DKV = ':host{--red:#ff8a7d;--ink:var(--text);--soft:var(--chip);--blue:#8ab8f0;--green:#5fcf95;--line:var(--line2)}.kg-body{background:var(--bg)!important;color:var(--text)}';
+  function darkDoc(root, css, host) {
+    const noPrint = css.replace(/@media print\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').replace(/:host\{--red[^}]*\}/, '');
+    const sty = document.createElement('style'); root.insertBefore(sty, root.querySelector('.kg-body'));
+    const paint = () => {
+      if (!host.isConnected) { document.removeEventListener('themechange', paint); return; }
+      const dk = isDark(); sty.textContent = dk ? `@media screen{${toDark(noPrint)}${DKV}}` : '';
+      root.querySelectorAll('[style],svg [fill]').forEach(x => {
+        if (x.dataset.st0 == null) { x.dataset.st0 = x.getAttribute('style') || ''; x.dataset.fl0 = x.getAttribute('fill') || ''; }
+        if (x.dataset.st0 && /#|var\(--(red|blue)/.test(x.dataset.st0) && !/display/.test(x.getAttribute('style') || '')) x.setAttribute('style', dk ? toDark(x.dataset.st0) : x.dataset.st0);
+        if (/^#/.test(x.dataset.fl0) && x.tagName !== 'text' && lum(x.dataset.fl0) > .9) x.setAttribute('fill', dk ? '#2b2f34' : x.dataset.fl0);
+      });
+    };
+    paint(); document.addEventListener('themechange', paint);
+  }
   const KEYS = new Set();   // 原檔掛在 document 的 keydown：離開頁面後失效
 
   function render(el, params, name) {
@@ -69,11 +95,12 @@
         .kg-body .wrap{padding:16px 12px!important}
         @media(max-width:420px){.kg-body h1{font-size:1.6em!important}.kg-body section{padding:16px 14px!important}}</style>
         <div class="kg-body">${doc.body.innerHTML}</div>`;
+      darkDoc(root, scopeCSS(css), host);
       // 原檔互連連結 → App 路由
       root.querySelectorAll('a[href]').forEach(a => {
         const h = decodeURIComponent(a.getAttribute('href') || '');
         const to = h === '日文講義.html' ? 'kana-guide' : h === '50音訓練表.html' ? 'kana-drill' : '';
-        if (to) a.onclick = e => { e.preventDefault(); if (to === 'kana-drill') KanaPrep.mark('guide'); App.go(to, params.then ? { then: params.then } : {}); };
+        if (to) a.onclick = e => { e.preventDefault(); App.go(to, params.then ? { then: params.then } : {}); };
         else if (h.startsWith('#')) a.onclick = e => { e.preventDefault(); const t = root.getElementById ? root.getElementById(h.slice(1)) : root.querySelector(h); if (t) t.scrollIntoView({ behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth'), block: 'start' }); };
       });
       // 以代理 document 執行原檔腳本（speak 等用全域 kana-data.js）
@@ -103,9 +130,7 @@
     const startTxt = then === 'today' ? '開始今日練習' : then ? '回到這一行' : nx ? '開始 ' + String(nx.title).split('：')[0] : '開始あ行';
     const goStart = () => then && then !== 'today' ? App.go('path-unit', { id: then }) : then === 'today' ? App.go('today') : App.go('path-unit', { id: nx ? nx.id : 'kana-k1' });
     if (name === 'kana-guide') {
-      next.hidden = true;   // 只在最後一節出現（pager 控制）
-      next.innerHTML = `<button type="button" class="btn primary block" data-n="drill">下一步：50 音訓練表 →</button>`;
-      next.querySelector('[data-n]').onclick = () => { KanaPrep.mark('guide'); App.go('kana-drill', then ? { then } : {}); };
+      next.hidden = true;   // 內容由 pager 控制：第 1～9 節＝「下一節」，最後一節才是「下一步：50 音訓練表」（V3.43.0 U21）
     } else {
       next.innerHTML = `<button type="button" class="btn primary block" data-n="go">${esc(startTxt)} →</button>`;   // 底部條只放一顆滿寬按鈕（評審 v16 P1）
       next.querySelector('[data-n=go]').onclick = () => { KanaPrep.mark('drill'); goStart(); };
@@ -114,14 +139,13 @@
   /* V3.39.1（UI/UX 審查 #7 #8）：講義手機卡片化——每屏一節（原檔 10 個 section），頂端進度條、章節列表可跳、讀過打勾、記住位置；
      最後一屏才出現「下一步：50 音訓練表」，章節列最後兩項接訓練表與分行練習，五十音入門成為一條路線 */
   function pager(root, el, next, params) {
-    const secs = [...root.querySelectorAll('.kg-body section')]; if (secs.length < 2) { next.hidden = false; return; }
+    const goDrill = () => App.go('kana-drill', params.then ? { then: params.then } : {});
+    const secs = [...root.querySelectorAll('.kg-body section')]; if (secs.length < 2) { next.hidden = false; next.innerHTML = '<button type="button" class="btn primary block">下一步：50 音訓練表 →</button>'; next.firstChild.onclick = () => { KanaPrep.mark('guide'); goDrill(); }; return; }
     const s = st(); s.read = Array.isArray(s.read) ? s.read : [];
     const intro = [...root.querySelector('.kg-body .wrap, .kg-body').children].filter(x => x.tagName !== 'SECTION' && !x.querySelector('section'));
     const title = i => (secs[i].querySelector('h2') || {}).textContent || '第 ' + (i + 1) + ' 節';
     const bar = document.createElement('div'); bar.className = 'kg-pg';
     el.querySelector('.kg').insertBefore(bar, el.querySelector('.kg-host'));
-    const foot = document.createElement('div'); foot.className = 'kg-pn';
-    el.querySelector('.kg').insertBefore(foot, next);
     let i = Math.min(Math.max(0, +s.pos || 0), secs.length - 1);
     const show = () => {
       secs.forEach((x, k) => { x.hidden = k !== i; x.style.display = k === i ? '' : 'none'; });
@@ -130,11 +154,12 @@
       s.pos = i; if (i === secs.length - 1) s.guide = s.guide || Date.now(); App.save();
       bar.innerHTML = `<div class="kg-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${secs.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round((i + 1) / secs.length * 100)}%"></i></div>
         <details class="kg-toc"><summary>📑 ${i + 1}／${secs.length}　${App.esc(title(i))}</summary><ol>${secs.map((x, k) => `<li><button type="button" data-k="${k}" class="${k === i ? 'on' : ''}">${s.read.includes(k) ? '✓ ' : ''}${App.esc(title(k))}</button></li>`).join('')}<li><button type="button" data-to="drill">🎯 50 音訓練表 ›</button></li><li><button type="button" data-to="units">🔤 分行練習 ›</button></li></ol></details>`;
-      foot.innerHTML = `<button type="button" class="btn" data-d="-1"${i ? '' : ' disabled'}>‹ 上一節</button>${i < secs.length - 1 ? '<button type="button" class="btn primary" data-d="1">下一節 ›</button>' : ''}`;
-      next.hidden = i !== secs.length - 1;
+      next.innerHTML = `<button type="button" class="btn" data-d="-1"${i ? '' : ' disabled'}>‹ 上一節</button>${i < secs.length - 1 ? '<button type="button" class="btn primary block" data-d="1">下一節 ›</button>' : '<button type="button" class="btn primary block" data-drill>下一步：50 音訓練表 →</button>'}`;
+      next.hidden = false;
+      { const db = next.querySelector('[data-drill]'); if (db) db.onclick = goDrill; }
       bar.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { i = +b.dataset.k; show(); top(); });
-      bar.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { KanaPrep.mark('guide'); b.dataset.to === 'drill' ? App.go('kana-drill', params.then ? { then: params.then } : {}) : App.go('path', { tab: 'kana' }); });
-      foot.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { i = Math.min(secs.length - 1, Math.max(0, i + +b.dataset.d)); show(); top(); });
+      bar.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { b.dataset.to === 'drill' ? goDrill() : App.go('path', { tab: 'kana' }); });
+      next.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { i = Math.min(secs.length - 1, Math.max(0, i + +b.dataset.d)); show(); top(); });
     };
     const top = () => { try { el.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); } catch (e) { } };
     show();

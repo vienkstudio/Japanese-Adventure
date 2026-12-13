@@ -296,7 +296,7 @@
     box.innerHTML = `<div class="sg-yt">${off ? '' : `<iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
       <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞與查詞仍可使用；每句旁的 🔊 可以聽讀音。' : ''}</p>`;
     const fr = box.querySelector('iframe'), note = box.querySelector('.sg-note');
-    let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0;
+    let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0, bad = off;   // bad：這部影片在這裡播不了（U16：▶ 要有反應）
     const post = o => { try { fr && fr.contentWindow && fr.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) { } };
     const cmd = (func, args) => post({ event: 'command', func, args: args || [] });
     const listen = () => post({ event: 'listening', id: 'sg', channel: 'widget' });
@@ -304,6 +304,7 @@
       if (!fr || e.source !== fr.contentWindow) return;
       let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
       if (!m || typeof m !== 'object') return;
+      if (!linked && tries >= 16 && m.event !== 'onError') { bad = false; note.hidden = true; }
       linked = true;
       const info = m.info || {};
       if (m.event === 'onStateChange' && typeof info === 'number') { st = info; at = performance.now(); }
@@ -316,7 +317,7 @@
       if (m.event === 'onError') {
         // 評審 v18：官方 MV 多半禁止嵌入（錯誤 101／150）；改成「到 YouTube 播放＋這裡看歌詞」
         const code = typeof info === 'number' ? info : 0, ban = code === 101 || code === 150 || code === 153;
-        note.hidden = false;
+        bad = true; note.hidden = false;
         note.innerHTML = (ban ? '😵 這部影片（多半是官方 MV）不允許在其他網站播放。' : '😵 這部影片暫時無法播放。')
           + '<br>可以：① <a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(String(s.title || '').replace(/（.*$/, '') + ' 歌詞') + '" target="_blank" rel="noopener">找歌詞影片或翻唱 ↗</a>，按 ✏️ 貼上網址換成可播放的版本；② <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞；③ 改貼音檔網址。';   // 對抗補測 8：不提示語音朗讀
       }
@@ -327,12 +328,12 @@
     const ping = setInterval(() => {
       if (linked || !fr) { clearInterval(ping); return; }
       listen();
-      if (++tries === 16) { note.hidden = false; note.textContent = '⚠️ 連不上 YouTube 播放器（可能離線或被封鎖）。可以直接點影片播放，但無法自動高亮與對時。'; }
+      if (++tries === 16) { bad = true; note.hidden = false; setTimeout(() => onState && onState(), 0); note.textContent = '⚠️ 連不上 YouTube 播放器（可能離線或被封鎖）。可以直接點影片播放，但無法自動高亮與對時。'; }
     }, 500);
     const time = () => st === 1 ? t0 + (performance.now() - at) / 1000 * rt : t0;
     return {
       kind: 'yt', timed: true,
-      time, dur: () => d, linked: () => linked,
+      time, dur: () => d, linked: () => linked, bad: () => bad,
       play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), playing: () => st === 1,
       seek: t => { t = Math.max(0, t); cmd('seekTo', [t, true]); t0 = t; at = performance.now(); },
       rate: r => { cmd('setPlaybackRate', [r]); },
@@ -419,7 +420,7 @@
       </div>
       <div class="rd-tg sg-tg" role="group" aria-label="顯示" ${hasLyrics ? '' : 'hidden'}>
         <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
-        <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">文法詞</button>
+        <button type="button" data-t="gw" aria-pressed="${!!P.gw}" class="${P.gw ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">文法詞</button>
         <button type="button" data-t="gs" aria-pressed="${!!P.gs}" class="${P.gs ? 'on' : ''}" title="這句用到的文法句型（點開看文法卡）">語法</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
       </div>
@@ -428,7 +429,7 @@
       ${hasLyrics && !s.demo && window.GrammarUI && s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)) ? '<div class="sg-trb"><button type="button" class="btn sm sg-trans">🌏 整首翻譯</button></div>' : ''}
       <div class="sg-help muted rd-tip"></div>
       <div class="sg-gsum" ${P.gs ? '' : 'hidden'}></div>
-      <div class="sg-lyr rd-doc mine ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.g !== false ? 'g' : ''} ${P.gs ? 'gs' : ''}" lang="ja"></div>
+      <div class="sg-lyr rd-doc mine ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.gw ? 'g gw' : ''} ${P.gs ? 'gs' : ''}" lang="ja"></div>
       ${s.demo || s.src.type === 'tts' || (hasLyrics && s.lines.every(l => l.t != null)) ? '' : `<div class="sg-auto rd-box"><button type="button" class="btn primary sg-find">🔍 自動找${hasLyrics ? '時間軸' : '歌詞與時間軸'}</button><button type="button" class="btn sg-paste">📋 自己貼歌詞</button><div class="rd-row"><label class="rd-lbl">歌名<input class="rd-in sg-q" lang="ja" value="${esc(guessTitle(s).track || '')}"></label><label class="rd-lbl">歌手<input class="rd-in sg-a" lang="ja" value="${esc(guessTitle(s).artist || '')}"></label></div><p class="muted rd-tip sg-fst" role="status"></p></div>`}
       <div class="sg-vocab"></div>
       <div class="sg-recs"></div>
@@ -476,6 +477,7 @@
       const k = b.dataset.t, v = !b.classList.contains('on');
       b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); setPref(k, v); V.P[k] = v;
       if (k !== 'follow') $('.sg-lyr').classList.toggle(k, v);
+      if (k === 'gw') $('.sg-lyr').classList.toggle('g', v);   // U15：文法詞不受整句中文影響，開就看得到
       if (k === 'gs') { $('.sg-gsum').hidden = !v; if (v) gramOn(V); }
       if (k === 'z' && v) autoZhAll(V);
     });
@@ -502,7 +504,14 @@
       if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
       const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
-    $('.sg-play').onclick = () => { if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; } setTimeout(() => syncPlay(V), 60); };
+    $('.sg-play').onclick = () => {
+      if (V.P2.bad && V.P2.bad()) {
+        const nt = V.root.querySelector('.sg-media .sg-note'); if (nt) { nt.hidden = false; nt.classList.add('hit'); setTimeout(() => nt.classList.remove('hit'), 1600); try { nt.scrollIntoView({ block: 'center' }); } catch (e) { } }
+        return toast('這部影片在這裡播不了，上面有替代做法');
+      }
+      if (V.P2.playing()) V.P2.pause(); else { V.P2.play(); if (V.P2.kind === 'tts') V.listened = true; }
+      setTimeout(() => syncPlay(V), 60);
+    };
     V.root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
       V.rate = +b.dataset.rate; V.P2.rate(V.rate);
       V.root.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b));
@@ -537,6 +546,7 @@
       } catch (e) { st.textContent = '搜尋失敗，請稍後再試。'; }
       finally { if (b.isConnected) b.disabled = false; }
     };
+    syncPlay(V);
     drawVocab(V);
     showWarn(V);
 
@@ -618,8 +628,8 @@
 
   function syncPlay(V) {
     const b = V.$ && V.$('.sg-play'); if (!b) return;
-    const on = V.P2.playing();
-    b.textContent = on ? '⏸' : '▶'; b.setAttribute('aria-label', on ? '暫停' : '播放');
+    const on = V.P2.playing(), bad = !on && !!(V.P2.bad && V.P2.bad());
+    b.textContent = on ? '⏸' : '▶'; b.classList.toggle('off', bad); b.setAttribute('aria-label', on ? '暫停' : bad ? '播放（這部影片在這裡播不了，按一下看替代做法）' : '播放');
   }
 
   function setCur(V, i) {
@@ -633,7 +643,7 @@
   }
 
   const HELP = {
-    sing: '點句首號碼跳到那一句；點任何一個詞看意思、加入不會清單。A／B 設定循環範圍，🔁 單句循環，🎤 錄自己唱這句。',
+    sing: '點句首號碼跳到那一句，點詞看意思；循環、錄音、對時、編輯在右上「⋯」。',
     mark: '先按 ▶ 播放，每一句「開始唱」的瞬間按下方大按鈕。按錯可以用每句旁的 −／＋ 微調 0.2 秒，或點句號從那句重來。'
   };
   function setMode(V, m, ok) {
@@ -645,7 +655,7 @@
     }
     V.mode = m;
     V.root.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
-    V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：先到「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '') + (V.s.lines.every(l => l.zh) ? '' : '　※ 標「自動」的整句中文是站內依上下文拼出的參考；要正式翻譯，按 ✏️ 貼上中文歌詞。');
+    V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：到「⋯」按「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '');
     V.$('.sg-markb').hidden = m !== 'mark';
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }

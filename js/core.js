@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.42.0';
+  const APP_VERSION = '3.43.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -143,7 +143,7 @@
     // entries()：全部 key-value（備份用；'save' 是存檔備援本身，不重複放）
     const entries = () => open().then(db => new Promise((res, rej) => {
       const out = {}, t = db.transaction('kv', 'readonly'), rq = t.objectStore('kv').openCursor();
-      rq.onsuccess = () => { const c = rq.result; if (c) { if (c.key !== 'save') out[c.key] = c.value; c.continue(); } };
+      rq.onsuccess = () => { const c = rq.result; if (c) { if (c.key !== 'save' && c.key !== 'undo') out[c.key] = c.value; c.continue(); } };
       t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
     })).catch(() => null);   // 讀取失敗回 null（R10 daily-life：不能和「成功但空」混成 {}）
     return { get: k => tx('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }), entries };
@@ -359,6 +359,17 @@
        goal：兩個以上正解 → 隨機定一個「你想做的事」，另一個正解變成「說得通但不是你要的」
        不相干的固定寒暄（顧客說いらっしゃいませ、對店員說お大事に）→ 換成同段對話別句的回答（答非所問，要聽懂才分得出） */
   const GENERIC_RE = /^(?:(?:はい|ええ|いいえ|いえ|あ|じゃあ)[、，]?\s*)?(?:(?:ありがとうございます|ありがとうございました|ありがとう|どうも|わかりました|分かりました|かしこまりました|お願いします|おねがいします|どうぞ|いただきます|大丈夫です|結構です|けっこうです|いいですよ|いえいえ|はい|いいえ|すみません)[。！!、\s]*)+$/;
+  // V3.43.0 U19：資料的 kana 欄常把片假名寫成平假名（かーど）；顯示讀音時依原文的片假名還原（カードではらえますか）
+  function kataKana(jp, kana) {
+    if (!kana) return '';
+    let out = String(kana), pos = 0;
+    (String(jp || '').match(/[ァ-ヺー]+/g) || []).forEach(run => {
+      if (/^ー+$/.test(run)) return;
+      const h = run.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)), i = out.indexOf(h, pos);
+      if (i >= 0) { out = out.slice(0, i) + run + out.slice(i + h.length); pos = i + run.length; }
+    });
+    return out;
+  }
   const isGenericReply = t => GENERIC_RE.test(String(t || '').trim());
   const SET_PHRASE = /^(ごちそうさま(でした)?|いただきます|いらっしゃいませ|おやすみなさい|お大事に|どういたしまして|はじめまして|初めまして|おかえりなさい|いってきます|いってらっしゃい(ませ)?|お邪魔します|お先に失礼します|お疲れ様でした|おはようございます|こんにちは|こんばんは|さようなら|ただいま|お世話になりました|お世話になります|よろしくお願いします)[。！!]?$/;
   const PHRASE_FAM = [/いただきます|ごちそうさま/, /いってきます|いってらっしゃい/, /お世話にな/, /おはよう|こんにちは|こんばんは|おやすみ/, /お疲れ様|お先に失礼/, /はじめまして|初めまして/];
@@ -379,7 +390,10 @@
     let goal = '';
     const g2 = opts.filter(c => c.correct);
     if (g2.length >= 2) {
-      const pick = g2.filter(c => !isGenericReply(c.jp) && c.zh); const tgt = pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
+      // V3.43.0 U03：nofit＝「說得通，但對方下一句接不上」的正解，不當目標（問廁所→「在冰箱裡」）
+      const fit = g2.filter(c => c.zh && !c.nofit), p0 = fit.filter(c => !isGenericReply(c.jp)), pick = p0;
+      if (fit.length && !p0.length) return { opts: cs.slice(), goal: '', auto: fit[0] };   // 接得上的只剩萬用應答：不出選擇題
+      const tgt = pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
       if (tgt) {
         goal = String(tgt.zh).replace(/[。！!]$/, '');
         opts = opts.map(c => c.correct && c !== tgt ? Object.assign({}, c, { correct: false, feedback: '這句也說得通，但你想說的是：「' + goal + '」' }) : c);
@@ -444,6 +458,44 @@
     document.body.appendChild(bg);
     return close;
   }
+  /* V3.43.0 U28：所有彈窗（.modal-bg）與全螢幕浮層（layer）共用的鍵盤／讀屏行為：
+     role=dialog＋名稱、打開時焦點移進去、Tab 鎖在裡面、Esc＝關閉（等同點背景或 ✕）、關掉後焦點回到原本的按鈕 */
+  const DLG = [];   // 開著的視窗：{el, box, prev}
+  const isDlg = n => n && n.nodeType === 1 && (n.classList.contains('modal-bg') || n._layer);
+  const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
+  function dlgOpen(el) {
+    if (DLG.some(d => d.el === el)) return;
+    const box = el.querySelector('.modal') || el, a = document.activeElement;
+    if (!el.querySelector('[role=dialog]') && el.getAttribute('role') !== 'dialog') box.setAttribute('role', 'dialog');
+    const dl = el.getAttribute('role') === 'dialog' ? el : el.querySelector('[role=dialog]') || box;
+    dl.setAttribute('aria-modal', 'true');
+    if (!dl.getAttribute('aria-label') && !dl.getAttribute('aria-labelledby')) { const h = box.querySelector('h1,h2,h3,.big'); dl.setAttribute('aria-label', h ? h.textContent.trim().slice(0, 60) : '視窗'); }
+    DLG.push({ el, box, prev: a && a !== document.body && !el.contains(a) ? a : null });
+    if (!el.contains(a)) { if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1'); try { box.focus({ preventScroll: true }); } catch (e) { } }
+  }
+  function dlgClosed(el) {
+    const k = DLG.findIndex(d => d.el === el); if (k < 0) return;
+    const d = DLG.splice(k, 1)[0], a = document.activeElement;
+    if (d.prev && d.prev.isConnected && (!a || a === document.body)) try { d.prev.focus({ preventScroll: true }); } catch (e) { }
+  }
+  if (typeof MutationObserver !== 'undefined' && document.body) new MutationObserver(list => list.forEach(m => {
+    m.removedNodes.forEach(n => { if (isDlg(n) && !n.isConnected) dlgClosed(n); });
+    m.addedNodes.forEach(n => { if (isDlg(n) && n.isConnected) dlgOpen(n); });
+  })).observe(document.body, { childList: true });
+  document.addEventListener('keydown', e => {
+    const d = DLG[DLG.length - 1]; if (!d || !d.el.isConnected || e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      if (d.el._layer) return d.el._layer();
+      const x = d.el.querySelector('[data-x]'); if (x) return x.click();
+      d.el.click();   // 同點背景：各視窗自己的關閉規則
+    } else if (e.key === 'Tab') {
+      const f = [...d.box.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent !== null || x.getClientRects().length);
+      if (!f.length) { e.preventDefault(); return; }
+      const a = document.activeElement, i = f.indexOf(a);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1 || !d.box.contains(a)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+  }, true);
 
   /* ---------------- 經驗值 / 關卡 ---------------- */
   function addXP(n, reason) {
@@ -601,8 +653,8 @@
   }
   function initHistory() {
     try {
-      history.replaceState({ jpq: 1, i: 0, name: CUR.name, params: CUR.params }, '');
-      STK[0] = { name: CUR.name, params: CUR.params };
+      history.replaceState({ jpq: 1, i: IDX, name: CUR.name, params: CUR.params }, '');
+      STK[IDX] = { name: CUR.name, params: CUR.params };
       canHist = true;
       window.addEventListener('popstate', e => {
         const st = e.state;
@@ -631,17 +683,20 @@
   const LAYERS = [];
   let skipPop = false;
   function layer(el) {
+    const shown = !el.hidden;
+    let close;
+    if (shown) el._layer = () => close();
     document.body.appendChild(el);
     let pushed = false;
     if (canHist && CUR) try { history.pushState({ jpq: 1, i: IDX + 1, name: CUR.name, params: CUR.params, ov: 1 }, ''); IDX++; STK[IDX] = { name: CUR.name, params: CUR.params }; pushed = true; } catch (e) { }
     if (pushed) LAYERS.push(el);
-    return () => {
+    return close = () => {
       const k = LAYERS.indexOf(el);
       el.remove();
       if (k >= 0) { LAYERS.splice(k, 1); skipPop = true; history.back(); }
     };
   }
-  let started = false;
+  let started = false, ERR = false;
   function render() {
     if (window.speechSynthesis) speechSynthesis.cancel();
     document.querySelectorAll('.modal-bg:not(.keep)').forEach(m => m.remove());
@@ -656,8 +711,9 @@
     document.body.classList.remove('ob-mode');   // 首次程度選擇模式（home.js 設定）：換頁就解除
     window.scrollTo(0, 0);
     renderNav(); jzWatch();
+    ERR = false;
     try { r.render(main, params); }
-    catch (e) { console.error(e); main.innerHTML = `<div class="panel"><h2>😵 頁面發生錯誤</h2><pre>${esc(e.stack || e)}</pre></div>`; }
+    catch (e) { ERR = true; console.error(e); main.innerHTML = `<div class="panel"><h2>😵 頁面發生錯誤</h2><pre>${esc(e.stack || e)}</pre></div>`; }
     try { document.dispatchEvent(new CustomEvent('routechange', { detail: { name: routes[name] ? name : 'home', params: params || {} } })); } catch (e) { }   // 側邊樹、麵包屑、繼續上次（js/nav.js）
   }
   // 導覽圖示：線條 SVG（stroke=currentColor，跟主題變色）；沒列在這裡的路由用 emoji
@@ -728,7 +784,7 @@
   function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
   function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
   /* ---- 介面日中比例：依程度自動（零基礎～N4 中文、N3 中文＋小字日文、N2／N1 日文為主＋小字中文）；設定可改 S.ui.jz ---- */
-  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
+  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '旅遊': '旅行', '旅遊手冊': '旅行ガイド', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
   // V3.42.0（介面對照 P2⑧）雙語副標（JLPT、ビジネス、今日の練習）預設關閉，所有程度都只顯示中文；想要日文到設定開
   const JZ_DEF = { zero: 'zh', n5: 'zh', n4: 'zh', n3: 'zh', n2: 'zh', n1: 'zh' };
   function jzMode() { const m = S.ui && S.ui.jz; return ['zh', 'mix', 'ja'].includes(m) ? m : JZ_DEF[(S.profile || {}).lv] || 'zh'; }
@@ -739,7 +795,7 @@
   }
   // V3.38.0 話10：日中比例也套到首頁與內容（標題、按鈕、題目提示）。整段文字和下表完全相同才換，句子本體不動
   const JA_CT = Object.assign({}, JA_UI, {
-    '今天的練習': '今日の練習', '你現在想…': '今、何をしたい？', '查・用': '調べる・使う', '玩': '遊ぶ', '練': '練習', '緊急求助': '緊急ヘルプ',
+    '今天的練習': '今日の練習', '你現在想…': '今、何をしたい？', '查・用': '調べる・使う', '玩': '遊ぶ', '緊急求助': '緊急ヘルプ',
     '開始今日練習': '今日の練習を始める', '繼續今日練習': '今日の練習を続ける', '再練一次': 'もう一度', '完成最後的實戰練習': '最後の実践練習へ',
     '重選程度與目的': 'レベルと目的を選び直す', 
     '繼續': '次へ', '開始': 'スタート', '關閉': '閉じる', '取消': 'キャンセル', '確定': 'OK', '看答案': '答えを見る', '下一題': '次の問題', '跳過': 'スキップ',
@@ -806,7 +862,14 @@
     document.dispatchEvent(new CustomEvent('profilechange', { detail: profile() }));
     return profile();
   }
-  function start() { started = true; applyTheme(); CUR = { name: entryRoute(), params: {} }; initHistory(); onChange(renderNav); render(); cloudInit(); idbRestore(); }
+  // V3.43.0 U11：重新整理留在原頁（history.state 記著頁面與參數）；轉址頁、找不到的頁回首頁。fresh／more＝「重新開一份」的參數，重新整理時不帶，才能接著做
+  function reloadRoute() {
+    let st = null; try { st = history.state; } catch (e) { }
+    if (new URLSearchParams(location.search).has('share') || !st || !st.jpq || !routes[st.name] || routes[st.name].transient || st.name === 'home') return null;
+    const params = Object.assign({}, st.params || {}); delete params.fresh; delete params.more;
+    return { name: st.name, params, i: Math.max(0, st.i | 0) };
+  }
+  function start() { started = true; applyTheme(); const rl = reloadRoute(); if (rl) IDX = rl.i; CUR = rl ? { name: rl.name, params: rl.params } : { name: entryRoute(), params: {} }; initHistory(); onChange(renderNav); render(); if (rl && ERR) { CUR = { name: 'home', params: {} }; replaceEntry('home', {}); render(); } cloudInit(); idbRestore(); }
   // localStorage 沒資料（被清除、私密模式切換）但 IndexedDB 有較新的存檔 → 還原
   function idbRestore() {
     IDB.get('save').then(v => {
@@ -850,7 +913,7 @@
       const ex = LN().get(item.id), was = !!(ex && LN().inList(item.id) && ex.s !== 'mastered');
       if (was) return false;
       LN().star(item.id, true, { item, src: 'review' });
-      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯或不熟的字會收進「不會清單」，按底部「複習」就能複習', 'ok'), 1500); }
+      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯或不熟的字會收進「不會清單」，到「我的」→「今日待複習」就能複習', 'ok'), 1500); }
       if (!silent) toast(`📌 已加入不會清單：${esc(item.jp)}`);
       return true;
     },
@@ -1011,6 +1074,20 @@
   // 整句翻譯：使用者點了才開 Google 翻譯新分頁（日→繁中）；程式本身不連線（docs/資料來源.md 使用者指定例外）
   const trUrl = s => 'https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(String(s || '').slice(0, 500));
   const trLink = (s, cls) => `<a class="${cls || 'btn sm'}" href="${trUrl(s)}" target="_blank" rel="noopener noreferrer" aria-label="用 Google 翻譯看整句（開新分頁）">🌐 整句翻譯</a>`;
+  const brief = o => { const t = o && o._t ? new Date(o._t) : null; return `Lv.${levelOf((o && o.xp) || 0)}・${(o && o.xp) || 0} XP・${t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}` : '沒有日期'}`; };
+  async function doRestore(o, extra) {
+    const keys = extra ? Object.keys(extra).filter(k => k !== 'save' && k !== 'undo') : [], old = {};
+    for (const k of keys) old[k] = await IDB.get(k);
+    await IDB.set('undo', { t: Date.now(), state: JSON.parse(JSON.stringify(S)), idb: old });
+    App.loadState(o);
+    await Promise.all(keys.map(k => IDB.set(k, extra[k])));
+    modal(`<h2>✅ 已還原</h2><p><b>${esc(brief(S))}</b>${keys.length ? `<br>另含文章與歌曲 ${keys.length} 筆` : ''}</p><p class="muted">不是你要的？按「復原」換回還原前的進度（之後也能在備份視窗裡復原）。</p>`, [{ label: '↩ 復原', onClick: undoRestore }, { label: '確定', cls: 'primary' }]);
+  }
+  async function undoRestore() {
+    const u = await IDB.get('undo'); if (!u || !u.state) return toast('沒有可以復原的進度');
+    for (const k in (u.idb || {})) { if (u.idb[k] === undefined) await IDB.del(k); else await IDB.set(k, u.idb[k]); }
+    await IDB.del('undo'); App.loadState(u.state); toast(`↩ 已復原：${esc(brief(S))}`, 'ok');
+  }
   function backup() {
     const st = App.state, code = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
     const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
@@ -1038,40 +1115,44 @@
         <button class="btn" id="bkSave">📁 存成檔案<small>自己選要放的位置</small></button>
         <button class="btn" id="bkCopy">📋 複製備份碼<small>貼到備忘錄／Keep</small></button>
       </div>
+      <p id="bkMsg" class="bk-msg" role="status" aria-live="polite" hidden></p>
       <textarea id="bkOut" readonly style="width:100%;height:46px;font-size:.65em;margin-top:6px">${code}</textarea>
       <div class="sec-t" style="margin:10px 0 6px">還原</div>
       <div class="bk-g">
         <label class="btn" style="margin:0">📂 從檔案還原<small>選先前存的 .json</small><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label>
       </div>
-      <textarea id="bkIn" placeholder="或在這裡貼上備份碼，再按「還原」" style="width:100%;height:46px;font-size:.65em;margin-top:6px"></textarea>
+      <textarea id="bkIn" aria-label="備份碼" placeholder="或在這裡貼上備份碼，再按「還原」" style="width:100%;height:46px;font-size:.65em;margin-top:6px"></textarea>
       <style>.bk-g{display:grid;gap:6px}.bk-g .btn{margin:0;flex-direction:column;line-height:1.25;min-height:50px}.bk-g .btn small{font-weight:normal;font-size:.75em;opacity:.85}</style>`,
       [{ label: '關閉' }, { label: '還原', cls: 'primary' }]);
     const bg = [...document.querySelectorAll('.modal-bg')].pop(), $ = q => bg.querySelector(q);
+    // V3.43.0 U07：視窗開著時全站通知會排隊，結果直接寫在視窗裡
+    const say = (m, cls) => { const p = $('#bkMsg'); if (!p || !bg.isConnected) return App.toast(m, cls); p.hidden = false; p.textContent = m; p.className = 'bk-msg' + (cls === 'ng' ? ' ng' : ''); try { p.scrollIntoView({ block: 'nearest' }); } catch (e) { } };
+    IDB.get('undo').then(u => { if (!u || !u.state || !bg.isConnected) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'bkUndo'; b.innerHTML = `↩ 回到還原前的進度<small>${esc(brief(u.state))}</small>`; $('#bkFile').closest('.bk-g').appendChild(b); b.onclick = () => { bg.remove(); undoRestore(); }; });
     ['#bkShare', '#bkSave'].forEach(q => { const b = $(q); b.disabled = true; b.dataset.t = b.firstChild.textContent; b.firstChild.textContent = '⏳ 準備中…'; });
     idbOk.then(() => ['#bkShare', '#bkSave'].forEach(q => { const b = $(q); b.disabled = false; b.firstChild.textContent = b.dataset.t; }));
     const copy = () => {
       const out = $('#bkOut'); out.focus(); out.select(); let ok = false;
       try { ok = document.execCommand('copy'); } catch (e) { }
-      if (!ok && navigator.clipboard) navigator.clipboard.writeText(code).then(() => App.toast('📋 已複製備份碼', 'ok')).catch(() => App.toast('請長按上方文字框，手動全選複製'));
-      else App.toast(ok ? '📋 已複製備份碼，貼到備忘錄或 Keep 保存' : '請長按上方文字框，手動全選複製');
+      if (!ok && navigator.clipboard) navigator.clipboard.writeText(code).then(() => say('📋 已複製備份碼', 'ok')).catch(() => say('請長按上方文字框，手動全選複製'));
+      else say(ok ? '📋 已複製備份碼，貼到備忘錄或 Keep 保存' : '請長按上方文字框，手動全選複製');
     };
     const download = () => {
       try {
         const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
         const aEl = document.createElement('a'); aEl.href = url; aEl.download = fname; document.body.appendChild(aEl); aEl.click(); aEl.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        App.toast('📁 已送出下載（若沒反應，請改用「複製備份碼」）');
+        say('📁 已送出下載（若沒反應，請改用「複製備份碼」）');
       } catch (e) { copy(); }
     };
     $('#bkShare').onclick = async () => {
       try {
         const file = typeof File === 'function' ? new File([json], fname, { type: 'application/json' }) : null;
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: '日語冒險備份' }); App.toast('✅ 已分享備份', 'ok'); return; }
-        if (navigator.share) { await navigator.share({ title: '日語冒險備份碼', text: code }); App.toast('✅ 已分享備份碼', 'ok'); return; }
-        App.toast('這裡不支援分享，已改用複製'); copy();
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: '日語冒險備份' }); say('✅ 已分享備份', 'ok'); return; }
+        if (navigator.share) { await navigator.share({ title: '日語冒險備份碼', text: code }); say('✅ 已分享備份碼', 'ok'); return; }
+        say('這裡不支援分享，已改用複製'); copy();
       } catch (e) {
         if (e && e.name === 'AbortError') return;     // 使用者自己取消
-        App.toast('分享被瀏覽器擋住，已改用複製'); copy();
+        say('分享被瀏覽器擋住，已改用複製'); copy();
       }
     };
     $('#bkSave').onclick = async () => {
@@ -1079,26 +1160,28 @@
         try {
           const h = await showSaveFilePicker({ suggestedName: fname, types: [{ description: '日語冒險備份', accept: { 'application/json': ['.json'] } }] });
           const w = await h.createWritable(); await w.write(json); await w.close();
-          App.toast('✅ 已存到你選的位置', 'ok'); return;
+          say('✅ 已存到你選的位置', 'ok'); return;
         } catch (e) { if (e && e.name === 'AbortError') return; }
       }
       download();
     };
     $('#bkCopy').onclick = copy;
+    // V3.43.0 U06：先比對現在與備份、確認才覆蓋；還原前的進度存一份（IndexedDB undo），可以復原
     const restore = txt => {
-      try {
-        const o = parseBackup(txt); let extra = null;
-        try { const j = JSON.parse(txt, binIn); if (j && j.idb && typeof j.idb === 'object') extra = j.idb; } catch (e) { }
-        bg.remove(); App.loadState(o);
-        const n = extra ? Object.keys(extra).filter(k => k !== 'save').length : 0;
-        if (n) Promise.all(Object.entries(extra).filter(([k]) => k !== 'save').map(([k, v]) => IDB.set(k, v))).then(() => App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP，另含文章與歌曲 ${n} 筆`, 'ok'));
-        else App.toast(`✅ 已還原：Lv.${App.level}・${o.xp} XP`, 'ok');
-      }
-      catch (e) { App.toast('❌ 備份內容不正確'); }
+      let o, extra = null;
+      try { o = parseBackup(txt); } catch (e) { return say(String(txt || '').trim() ? '❌ 備份內容不正確，目前進度沒有變動' : '請先貼上備份碼', 'ng'); }
+      try { const j = JSON.parse(txt, binIn); if (j && j.idb && typeof j.idb === 'object') extra = j.idb; } catch (e) { }
+      const older = (o._t || 0) < (S._t || 0) && (o.xp || 0) < (S.xp || 0);
+      bg.remove();
+      App.modal(`<h2>用備份覆蓋目前的進度？</h2>
+        <div class="bk-cmp"><p><small>目前</small><b>${esc(brief(S))}</b></p><p><small>備份</small><b>${esc(brief(o))}</b></p></div>
+        ${older ? '<p class="bk-msg ng">⚠️ 這份備份比目前的進度舊，還原後進度會變少。</p>' : ''}
+        <p class="muted">覆蓋前會先留一份目前的進度，之後可以按「復原」換回來。</p>`,
+        [{ label: '取消', cls: 'primary' }, { label: '用備份覆蓋', onClick: () => doRestore(o, extra) }]);
     };
     $('#bkFile').onchange = e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = () => restore(r.result); r.onerror = () => App.toast('❌ 讀不到這個檔案'); r.readAsText(f);
+      const r = new FileReader(); r.onload = () => restore(r.result); r.onerror = () => say('❌ 讀不到這個檔案', 'ng'); r.readAsText(f);
     };
     [...bg.querySelectorAll('.modal-btns .btn')].pop().onclick = () => restore($('#bkIn').value);
   }
@@ -1115,7 +1198,7 @@
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
     addXP, completeQuest, reward, showResult, modal, toast,
-    speak: speakJP, tuneChoices, isGenericReply, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
+    speak: speakJP, kataKana, tuneChoices, isGenericReply, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
     resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },

@@ -140,6 +140,6 @@
     }
     redraw();
   }
-  App.register('offline', { title: '離線準備', icon: '📥', nav: false, navParent: 'home', render });
+  App.register('offline', { title: '離線準備', icon: '📥', nav: false, navParent: 'lookup', render });
   window.Offline = { status, verify, download, autoCheck, PACKS };
 })();

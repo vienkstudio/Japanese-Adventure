@@ -221,8 +221,10 @@
     return { order, hide: (L.hide || HIDE0[m]).filter(id => base.includes(id)) };
   }
   function saveLay(m, H) { const h = hst(); h.lay3 = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
-  function setMode(m) {
+  function setMode(m, force) {
     if (!LAY0[m]) return; const h = hst(); h.mode = m;
+    // V3.43.0 U02：情境只記在 home.mode；使用者已經有目的就不改（只有首次、或還沒有任何目的時才依情境帶入）
+    if (App.profile().placed && (App.profile().goals || []).length && !force) { App.save(); return; }
     const keepWork = (App.profile().goals || []).includes('work');
     App.setProfile({ goals: MODE_GOALS[m].concat(keepWork ? ['work'] : []) });
     App.save();
@@ -245,10 +247,8 @@
     if (!p.placed) return onboard(el);
     const g = goalInfo(p), d = dayRec(), dueAll = dueAllNow();
     let goalHTML;
-    const funOnly = (p.goals || []).length && (p.goals || []).every(x => x === 'fun' || x === 'song');   // 歌曲、閱讀不算進度：不提示設目標
-    // 今日練習不需先設目標（沒有目標時每天新學量依程度與每次練習長度）；字詞目標可選
-    if (funOnly && !g) goalHTML = '';
-    else {
+    // 今日練習不需先設目標，一律顯示（需求檢核 H6、V3.43.0 U02）：只選歌曲・閱讀時，零基礎排五十音、其他程度排日檢單字；字詞目標可選
+    {
       const km = kanaMode(p), goal = curGoal(p), g2 = km ? 'kana' : goal;
       const pl = plan(g2, p.lv, dueAll, freshFor(g2, p.lv, dueAll)), n = pl.n, due = pl.due;
       const pg = !d.done && d.prog && d.prog.goal === g2 && d.prog.done > 0 ? d.prog : null;
@@ -285,6 +285,7 @@
     el.innerHTML = `<section class="hm">
       <div class="hm-top"><h1 class="hm-hi">${greet()}</h1>
         <button type="button" class="hm-lv" id="hm-lv" aria-expanded="${lvOpen}" aria-label="目前程度，點一下切換">${LV_ICON[p.lv] || ''} ${esc(App.LV_NAMES[p.lv] || '')}<span aria-hidden="true">⇄ 換</span></button></div>
+      ${hst().lvTip && !lvOpen ? '<p class="hm-tip"><span>先從五十音開始；已經會了？點右上換程度</span><button type="button" id="hm-tipx" aria-label="關閉說明">✕</button></p>' : ''}
       ${lvOpen ? `<div class="hm-lvs" role="group" aria-label="選程度"><p class="muted" style="grid-column:1/-1">程度決定提示與預設練習；不確定可以做幾題診斷。</p>${App.LV_IDS.map(id => `<button type="button" data-lv="${id}" class="${p.lv === id ? 'on' : ''}" aria-pressed="${p.lv === id}">${LV_ICON[id]} ${esc(App.LV_NAMES[id])}${LV_N[id] ? ' ' + LV_N[id] : ''}</button>`).join('')}<button type="button" id="hm-diag" style="grid-column:1/-1">🧪 做幾題幫我判斷</button></div>` : ''}
       <div class="hm-cats" role="group" aria-label="五個類組">${MODES.map(m => `<button type="button" data-hmt="${m[0]}" class="hm-cat${m[0] === 'casual' ? ' wide' : ''}"><span class="ic" aria-hidden="true">${TNAME[m[0]][0]}</span><b>${esc(TNAME[m[0]][1])}</b><small>${esc(TSUB[m[0]])}</small></button>`).join('')}</div>
       ${hmEdit ? `<div class="hm-edp" role="group" aria-label="自訂首頁"><p><b>✏️ 自訂首頁</b><small>勾選要顯示的區塊，↑↓ 排順序</small></p>${H.order.map((id, k) => `<div class="hm-edr"><label><input type="checkbox" data-hide="${id}"${H.hide.includes(id) ? '' : ' checked'}> ${esc(BLK_NAME[id])}</label><button type="button" data-mv="${id}:-1" aria-label="上移"${k ? '' : ' disabled'}>↑</button><button type="button" data-mv="${id}:1" aria-label="下移"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}<div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button><button type="button" class="btn primary sm" id="hm-edit">完成</button></div></div>` : ''}
@@ -305,7 +306,8 @@
     on0('#hm-roll', () => roll());
     on0('#hm-diag', () => { lvOpen = false; document.body.classList.add('ob-mode'); quiz(el, 0); });
     const q = s => el.querySelector(s), on = (s, f) => { const x = q(s); if (x) x.onclick = f; };
-    on('#hm-lv', () => { lvOpen = !lvOpen; render(el); });
+    on('#hm-tipx', () => { delete hst().lvTip; App.save(); render(el); });
+    on('#hm-lv', () => { lvOpen = !lvOpen; delete hst().lvTip; App.save(); render(el); });
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lvOpen = false; App.setProfile({ lv: b.dataset.lv }); App.toast(`程度：${App.LV_NAMES[b.dataset.lv]}（進度保留）`, 'ok'); render(el); });
     on('#hm-set', () => App.go('settings', { focus: 'daily' }));
     on('#hm-goalbar', () => App.go('settings', { focus: 'daily' }));
@@ -507,14 +509,14 @@
       // V3.38.5 精確續題：也記下排好的順序與每個項目做到哪（cnt／qg），重新整理後跳過做過的，接在下一題
       let cnt = {}, qg = {};
       if (!params.more && sv && sv.key === key && Array.isArray(sv.fresh)) {
-        const ord = a => { const m = new Map(a.map((id, i) => [id, i])); return x => m.has(x.id) ? m.get(x.id) : 1e9; };
-        const of = ord(sv.fresh), od = ord(sv.due || []), f = new Set(sv.fresh), d = new Set(sv.due || []);
-        Q.fresh = Q.fresh.filter(x => f.has(x.id)).sort((a, b) => of(a) - of(b)); Q.due = Q.due.filter(x => d.has(x.id) || f.has(x.id)).sort((a, b) => od(a) - od(b));
+        // V3.43.0 U01：學過的字重排時已不在 fresh 裡，要從存檔的項目內容還原，不能只和新清單取交集（否則小測驗漏考）
+        const pool = new Map(Q.fresh.concat(Q.due).map(x => [x.id, x])), R0 = id => pool.get(id) || (sv.items || {})[id] || (window.Activity && Activity.resolve ? Activity.resolve(id) : null);
+        Q.fresh = sv.fresh.map(R0).filter(Boolean); Q.due = (sv.due || []).map(R0).filter(Boolean);
         const ok = new Set(Q.fresh.concat(Q.due).map(x => x.id));   // 資料改版後不存在的 id 直接丟掉
         for (const id in (sv.cnt || {})) if (ok.has(id) && sv.cnt[id] > 0) cnt[id] = Math.min(2, +sv.cnt[id] || 0);
         for (const id in (sv.qg || {})) if (ok.has(id)) qg[id] = sv.qg[id];
       }
-      else try { localStorage.setItem('jpq-today-run', JSON.stringify({ key, fresh: Q.fresh.map(x => x.id), due: Q.due.map(x => x.id), cnt: {}, qg: {} })); } catch (e) { }
+      else if (!pend) try { localStorage.setItem('jpq-today-run', JSON.stringify({ key, fresh: Q.fresh.map(x => x.id), due: Q.due.map(x => x.id), items: Object.fromEntries(Q.fresh.concat(Q.due).map(x => [x.id, x])), cnt: {}, qg: {} })); } catch (e) { }
       RUN = { key, goal, Q, phase: 'run', cnt, qg, t0: Date.now(), due: new Set(Q.due.map(x => x.id)), neu: new Set(Q.fresh.map(x => x.id)) };
       if (pend) { Object.assign(RUN, { phase: 'end', saved: 1, sum: { learned: d0.learned || 0, rev: d0.reviewed || 0 } }); return endView(el); }
       if (!Q.due.length && !Q.fresh.length) return finishLesson(el);
@@ -535,6 +537,7 @@
     if (R.neu.has(id) && R.cnt[id] >= 2 && ev.detail.e) R.qg[id] = ev.detail.e.g;
     dayRec().prog = progOf(R);
     try { const sv = JSON.parse(localStorage.getItem('jpq-today-run') || 'null'); if (sv && sv.key === R.key) { sv.cnt = R.cnt; sv.qg = R.qg; localStorage.setItem('jpq-today-run', JSON.stringify(sv)); } } catch (e) { }
+    App.save();   // U10：進度立刻存檔，重新整理後首頁的 N／M 才不會少算
   });
   function progOf(R) {
     const Q = R.Q, { fc, qz } = doneSets(R);
@@ -546,11 +549,11 @@
     const R = RUN, Q = R.Q, { fc, qz } = doneSets(R);
     const cards = Q.due.concat(Q.fresh).filter(x => !fc.has(x.id)), quiz = Q.fresh.filter(x => !qz.has(x.id));
     const steps = [];
-    if (cards.length) steps.push({ type: 'flashcard', items: cards, title: Q.due.length && cards.some(x => Q.due.includes(x)) ? '① 複習＋新學' : '① 新學' });
-    if (quiz.length) steps.push({ type: 'choice', items: quiz, params: { mode: 'mix', retry: false }, title: '② 小測驗' });
+    if (cards.length) steps.push({ type: 'flashcard', items: cards, off: Q.due.length + Q.fresh.length - cards.length, title: Q.due.length && cards.some(x => Q.due.includes(x)) ? '① 複習＋新學' : '① 新學' });
+    if (quiz.length) steps.push({ type: 'choice', items: quiz, off: Q.fresh.length - quiz.length, params: { mode: 'mix', retry: false }, title: '② 小測驗' });
     if (!steps.length) return finishLesson(el);
     const my = R.run = {};
-    Activity.session(el, steps, { title: '今日練習', end: false, back: { route: 'home' } }).then(sm => {
+    Activity.session(el, steps, { title: '今日練習', end: false, k0: cards.length ? 0 : 1, back: { route: 'home' } }).then(sm => {
       if (RUN !== R || R.run !== my) return;
       if (sm.quit) { dayRec().prog = progOf(R); App.save(); return; }
       R.sm = sm;
@@ -562,6 +565,7 @@
     if (!R.saved && !Q.due.length && !Q.fresh.length) { R.saved = 1; R.sum = { learned: 0, rev: 0 }; Q.apply = dayRec().done ? null : Q.apply; }   // 空的一課（明天到期已滿）不算一堂
     if (!R.saved) {
       R.saved = 1;
+      try { localStorage.removeItem('jpq-today-run'); } catch (e) { }   // 這一課結算了，續題快照作廢
       const { fc } = doneSets(R);
       R.sum = { learned: Q.fresh.filter(x => (R.qg[x.id] || 0) >= 1).length, rev: Q.due.filter(x => fc.has(x.id)).length };
       const d = dayRec();
@@ -694,20 +698,19 @@
     document.body.classList.add('ob-mode');
     el.innerHTML = `<section class="ob">
       <h1>${re ? '現在的情況？' : 'ようこそ！歡迎 👋<br>現在的情況？'}</h1>
-      <p class="lead">點一下就開始；首頁最上面隨時可以換。</p>
+      <p class="lead">點一下就開始；之後點首頁的宮格就能去別的類別。</p>
       <div class="ob-list">${MODES.map(([id, ic, n]) => `<button type="button" class="ob-opt" data-m="${id}"><span aria-hidden="true">${ic}</span><span><b>${esc(n)}</b><small>${esc(MODE_DESC[id])}</small></span></button>`).join('')}</div>
       <button type="button" class="btn ghost block" id="ob-work">💼 工作・商務日文</button>
       ${re ? '<button type="button" class="btn ghost block" id="ob-cancel">取消，回首頁</button>' : ''}
     </section>`;
     const done = m => {
-      setMode(m);
+      setMode(m, true);
       if (m === 'work') { hst().mode = 'exam'; App.setProfile({ goals: ['work'] }); }
       const first = !App.profile().placed;
-      if (first) App.setProfile({ lv: 'zero' }); else App.setProfile({});
+      if (first) { App.setProfile({ lv: 'zero' }); hst().lvTip = 1; } else App.setProfile({});
       restart = false; flowGoals = null; document.body.classList.remove('ob-mode'); App.save();
       if (m === 'trip') App.go('home'); else App.go('home');
       render(el);
-      if (first) setTimeout(() => App.toast('先從五十音開始；已經會日文？點上方「程度」換或做診斷', 'ok'), 400);
     };
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => done(b.dataset.m));
     el.querySelector('#ob-work').onclick = () => done('work');
@@ -839,9 +842,10 @@
   // 學習目標設定：字詞量、範圍、截止日；每次練習長度沿用 mins
   function targetBox(p) {
     const t = p.target || { words: 300, scope: p.lv && p.lv !== 'zero' ? p.lv.toUpperCase() : 'N5', until: ymd(new Date(Date.now() + 60 * DAY)) }, g = goalInfo(p);
-    const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${n}</button>`).join('')}</div>`;
+    const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${(p.target || name === 'mins') && String(cur) === String(v) ? 'on' : ''}" aria-pressed="${!!(p.target || name === 'mins') && String(cur) === String(v)}">${n}${!p.target && name !== 'mins' && String(cur) === String(v) ? '<small>建議</small>' : ''}</button>`).join('')}</div>`;   // U27：沒設定目標時不預亮，只標「建議」
     return `<div class="st-box" id="st-daily"><h2>🎯 字詞目標（可選）</h2>
-      <p class="st-note">可不設：沒有目標時今日練習照常排，每天新學量依程度與每次練習長度；這裡的範圍只決定目標計數，不會更改你的程度或日檢練習等級。設定要學幾個字詞、到哪一天，就改依剩下天數排新學量。進度％看兩件事：學過幾個（占 ${W_WORDS * 100}%）、記得多牢（占 ${W_FAM * 100}%，複習答對越多次越高）。歌曲、文章不算。</p>
+      <p class="st-note">可不設，今日練習照常排；設了就依剩下天數排每天新學量。</p>
+      <details class="st-note"><summary>進度怎麼算？</summary>學過幾個占 ${W_WORDS * 100}%、記得多牢占 ${W_FAM * 100}%（複習答對越多次越高）；歌曲、文章不算。範圍只決定計哪些字詞，不改你的程度或日檢練習等級。</details>
       ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・記得多牢 ${Math.round(g.famPct * 100)}%${g.left ? '・今天新學 ' + freshFor(kanaMode(p) ? 'kana' : curGoal(p), p.lv, dueAllNow()) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
       ${g && !g.done ? planWarn(g.raw, p.mins) : ''}
       <p class="st-lbl">要學幾個字詞</p>${seg('tw', t.words, [[100, '100'], [300, '300'], [500, '500'], [1000, '1000'], [2000, '2000']])}
@@ -858,7 +862,7 @@
   function bindTarget(el) {
     const box = el.querySelector('#st-daily'); if (!box) return;
     const tw = box.querySelector('#st-tw'), tu = box.querySelector('#st-tu');
-    let scope = (box.querySelector('[data-ts].on') || {}).dataset ? box.querySelector('[data-ts].on').dataset.ts : 'all';
+    let scope = (box.querySelector('[data-ts].on') || {}).dataset ? box.querySelector('[data-ts].on').dataset.ts : (lv => lv && lv !== 'zero' ? lv.toUpperCase() : 'N5')(App.profile().lv);
     box.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => { tw.value = b.dataset.tw; box.querySelectorAll('[data-tw]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
     box.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => { scope = b.dataset.ts; box.querySelectorAll('[data-ts]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
     box.querySelector('#st-tsave').onclick = () => {

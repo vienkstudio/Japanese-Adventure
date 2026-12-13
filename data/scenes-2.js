@@ -46,7 +46,7 @@ SCENES.push(
       { speaker:'路人', emoji:'🧑', jp:'この道をまっすぐ行って、二つ目の信号を右です。', kana:'このみちをまっすぐいって、ふたつめのしんごうをみぎです', romaji:'kono michi o massugu itte, futatsume no shingou o migi desu', zh:'這條路直走，第二個紅綠燈右轉。',
         choices:[
           { jp:'右ですね。ありがとうございます', kana:'みぎですね。ありがとうございます', zh:'右邊對吧，謝謝', correct:true, feedback:'複述「右」確認方向，很好的習慣' },
-          { jp:'もう一度お願いします', kana:'もういちどおねがいします', zh:'麻煩再說一次', correct:true, feedback:'沒聽懂就請對方再說一次，完全OK' },
+          { jp:'もう一度お願いします', kana:'もういちどおねがいします', zh:'麻煩再說一次', correct:true, nofit:true, feedback:'沒聽懂就請對方再說一次，完全OK' },
           { jp:'左ですね', kana:'ひだりですね', zh:'左邊對吧', correct:false, feedback:'對方說的是「みぎ（右）」，「ひだり」是左' }
         ] },
       { speaker:'路人', emoji:'🧑', jp:'歩いて5分くらいですよ。', kana:'あるいてごふんくらいですよ', romaji:'aruite gofun kurai desu yo', zh:'走路大約5分鐘喔。',
@@ -125,7 +125,7 @@ SCENES.push(
       { speaker:'站務員', emoji:'👨‍✈️', jp:'新宿なら、山手線の3番線です。', kana:'しんじゅくなら、やまのてせんのさんばんせんです', romaji:'shinjuku nara, yamanotesen no sanbansen desu', zh:'新宿的話，是山手線3號月台。',
         choices:[
           { jp:'3番線ですね。ありがとうございます', kana:'さんばんせんですね。ありがとうございます', zh:'3號月台對吧，謝謝', correct:true, feedback:'複述月台號碼確認，最保險' },
-          { jp:'もう一度お願いします', kana:'もういちどおねがいします', zh:'麻煩再說一次', correct:true, feedback:'沒聽清楚就請對方再說一次' },
+          { jp:'もう一度お願いします', kana:'もういちどおねがいします', zh:'麻煩再說一次', correct:true, nofit:true, feedback:'沒聽清楚就請對方再說一次' },
           { jp:'13番線ですね', kana:'じゅうさんばんせんですね', zh:'13號月台對吧', correct:false, feedback:'對方說「さん（3）」，不是「じゅうさん（13）」' }
         ] },
       { speaker:'站務員', emoji:'👨‍✈️', jp:'ICカードはお持ちですか？', kana:'あいしーかーどはおもちですか', romaji:'aishii kaado wa omochi desu ka', zh:'您有 IC 卡嗎？',

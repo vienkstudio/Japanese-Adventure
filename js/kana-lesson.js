@@ -130,6 +130,7 @@
     if (d.kqa != null && Q && Q.cur && Q.cur.ans == null) {
       const c = Q.cur, i = +d.kqa, right = c.opts[i] === c.k;
       c.ans = i; App.speak(c.k[0]);
+      setTimeout(() => { const n = root.querySelector('[data-kq=next]'); if (n) try { n.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 60);
       if (right) Q.ok++; else { Q.wrong.push(c.k); if (window.Tracker) Tracker.add(itemOf(c.k), true); }
       stage(root);
       if (right) { const q = Q; setTimeout(() => { if (Q === q && root.isConnected && q.cur === c) qNext(root); }, 900); }

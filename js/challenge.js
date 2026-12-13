@@ -572,27 +572,30 @@
     const sumStars = l => TYPES.reduce((s, t) => s + starsOf(l, t.id), 0);
     const tot = (st.lex[L] || 0) + (st.gram[L] || 0), got = masteredCount(L);
     const pct = tot ? Math.min(100, Math.round(got / tot * 100)) : 0;
+    const pds = pending(), isPd = t => pds.find(x => x.G.L === L && x.G.t === t);   // U09：有做到一半的就標出來
     const passed = c.pass[L], mockBest = c.best[L + ':mock'];
     el.innerHTML = `<section class="ch">
       <h1 class="ch-h">🏆 N5–N1 挑戰<small>仿 JLPT 題型・10 題一輪・答對 70% 以上得星</small></h1>
       <div class="tabs ch-tabs" role="group" aria-label="選擇等級">${LVS.map(l => `<button type="button" data-lv="${l}" class="${l === L ? 'on' : ''}" aria-pressed="${l === L}">${l}<small>${sumStars(l) ? ` ⭐${sumStars(l)}` : ''}${c.pass[l] ? ' 🎓' : ''}</small></button>`).join('')}</div>
       <div class="panel ch-lv">
-        <div class="ch-lvh"><span class="ch-badge" style="background:var(--${L.toLowerCase()})">${L}</span><b>${esc(LV_TIP[L])}</b></div>
+        <div class="ch-lvh"><span class="ch-badge" style="background:color-mix(in srgb,var(--${L.toLowerCase()}) 78%,#fff)">${L}</span><b>${esc(LV_TIP[L])}</b></div>
         <div class="ch-row"><span>已掌握</span><b>${pct}%</b><small class="muted">${got}／${tot} 個單字與文法・已學 ${studiedCount(L)} 個（隔天以上還記得才算掌握）</small></div>
         <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
-        <div class="ch-row"><span>星數</span><b>⭐ ${sumStars(L)}／${TYPES.length * 3}</b><small class="muted">診斷測驗：${passed ? '🎓 曾在計時考試模式達參考門檻' : mockBest != null ? `最佳 ${mockBest}%` : '尚未做'}</small></div>
+        <div class="ch-row"><span>星數</span><b>⭐ ${sumStars(L)}／${TYPES.length * 3}</b><small class="muted">診斷測驗：${passed ? '🎓 曾在計時考試模式達參考門檻' : mockBest != null ? `最佳 ${mockBest}%` : isPd('mock') ? `進行中 ${isPd('mock').n}／${isPd('mock').G.qs.length}` : '尚未做'}</small></div>
       </div>
+      ${pds.map((pd, k) => `<button type="button" class="btn${k ? '' : ' primary'} block ch-cont" data-cont="${k}">▶ 繼續上次：${pd.G.L} ${esc(typeOf(pd.G.t).name)}　${pd.n}／${pd.G.qs.length}</button>`).join('')}
       <div class="ch-list">${TYPES.map(t => {
         const s = starsOf(L, t.id), b = c.best[L + ':' + t.id];
         return `<button type="button" class="ch-item${t.id === 'mock' ? ' mock' : ''}" data-t="${t.id}">
           <span class="ic" aria-hidden="true">${t.ic}</span>
           <span class="tx"><b>${esc(t.name)}${t.id === 'mock' ? `<small> 參考門檻 ${PASS180[L]}／180</small>` : ''}</b><small>${esc(t.desc)}</small></span>
-          <span class="rt"><span class="st" aria-label="${s} 星">${[0, 1, 2].map(i => i < s ? '⭐' : '☆').join('')}</span><small>${b != null ? `最佳 ${b}%` : '未挑戰'}</small></span>
+          <span class="rt"><span class="st" aria-label="${s} 星">${[0, 1, 2].map(i => i < s ? '⭐' : '☆').join('')}</span><small>${isPd(t.id) ? `<b class="ch-pd">進行中 ${isPd(t.id).n}／${isPd(t.id).G.qs.length}，繼續</b>` : b != null ? `最佳 ${b}%` : '未挑戰'}</small></span>
         </button>`;
       }).join('')}</div>
       <div class="ch-opt"><button type="button" class="btn sm" id="ch-timer" aria-pressed="${!!c.timed}">⏱ 限時作答：${c.timed ? '開' : '關'}</button><small class="muted">開啟後每題有作答時間，時間到算答錯（診斷測驗另計）</small></div>
       <div class="ch-opt"><button type="button" class="btn sm" id="ch-mmode" aria-pressed="${c.mockMode !== 'practice'}">📝 診斷測驗：${c.mockMode !== 'practice' ? '考試模式（交卷後看答案）' : '練習模式（每題看答案）'}</button><button type="button" class="btn sm" id="ch-mtimer" aria-pressed="${c.mockTimer !== false}">⏱ 診斷測驗計時：${c.mockTimer !== false ? '開' : '關'}</button><small class="muted">開始後不能切換，結果會註明作答條件</small></div>
     </section>`;
+    el.querySelectorAll('[data-cont]').forEach(b => b.onclick = () => { const G = pds[+b.dataset.cont].G; App.go('challenge-play', { lv: G.L, t: G.t }); });
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { selLv = b.dataset.lv; drawMenu(el); });
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => App.go('challenge-play', { lv: L, t: b.dataset.t }));
     el.querySelector('#ch-timer').onclick = () => { c.timed = !c.timed; App.save(); drawMenu(el); };
@@ -617,19 +620,23 @@
   }
   // 評審 v18：「繼續上次」回到同一場（同等級同題型、還沒交卷）接著作答，不重開新的一份；重新挑戰才出新題
   // 還沒交卷的一場存在 localStorage（重新整理、關掉分頁也能接著做；交卷或重新挑戰就清掉）
-  let LASTG = null;
-  const RUN_KEY = 'jpq-chal-run';
-  const saveRun = G => { try { if (G && !G.over) localStorage.setItem(RUN_KEY, JSON.stringify(G)); } catch (e) { } };
-  const dropRun = () => { try { localStorage.removeItem(RUN_KEY); } catch (e) { } };
-  const loadRun = () => { try { const G = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return G && Array.isArray(G.qs) && G.qs.length && !G.over ? G : null; } catch (e) { return null; } };
+  // V3.43.0 U09：診斷測驗與一般題型分開存，開一輪單字題不會把做到一半的 30 題診斷蓋掉
+  const RUN_KEY = 'jpq-chal-run', LAST = {}, kOf = t => t === 'mock' ? 'mock' : 'set', keyOf = t => RUN_KEY + (t === 'mock' ? '-mock' : '');
+  const saveRun = G => { try { if (G && !G.over) localStorage.setItem(keyOf(G.t), JSON.stringify(G)); } catch (e) { } };
+  const dropRun = t => { delete LAST[kOf(t)]; try { localStorage.removeItem(keyOf(t)); const o = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (o && o.t === t) localStorage.removeItem(RUN_KEY); } catch (e) { } };
+  const loadRun = t => { try { for (const k of [keyOf(t), RUN_KEY]) { const G = JSON.parse(localStorage.getItem(k) || 'null'); if (G && kOf(G.t) === kOf(t) && Array.isArray(G.qs) && G.qs.length && !G.over) return G; } } catch (e) { } return null; };
+  const runOf = t => { const G = LAST[kOf(t)]; return G && !G.over ? G : loadRun(t); };
+  // 考試模式的作答在交卷（或放棄這份、重開新的）時一次記進 Learn
+  function flushExam(G) { if (!G || !G.defer || G.flushed) return; G.flushed = 1; G.qs.forEach((q, i) => { const k = (G.picks || [])[i]; if (k != null) recordAns(q, G.L, k === q.ans); }); }
+  const pending = () => ['mock', 'set'].map(runOf).filter(Boolean).map(G => ({ G, n: (G.picks || []).filter(x => x != null).length })).filter(x => x.n);
   function renderPlay(el, params) {
     stopTimer(); stopMock();
     const L = LVS.includes(params && params.lv) ? params.lv : lvKey();
     const t = typeOf(params && params.t) ? params.t : 'vocab';
-    if (params && params.fresh) { LASTG = null; dropRun(); }
-    if (!LASTG) { const R = loadRun(); if (R && R.L === L && R.t === t) LASTG = R; }
-    if (LASTG && !LASTG.over && LASTG.L === L && LASTG.t === t && !(params && params.fresh) && LASTG.i < LASTG.qs.length) {
-      const G = LASTG; if (G.answered === G.i) G.i++;   // 上次已作答、還沒按下一題
+    if (params && params.fresh) { flushExam(runOf(t)); dropRun(t); }
+    const R = runOf(t);
+    if (R && R.L === L && R.t === t && R.i < R.qs.length) {
+      const G = LAST[kOf(t)] = R; if (G.answered === G.i) G.i++;   // 上次已作答、還沒按下一題
       if (G.i >= G.qs.length) return finish(el, G);
       if (t === 'mock' && G.paused != null) { G.deadline = Date.now() + G.paused; delete G.paused; }
       if (t === 'mock' && G.deadline) { if (G.deadline <= Date.now()) { G.timeUp = true; return finish(el, G); } startMock(el, G); }
@@ -640,9 +647,10 @@
       if (!el.isConnected) return;
       const qs = makeRound(L, t);
       if (!qs.length) { el.innerHTML = '<div class="panel center"><p>😵 這個等級暫時出不了題</p></div>'; return; }
-      const G = LASTG = { L, t, qs, i: 0, ok: 0, wrong: [], sec: {}, timed: !!rec().timed && t !== 'mock', picks: [], textSub: [] };
+      flushExam(runOf(t));   // 換一份：上一份未交卷的作答先記下來
+      const G = LAST[kOf(t)] = { L, t, qs, i: 0, ok: 0, wrong: [], sec: {}, timed: !!rec().timed && t !== 'mock', picks: [], textSub: [] };
       // 診斷測驗：作答條件開始時決定、中途不能切換（考試模式＝交卷後才看答案；整場計時預設開，時間到直接交卷，沒作答的算錯）
-      if (t === 'mock') { G.exam = rec().mockMode !== 'practice'; G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); G.timedMock = rec().mockTimer !== false; if (G.timedMock) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
+      if (t === 'mock') { G.exam = rec().mockMode !== 'practice'; G.defer = G.exam; G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); G.timedMock = rec().mockTimer !== false; if (G.timedMock) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
       saveRun(G);
       play(el, G);
     }).catch(() => { el.innerHTML = App.failHTML(); });
@@ -697,7 +705,7 @@
         if (ok) G.ok++;
         bs.forEach((b, i) => { b.disabled = true; if (i === k) b.classList.add('on'); });
         const sec = G.sec[q.sec] || (G.sec[q.sec] = { ok: 0, n: 0 }); sec.n++; if (ok) sec.ok++;
-        recordAns(q, G.L, ok);
+        if (!G.defer) recordAns(q, G.L, ok);   // U08：考試模式交卷才記進複習（中途記會從「我的」紅點看出對錯）
         if (!ok && q.item && !G.wrong.some(w => w.id === q.item.id)) G.wrong.push(q.item);
         App.save(); saveRun(G);
         const last = G.i + 1 >= n;
@@ -750,7 +758,7 @@
   function finish(el, G) {
     if (REL) { REL(); REL = null; }
     stopTimer(); stopMock();
-    if (G.over) return; G.over = true; dropRun();
+    if (G.over) return; G.over = true; dropRun(G.t); flushExam(G);
     const n = G.qs.length, c = rec(), key = G.L + ':' + G.t;
     const sub = Array.isArray(G.textSub) ? G.textSub.length : 0;
     let pct = Math.round(G.ok / n * 100);

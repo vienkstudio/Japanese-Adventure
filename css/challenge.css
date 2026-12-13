@@ -1,4 +1,5 @@
 /* N5–N1 挑戰（js/challenge.js）：class 前綴 ch- ；只用 tokens.css 變數 */
+.ch-pd{color:var(--pri)}.ch-cont{margin:var(--sp-3) 0 0}
 .ch-h{font-size:var(--fs-xl);margin:var(--sp-3) 0 var(--sp-1)}
 .ch-h small{display:block;font-size:var(--fs-sm);font-weight:400;color:var(--muted);margin-top:2px}
 .ch-tabs button small{font-weight:400}

@@ -124,7 +124,8 @@
       });
     }).catch(() => { });
   }
-  const kanaOf = it => it.type === 'kana' ? (it.kana || it.jp) : (it.kana && it.kana !== it.jp ? it.kana : '');
+  const kataK = (jp, kana) => App.kataKana ? App.kataKana(jp, kana) : kana;
+  const kanaOf = it => it.type === 'kana' ? (it.kana || it.jp) : (it.kana && it.kana !== it.jp && kataK(it.jp, it.kana) !== it.jp ? kataK(it.jp, it.kana) : '');   // 片假名詞的讀音維持片假名（U19）
   // 長音一律雙寫（kaado、toukyou、suuji）：資料裡的長音符號 ā ī ū ē ō 轉成 aa ii uu ee ou
   const MAC = { 'ā': 'aa', 'ī': 'ii', 'ū': 'uu', 'ē': 'ee', 'ō': 'ou', 'â': 'aa', 'î': 'ii', 'û': 'uu', 'ê': 'ee', 'ô': 'ou', 'Ā': 'Aa', 'Ī': 'Ii', 'Ū': 'Uu', 'Ē': 'Ee', 'Ō': 'Ou' };
   const unMacron = s => String(s || '').replace(/[āīūēōâîûêôĀĪŪĒŌ]/g, c => MAC[c]);
@@ -274,7 +275,8 @@
       const root = el.querySelector('.ac'), bar = el.querySelector('.ac-bar'), stage = el.querySelector('.ac-stage');
       const fx = makeFX(root);
       const setBar = (k, i, n) => {
-        const f = steps.length ? (k + (n ? Math.min(i, n) / n : 0)) / steps.length : 1;
+        const off = n && steps[k] && steps[k].off || 0, k0 = opts.k0 || 0; i += off; n = n ? n + off : n;   // 續題：接著上次的進度數（off＝這一步已做完的題數、k0＝已做完的步數）
+        const f = steps.length ? (k + k0 + (n ? Math.min(i, n) / n : 0)) / (steps.length + k0) : 1;
         bar.firstElementChild.style.width = Math.round(f * 100) + '%'; bar.setAttribute('aria-valuenow', Math.round(f * 100));
         el.querySelector('.ac-n').textContent = n ? `${Math.min(i + 1, n)}／${n}` : '';
       };

@@ -168,4 +168,5 @@
 @media(min-width:720px){@keyframes acUp{from{transform:translate(-50%,100%)}to{transform:translateX(-50%)}}}
 @media(prefers-reduced-motion:reduce){.ac-fb.ok,.ac-fb.ng{animation:none}}
 .ac:has(.ac-fb.ok),.ac:has(.ac-fb.ng){padding-bottom:240px}
+/* V3.43.0 U05 U12：挑戰作答、假名測驗作答中也隱藏底部分頁，「下一題」不會被蓋住 */
 body:has(.ac) #nav{display:none}

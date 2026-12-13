@@ -186,7 +186,7 @@
     if (q.mode === 'listen') return noVoice ? `<p class="ac-jp jp" lang="ja">${esc(it.kana || it.jp)}</p><p class="ac-note">🔇 沒有日文語音，改看讀音選字</p>` : `<button type="button" class="ac-play" aria-label="再聽一次">🔊</button><p class="ac-note">點喇叭可再聽一次</p>`;
     if (q.mode === 'form') { const f = formable(it); return `<p class="ac-sent jp" lang="ja">${esc(f.s.slice(0, f.k))}<span class="ac-blank">（　　）</span>${esc(f.s.slice(f.k + f.p.length))}</p>${!hz && f.zh ? `<p class="ac-note">${esc(f.zh)}</p>` : ''}`; }
     if (q.mode === 'cloze') { const c = clozeable(it); return `<p class="ac-sent jp" lang="ja">${esc(c.s.slice(0, c.k))}<span class="ac-blank">（　　）</span>${esc(c.s.slice(c.k + c.w.length))}</p>${!hz && c.zh ? `<p class="ac-note">${esc(c.zh)}</p>` : ''}${c.from ? `<p class="ac-note">出自《${esc(c.from)}》${c.w !== it.jp ? '・選項是原形' : ''}</p>` : c.w !== it.jp ? '<p class="ac-note">選項是原形</p>' : ''}`; }
-    const kn = it.type !== 'kana' && it.kana && it.kana !== it.jp && q.mode === 'jp2zh' ? `<p class="ac-kana jp" lang="ja">${esc(it.kana)}</p>` : '';
+    const kn = it.type !== 'kana' && it.kana && it.kana !== it.jp && q.mode === 'jp2zh' ? `<p class="ac-kana jp" lang="ja">${esc(App.kataKana ? App.kataKana(it.jp, it.kana) : it.kana)}</p>` : '';
     return `<p class="ac-jp jp${String(it.jp).length > 10 ? ' long' : ''}" lang="ja">${esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp)}</p>${kn}`;
   }
   function explainHTML(it, ctx) {

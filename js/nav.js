@@ -151,7 +151,8 @@
       if (/^fun/.test(id)) return G('fun');
       return { sec: sec('learn') };
     }
-    if (/^(kana-guide|kana-drill)$/.test(name)) return G('kana', T('kana-guide'));
+    if (name === 'kana-guide') return G('kana', T('kana-guide'));
+    if (name === 'kana-drill') return G('kana', { tool: Object.assign({}, byId('kana-guide'), { name: '50 音訓練表', icon: '🎯' }) });   // U22
     if (name === 'kana-quiz') return G('kana', T('kana-test'));
     if (/^(biz|biz-unit)$/.test(name)) return G('work');
     if (name === 'biz-read') return G('work', { sub: '商務文章' });
@@ -314,8 +315,8 @@
     if (!cb) { cb = document.createElement('button'); cb.id = 'nvCrumb'; cb.type = 'button'; cb.className = 'nv-crumb'; cb.onclick = () => { const L = locate(curName, curP); if (!L || !L.sec) return; if (L.goal) App.go(L.goal.route || 'path', L.goal.route && L.goal.route !== 'path' ? (L.goal.params || {}) : { tab: L.goal.id }); else App.go(L.sec.route); }; if (logo) logo.after(cb); else top.appendChild(cb); }
     const c = crumb(curName, curP);
     const L0 = locate(curName, curP), xl = document.documentElement.dataset.fs === 'xl';
-    cb.textContent = xl && L0 && L0.sec ? where(L0).icon + ' ›' : c; cb.hidden = !c || /^(home|path|lookup|me)$/.test(curName); cb.setAttribute('aria-label', c ? '目前位置：' + c + '（回上層）' : '');
-    top.classList.toggle('nv-has-crumb', !!c);
+    cb.textContent = xl && L0 && L0.sec ? where(L0).icon + ' ›' : c; cb.hidden = !c || /^(home|path|lookup|games|me)$/.test(curName); cb.setAttribute('aria-label', c ? '目前位置：' + c + '（回上層）' : '');
+    top.classList.toggle('nv-has-crumb', !!c && !cb.hidden);
   }
   document.addEventListener('routechange', e => {
     const d = e.detail || {}, keep = d.name === 'path' && !(d.params || {}).tab && curName === 'path' && curP.tab;   // 學習頁已用 refresh 回報實際分頁

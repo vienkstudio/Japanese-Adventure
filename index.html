@@ -19,7 +19,7 @@
 </head>
 <body>
 <header id="top"><div class="in">
-  <a class="logo" href="#home"><span class="lg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><circle cx="15" cy="20" r="6.5" style="fill:var(--pri)"/><circle cx="26" cy="11" r="6.5" style="fill:var(--pri)"/><circle cx="38" cy="11" r="6.5" style="fill:var(--pri)"/><circle cx="49" cy="20" r="6.5" style="fill:var(--pri)"/><path d="M32 24c-4 0-6 3-8.5 7.5L12 50c-2 4 0 8 5 8h30c5 0 7-4 5-8L40.5 31.5C38 27 36 24 32 24z" style="fill:var(--text)"/><path d="M32 24c-4 0-6 3-8.5 7.5l-3.2 5.3 4.2-2.6 3.5 3 4-3.4 4 3.4 3.5-3 4.2 2.6-3.2-5.3C38 27 36 24 32 24z" style="fill:var(--card)"/></svg></span><span class="t">日語冒險</span></a>
+  <a class="logo" href="#home" aria-label="日語冒險，回首頁"><span class="lg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><circle cx="15" cy="20" r="6.5" style="fill:var(--pri)"/><circle cx="26" cy="11" r="6.5" style="fill:var(--pri)"/><circle cx="38" cy="11" r="6.5" style="fill:var(--pri)"/><circle cx="49" cy="20" r="6.5" style="fill:var(--pri)"/><path d="M32 24c-4 0-6 3-8.5 7.5L12 50c-2 4 0 8 5 8h30c5 0 7-4 5-8L40.5 31.5C38 27 36 24 32 24z" style="fill:var(--text)"/><path d="M32 24c-4 0-6 3-8.5 7.5l-3.2 5.3 4.2-2.6 3.5 3 4-3.4 4 3.4 3.5-3 4.2 2.6-3.2-5.3C38 27 36 24 32 24z" style="fill:var(--card)"/></svg></span><span class="t">日語冒險</span></a>
   <nav id="nav"></nav>
   <div id="playerChip"></div>
 </div></header>
@@ -52,7 +52,7 @@
   L([r('lookup', '工具', '🧰', { nav: true, navOrder: 2 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'data/vocab-families.js', 'js/vocab-overlay.js', 'js/lookup.js'], GU), ['css/lookup.css'].concat(GUC));
   L([r('games', '遊戲', '🎮', { nav: true, navOrder: 3 }), r('game', '遊戲', '🎮', { navParent: 'games' })], ['data/drills.js', 'data/phrasebook-data.js', 'js/games.js'], ['css/games.css']);
   L([r('me', '我的', '👤', { nav: true, navOrder: 5 })], ['js/me.js'], ['css/lookup.css']);
-  L([r('offline', '離線準備', '📥')], ['js/offline.js']);
+  L([r('offline', '離線準備', '📥', { navParent: 'lookup' })], ['js/offline.js']);
   // 複習、字卡
   L([r('review', '複習', '📌', { navParent: 'me' })], K.concat(SC, PH, ['js/review.js']));
   L([r('cards', '字卡', '🎴', { navParent: 'me' })], K.concat(SC, ['data/cards.js'], PH, LO, ['js/practice.js']), ['css/world.css']);

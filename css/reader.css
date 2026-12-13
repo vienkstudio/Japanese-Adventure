@@ -100,6 +100,8 @@ input[type=file].rd-in{padding:8px}
 .sg-lyr.z .sg-line:not(.nozh) .rd-gl{display:none}
 .rd-doc.z.mine .rd-gl.rd-gram{color:var(--muted);opacity:.85}
 .rd-doc:not(.g) .rd-gl.rd-gram{display:none}
+.rd-doc.sg-lyr.gw .sg-line .rd-gl.rd-gram{display:block;color:var(--muted)}   /* V3.43.0 U15：歌曲的「文法詞」和整句中文無關，開了就顯示 */
+.sg-play.off{opacity:.45}.sg-note.hit{outline:3px solid var(--pri);outline-offset:4px;border-radius:var(--r-s)}
 .sg-src{display:inline-block;font-size:var(--fs-xs);padding:0 .4em;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:middle;line-height:1.5}
 .sg-azh{font-style:normal}
 .rd-say{flex:none;min-width:44px;min-height:44px;border:none;background:transparent;border-radius:var(--r-pill);cursor:pointer;font-size:var(--fs-md);vertical-align:middle;color:var(--text)}
