@@ -734,3 +734,5 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 /* V3.43.1 首頁 7 格（加辭典、練習）：寬螢幕 4 欄，遊戲占 2 格 */
 @media(min-width:720px){.hm-cats{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-cat.wide{grid-column:span 2}}
 @media(max-width:719px){.hm-cats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.hm-cat{min-height:84px;padding:8px 4px}.hm-cat .ic .ico{width:28px;height:28px}.hm-cat.wide{min-height:52px}}
+.c-go{display:flex;gap:var(--sp-2);margin:var(--sp-2) 0}.c-go .btn{flex:1}
+.c-df{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible}.c-df button{min-width:0;padding:4px 2px;font-size:var(--fs-sm);white-space:normal;line-height:1.25}

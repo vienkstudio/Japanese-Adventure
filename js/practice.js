@@ -170,7 +170,7 @@
   }
   const menusOf = id => { const m = (window.MENUS || {})[id]; return Array.isArray(m) ? m : m ? [m] : []; };
   /* ---- 🎴 分級字卡 ---- */
-  const DECKS = [['hira', 'あ', '平假名'], ['kata', 'ア', '片假名'], ['daku', '゛', '濁音・拗音'], ['mine', '📌', '不會清單'], ['sent', '🃏', '冒險句卡'], ['jlpt', '📗', 'N5–N1 單字'], ['word', '📚', '場景單字'], ['phrase', '💬', '會話句'], ['adj', '🎨', '形容詞'], ['idiom', '🧩', '片語'], ['proverb', '📜', '諺語']];
+  const DECKS = [['hira', 'あ', '平假名'], ['kata', 'ア', '片假名'], ['daku', '゛', '濁音・拗音'], ['mine', '😵', '不會（全部）'], ['sent', '🃏', '冒險句卡'], ['jlpt', '📗', 'N5–N1 單字'], ['word', '📚', '場景單字'], ['phrase', '💬', '會話句'], ['adj', '🎨', '形容詞'], ['idiom', '🧩', '片語'], ['proverb', '📜', '諺語']];
   const KANA_DECK = { hira: 1, kata: 1, daku: 1 };
   // 五十音字卡：正面假名，背面讀音、諧音、聯想、字源
   function kanaCards(k) {
@@ -212,7 +212,8 @@
     return out;
   }
   // 自評難度＝ Learn 最後一次評分（0 忘了/1 困難→😵3、2 普通→🤔2、3 簡單→😊1；沒評過＝0）
-  const diffOf = id => { const e = window.Learn && Learn.get(id); return !e || e.g == null ? 0 : [3, 3, 2, 1][e.g]; };
+  // V3.44.0 使用者「不會清單跟字卡重複、不會／輕鬆篩不出來」：😵 不會＝在不會清單裡（同一份），其他依最後一次評分：簡單＝😊 輕鬆、其餘＝🤔 普通
+  const diffOf = id => { if (window.Tracker && Tracker.has(id)) return 3; const e = window.Learn && Learn.get(id); return !e || e.g == null ? 0 : e.g === 3 ? 1 : 2; };
   // 今日翻卡數（首頁「翻 10 張字卡」用）：翻面或自評都算一張
   function countCard() {
     const t = App.today(), d = App.state.cardDay && App.state.cardDay.d === t ? App.state.cardDay : { d: t, n: 0 };
@@ -226,9 +227,10 @@
     const c = list[UI.ci];
     const LVS = ['N5', 'N4', 'N3', 'N2', 'N1', 'x'];
     body.innerHTML = `<div class="tabs">${allDecks().map(([k, i, n]) => `<button data-dk="${k}" class="${UI.deck === k ? 'on' : ''}">${i} ${n}</button>`).join('')}</div>${String(UI.deck).startsWith('ul:') ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這個清單</button><small class="muted">在任何單字卡按「📂 加入清單」就會加進來</small></div>` : ''}
-      <details class="c-filt"${UI.lvF !== 'all' || UI.dF !== 'all' ? ' open' : ''}><summary>篩選${UI.lvF !== 'all' || UI.dF !== 'all' ? '（已套用）' : ''}</summary>
+      <div class="tabs c-df" role="group" aria-label="依熟悉度篩選">${[['all', '全部'], ['3', '😵 不會'], ['2', '🤔 普通'], ['1', '😊 輕鬆'], ['0', '未評']].map(([k, n]) => `<button data-df="${k}" class="${UI.dF === k ? 'on' : ''}" aria-pressed="${UI.dF === k}">${n} ${k === 'all' ? all.length : all.filter(x => diffOf(x.id) === +k).length}</button>`).join('')}</div>
+      ${list.length ? `<div class="c-go"><button type="button" class="btn primary" id="cRev">▶ 複習這 ${Math.min(20, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">✏️ 考 ${Math.min(10, list.length)} 題</button>` : ''}</div>` : ''}
+      <details class="c-filt"${UI.lvF !== 'all' ? ' open' : ''}><summary>更多篩選${UI.lvF !== 'all' ? '（已套用）' : ''}</summary>
       ${KANA_DECK[UI.deck] || UI.deck === 'mine' || UI.deck === 'sent' ? '' : `<div class="tabs" style="margin-top:0"><button data-lf="all" class="${UI.lvF === 'all' ? 'on' : ''}">全部級 ${all.length}</button>${LVS.filter(cnt).map(l => `<button data-lf="${l}" class="${UI.lvF === l ? 'on' : ''}">${CARDS.LV_NAME[l]} ${cnt(l)}</button>`).join('')}</div>`}
-      <div class="tabs" style="margin-top:0">${[['all', '全部'], ['3', '😵 困難'], ['2', '🤔 普通'], ['1', '😊 簡單'], ['0', '未評']].map(([k, n]) => `<button data-df="${k}" class="${UI.dF === k ? 'on' : ''}">${n} ${k === 'all' ? '' : all.filter(x => diffOf(x.id) === +k).length}</button>`).join('')}</div>
       ${KANA_DECK[UI.deck] ? '' : `<div class="lv-legend" style="font-size:.82em">底線顏色：${LVS.map(lvBadge).join('')}</div><div class="muted" style="font-size:.78em;margin-top:4px">${esc(window.CARDS ? CARDS.NOTE : '')}</div>`}</details>
       ${c ? `<div class="c-card" id="cCard"><div class="c-in">
           <div class="c-face"><div class="c-top"><span>${UI.ci + 1} / ${list.length}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
@@ -242,12 +244,12 @@
             ${c.hint ? `<div style="font-size:.85em;color:var(--warn)">${esc(c.hint)}</div>` : ''}
             ${c.ex ? `<div class="c-ex"><span class="jp">${esc(c.ex)}</span>${c.exzh ? `<br><small class="muted">${esc(c.exzh)}</small>` : ''}</div>` : ''}
           </div></div></div>
-        <div class="c-rate" role="group" aria-label="標這張的難度"><span class="c-rlab">標難度</span>${[[3, '😵', '困難'], [2, '🤔', '普通'], [1, '😊', '簡單']].map(([v, e, n]) => `<button class="btn${diffOf(c.id) === v ? ' on' : ''}" data-rate="${v}"><span style="font-size:1.4em">${e}</span>${n}</button>`).join('')}</div>
+        <div class="c-rate" role="group" aria-label="標這張的難度"><span class="c-rlab">標記</span>${[[3, '😵', '不會'], [2, '🤔', '普通'], [1, '😊', '輕鬆']].map(([v, e, n]) => `<button class="btn${diffOf(c.id) === v ? ' on' : ''}" data-rate="${v}"><span style="font-size:1.4em">${e}</span>${n}</button>`).join('')}</div>
         <div class="c-nav"><button class="btn sm" id="cPrev">◀ 上一張</button>
-          <span><button class="btn sm ghost" id="cSay">🔊</button><button class="track-btn${Tracker.has(c.id) ? ' on' : ''}" id="cTrack">${Tracker.has(c.id) ? '✓ 已在清單' : '＋ 不會清單'}</button></span>
+          <span><button class="btn sm ghost" id="cSay">🔊</button></span>
           <button class="btn sm" id="cNext">下一張 ▶</button></div>
-        ${list.length >= 4 ? `<button class="btn primary block c-quiz" id="cQuiz">✏️ 考考看：這副牌 ${Math.min(10, list.length)} 題四選一</button>` : ''}`
-        : `<div class="panel center muted">${UI.deck === 'jlpt' && !(window.MIND && MIND.lex && MIND.lex.N1) ? '📗 載入詞庫中…' : UI.deck === 'mine' ? '不會清單還是空的，答錯或按「＋ 不會清單」就會加進來。' : UI.deck === 'sent' ? '還沒有句卡：在冒險的店裡說對一句就會收集。' : '這個條件下沒有字卡，換個篩選吧！'}</div>`}`;
+`
+        : `<div class="panel center muted">${UI.deck === 'jlpt' && !(window.MIND && MIND.lex && MIND.lex.N1) ? '📗 載入詞庫中…' : UI.deck === 'mine' || UI.dF === '3' ? '還沒有標「😵 不會」的字：答錯、或翻卡時按 😵 就會出現在這裡。' : UI.deck === 'sent' ? '還沒有句卡：在冒險的店裡說對一句就會收集。' : '這個條件下沒有字卡，換個篩選吧！'}</div>`}`;
     const re = () => cardsView(body);
     const wid = String(UI.deck).startsWith('ul:') ? UI.deck.slice(3) : null;
     if (wid) {
@@ -256,6 +258,10 @@
       body.querySelector('#wlDel').onclick = () => { App.modal(`<h2>刪除「${esc(L ? L.name : '')}」？</h2><p>只刪清單，單字本身、備註、不會清單都不受影響。</p>`, [{ label: '刪除', cls: 'primary', onClick: () => { App.WLists.remove(wid); UI.deck = 'mine'; UI.ci = 0; re(); } }, { label: '取消' }]); };
     }
     body.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => { UI.deck = b.dataset.dk; UI.lvF = 'all'; UI.ci = 0; re(); });
+    const asItem = x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : x.kind === 'phrase' || x.kind === 'sent' || x.kind === 'idiom' || x.kind === 'proverb' ? 'phrase' : 'vocab', source: x.source || '字卡' });
+    const dn = { all: '', 3: '😵 不會', 2: '🤔 普通', 1: '😊 輕鬆', 0: '未評' }[UI.dF] || '';
+    const rv = body.querySelector('#cRev');   // V3.44.0：篩出來的牌直接複習（翻卡自評，記進複習排程；答「忘了」留在不會）
+    if (rv) rv.onclick = () => App.go('act', { steps: [{ type: 'flashcard', items: App.shuffle(list.slice()).slice(0, 20).map(asItem), title: '字卡複習' + (dn ? '・' + dn : '') }], title: '🎴 字卡複習', back: { route: 'cards', label: '回字卡' } });
     body.querySelectorAll('[data-lf]').forEach(b => b.onclick = () => { UI.lvF = b.dataset.lf; UI.ci = 0; re(); });
     body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { UI.dF = b.dataset.df; UI.ci = 0; re(); });
     if (!c) return;
@@ -266,29 +272,27 @@
       say(); countCard();
     };
     body.querySelector('#cSay').onclick = say;
-    // 作答題：從目前篩選的牌抽 10 張四選一（答對、答錯才記進度；困難／普通／簡單只是牌的分類）
+    // 作答題：從目前篩選的牌抽 10 張四選一；干擾選項從整副牌抽，篩出來只有 1～3 張也能考
     const qz = body.querySelector('#cQuiz');
     if (qz) qz.onclick = () => {
-      const pick = App.shuffle(list.slice()).slice(0, 10).map(x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : 'vocab', source: x.source || '字卡' }));
-      App.go('act', { steps: [{ type: 'choice', items: pick, params: { mode: KANA_DECK[UI.deck] ? 'kana' : 'mix', retry: false, pool: list }, title: '字卡小考' }], title: '🎴 字卡小考', back: { route: 'cards', label: '回字卡' } });
+      const pick = App.shuffle(list.slice()).slice(0, 10).map(asItem);
+      App.go('act', { steps: [{ type: 'choice', items: pick, params: { mode: KANA_DECK[UI.deck] ? 'kana' : 'mix', retry: false, pool: all }, title: '字卡小考' + (dn ? '・' + dn : '') }], title: '🎴 字卡小考', back: { route: 'cards', label: '回字卡' } });
     };
+    if (!c) return;
     body.querySelector('#cPrev').onclick = () => { UI.ci = (UI.ci - 1 + list.length) % list.length; re(); };
     body.querySelector('#cNext').onclick = () => { UI.ci = (UI.ci + 1) % list.length; re(); };
-    body.querySelector('#cTrack').onclick = () => {
-      if (Tracker.has(c.id)) Tracker.remove(c.id);
-      else Tracker.add({ id: c.id, jp: c.jp, kana: c.kana, romaji: c.romaji, zh: c.zh, hint: c.hint, emoji: c.emoji || '', source: c.source || '字卡' });
-      re();
-    };
     body.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
       const v = +b.dataset.rate;
       const cc = body.querySelector('#cCard');
       if (!cc || !cc.classList.contains('flip')) countCard();
       const wasIn = Tracker.has(c.id);
-      // 自評直接記進統一進度：😵 困難＝忘了（進不會清單）、🤔 普通＝答對、😊 簡單＝很熟
+      // 自評直接記進統一進度：😵 不會＝忘了（進不會清單）、🤔 普通＝答對、😊 輕鬆＝很熟
       Learn.record(c.id, { 3: 0, 2: 2, 1: 3 }[v], { src: 'card', item: { jp: c.jp, kana: c.kana, romaji: c.romaji, zh: c.zh, hint: c.hint, emoji: c.emoji || '', source: c.source || '字卡', lv: c.lv && c.lv !== 'x' ? c.lv : '' } });
+      const it = { id: c.id, jp: c.jp, kana: c.kana, romaji: c.romaji, zh: c.zh, hint: c.hint, emoji: c.emoji || '', source: c.source || '字卡' };
+      if (v === 3 && !Tracker.has(c.id)) Tracker.add(it, true);   // 😵 不會＝不會清單（同一份）
+      if (v !== 3 && Tracker.has(c.id)) Tracker.remove(c.id);
       let msg = `已標記「${b.textContent.trim()}」`;
-      if (v === 3 && !wasIn) msg += '・已加入不會清單';
-      else if (v !== 3 && wasIn) msg += '・記一次答對';
+      if (v !== 3 && wasIn) msg += '・移出不會';
       App.toast(msg);
       const stillIn = UI.dF === 'all' || +UI.dF === +b.dataset.rate;
       if (stillIn) UI.ci = (UI.ci + 1) % Math.max(1, list.length);
