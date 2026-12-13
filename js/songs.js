@@ -307,11 +307,14 @@
       if (!linked && tries >= 16 && m.event !== 'onError') { bad = false; note.hidden = true; }
       linked = true;
       const info = m.info || {};
-      if (m.event === 'onStateChange' && typeof info === 'number') { st = info; at = performance.now(); }
+      // V3.43.3 使用者「時序跑掉」：狀態或速度改變前先把推算的時間定住，不然每次緩衝、暫停後會退回上一次回報的時間，越播越慢
+      const rebase = () => { t0 = time(); at = performance.now(); };
+      if (m.event === 'onStateChange' && typeof info === 'number') { if (info !== st) rebase(); st = info; }
       if (info && typeof info === 'object') {
         if (typeof info.currentTime === 'number') { t0 = info.currentTime; at = performance.now(); }
+        else if (typeof info.playerState === 'number' && info.playerState !== st) rebase();
         if (typeof info.playerState === 'number') st = info.playerState;
-        if (typeof info.playbackRate === 'number') rt = info.playbackRate;
+        if (typeof info.playbackRate === 'number' && info.playbackRate !== rt) { if (typeof info.currentTime !== 'number') rebase(); rt = info.playbackRate; }
         if (typeof info.duration === 'number') d = info.duration;
       }
       if (m.event === 'onError') {
@@ -402,10 +405,9 @@
     });
     const hasRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     el.innerHTML = `<div class="sg-page">
-      <div class="sg-head"><h2 class="rd-h2" lang="ja">${esc(s.title)}</h2></div>
+      <div class="sg-stick"><div class="sg-head"><h2 class="rd-h2" lang="ja">${esc(s.title)}</h2></div><div class="sg-media"></div></div>   <!-- V3.43.3 使用者：歌詞往下捲時影片與標題留在上面 -->
       ${s.license ? `<p class="muted rd-tip sg-lic">歌詞：<a href="${esc(s.url || '')}" target="_blank" rel="noopener">${esc(s.license)}</a>${s.note ? '　' + esc(s.note) : ''}</p>` : ''}
       ${s.cover ? `<p class="sg-sub muted" lang="ja">🎤 翻唱：${esc(s.cover.by || '（未知）')}${s.cover.orig ? `・原曲 ${esc(s.cover.orig)}` : ''}</p>` : ''}
-      <div class="sg-media"></div>
       <p class="rd-warn sg-twarn" role="status" hidden></p>
       <!-- V3.41.0（介面對照 P1⑦）播放頁預設只露 ▶、速度、練完這首、讀音、中文、⋯；其他收進「⋯ 更多」 -->
       <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="rd-tg sg-tg" role="group" aria-label="顯示">
@@ -454,6 +456,8 @@
       </div>
     </div>`;
     V.root = el.querySelector('.sg-page');
+    { const top = document.getElementById('top'), stk = V.root.querySelector('.sg-stick'), fit = () => { if (!V.root.isConnected) return; V.root.style.setProperty('--sg-top', (top && getComputedStyle(top).position !== 'static' ? top.offsetHeight : 0) + 'px'); V.root.style.setProperty('--sg-stick-h', ((stk ? stk.offsetHeight : 0) + (top ? top.offsetHeight : 0)) + 'px'); };
+      fit(); if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(stk); if (top) ro.observe(top); V.ro = ro; } }   // V3.43.3 影片與標題黏在頂列下方
     const $ = q => V.root.querySelector(q);
     V.$ = $;
     // 播放器
@@ -558,7 +562,7 @@
 
   function cleanup(V) {
     if (V.dead) return; V.dead = true;
-    clearInterval(V.timer);
+    clearInterval(V.timer); if (V.ro) V.ro.disconnect();
     try { V.P2.destroy(); } catch (e) { }
     stopRec(V, true);
     V.recs.forEach(r => URL.revokeObjectURL(r.url)); V.recs = [];

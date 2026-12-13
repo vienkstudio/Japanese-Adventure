@@ -305,3 +305,9 @@ input[type=file].rd-in{padding:8px}
 .sg-cov[disabled]{opacity:.6}
 .sg-quick{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0}.sg-quick .sg-tg{flex:1;margin:0}.sg-moreb{min-width:44px;min-height:40px;border-radius:var(--r-pill,999px);border:1px solid var(--line);background:var(--card);color:var(--text);font-size:var(--t-h);line-height:1}.sg-moreb.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
 .sg-more{border:1px dashed var(--line);border-radius:var(--r-m);padding:var(--s-2);margin-bottom:var(--s-2);display:flex;flex-direction:column;gap:var(--s-2)}.sg-more[hidden]{display:none}.sg-more .sg-row2{display:flex;flex-wrap:wrap;gap:6px}.sg-more .sg-tg{flex-wrap:wrap;overflow:visible}.sg-rate1{min-width:52px}
+/* V3.43.3 歌詞往下捲時影片與標題留在上面（頂列下方）；影片最高 34vh，留空間給歌詞 */
+.sg-stick{position:sticky;top:var(--sg-top,0px);z-index:20;background:var(--bg);padding-bottom:var(--sp-1)}
+.sg-stick .sg-media{margin:var(--sp-1) 0 0}
+.sg-stick .sg-yt{min-height:0;width:min(100%,calc(34vh * 16 / 9));margin:0 auto}
+.sg-line{scroll-margin-top:var(--sg-stick-h,0px)}
+.sg-stick:has(.sg-note:not([hidden])){position:static}
