@@ -554,6 +554,7 @@ function stageLine(ids) {
       const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz]'); if (!b) return;
       if (b.dataset.more) { UI.more[b.dataset.more] = (UI.more[b.dataset.more] || 0) + 1; paint(body, UI.tab); return; }
       if (b.dataset.bz) { UI.bz = UI.bz === b.dataset.bz ? '' : b.dataset.bz; paint(body, UI.tab); return; }
+      if (b.dataset.go === 'path' && b.dataset.tab) { UI.tab = b.dataset.tab; App.go('path', { tab: b.dataset.tab }); return; }
       if (b.dataset.go) { App.go(b.dataset.go, b.dataset.lv ? { lv: b.dataset.lv, t: b.dataset.t } : {}); return; }
       const id = b.dataset.u, u = (body._list || []).find(x => x.id === id);
       if (u && u.route) App.go(u.route, u.params || {}); else App.go('path-unit', { id });
@@ -669,9 +670,9 @@ function stageLine(ids) {
         html = `<div class="pa-map" id="paMap"><p class="center muted pa-load">🚃 前往街區…</p></div>
           <h3 class="pa-xh">📍 地點</h3><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}"><span aria-hidden="true">${esc(u.icon)}</span>${esc(u.title)}${u.stars ? `<small aria-label="${u.stars} 星">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
           <div class="pa-chal"><button type="button" class="btn sm" data-go="boot">🎧 聽力特訓</button><button type="button" class="btn sm" data-go="play">🗾 冒險地圖</button></div>
-          <div class="pa-xall"></div>`;
+          <button type="button" class="btn block pa-drill" data-go="path" data-tab="drill">🎯 練習：情境任務・聽力・看標示</button>`;   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
       }
-      if (tab === 'kana') html = (window.KanaPrep ? KanaPrep.mini() : '') + '<div class="pa-kt"></div><div class="pa-x"></div>';   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
+      if (tab === 'kana') html = (window.KanaPrep ? KanaPrep.mini() : '') + '<div class="pa-kt"></div><button type="button" class="btn block pa-drill" data-go="path" data-tab="drill">🎯 練習：五十音字卡・假名小考</button>';   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
     }
     body.innerHTML = html;
     if (tab === 'travel') {
@@ -679,10 +680,8 @@ function stageLine(ids) {
       const go = () => window.World && World.districtInto ? World.districtInto(m) : null;
       Promise.resolve(window.World && World.districtInto ? 0 : (window.Home && Home.need ? Home.need('play') : App.loadScript('js/world.js'))).then(go).catch(() => { if (m.isConnected) m.innerHTML = '<button type="button" class="btn block" data-go="play">🗾 打開冒險地圖</button>'; });
     }
-    if (tab === 'travel') allExtras(body.querySelector('.pa-xall'), list);
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
-    if (tab === 'kana') extras(body, 'kana', 'kana');
-    else if (tab === 'exam') extras(body, 'exam', lv.toLowerCase());
+    if (tab === 'exam') extras(body, 'exam', lv.toLowerCase());
   }
 
   /* ---------------- 單元頁 ---------------- */

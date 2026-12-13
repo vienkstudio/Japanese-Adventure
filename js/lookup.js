@@ -42,6 +42,13 @@
       ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${lvB(w.lv)}${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。商品名或整句中若有已收錄詞，會另列出可辨識的部分。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
+  // V3.43.2 使用者：搜尋結果點單字不再跳到辭典頁，先在原地開小卡；要看完整說明再進去
+  const WMAP = {};
+  function wordCard(w) {
+    if (!w) return;
+    App.modal(`<h2 lang="ja">${esc(w.jp)}</h2>${w.kana && w.kana !== w.jp ? `<p lang="ja">${esc(w.kana)}</p>` : ''}<p>${esc(w.zh || '')}</p><div>${lvB(w.lv)}</div>`,
+      [{ label: '🔊 聽讀音', onClick: () => App.speak(w.kana || w.jp) }, { label: '完整說明 ›', onClick: () => App.go('kb-page', { id: w.id }) }, { label: '關閉' }]);
+  }
   function catalogCard(w) {
     if(!w)return;
     const source=w.attribution || (w.origin==='self'?'本站自編（AI協助，待審核）':w.origin==='mixed'?'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z；本站自編補充（AI協助，待審核）':'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z');
@@ -433,7 +440,7 @@
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
-    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kb="${esc(w.id)}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
+    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
@@ -511,6 +518,7 @@
       else if (d.catalogRetry != null) { searchCatalog(UI.q, refresh); refresh(); }
       else if (d.catalogOffline != null) App.go('offline');
       else if (d.nv) { const N = NV(); if (N) N.go(N.byId(d.nv), d.last && (App.state.nav || {}).last); }
+      else if (d.kw) wordCard(WMAP[d.kw]);
       else if (d.kb) App.go('kb-page', { id: d.kb });
       else if (d.pbq) App.go('phrasebook', { q: UI.q });
       else if (d.pbc) App.go('phrasebook', { cat: d.pbc });
