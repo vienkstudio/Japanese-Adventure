@@ -736,3 +736,15 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 @media(max-width:719px){.hm-cats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.hm-cat{min-height:84px;padding:8px 4px}.hm-cat .ic .ico{width:28px;height:28px}.hm-cat.wide{min-height:52px}}
 .c-go{display:flex;gap:var(--sp-2);margin:var(--sp-2) 0}.c-go .btn{flex:1}
 .c-df{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible}.c-df button{min-width:0;padding:4px 2px;font-size:var(--fs-sm);white-space:normal;line-height:1.25}
+/* V3.44.1（介面對照複測 P1-b）把閱讀、設定、旅遊手冊、日檢挑戰、冒險地圖的文字套進 4 階字級（13／16／20／28），不再有 11、12、14、15、21px */
+.tabs button,[role=tablist] button{font-size:var(--t-body)}
+.btn.sm{font-size:var(--t-cap)}
+.voice-warn,.voice-warn b{font-size:var(--t-cap)}
+.st-lbl small,.pb-off .btn.sm,.jp-tile small{font-size:var(--t-cap)}
+.jp-t{font-size:var(--t-h)}
+.jp-cont span{font-size:var(--t-body)}
+.ruby-big rt,[data-fs=l] .sg-lyr rt,[data-fs=xl] .sg-lyr rt{font-size:max(var(--t-cap),.5em)}
+.hm-main .ic .ico{width:30px;height:30px}.hm-goal .ico{width:1.1em;height:1.1em}
+.ico-w .ico{width:1.4em;height:1.4em;color:var(--pri)}
+.hm-cat b{font-size:var(--t-body)}.hm-main .go{font-size:var(--t-h)}
+section .jp-t,.jp-page .jp-t{font-size:var(--t-h)}.jp-page small,.jp-tile small{font-size:var(--t-cap)}

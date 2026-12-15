@@ -23,11 +23,11 @@
 .jp-chip.lv{background:var(--acc-t);color:var(--acc-d)}
 .jp-risk{background:var(--pri-t);color:var(--pri);font-weight:800;border-radius:14px;padding:8px 14px;margin:0}
 .jp-cont{display:flex;align-items:center;gap:10px;border:none;border-radius:18px;background:var(--pri);color:var(--on-pri);font:inherit;font-weight:800;font-size:1.1em;min-height:56px;padding:8px 18px;cursor:pointer;text-align:left;box-shadow:var(--shadow2)}
-.jp-cont small{display:block;font-weight:500;font-size:.72em;opacity:.95}
+.jp-cont small{display:block;font-weight:500;font-size:var(--t-cap);opacity:.95}
 .jp-cont:active,.jp-tile:active,.jp-node:active{transform:scale(.97)}
 .jp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .jp-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:none;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-weight:800;min-height:64px;padding:10px 14px;cursor:pointer;text-align:left}
-.jp-tile small{font-weight:500;font-size:.78em;color:var(--muted);line-height:1.3}
+.jp-tile small{font-weight:500;font-size:var(--t-cap);color:var(--muted);line-height:1.3}
 .jp-tile.wide{grid-column:1/-1}
 .jp-sec{margin:6px 0 0;font-weight:800;font-size:.95em}
 .jp-map{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;background:var(--wd-sea);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}

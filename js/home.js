@@ -241,6 +241,7 @@
     if (r === 2 && P.length) return App.go('path-unit', { id: 'tr-' + P[Math.floor(Math.random() * P.length)][0] });
     const t = window.NAV && NAV.byId && NAV.byId('kana-test'); return t ? NAV.go(t) : App.go('games');
   }
+  const GICO = { travel: 'travel', exam: 'exam', work: 'work', fun: 'read', song: 'song' };   // V3.44.1 今日練習主鈕與目的切換用 SVG 圖示
   let lvOpen = false;
   function render(el) {
     const p = App.profile();
@@ -260,8 +261,8 @@
       goalHTML = `<div class="hm-today">
         <p class="hm-cap">今天的練習<small>${pg ? `進行中 ${pg.done}／${pg.tot}` : learnOk && d.applied ? '今天完成了 🎉' : '約 ' + pl.min + ' 分鐘'}</small></p>
         <ol class="hm-steps">${stp(learnOk, !learnOk, '1', step1)}${stp(learnOk, false, '2', step2)}${stp(!!d.applied, learnOk && !d.applied, '3', km ? '五十音下一行' : APPLY_TXT[goal])}</ol>
-        <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (GOAL_OF[goal] || GOALS[0])[1]}</span><span><b>${esc(big.replace(/^▶ /, ''))}</b><small>${esc(pg ? '接著上次的題目繼續' : !d.done ? '照順序帶你做完，不用自己找' : d.applied ? '想多練可以再練一次' : (d.apLabel || '還差最後一步：用出來'))}</small></span><span class="go" aria-hidden="true">▶</span></button>
-        ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
+        <button type="button" class="hm-main" id="hm-main" data-g2="${g2}"><span class="ic" aria-hidden="true">${km ? 'あ' : (App.ico && GICO[goal] ? App.ico(GICO[goal]) : (GOAL_OF[goal] || GOALS[0])[1])}</span><span><b>${esc(big.replace(/^▶ /, ''))}</b><small>${esc(pg ? '接著上次的題目繼續' : !d.done ? '照順序帶你做完，不用自己找' : d.applied ? '想多練可以再練一次' : (d.apLabel || '還差最後一步：用出來'))}</small></span><span class="go" aria-hidden="true">▶</span></button>
+        ${!km && lessonGoals(p).length > 1 ? `<button type="button" class="hm-goal" id="hm-goal" aria-label="切換今天的目的">今天練：<b>${App.ico && GICO[goal] ? App.ico(GICO[goal]) : GOAL_OF[goal][1]} ${esc(GOAL_SHORT[goal])}</b><span aria-hidden="true">⇄ 換</span></button>` : ''}
         ${g ? `<button type="button" class="hm-goalbar" id="hm-goalbar" aria-label="字詞目標進度，點一下調整"><b>${esc(goalLine(g))}</b><small>${esc(scopeName(g.t.scope))} ${g.t.words} 個字詞・已學 ${g.studied}</small><i style="--p:${g.pct}%" aria-hidden="true"></i></button>` : ''}
       </div>`;
     }
@@ -273,7 +274,7 @@
       song: `<button type="button" class="hm-big" id="hm-song"><span class="ic" aria-hidden="true">🎵</span><span><b>${songL && songL.id ? '繼續跟唱：' + esc(songL.title || '') : '唱一首日文歌'}</b><small>${songL && songL.id ? '從上次那首接著唱 ›' : '熱門歌一鍵匯入，看懂歌詞 ›'}</small></span></button>`,
       roll: `<button type="button" class="hm-big hot" id="hm-roll"><span class="ic" aria-hidden="true">🎲</span><span><b>來一題</b><small>隨機：小遊戲、一首歌、一個場景或五十音小考</small></span></button>`,
       three: `<h2 class="hm-h">你現在想…</h2><div class="hm-3"><button type="button" class="hm-3b" id="hm-use"><span class="ic" aria-hidden="true">🧰</span><b>查・用</b><small>查詞句、給店員看的句子、離線包</small></button><button type="button" class="hm-3b" id="hm-play"><span class="ic" aria-hidden="true">🎮</span><b>玩</b><small>點餐大冒險、收銀快打、聽寫快手</small></button></div>`,
-      today: goalHTML ? `<h2 class="hm-h">📚 練<small>每天排好的新學＋複習</small></h2>${goalHTML}` : '',
+      today: goalHTML || '',   // V3.44.1 拿掉「📚 練」小標（和「今天的練習」重複、又是 emoji）
       cont: contHTML(),
       all: `<button type="button" class="hm-all" id="hm-learn">看全部課程：五十音・旅遊・日檢・商務・閱讀・歌曲 ›</button>`
     };

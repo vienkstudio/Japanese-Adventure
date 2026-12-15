@@ -294,7 +294,7 @@
     const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.src.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1${origin ? '&origin=' + encodeURIComponent(origin) : ''}`;
     const off = navigator.onLine === false;
     box.innerHTML = `<div class="sg-yt">${off ? '' : `<iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
-      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 目前離線，YouTube 無法播放。歌詞與查詞仍可使用；每句旁的 🔊 可以聽讀音。' : ''}</p>`;
+      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 離線中，影片播不了；歌詞和查詞照常。' : ''}</p>`;
     const fr = box.querySelector('iframe'), note = box.querySelector('.sg-note');
     let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0, bad = off;   // bad：這部影片在這裡播不了（U16：▶ 要有反應）
     const post = o => { try { fr && fr.contentWindow && fr.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) { } };
@@ -321,8 +321,10 @@
         // 評審 v18：官方 MV 多半禁止嵌入（錯誤 101／150）；改成「到 YouTube 播放＋這裡看歌詞」
         const code = typeof info === 'number' ? info : 0, ban = code === 101 || code === 150 || code === 153;
         bad = true; note.hidden = false;
-        note.innerHTML = (ban ? '😵 這部影片（多半是官方 MV）不允許在其他網站播放。' : '😵 這部影片暫時無法播放。')
-          + '<br>可以：① <a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(String(s.title || '').replace(/（.*$/, '') + ' 歌詞') + '" target="_blank" rel="noopener">找歌詞影片或翻唱 ↗</a>，按 ✏️ 貼上網址換成可播放的版本；② <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(s.src.yt) + '" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>，邊聽邊在這裡看歌詞；③ 改貼音檔網址。';   // 對抗補測 8：不提示語音朗讀
+        // V3.44.1（介面對照複測 P1-a）一行說明＋「換版本」，影片框縮成一列，第一屏留給歌詞
+        const q = encodeURIComponent(String(s.title || '').replace(/（.*$/, '') + ' 歌詞');
+        note.innerHTML = `😵 ${ban ? '官方 MV 不給外站播放' : '這部影片暫時播不了'}　<a class="btn sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" title="找歌詞影片或翻唱，複製網址後到「⋯ → ✏️ 編輯歌曲」貼上">換版本 ↗</a> <a class="btn sm ghost" href="https://www.youtube.com/watch?v=${encodeURIComponent(s.src.yt)}" target="_blank" rel="noopener">到 YouTube 聽 ↗</a>`;
+        note.classList.add('sg-note1'); const mb = note.closest('.sg-media'); if (mb) mb.classList.add('fail');
       }
       onState && onState();
     };
@@ -413,7 +415,7 @@
       <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="rd-tg sg-tg" role="group" aria-label="顯示">
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button></div>
-        <button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
+        <button type="button" class="sg-info" aria-label="怎麼用">ⓘ</button><button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
       <div class="sg-more" hidden>
       ${s.demo ? '' : '<button type="button" class="btn ghost sm sg-edit">✏️ 編輯歌曲</button>'}
       <div class="tabs sg-modes" role="tablist" ${hasLyrics ? '' : 'hidden'}>
@@ -505,6 +507,7 @@
     });
     // V3.41.0：⋯ 更多（模式、其他顯示切換、A-B 循環、錄音、整首位移、編輯）；速度改單鈕輪流切換
     { const more = $('.sg-more'), mb = $('.sg-moreb'), r2 = $('.sg-row2'); if (r2 && more) more.querySelector('.sg-more2').appendChild(r2);
+      const ib = $('.sg-info'); if (ib) ib.onclick = () => toast(HELP.sing);
       if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
       const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
@@ -659,7 +662,7 @@
     }
     V.mode = m;
     V.root.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
-    V.$('.sg-help').textContent = HELP[m] + (m === 'sing' && V.P2.timed && !V.s.lines.some(l => l.t != null) ? '　※ 還沒對時：到「⋯」按「⏱ 對時」標記每句開始時間，才會逐句高亮。' : '');
+    V.$('.sg-help').textContent = m === 'sing' ? (V.P2.timed && !V.s.lines.some(l => l.t != null) ? '還沒對時：「⋯ → ⏱ 對時」標記每句開始，才會逐句高亮。' : '') : HELP[m];   // V3.44.1 跟唱說明收進 ⓘ，第一屏留給歌詞
     V.$('.sg-markb').hidden = m !== 'mark';
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }

@@ -20,6 +20,9 @@
   ];
   const UI = { cat: 'must', q: '' };
   const cats = () => CATS;
+  // V3.44.1 分類鈕用 SVG 圖示（和首頁、學習分頁同一套），不用 emoji
+  const CI = { must: 'star', emer: 'sos', move: 'move', eat: 'eat', shop: 'shop', stay: 'stay', see: 'see' };
+  const CICO = (id, n) => App.ico && CI[id] ? App.ico(CI[id]) + ' ' + String(n).replace(/^\S+\s/, '') : n;
   // 五十音：唯一入口是五十音路線。先把目前這筆歷史的參數清掉，返回時才不會又被轉走
   function toKana() {
     try { const s = history.state; if (s && s.jpq && s.name === 'phrasebook') history.replaceState(Object.assign({}, s, { params: {} }), ''); } catch (e) { }
@@ -225,9 +228,9 @@
   function row(w, srcName) {
     const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : '';
     const it = App.wordItem({ jp: w.jp, kana: kn || w.kana, romaji: romOf(w), zh: w.zh, hint: w.hint }, srcName || w.src || '手冊', 'phrase');
-    return `<div class="pb-row"><button type="button" class="pb-say" data-say="${k}" aria-label="播放">🔊</button>
+    return `<div class="pb-row"><button type="button" class="pb-say" data-say="${k}" aria-label="播放">${App.ico ? App.ico('speaker') : '🔊'}</button>
       <div class="pb-t"><p class="jp" lang="ja">${wrapJP(w.jp)}</p>${kn ? `<p class="k" lang="ja">${esc(kn)}</p>` : ''}${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">🕒 ${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
-      <div class="pb-act"><button type="button" class="pb-show" data-show="${k}" aria-label="放大給店員看">📢</button>${App.trackBtn(it, true)}</div></div>`;
+      <div class="pb-act"><button type="button" class="pb-show" data-show="${k}" aria-label="放大給店員看">${App.ico ? App.ico('show') : '📢'}</button>${App.trackBtn(it, true)}</div></div>`;
   }
   const vocab = w => { const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : ''; return `<button type="button" data-say="${k}"><b lang="ja">${esc(w.jp)}</b><small>${esc([kn, rm].filter(Boolean).join('・'))}</small><small>${esc(w.zh)}</small>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}</button>`; };
 
@@ -348,7 +351,7 @@
     el.innerHTML = `<section class="pb">
       <h1>📖 旅遊會話手冊</h1>
       <input class="pb-search" type="search" placeholder="搜尋：多少錢、退稅、儲值、ikura…" value="${esc(UI.q)}" aria-label="搜尋會話">
-      <div class="pb-cats">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${n}</button>`).join('')}</div>
+      <div class="pb-cats">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${CICO(id, n)}</button>`).join('')}</div>
       <div class="pb-off" id="pb-off" role="status"></div>
       <div id="pb-list"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
     offlineBox(el);

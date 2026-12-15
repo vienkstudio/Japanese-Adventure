@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.44.0';
+  const APP_VERSION = '3.44.1';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -739,10 +739,31 @@
     drill: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
     dict: 'M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zM5 18a2 2 0 0 1 2-2h11M9 8h6',
     chat: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 4v-4H6a2 2 0 0 1-2-2zM8 9h8M8 12h5',
-    plus: 'M12 5v14M5 12h14'
+    plus: 'M12 5v14M5 12h14',
+    // V3.44.1 分類圖示（旅遊手冊、首頁練習等）
+    star: 'M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z',
+    move: 'M7 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5 11h14M8.5 14h.01M15.5 14h.01M8 17l-2 3M16 17l2 3',
+    eat: 'M4 11h16a8 8 0 0 1-16 0zM9 3v5M12 3v5M15 3v5M8 21h8',
+    shop: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
+    stay: 'M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3M7 11.5a1.5 1.5 0 1 0 0-.01',
+    see: 'M3 6h18M5 9h14M7 9v11M17 9v11M4 6l1-2h14l1 2',
+    speaker: 'M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11',
+    show: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5',
+    listen: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z',
+    grammar: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+    paste: 'M9 4h6v3H9zM9 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H15M9 12h6M9 16h4',
+    link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    practice: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'
   };
   const ico = (n, cls) => NAV_SVG[n] ? `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : '';
   // V3.41.0 吉祥物「富士爪」：Logo 的富士山肉球加上臉；mood＝ok（笑）、ng（加油）、cheer（舉手）、idle
+  // V3.44.1（介面對照複測 P1-c）按鈕上的分類 emoji 換成同一套 SVG：只換「按鈕圖示位置」（下面幾個 selector 的第一個圖示），內文、文章插圖、程度與語音的表情不動
+  const EMO_ICO = { '🔤': 'kana', '🧩': 'grammar', '📄': 'read', '🎧': 'listen', '📝': 'exam', '📋': 'paste', '🔗': 'link', '🧳': 'travel', '💼': 'work', '🎵': 'song', '📖': 'book', '🎮': 'games', '🔍': 'lookup' };
+  const ICO_SEL = '.ch-item > .ic, .rd-act > span:first-child, .ob-goal > span:first-child, .ob-opt[data-goal] > span:first-child';
+  function icoize(root) {
+    (root || document).querySelectorAll(ICO_SEL).forEach(e => { if (e.querySelector('svg')) return; const k = e.textContent.trim().replace(/\uFE0F/g, ''); if (EMO_ICO[k]) { e.innerHTML = ico(EMO_ICO[k]); e.classList.add('ico-w'); } });
+  }
+  let icoT = 0; try { new MutationObserver(() => { clearTimeout(icoT); icoT = setTimeout(() => icoize(document.getElementById('main')), 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
   function mascot(mood, size) {
     const m = mood || 'idle', z = size || 64;
     const face = m === 'ng' ? '<path d="M25 42l4 2M39 42l-4 2" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><circle cx="27" cy="46" r="2.2" style="fill:var(--card)"/><circle cx="37" cy="46" r="2.2" style="fill:var(--card)"/><path d="M28.5 53c2-1.5 5-1.5 7 0" style="stroke:var(--card);stroke-width:2.2;stroke-linecap:round;fill:none"/>'
