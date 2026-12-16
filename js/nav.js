@@ -34,7 +34,7 @@
     T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
     T('boot', 'travel', '🎧', '聽力特訓', '店員問句聽解、看板、數字、量詞', ['特訓', '聽力', '聽力特訓', '看板', '數字', '量詞', '聽解', 'listening'], { route: 'boot' }),
     T('chal', 'exam', '🏆', '日檢挑戰', '文字、文法、讀解、聽解分科題與 30 題診斷測驗', ['挑戰', '日檢挑戰', '模擬考', '診斷測驗', '考古題', '測驗', '讀解', '聽解', '分科', 'mock', 'test'], { route: 'challenge' }),
-    T('songs', 'song', '🎶', '跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', '動漫', '动漫', 'anime', 'song', 'music'], { route: 'songs' }),
+    T('songs', 'song', '🎶', '歌曲跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', '動漫', '动漫', 'anime', 'song', 'music'], { route: 'songs' }),
     T('read', 'fun', '📄', '文章・新聞', '每日短文、新聞、商務文章、匯入網址', ['閱讀', '阅读', '文章', '短文', '我的文章', 'reading', '新聞', '新闻', 'news', 'nhk', 'yahoo', '網址', '网址', '網頁', '連結', '链接', '匯入', '貼上', 'url', 'link', '商務閱讀', '商業文章', '職場文章'], { route: 'read', params: { sec: 'art' },
       sub: [{ name: '新聞', route: 'read', params: { sec: 'news' }, kw: ['新聞', '新闻', 'news', 'nhk', 'yahoo'] }, { name: '匯入網址', route: 'read', params: { mode: 'url' }, kw: ['網址', '网址', '網頁', '連結', '链接', '匯入', '貼上', 'url', 'link'] },
         { name: '商務閱讀', kw: ['商務閱讀', '商業文章', '職場文章', '商務文章'], route: 'biz' }] }),
@@ -119,13 +119,12 @@
     { id: 'dict', icon: '📘', name: '辭典', route: 'path', params: { tab: 'dict' }, tools: [] },   // V3.43.1 使用者：辭典、練習和日檢平行
     { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: [] },
     { id: 'work', group: 'biz', tools: ['dict~2'] },   // 評審 v18：商務底下直接有敬語、商務文章
-    { id: 'song', tools: [] },   // 歌曲、閱讀分頁本身就是功能入口，不再重複列「跟唱」「文章・新聞」
     { id: 'fun', tools: [] }
   ].map(g => Object.assign({}, PLACES.find(x => x.id === g.id), g));
   const SECTIONS = [
     { id: 'home', icon: '🏠', name: '首頁', route: 'home', tools: [] },
     { id: 'lookup', icon: '🧰', name: '工具', route: 'lookup', tools: ['dict', 'phrasebook'] },
-    { id: 'games', icon: '🎮', name: '遊戲', route: 'games', tools: [] },
+    { id: 'games', icon: '🎮', name: '遊戲', route: 'games', tools: ['songs'] },
     { id: 'learn', icon: '🧭', name: '學習', route: 'path', goals: GOALS },
     { id: 'me', icon: '👤', name: '我的', route: 'me', tools: ['cards', 'settings', 'backup'] }
   ];
@@ -158,7 +157,7 @@
     if (name === 'kana-quiz') return G('kana', T('kana-test'));
     if (/^(biz|biz-unit)$/.test(name)) return G('work');
     if (name === 'biz-read') return G('work', { sub: '商務文章' });
-    if (/^(songs|song)$/.test(name)) return G('song');
+    if (/^(songs|song)$/.test(name)) return { sec: sec('games'), tool: byId('songs') };   // V3.45.0 使用者：歌曲放進遊戲
     if (/^(read|read-article)$/.test(name)) return G('fun');
     if (/^(challenge|challenge-play)$/.test(name)) return G('exam', T('chal'));
     if (/^(play|event)$/.test(name)) return G('travel', T('play'));

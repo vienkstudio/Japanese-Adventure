@@ -748,3 +748,7 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 .ico-w .ico{width:1.4em;height:1.4em;color:var(--pri)}
 .hm-cat b{font-size:var(--t-body)}.hm-main .go{font-size:var(--t-h)}
 section .jp-t,.jp-page .jp-t{font-size:var(--t-h)}.jp-page small,.jp-tile small{font-size:var(--t-cap)}
+/* V3.45.0 功能提示收進右上 💡 */
+#main .hint-off{display:none!important}
+.nv-hint{font-size:var(--t-h)}.nv-hint[hidden]{display:none}
+.hint-list{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:var(--s-2);text-align:left}

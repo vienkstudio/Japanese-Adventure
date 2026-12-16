@@ -38,6 +38,9 @@
     return LV.includes(l) ? l : 'N5';
   }
 
+  // V3.45.0 使用者：辭典直接依「使用者程度＋往上一級」顯示（N5→N5・N4；N1 只有 N1）
+  function profLvs() { const D = ['N5', 'N4', 'N3', 'N2', 'N1'], me = profLv(), up = D[D.indexOf(me) + 1]; return up && LV.includes(up) ? [me, up] : [me]; }
+
   /* ---------------- 資料 → Item ---------------- */
   const jp0 = s => window.Learn && Learn.jp0 ? Learn.jp0(s) : (String(s).split(/[;；]/)[0].replace(/[（(][^）)]*[）)]/g, '').replace(/[〜～]/g, '').trim()) || s;   // 全站同一份清理（js/learn.js lexForm）
   const WORDS = {};
@@ -243,7 +246,7 @@
   const homeOpen = lv => PR.home && PR.home[lv] !== undefined ? !!PR.home[lv] : lv === profLv();
   function renderHome(el) {
     const me = profLv();
-    const c = shell(el, 'home', [['辭典', {}]]);
+    const c = shell(el, 'home', [['辭典', { home: 1 }]]);
     const lvCard = lv => {
       const big = homeOpen(lv);
       const wl = learnedCount(lv, 'word'), gl = learnedCount(lv, 'gram'), wt = total(lv, 'word'), gt = total(lv, 'gram');
@@ -271,7 +274,7 @@
 
   /* ---------------- 等級頁 ---------------- */
   function renderLv(el, lv) {
-    const c = shell(el, lv, [['辭典', {}], [lv, { p: 'lv', lv }]]);
+    const c = shell(el, lv, [['辭典', { home: 1 }], [lv, { p: 'lv', lv }]]);
     const wl = learnedCount(lv, 'word'), gl = learnedCount(lv, 'gram'), wt = total(lv, 'word'), gt = total(lv, 'gram');
     c.innerHTML = `<h1 class="kb-h1"><i class="kb-dot ${lv.toLowerCase()}"></i>${lv}</h1>
       <div class="kb-lvc open"><div class="kb-lvb">
@@ -289,12 +292,12 @@
     if (p.lv) { v.f = Object.assign({}, v.f, { lv: [p.lv] }); }
     if (p.preset === 'travel') v.f = Object.assign({}, v.f, { travel: true });
     if (p.preset === 'core') v.f = Object.assign({}, v.f, { core: true });
-    if (!v.f.lv || !v.f.lv.length) v.f.lv = [profLv()];
+    if (!v.f.lv || !v.f.lv.length) v.f.lv = profLvs();
     savePR();
     DB = { kind, special: null };
     LIM = {}; PAGE = 0;
-    const lvs = v.f.lv.length === 1 ? v.f.lv[0] : '多個等級';
-    const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, [['辭典', {}], [lvs, v.f.lv.length === 1 ? { p: 'lv', lv: v.f.lv[0] } : {}], [KIND[kind].name, { p: 'db', kind }]]);
+    const lvs = v.f.lv.length <= 2 ? v.f.lv.join('・') : '多個等級';
+    const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, [['辭典', { home: 1 }], [lvs, v.f.lv.length === 1 ? { p: 'lv', lv: v.f.lv[0] } : {}], [KIND[kind].name, { p: 'db', kind }]]);
     c.innerHTML = `<h1 class="kb-h1">${KIND[kind].icon} ${lvs} ${KIND[kind].name}<small class="kb-cnt"></small></h1>
       ${kind === 'gram' ? nextCard(true, v.f.lv.length === 1 ? v.f.lv[0] : null) : ''}
       <div class="kb-views" role="tablist">${VIEWS.map(x => `<button type="button" role="tab" class="kb-vt${v.view === x[0] ? ' on' : ''}" data-view="${x[0]}" aria-selected="${v.view === x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div>
@@ -320,7 +323,7 @@
     DB = { kind: 'mix', special: which };
     LIM = {}; PAGE = 0;
     const t = which === 'fav' ? '⭐ 收藏' : '🕘 最近開啟';
-    const c = shell(el, which, [['辭典', {}], [t.slice(2), { p: which }]]);
+    const c = shell(el, which, [['辭典', { home: 1 }], [t.slice(2), { p: which }]]);
     c.innerHTML = `<h1 class="kb-h1">${t}</h1><div class="kb-body"><p class="muted center">載入中…</p></div>`;
     let ids = which === 'fav' ? null : ST.recent.slice();
     const favLv = Learn.views(e => e.fav).map(v => v.lv).filter(l => LV.includes(l));
@@ -430,7 +433,7 @@
   /* ---------------- 動詞變化頁 ---------------- */
   function renderConj(el) {
     DB = { kind: 'conj', special: 'conj' };
-    const c = shell(el, 'conj', [['辭典', {}], ['動詞變化', { p: 'conj' }]]);
+    const c = shell(el, 'conj', [['辭典', { home: 1 }], ['動詞變化', { p: 'conj' }]]);
     const KN = { form: '變化形', tense: '時態', aspect: '體貌' };
     c.innerHTML = `<h1 class="kb-h1">🔁 動詞變化<small class="kb-cnt">${CONJ.length} 項</small></h1>
       ${['form', 'tense', 'aspect'].map((k, i) => { const items = CONJ.filter(x => x.ref.kind === k); return items.length ? `<section class="kb-grp open"><div class="kb-gh static"><span class="kb-gn">${KN[k]}</span><span class="kb-gc">${items.length}</span></div><div class="kb-list">${items.map(rowHTML).join('')}</div></section>` : ''; }).join('')}`;
@@ -441,7 +444,7 @@
   function formTable(f) { return `<table class="kb-ft">${M.CONJ.filter(c => f[c.id]).map(c => `<tr><th><button type="button" class="kb-lnk" data-open="cj:${c.id}">${esc(c.name)}</button></th><td class="jp">${esc(f[c.id])}${sayB(f[c.id], 1)}</td></tr>`).join('')}</table>`; }
   function itemHTML(it, mode) {
     const s = stOf(it.id), r = it.ref;
-    const crumb = mode === 'full' ? crumbs([['辭典', {}], ...(it.lv ? [[it.lv, { p: 'lv', lv: it.lv }]] : []), [KIND[it.kind].name, it.kind === 'conj' ? { p: 'conj' } : { p: 'db', kind: it.kind, lv: it.lv }], [it.jp, {}]]) : '';
+    const crumb = mode === 'full' ? crumbs([['辭典', { home: 1 }], ...(it.lv ? [[it.lv, { p: 'lv', lv: it.lv }]] : []), [KIND[it.kind].name, it.kind === 'conj' ? { p: 'conj' } : { p: 'db', kind: it.kind, lv: it.lv }], [it.jp, {}]]) : '';
     let props = `${lvB(it.lv)}`, main = '', more = '';
     if (it.kind === 'word') {
       props += `<span class="kb-pp">${esc(scName(it.sc[0]))}</span>${it.sc.slice(1).filter(x => SCc[x]).map(x => `<span class="kb-pp">${esc(scName(x))}</span>`).join('')}<span class="kb-pp">${esc(M.POS[it.pos] || '')}${it.grp ? '・' + esc(M.GRP[it.grp] || '') : ''}</span>${it.core ? '<span class="kb-pp core">核心常用</span>' : ''}`;
@@ -521,7 +524,7 @@
     needFor(id).then(() => {
       if (!el.isConnected) return;
       const it = getItem(id);
-      const c = shell(el, it ? (it.lv ? it.lv + '/' + it.kind : it.kind) : '', [['辭典', {}]]);
+      const c = shell(el, it ? (it.lv ? it.lv + '/' + it.kind : it.kind) : '', [['辭典', { home: 1 }]]);
       ROOT.classList.add('full');
       if (!it) { c.innerHTML = '<p class="kb-empty">找不到這個項目。</p>'; return; }
       touch(id);
@@ -568,7 +571,7 @@
     if (d.tog) {
       const f = VS(DB.kind).f, k = d.tog, val = k === 'st' ? +d.val : d.val;
       f[k] = (f[k] || []).includes(val) ? f[k].filter(x => x !== val) : (f[k] || []).concat(val);
-      if (k === 'lv' && !f.lv.length) f.lv = [profLv()];
+      if (k === 'lv' && !f.lv.length) f.lv = profLvs();
       savePR(); LIM = {}; PAGE = 0; chips(); return body();
     }
     if (d.unf) { const f = VS(DB.kind).f; f[d.unf] = d.unf === 'lv' ? LV.slice() : []; savePR(); LIM = {}; PAGE = 0; chips(); return body(); }
@@ -581,7 +584,7 @@
     if (a === 'peekx') return closePeek();
     if (a === 'lvcard') { PR.home = PR.home || {}; PR.home[d.lv] = !homeOpen(d.lv); savePR(); return rerender(); }
     if (a === 'fpanel') { const fp = ROOT.querySelector('.kb-fp'); fp.hidden = !fp.hidden; if (!fp.hidden) fpanel(fp); return; }
-    if (a === 'freset') { const v = VS(DB.kind); v.f = { lv: [profLv()] }; savePR(); const q = ROOT.querySelector('.kb-q'); if (q) q.value = ''; LIM = {}; PAGE = 0; chips(); return body(); }
+    if (a === 'freset') { const v = VS(DB.kind); v.f = { lv: profLvs() }; savePR(); const q = ROOT.querySelector('.kb-q'); if (q) q.value = ''; LIM = {}; PAGE = 0; chips(); return body(); }
     if (a === 'to3d') return App.go('tree', { focus: d.id });
     if (a === 'lvknown') {
       // 不跳 confirm：直接標記，提供一鍵復原
@@ -604,6 +607,7 @@
     else if (p.p === 'lv' && LV.includes(p.lv)) renderLv(el, p.lv);
     else if (p.p === 'conj') renderConj(el);
     else if (p.p === 'fav' || p.p === 'recent') renderSpecial(el, p.p);
+    else if (!p.home) { const v = VS('word'); v.f = Object.assign({}, v.f, { lv: profLvs() }); savePR(); renderDB(el, { p: 'db', kind: 'word' }); }
     else renderHome(el);
     const y = SCROLL[JSON.stringify(p)];
     if (y) setTimeout(() => scrollTo(0, y), 60);

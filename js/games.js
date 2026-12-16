@@ -90,6 +90,7 @@
     const sc = SCENES();
     el.innerHTML = `<section class="gm">
       <h1 class="gm-h">🎮 遊戲區<small>一局 2–4 分鐘・3 顆心・連擊加倍；答錯的自動進不會清單</small></h1>
+      <button type="button" class="gm-song" id="gm-song"><span class="ic" aria-hidden="true">${App.ico ? App.ico('song') : '🎵'}</span><span><b>歌曲跟唱</b><small>熱門歌・我的歌曲：看懂歌詞、跟著唱</small></span><span aria-hidden="true">›</span></button>
       <div class="gm-diff" role="group" aria-label="難度">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[0]} ${v[1]}</button>`).join('')}</div>
       <p class="muted gm-dnote">${pickD === 'easy' ? '輕鬆：每題 20 秒、有字幕與提示' : pickD === 'std' ? '標準：每題 12 秒、字幕要自己打開' : '挑戰：每題 8 秒、語速較快、沒有字幕'}</p>
       ${GAMES.map(g => `<div class="gm-card">
@@ -101,6 +102,7 @@
       <div class="gm-more">${MORE.map((m, i) => `<button type="button" class="gm-m" data-more="${i}"><span class="ic" aria-hidden="true">${m[0]}</span><b>${esc(m[1])}</b><small>${esc(m[2])}</small></button>`).join('')}
         <button type="button" class="gm-m" id="gm-stamp"><span class="ic" aria-hidden="true">🖋️</span><b>旅程印章帳</b><small>冒險時蓋到的店家印章</small></button></div>
     </section>`;
+    const gs = el.querySelector('#gm-song'); if (gs) gs.onclick = () => App.go('songs');
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { pickD = b.dataset.d; renderHub(el); });
     const s = el.querySelector('#gm-scene'); if (s) s.onchange = () => { pickS = s.value; };
     el.querySelectorAll('[data-play]').forEach(b => b.onclick = () => App.go('game', Object.assign({ g: b.dataset.play, d: pickD }, b.dataset.play === 'order' && pickS ? { s: pickS } : {})));

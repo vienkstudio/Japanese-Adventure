@@ -316,3 +316,5 @@ input[type=file].rd-in{padding:8px}
 .sg-note1{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.sg-note1 .btn{min-height:36px}
 .sg-info{min-width:40px;min-height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:var(--t-body)}
 .sg-help:empty{display:none}
+.sg-tabs{margin:var(--s-2) 0}
+.sg-hotbar{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);margin:var(--s-1) 0 var(--s-2);font-size:var(--t-cap)}.sg-views{display:block;font-size:var(--t-cap);color:var(--pri)}.sg-views:empty{display:none}

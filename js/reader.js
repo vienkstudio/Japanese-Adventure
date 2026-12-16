@@ -412,7 +412,7 @@
     if (params.doc) {
       const d = await App.idb.get('doc:' + params.doc); if (!d) return null;
       const T = parseFuri(d.title);
-      return { id: 'doc:' + d.id, title: T.jp, titleFuri: T.furi, url: d.url, paras: d.text.split(/\n+/).map(s => s.trim()).filter(Boolean).map(s => Object.assign(parseFuri(s), { zh: '' })), daily: false };
+      return { id: 'doc:' + d.id, title: T.jp, titleFuri: T.furi, url: d.url, paras: d.text.split(/\n+/).map(s => s.trim()).filter(Boolean).map((s, i) => Object.assign(parseFuri(s), { zh: (Array.isArray(d.zh) && d.zh[i]) || '' })), daily: false };
     }
     return null;
   }
@@ -468,10 +468,12 @@
     </article>`;
     drawBody(el, S);
     drawEnd(el, S);
+    if (P.z) trAll(el, S);
     const doc = el.querySelector('.rd-doc');
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
       const k = b.dataset.t, v = !b.classList.contains('on');
       b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); doc.classList.toggle(k, v); setPref(k, v);
+      if (k === 'z' && v) trAll(el, S);
     });
     el.querySelector('.rd-all').onclick = () => App.speak(A.paras.map(p => p.jp).join('。'), .85);
     el.querySelector('.rd-topdone').onclick = () => finish(S);
@@ -487,6 +489,21 @@
       w.classList.add('sel');
       wordCard(t, { title: A.title, sentence: sentenceOf(text, t.i), zh: A.paras.length && zh && JPText.sentences(text).length === 1 ? zh : '', source: '📖 閱讀', onClose: () => { w.classList.remove('sel'); markTracked(el, S); } });
     });
+  }
+  // V3.45.0 使用者：文章也要整篇翻譯——開「中文翻譯」時，沒有中文的段落整篇送機器翻譯（同歌詞：Google→MyMemory），自己的文章存回本機
+  async function trAll(el, S) {
+    const A = S.A, need = A.paras.some(p => !String(p.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(p.jp));
+    if (!need || S.trBusy || !window.GrammarUI || !GrammarUI.autoTr || navigator.onLine === false) return;
+    S.trBusy = true; const hint = el.querySelector('.rd-hint'), old = hint ? hint.textContent : '';
+    if (hint) hint.textContent = '🌏 整篇翻譯中…';
+    try {
+      const lines = await GrammarUI.autoTr({ title: A.title, lines: A.paras.map(p => ({ jp: p.jp, zh: p.zh || '' })) });
+      if (!lines) { if (hint) hint.textContent = '翻譯服務暫時連不上，稍後再開一次「中文翻譯」'; return; }
+      lines.forEach((l, i) => { if (A.paras[i] && !String(A.paras[i].zh || '').trim() && l.zh) A.paras[i].zh = l.zh; });
+      if (/^doc:/.test(A.id)) { const k = 'doc:' + A.id.slice(4), d = await App.idb.get(k); if (d) { d.zh = A.paras.map(p => p.zh || ''); await App.idb.set(k, d); } }
+      if (el.isConnected) { drawBody(el, S); if (hint) hint.textContent = old; }
+    } catch (e) { console.warn('trAll', e); if (hint) hint.textContent = old; }
+    finally { S.trBusy = false; }
   }
   function drawBody(el, S) {
     const body = el.querySelector('.rd-body'); if (!body) return;

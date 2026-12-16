@@ -81,11 +81,11 @@
 
   /* ---------------- 歌曲清單 ---------------- */
   App.register('songs', {
-    title: '跟唱', icon: '🎶', nav: false, navParent: 'read',
+    title: '歌曲跟唱', icon: '🎶', nav: false, navParent: 'games',
     render(el, params) {
       params = params || {};
       if (params.mode === 'new' || params.edit) return editView(el, params.edit || null);
-      listView(el);
+      listView(el, params.tab);
     }
   });
 
@@ -132,7 +132,30 @@
     const zh = new Map(s.lines.filter(l => l.zh).map(l => [norm(l.jp), l.zh]));
     s.lines = lines.map(l => ({ jp: l.jp, zh: zh.get(norm(l.jp)) || l.zh || '', t: l.t }));
   }
-  function listView(el) {
+  // V3.45.0 使用者：熱門歌要能刷新、顯示觀看次數——returnyoutubedislikeapi.com 公開 API（免金鑰、CORS *）只讀 viewCount；
+  // 存本機 sg:views {at, v:{ytId:次數}}，一天自動更新一次，按「⟳ 刷新」立刻重抓；依觀看次數排序
+  const VIEWS = () => { try { return JSON.parse(localStorage.getItem('sg:views')) || { at: 0, v: {} }; } catch (e) { return { at: 0, v: {} }; } };
+  const fmtViews = n => !n ? '' : n >= 1e8 ? '▶ ' + (n / 1e8).toFixed(n >= 1e9 ? 0 : 1) + ' 億次' : n >= 1e4 ? '▶ ' + Math.round(n / 1e4).toLocaleString() + ' 萬次' : '▶ ' + n.toLocaleString() + ' 次';
+  const hotOrder = () => { const v = VIEWS().v; return HOT.map((_, k) => k).sort((a, b) => (v[HOT[b][2]] || 0) - (v[HOT[a][2]] || 0)); };
+  const viewsAt = () => { const a = VIEWS().at; if (!a) return '觀看次數：按「刷新」取得'; const d = new Date(a); return `觀看次數更新：${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let VBUSY = false;
+  async function refreshViews(el, manual) {
+    if (VBUSY) return; if (navigator.onLine === false) { if (manual) App.toast('📴 離線中，無法刷新'); return; }
+    VBUSY = true; const rb = el.querySelector('#sgRefresh'); if (rb) { rb.disabled = true; rb.textContent = '⟳ 更新中…'; }
+    const cur = VIEWS(), v = Object.assign({}, cur.v); let ok = 0;
+    const ids = HOT.map(h => h[2]);
+    for (let i = 0; i < ids.length; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(id => fetch('https://returnyoutubedislikeapi.com/votes?videoId=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).then(j => { if (j && j.viewCount) { v[id] = j.viewCount; ok++; } }).catch(() => { })));
+    }
+    if (ok) try { localStorage.setItem('sg:views', JSON.stringify({ at: Date.now(), v })); } catch (e) { }
+    VBUSY = false;
+    if (!el.isConnected) return;
+    if (ok) listView(el, 'hot'); else { if (rb) { rb.disabled = false; rb.textContent = '⟳ 刷新'; } if (manual) App.toast('觀看次數暫時抓不到，稍後再試'); }
+  }
+  let SG_TAB = 'hot';   // V3.45.0 使用者：上方切「熱門歌｜我的歌曲」兩頁
+  function listView(el, tab) {
+    if (tab === 'hot' || tab === 'mine') SG_TAB = tab;
+    const T = SG_TAB;
     // V3.41.0（介面對照 P1⑦）內容先：第一屏是熱門歌封面牆＋我的歌；匯入收進右上「＋」
     el.innerHTML = `<div class="sg-home">
       <div class="sg-head sg-head2"><h2 class="rd-h2">🎵 歌曲</h2><button type="button" class="sg-add" id="sgAdd" aria-expanded="false" aria-controls="sgImport" aria-label="新增歌曲">＋</button></div>
@@ -141,11 +164,14 @@
         <div class="rd-row"><button type="submit" id="sgFetch" class="btn primary">一鍵匯入歌曲</button><button type="button" class="btn" id="sgNew">上傳音檔或貼歌詞</button></div>
         <p class="rd-tip" id="sgImportStatus" role="status" aria-live="polite"></p>
       </form>
-      <section id="sgMineS" hidden><h3 class="rd-h3">我的歌</h3><div class="rd-list" id="sgMine"></div></section>
-      <h3 class="rd-h3">熱門歌</h3>
-      <div class="sg-wall" role="list" aria-label="熱門歌">${HOT.map(([t, a, yt], k) => `<button type="button" role="listitem" class="sg-cov" data-hot="${k}"><span class="sg-img"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(yt)}/mqdefault.jpg" onerror="this.remove()"><i aria-hidden="true">${k + 1}</i></span><b lang="ja">${esc(t)}</b><small class="muted" lang="ja">${esc(a)}</small></button>`).join('')}</div>
+      <div class="tabs sg-tabs" role="tablist" aria-label="歌曲"><button type="button" role="tab" data-sgt="hot" class="${T === 'hot' ? 'on' : ''}" aria-selected="${T === 'hot'}">熱門歌</button><button type="button" role="tab" data-sgt="mine" class="${T === 'mine' ? 'on' : ''}" aria-selected="${T === 'mine'}">我的歌曲</button></div>
+      <section id="sgMineS" ${T === 'mine' ? '' : 'hidden'}><div class="rd-list" id="sgMine"><p class="muted rd-tip">讀取中…</p></div></section>
+      <div class="sg-hotbar" ${T === 'hot' ? '' : 'hidden'}><span class="muted" id="sgViewsAt">${viewsAt()}</span><button type="button" class="btn sm" id="sgRefresh">⟳ 刷新</button></div>
+      <div class="sg-wall" ${T === 'hot' ? '' : 'hidden'} role="list" aria-label="熱門歌">${hotOrder().map(k => [HOT[k], k]).map(([[t, a, yt], k], n) => `<button type="button" role="listitem" class="sg-cov" data-hot="${k}"><span class="sg-img"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(yt)}/mqdefault.jpg" onerror="this.remove()"><i aria-hidden="true">${n + 1}</i></span><b lang="ja">${esc(t)}</b><small class="muted" lang="ja">${esc(a)}</small><small class="sg-views" data-v="${esc(yt)}">${fmtViews(VIEWS().v[yt])}</small></button>`).join('')}</div>
     </div>`;
     { const ab = el.querySelector('#sgAdd'), fm = el.querySelector('#sgImport'); ab.onclick = () => { fm.hidden = !fm.hidden; ab.setAttribute('aria-expanded', String(!fm.hidden)); ab.textContent = fm.hidden ? '＋' : '✕'; if (!fm.hidden) fm.querySelector('#sgLink').focus(); }; }
+    el.querySelectorAll('[data-sgt]').forEach(b => b.onclick = () => listView(el, b.dataset.sgt));
+    { const rb = el.querySelector('#sgRefresh'); rb.onclick = () => refreshViews(el, true); if (T === 'hot' && Date.now() - (VIEWS().at || 0) > 864e5) refreshViews(el, false); }
     el.querySelector('#sgNew').onclick = () => App.go('songs', { mode: 'new' });
     el.querySelectorAll('[data-hot]').forEach(b => b.onclick = async () => {
       if (b.disabled) return;
@@ -186,13 +212,12 @@
     el.querySelectorAll('[data-song]').forEach(b => b.onclick = () => App.go('song', { id: b.dataset.song }));
     songIndex().then(idx => {
       const box = el.querySelector('#sgMine'); if (!box) return;
-      if (!idx.length) { return; }
-      const ms = el.querySelector('#sgMineS'); if (ms) ms.hidden = false;   // 有歌才顯示「我的歌」，放在封面牆上面
+      if (!idx.length) { box.innerHTML = `<div class="empty-m">${App.mascot ? App.mascot('idle', 56) : ''}<p class="muted rd-tip">還沒有自己的歌：到「熱門歌」點封面，或按右上「＋」貼 YouTube 網址。</p></div>`; return; }
       const cl = App.state.cleared || {};
       // 同一首歌有好幾個版本（原唱＋翻唱）：副標寫出是哪個版本，避免三首一模一樣
       const base = t => norm(String(t || '').replace(/（.*$/, ''));
       const cnt = new Map(); idx.forEach(s => cnt.set(base(s.title), (cnt.get(base(s.title)) || 0) + 1));
-      const tl = s => s.src === 'tts' ? '' : !s.timed ? '・還沒對時' : s.warn ? '・<span class="sg-warnt">⚠️ 時間軸可能不準，建議對時</span>' : s.synced || s.timed === s.n ? `・已對時 ${s.timed}/${s.n}` : `・對時 ${s.timed}/${s.n}`;
+      const tl = s => s.src === 'tts' ? '' : !s.timed ? '・還沒對時' : s.warn ? '・<span class="sg-warnt">⚠️ 時間軸可能不準，建議對時</span>' : '';   // V3.45.0 拿掉「已對時」「對時 n/m」
       const ver = s => s.by ? `🎤 ${esc(s.by)} 翻唱` : cnt.get(base(s.title)) > 1 ? `同名的另一版・${/^yt:/.test(s.id) ? '影片 ' + esc(s.id.slice(3, 9)) : esc(SRC_NAME[s.src] || '')}` : '';
       box.innerHTML = idx.map(s => `<div class="rd-item rd-mine"><button type="button" class="rd-open" data-song="${esc(s.id)}"><span class="rd-ic" aria-hidden="true">${s.by ? '🎤' : '🎵'}</span><span class="rd-it"><b lang="ja">${esc(s.title)}</b>${ver(s) ? `<small class="sg-ver">${ver(s)}</small>` : ''}<small class="muted">${s.n} 句・${esc(SRC_NAME[s.src] || '')}${tl(s)}</small></span>${cl['song:' + s.id] ? '<span class="rd-done">✔</span>' : ''}</button><button type="button" class="rd-del" data-del="${esc(s.id)}" aria-label="刪除">✕</button></div>`).join('');
       box.querySelectorAll('[data-song]').forEach(b => b.onclick = () => App.go('song', { id: b.dataset.song }));
@@ -376,7 +401,7 @@
 
   /* ---------------- 跟唱頁 ---------------- */
   App.register('song', {
-    title: '跟唱', icon: '🎶', nav: false, navParent: 'read',
+    title: '歌曲', icon: '🎶', nav: false, navParent: 'games',
     render(el, params) { const id = (params || {}).id; if (!id || id === 'demo') { App.go('songs'); return; } songView(el, id); }
   });
 
@@ -415,7 +440,7 @@
       <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="rd-tg sg-tg" role="group" aria-label="顯示">
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button></div>
-        <button type="button" class="sg-info" aria-label="怎麼用">ⓘ</button><button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
+        <button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
       <div class="sg-more" hidden>
       ${s.demo ? '' : '<button type="button" class="btn ghost sm sg-edit">✏️ 編輯歌曲</button>'}
       <div class="tabs sg-modes" role="tablist" ${hasLyrics ? '' : 'hidden'}>
@@ -431,7 +456,7 @@
       <div class="sg-more2"></div>
       </div>
       ${hasLyrics && !s.demo && window.GrammarUI && s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)) ? '<div class="sg-trb"><button type="button" class="btn sm sg-trans">🌏 整首翻譯</button></div>' : ''}
-      <div class="sg-help muted rd-tip"></div>
+      <div class="sg-help muted rd-tip"></div><span data-hint="${esc(HELP.sing)}" hidden></span>
       <div class="sg-gsum" ${P.gs ? '' : 'hidden'}></div>
       <div class="sg-lyr rd-doc mine ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.gw ? 'g gw' : ''} ${P.gs ? 'gs' : ''}" lang="ja"></div>
       ${s.demo || s.src.type === 'tts' || (hasLyrics && s.lines.every(l => l.t != null)) ? '' : `<div class="sg-auto rd-box"><button type="button" class="btn primary sg-find">🔍 自動找${hasLyrics ? '時間軸' : '歌詞與時間軸'}</button><button type="button" class="btn sg-paste">📋 自己貼歌詞</button><div class="rd-row"><label class="rd-lbl">歌名<input class="rd-in sg-q" lang="ja" value="${esc(guessTitle(s).track || '')}"></label><label class="rd-lbl">歌手<input class="rd-in sg-a" lang="ja" value="${esc(guessTitle(s).artist || '')}"></label></div><p class="muted rd-tip sg-fst" role="status"></p></div>`}
@@ -507,7 +532,7 @@
     });
     // V3.41.0：⋯ 更多（模式、其他顯示切換、A-B 循環、錄音、整首位移、編輯）；速度改單鈕輪流切換
     { const more = $('.sg-more'), mb = $('.sg-moreb'), r2 = $('.sg-row2'); if (r2 && more) more.querySelector('.sg-more2').appendChild(r2);
-      const ib = $('.sg-info'); if (ib) ib.onclick = () => toast(HELP.sing);
+
       if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
       const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));

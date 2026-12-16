@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.44.1';
+  const APP_VERSION = '3.45.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -763,7 +763,17 @@
   function icoize(root) {
     (root || document).querySelectorAll(ICO_SEL).forEach(e => { if (e.querySelector('svg')) return; const k = e.textContent.trim().replace(/\uFE0F/g, ''); if (EMO_ICO[k]) { e.innerHTML = ico(EMO_ICO[k]); e.classList.add('ico-w'); } });
   }
-  let icoT = 0; try { new MutationObserver(() => { clearTimeout(icoT); icoT = setTimeout(() => icoize(document.getElementById('main')), 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
+  // V3.45.0 使用者：「功能提示在右上角以燈泡顯示即可」——頁面裡的操作說明收起來，頂列出現 💡，點了才看
+  const HINT_SEL = '.rd-hint, .sg-help, .gm-dnote, [data-hint]';
+  function hintScan() {
+    const main = document.getElementById('main'), box = document.querySelector('#top .nv-fix'); if (!main || !box) return;
+    const tips = [...main.querySelectorAll(HINT_SEL)].map(e => { e.classList.add('hint-off'); return (e.dataset.hint || e.textContent || '').trim(); }).filter(Boolean);
+    let b = document.getElementById('nvHint');
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'nvHint'; b.className = 'icon-btn nv-fb nv-hint'; b.setAttribute('aria-label', '小提示'); b.textContent = '💡'; box.insertBefore(b, box.firstChild);
+      b.onclick = () => { const t = [...new Set([...document.querySelectorAll('#main .hint-off')].map(e => (e.dataset.hint || e.textContent || '').trim()).filter(Boolean))]; modal(`<h2>💡 小提示</h2><ul class="hint-list">${t.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, [{ label: '知道了', cls: 'primary' }]); }; }
+    b.hidden = !tips.length;
+  }
+  let icoT = 0; try { new MutationObserver(() => { clearTimeout(icoT); icoT = setTimeout(() => { icoize(document.getElementById('main')); hintScan(); }, 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
   function mascot(mood, size) {
     const m = mood || 'idle', z = size || 64;
     const face = m === 'ng' ? '<path d="M25 42l4 2M39 42l-4 2" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><circle cx="27" cy="46" r="2.2" style="fill:var(--card)"/><circle cx="37" cy="46" r="2.2" style="fill:var(--card)"/><path d="M28.5 53c2-1.5 5-1.5 7 0" style="stroke:var(--card);stroke-width:2.2;stroke-linecap:round;fill:none"/>'

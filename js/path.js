@@ -23,7 +23,7 @@
   'use strict';
   const esc = s => App.esc(String(s == null ? '' : s));
   const arr = a => Array.isArray(a) ? a : [];
-  const GOALS = [['travel', '🧳', '旅遊'], ['exam', '📝', '日檢'], ['work', '💼', '商務'], ['fun', '📚', '閱讀'], ['song', '🎵', '歌曲']];   // song 分頁只導向 songs 頁
+  const GOALS = [['travel', '🧳', '旅遊'], ['exam', '📝', '日檢'], ['work', '💼', '商務'], ['fun', '📚', '閱讀']];   // V3.45.0 歌曲移到「遊戲」，學習分頁不再列；   // song 分頁只導向 songs 頁
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   const KN = ['kana-data.js', 'js/kana-lesson.js'];
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
