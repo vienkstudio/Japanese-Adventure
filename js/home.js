@@ -217,13 +217,18 @@
   const BLK_NAME = { today: '主要任務', rv: '到期複習', cont: '上次練習', quick: '旅途急用', scenes: '場景進度', song: '繼續跟唱', roll: '隨機練習', three: '工具與遊戲', all: '全部課程', sample: '今日一句' };
   const ALL_B = Object.keys(BLK_NAME);
   const defaultHidden = ['quick', 'scenes', 'song', 'roll', 'three', 'all'];
+  // 3.45 以前的排列不含「今日一句」，保留原資料，讓使用者切回。
+  function recommendedLayout() {
+    const h = hst();
+    return !h.lay3 || (h.layoutMode ? h.layoutMode === 'auto' : !h.lay3.order?.includes?.('sample'));
+  }
   function homeLay() {
-    const L = hst().lay3, selected = Array.isArray(L?.order) ? L.order : [];
+    const L = recommendedLayout() ? null : hst().lay3, selected = Array.isArray(L?.order) ? L.order : [];
     const order = [...new Set([...selected.filter(id => ALL_B.includes(id)), ...ALL_B])];
     const hide = Array.isArray(L?.hide) ? L.hide.filter(id => ALL_B.includes(id)) : defaultHidden.slice();
     return { order, hide };
   }
-  function saveLay(H) { hst().lay3 = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
+  function saveLay(H) { hst().layoutMode = 'custom'; hst().lay3 = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
   let hmEdit = false, picker = '';
   function sceneProg() {
     const P = window.NAV && NAV.packs ? NAV.packs() : [];
@@ -338,7 +343,7 @@
     const mode = homeMode(p), H = homeLay(), due = dueAllNow(), sc = sceneProg(), song = App.state.songLast;
     const task = focusTask(p, mode, sc, due);
     const show = id => !H.hide.includes(id);
-    const auto = !hst().lay3;
+    const auto = recommendedLayout();
     const c = window.NAV && NAV.cont();
     const previous = c && Date.now() - (c.t || 0) < 14 * DAY && !(mode === 'read' && c.name === 'read-article');
     const tile = (id, icon, title, desc) => `<button type="button" class="journey-link" id="hm-${id}">${App.ico(icon)}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${App.ico('arrow')}</button>`;
@@ -364,7 +369,7 @@
     const layout = H.order.filter(id => show(id) && blocks[id]);
     const item = id => `<div data-b="${id}" class="journey-block">${blocks[id]}</div>`;
     const main = layout.map(item);
-    main.splice(auto ? Math.max(0, layout.indexOf('sample')) : Math.max(0, layout.indexOf('today') + 1), 0, shortcuts);
+    main.splice(Math.max(0, layout.indexOf('today') + 1), 0, shortcuts);
     el.innerHTML = `<section class="hm journey-home">
       <div class="journey-top"><h1 lang="ja">${greet()}</h1>
         <div><button type="button" id="hm-mode" aria-expanded="${picker === 'mode'}" aria-label="切換目的，目前${modes.get(mode).name}">${modes.get(mode).name} ${App.ico('swap')}</button>
@@ -373,7 +378,10 @@
       ${picker ? `<div class="journey-picker">${opts(picker === 'lv' ? p.lv : mode, picker)}${picker === 'lv' ? '<button type="button" class="btn ghost" id="hm-diag">做定位小測驗</button>' : ''}</div>` : ''}
       ${hmEdit ? preferences(H) : ''}
       <div class="journey-layout">${main.join('')}</div>
-      <div class="journey-foot">${hmEdit ? '' : `<button type="button" id="hm-edit">${App.ico('tune')} 自訂首頁</button>`}<button type="button" data-open="settings">${App.ico('settings')} 學習設定</button></div>
+      <details class="journey-config"${hmEdit ? ' open' : ''}><summary>首頁與學習設定</summary>
+      <div class="journey-foot">${hmEdit ? '' : `<button type="button" id="hm-start">${App.ico('swap')} 重選起點</button><button type="button" id="hm-edit">${App.ico('tune')} 自訂首頁</button>`}<button type="button" data-open="settings">${App.ico('settings')} 學習設定</button></div>
+      ${hst().lay3 && !hmEdit ? `<button type="button" class="journey-layout-switch" id="hm-layout">${auto ? '切回我的自訂排列' : '切換到推薦首頁'} ${App.ico('swap')}</button>` : ''}
+      </details>
     </section>`;
     const q = s => el.querySelector(s);
     const on = (s, fn) => { const node = q(s); if (node) node.onclick = fn; };
@@ -388,7 +396,12 @@
     el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); picker = ''; redraw('#hm-mode'); });
     el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { App.setProfile({ lv: b.dataset.lv }); picker = ''; redraw('#hm-lv'); });
     on('#hm-edit', () => { hmEdit = !hmEdit; picker = ''; redraw(); (q('.hm-edp') || q('.journey-top')).scrollIntoView({ block: 'start' }); });
-    on('#hm-reset', () => { delete hst().lay3; App.save(); redraw('#hm-reset'); });
+    on('#hm-start', () => { picker = ''; hmEdit = false; window.scrollTo(0, 0); onboard(el, true); });
+    on('#hm-layout', () => {
+      hst().layoutMode = auto ? 'custom' : 'auto';
+      picker = ''; App.save(); redraw('#hm-mode'); window.scrollTo(0, 0);
+    });
+    on('#hm-reset', () => { hst().layoutMode = 'auto'; App.save(); redraw('#hm-reset'); });
     el.querySelectorAll('[data-mv]').forEach(btn => btn.onclick = () => {
       const [id, d] = btn.dataset.mv.split(':'), i = H.order.indexOf(id), next = i + Number(d);
       if (next < 0 || next >= H.order.length) return;
@@ -933,9 +946,11 @@
   function settings(el, params) {
     const u = App.state.ui, p = App.profile(), G = window.Game;
     const seg = (name, cur, list) => `<div class="st-seg" role="group">${list.map(([v, n]) => `<button type="button" data-${name}="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${n}</button>`).join('')}</div>`;
-    el.innerHTML = `<section class="st">
-      <h1>⚙️ 設定</h1>
-      <nav class="st-jump" aria-label="跳到">${[['st-daily', '🎯 目標'], ['st-lv', '📶 程度'], ['st-goal', '🧭 目的'], ['st-look', '🎨 外觀'], ['st-voice', '🔊 語音']].map(([id, n]) => `<button type="button" data-jump="${id}"><span aria-hidden="true">${n.split(' ')[0]}</span>${n.split(' ')[1]}</button>`).join('')}</nav>
+    const active = el.querySelector('.st-group[open] .st-box')?.id;
+    const section = params?.focus === 'daily' ? 'daily' : params?.sec;
+    const selected = section ? 'st-' + section : active;
+    el.innerHTML = `<section class="st st-index">
+      <h1>設定</h1>
       ${targetBox(p)}
       <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
         <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
@@ -955,7 +970,7 @@
         <p class="st-lbl">字級</p>${seg('fs', u.fs, [['s', '小'], ['m', '標準'], ['l', '大'], ['xl', '特大']])}
       </div>
       ${voiceBox()}
-      <div class="st-box"><h2>🧰 其他</h2><div class="st-rows">
+      <div class="st-box" id="st-other"><h2>🧰 其他</h2><div class="st-rows">
         ${G ? `<button type="button" class="st-row" id="st-sfx">${G.sfxOn() ? '🔊 音效' : '🔇 音效'}<small>${G.sfxOn() ? '開' : '關'}</small></button>` : ''}
         <button type="button" class="st-row" id="st-av">🎭 換頭像<small>›</small></button>
       </div>
@@ -964,7 +979,7 @@
         <label class="st-rng"><span>🗣️ 日語發音<b id="st-vt-v">${Math.round(App.vol('tts') * 100)}%</b></span><input type="range" id="st-vt" min="0.1" max="1" step="0.1" value="${App.vol('tts')}"></label>
         <p class="st-lbl">動態效果（粒子、彈跳、搖晃）</p>${seg('motion', u.motion === 'reduce' ? 'reduce' : 'normal', [['normal', '正常'], ['reduce', '減少']])}
       </div>
-      <div class="st-box"><h2>⚠️ 危險區</h2>
+      <div class="st-box" id="st-danger"><h2>⚠️ 危險區</h2>
         <button type="button" class="btn block st-danger" id="st-clear">🗑️ 清除全部進度</button>
       </div>
       <p class="st-ver">日語冒險・版本 V${esc(App.VERSION || '')}</p>
@@ -984,10 +999,31 @@
       App.setProfile({ goals: g }); settings(el);
     });
     q('#st-quiz').onclick = () => startQuiz(el, { from: 'settings' });
-    const jump = id => { const x = q('#' + id); if (x) setTimeout(() => x.scrollIntoView({ block: 'start', behavior: (window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth') }), 50); };
-    el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => jump(b.dataset.jump));
-    if (params && params.focus === 'daily') jump('st-daily');
-    if (params && params.sec) jump({ look: 'st-look', lv: 'st-lv', goal: 'st-goal', voice: 'st-voice', daily: 'st-daily' }[params.sec] || 'st-look');
+    const sections = [
+      ['lv', '程度與提示', App.LV_NAMES[p.lv]],
+      ['goal', '學習目的', GOALS.filter(([id]) => p.goals.includes(id)).map(g => g[2]).join('、')],
+      ['daily', '字詞目標', p.target ? p.target.words + ' 個' : '未設定'],
+      ['look', '外觀與字級', { light: '淺色', dark: '深色' }[u.theme] || '跟隨系統'],
+      ['voice', '日語發音', '聲音、語速'],
+      ['other', '其他偏好', '頭像、音效、動態'],
+      ['danger', '清除進度', '無法復原']
+    ];
+    const footer = q('.st-ver');
+    for (const [key, title, note] of sections) {
+      const box = q('#st-' + key);
+      if (!box) continue;
+      const group = document.createElement('details');
+      group.className = 'st-group';
+      group.name = 'preferences';
+      group.innerHTML = `<summary><b>${title}</b><small>${esc(note || '')}</small></summary>`;
+      box.querySelector('h2')?.remove();
+      group.append(box);
+      footer.before(group);
+      if (box.id === selected) {
+        group.open = true;
+        if (section) requestAnimationFrame(() => group.scrollIntoView({ block: 'start' }));
+      }
+    }
     bindVoice(el);
     const sf =q('#st-sfx'); if (sf) sf.onclick = () => { G.toggleSfx(); settings(el); };
     const vs = q('#st-vs'), vt = q('#st-vt');

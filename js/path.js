@@ -539,10 +539,10 @@ function stageLine(ids) {
     UI.lv = LVS.includes(String(params.lv).toUpperCase()) ? String(params.lv).toUpperCase() : null;
     const inRest = T.rest.some(t => t[0] === UI.tab), open = UI.open || inRest;
     const TICO = { dict: 'dict', drill: 'drill', kana: 'kana', travel: 'travel', exam: 'exam', work: 'work', fun: 'read', song: 'song' };   // V3.41.0 分頁與首頁宮格同一套 SVG 圖示
-    const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}">${App.ico(TICO[id]) || `<span aria-hidden="true">${ic}</span>`} ${esc(n)}</button>`;
+    const tb = ([id, ic, n]) => `<button type="button" role="tab" data-tab="${id}" class="${id === UI.tab ? 'on' : ''}" aria-selected="${id === UI.tab}">${esc(n)}</button>`;
     el.innerHTML = `<div class="pa">
       <div class="tabs pa-tabs" role="tablist" aria-label="課程分類">${T.all.map(tb).join('')}</div>
-      ${(() => { const pl = window.NAV && NAV.PLACES && NAV.PLACES.find(x => x.id === UI.tab); return pl && pl.desc ? `<p class="pa-hint muted">${esc(pl.icon)} ${esc(pl.name)}・${esc(pl.desc)}</p>` : ''; })()}
+
       <div class="pa-body"><p class="center muted pa-load">載入中…</p></div></div>`;
     const body = el.querySelector('.pa-body');
     function selectTab(tab, lv, focus) {

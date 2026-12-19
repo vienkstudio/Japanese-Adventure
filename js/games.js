@@ -77,9 +77,9 @@
   /* ---------- 遊戲區首頁 ---------- */
   const SCENES = () => (window.DRILLS && DRILLS.SCENE_NAMES) || {};
   const GAMES = [
-    { id: 'order', icon: '🍜', name: '點餐大冒險', desc: '店員每次換人、換說法：聽懂他在問什麼，選對回答', tag: '核心' },
-    { id: 'cash', icon: '💴', name: '收銀快打', desc: '聽價格、點出紙鈔硬幣付剛好；挑戰關要自己加 10% 稅' },
-    { id: 'dict', icon: '✍️', name: '聽寫快手', desc: '聽一句，自己打出來（假名或羅馬字都可），不給選項' }
+    { id: 'order', icon: '🍜', name: '點餐大冒險', desc: '聽店員提問，選出合適的回答' },
+    { id: 'cash', icon: '💴', name: '收銀快打', desc: '聽價格付剛好，挑戰級另加 10% 稅' },
+    { id: 'dict', icon: '✍️', name: '聽寫快手', desc: '聽句子，用假名或羅馬字輸入' }
   ];
   const MORE = [
     ['🪧', '看板閱讀', '車站、店門口的標示，找到你要的那塊牌子', 'boot-play', { m: 'sign' }],
@@ -96,20 +96,23 @@
     const pace = free ? '不限時，依答對與連擊計分' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
     const cues = quiet ? '看日文作答' : pickD === 'easy' ? '附字幕和提示' : pickD === 'std' ? '可開啟字幕' : '加快語速';
     el.innerHTML = `<section class="gm">
-      <h1 class="gm-h">🎮 遊戲區<small>一局 2–4 分鐘・3 顆心・連擊加倍；答錯的自動進不會清單</small></h1>
-      <button type="button" class="gm-song" id="gm-song"><span class="ic" aria-hidden="true">${App.ico ? App.ico('song') : '🎵'}</span><span><b>歌曲跟唱</b><small>熱門歌・我的歌曲：看懂歌詞、跟著唱</small></span><span aria-hidden="true">›</span></button>
-      <div class="gm-diff" role="group" aria-label="難度">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[0]} ${v[1]}</button>`).join('')}</div>
+      <h1 class="gm-h">遊戲挑戰</h1>
+      <div class="gm-diff" role="group" aria-label="難度">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
+      <details class="gm-prefs"${el.querySelector('.gm-prefs')?.open ? ' open' : ''}>
+        <summary><span class="gm-dnote" role="status">${esc(pace)} · ${esc(cues)}</span>玩法設定</summary>
       <div class="gm-options">
         <label><input id="gm-free" type="checkbox"${free ? ' checked' : ''}>不限時練習</label>
         <label><input id="gm-quiet" type="checkbox"${quiet ? ' checked' : ''}>靜音看題</label>
       </div>
-      <p class="muted gm-dnote" role="status">${esc(pace)} · ${esc(cues)}</p>
+        <p class="muted">每局 3 顆心，連擊加倍。答錯會加入不會清單。</p>
+      </details>
       ${GAMES.map(g => `<div class="gm-card">
         <div class="gm-ct"><span class="ic" aria-hidden="true">${g.icon}</span><span><b>${esc(g.name)}</b>${g.tag ? `<em>${esc(g.tag)}</em>` : ''}<small>${esc(g.desc)}</small></span></div>
-        ${g.id === 'order' ? `<label class="gm-sc">店：<select id="gm-scene"><option value="">🎲 隨機各種店</option>${Object.entries(sc).map(([k, n]) => `<option value="${k}"${pickS === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
-        <div class="gm-cf"><span class="muted">最佳 ${best(g.id, pickD)} 分</span><button type="button" class="btn" data-play="${g.id}">▶ 開始</button></div>
+        ${g.id === 'order' ? `<label class="gm-sc"><select aria-label="選擇店家" id="gm-scene"><option value="">隨機店家</option>${Object.entries(sc).map(([k, n]) => `<option value="${k}"${pickS === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+        <div class="gm-cf"><span class="muted">${best(g.id, pickD) ? `最佳 ${best(g.id, pickD)} 分` : ''}</span><button type="button" class="btn" data-play="${g.id}" aria-label="開始${esc(g.name)}">開始</button></div>
       </div>`).join('')}
       <h2 class="gm-h2">更多玩法</h2>
+      <button type="button" class="gm-song" id="gm-song"><span class="ic" aria-hidden="true">${App.ico ? App.ico('song') : '🎵'}</span><span><b>歌曲跟唱</b><small>熱門歌・我的歌曲：看懂歌詞、跟著唱</small></span><span aria-hidden="true">›</span></button>
       <div class="gm-more">${MORE.map((m, i) => `<button type="button" class="gm-m" data-more="${i}"><span class="ic" aria-hidden="true">${m[0]}</span><b>${esc(m[1])}</b><small>${esc(m[2])}</small></button>`).join('')}
         <button type="button" class="gm-m" id="gm-stamp"><span class="ic" aria-hidden="true">🖋️</span><b>旅程印章帳</b><small>冒險時蓋到的店家印章</small></button></div>
     </section>`;

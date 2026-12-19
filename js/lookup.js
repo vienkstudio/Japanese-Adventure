@@ -305,7 +305,7 @@
     const dict = N ? ['dict~0', 'dict~1', 'dict~2'].map(N.byId).filter(Boolean) : [];
     const pb = N ? N.byId('phrasebook') : null, first = gs[0];
     const dOrd = first === 'exam' ? [1, 0, 2] : first === 'work' ? [2, 0, 1] : [0, 1, 2];
-    const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h">${App.ico ? App.ico('dict') : '<span aria-hidden="true">📘</span>'}<b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}<button type="button" data-nv="dict~4">3D 心智圖</button></div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
+    const dictH = dict.length ? `<div class="lk-dict"><h2 class="lk-dict-h">分類查詢</h2><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}<button type="button" data-nv="dict~4">3D 心智圖</button></div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
     // 🧳 旅途中：急用的分類一鍵直達手冊（緊急、交通、住宿、過敏、遺失、廁所、喝水）
     const trip = `<h2 class="lk-h">🧳 旅途中<small>急用的句子一鍵打開</small></h2><div class="lk-trip" role="group" aria-label="旅途中常用">${TRIP.map(([i, n, k, v]) => `<button type="button" data-pb${k}="${esc(v)}"><span aria-hidden="true">${i}</span>${esc(n)}</button>`).join('')}</div>`;
     // V3.36.3 介面整理：🆘 緊急、旅遊手冊已在頂端工具列，這裡不再重複一次（emer、pb 留給舊呼叫端）
@@ -418,7 +418,7 @@
   ];
   const EMER_RE = /救護|救命|急救|警察|報警|受傷|生病|發燒|医院|醫院|病院|火災|失火|地震|被偷|搶劫|不見|掉了|遺失|弄丟|迷路|過敏|緊急|求救|help|110|119|救急|警察|なくし|落とし/i;
   // 工具區頂端：現場最常用的 4 個入口（不計 XP、不問程度）
-  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook">${App.ico ? App.ico('chat') : '<span aria-hidden="true">💬</span>'}<b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline">${App.ico ? App.ico('offline') : '<span aria-hidden="true">📥</span>'}<b>離線包</b></button><button type="button" class="lk-t" data-tool="dict"><span aria-hidden="true">📘</span><b>辭典</b></button></div>`;
+  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook">${App.ico ? App.ico('chat') : '<span aria-hidden="true">💬</span>'}<b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline">${App.ico ? App.ico('offline') : '<span aria-hidden="true">📥</span>'}<b>離線包</b></button><button type="button" class="lk-t" data-tool="dict">${App.ico ? App.ico('dict') : '📘'}<b>完整辭典</b></button></div>`;
   function ovHTML(raw) {
     if (!window.VocabOverlay) return null;
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
@@ -486,10 +486,10 @@
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
     // 隨時能從工具頁接續最近一次確實作答的練習。
     const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
-    el.innerHTML = `<section class="lk">
+    el.innerHTML = `<section class="lk"><h1>查日文</h1>
       <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>${cont}${TOOLBAR}
-      <div id="lk-box"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
+      <div id="lk-box"></div></section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
     const lc = el.querySelector('#lkCont'); if (lc) lc.onclick = () => App.go(C.name, C.params || {});
     if (params.focus) setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);   // 頂列 🔍 進來直接可打字
@@ -498,6 +498,7 @@
       const q = UI.q.trim();
       if (!force && q === last && box.childElementCount) return;
       last = q; KEYS = [];
+      el.querySelector('.lk').classList.toggle('searching', !!q);
       box.innerHTML = q ? results(q) : home();
       x.hidden = !UI.q;
     };
