@@ -65,13 +65,15 @@ N.SECTIONS.forEach(sec => [[sec, null, sec.tools || []]].concat((sec.goals || []
   const L = N.locate(t.route, t.params || {}); ok(L && L.sec === s0 && (!g || L.goal === g), `${id}：路由 ${t.route} 定位到 ${L && L.sec && L.sec.id}/${L && L.goal && L.goal.id}，應在 ${s0.id}/${g ? g.id : ''}`);
 })));
 
+ok(N.byId('mind3d')?.route === 'mind3d', '舊 mind3d 識別碼必須開啟立體圖');
+ok(N.byId('tree')?.route === 'tree', '舊 tree 識別碼仍開啟相依樹');
 // 4) 搜尋：第一筆
 const Q = [
   ['五十音', 'kana'], ['假名表', 'kana'], ['あいうえお', 'kana'], ['aiueo', 'kana'], ['hiragana', 'kana'], ['katakana', 'kana'],
   ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel~2'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
   ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['JLPT', 'exam'], ['N2', 'exam'],
   ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
-  ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~3'], ['相依', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
+  ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~4'], ['3D 心智圖', 'dict~4'], ['相依', 'dict~3'], ['關聯圖', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
   ['複習', 'today~0'], ['忘記了', 'today~0'], ['我想看五十音表', 'kana'], ['御朱印', 'goshuin'], ['特訓', 'boot'], ['講義', 'kana-guide'], ['零基礎', 'kana-guide'], ['訓練表', 'kana-guide~0'], ['書寫', 'kana-guide~0'], ['列印', 'kana-guide~0'],
   ['小考', 'kana-test'], ['戰鬥', 'kana-test'], ['字卡', 'cards'], ['冒險', 'play'], ['商務閱讀', 'read~2']
 ];

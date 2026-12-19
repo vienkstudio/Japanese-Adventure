@@ -32,7 +32,7 @@ Home.needSrc([js…], [css…]) -> Promise / Home.loadCSS(href) -> Promise
 | `boot`、`boot-play` | SC、data/drills.js、drill.js | — |
 | `challenge`、`challenge-play` | data/mind/grammar.js、challenge.js | challenge.css |
 | `kb`（nav 4）、`kb-page`、`mind` | PH、LO、data/mind/{taxonomy,conj,grammar}、data/mind/grammar-ex.js、kb.js | kb.css |
-| `tree`、`mind3d`（轉址） | data/mind/{conj,grammar}、mind-tree.js | kb.css |
+| `tree`、`mind3d` | data/mind/{conj,grammar}、mind-tree.js、mind-space.js | kb.css、mind-space.css |
 | `read`（nav 3）、`read-article`、`songs`、`song` | PH、LO、SC、data/reading/daily.js、data/reading/biz.js、jp-text、link-import、reader、songs | reader.css |
 | `biz`、`biz-unit`、`biz-read` | PH、data/biz/units-1..4、data/reading/biz.js、biz.js | biz.css（biz.js 也會自行插入） |
 | `menu` | SC、data/cards.js、data/menus.js、PH、LO、town.js、practice.js | world.css |
@@ -128,13 +128,15 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 | `daily`（`date ok quests clear review claimed`；`quests`＝冒險世界店內完成目標，由 world 組呼叫 `Game.bump('quests')`；`clear`＝其他模組過關，game.js 自動計；每日任務「完成 1 個關卡或任務」＝兩者合計，見 `Game.prog(id)`）、`avatar` | game.js |
 | `avatarsOwned` | travel.js 寫入（掉落）、game.js 讀取 |
 | `trip`（`level`、`runs[難度]`、`stamps`）、`kanaL`、`kanaDay`（最後完成一組五十音的日期，首頁用） | travel.js |
-| `read`（`done{id:星}`、`pref`、`lastDay`＝最後讀完每日短文的日期，首頁「今日短文」直接讀這裡，不依賴延遲載入的 reader.js） | reader.js |
+| `read`（`done`、`pref`、`lastDay`）、`readLast`（`lv`、`daily` 或 `doc`、`paragraph`、顯示標題） | reader.js，首頁只在同程度且未讀完時提供續讀。匯入內容及自訂標題留在 IndexedDB，刪文也移除接續位置 |
 | `world`（`lv`、`stamps`、`dex`、`zones`、`pos`、`spots`、`last`、`at`） | world.js／world-quest.js（`lv` 由 core 從 profile 同步，請改讀 `App.profile()`） |
 | `profile`（`lv`、`goals`、`assist`、`placed`） | core.js（`App.setProfile`）；舊檔 migrate：冒險世界有進度用 `world.lv`，否則 `trip.level`（K0→zero）；`xp>0` 的舊玩家一律 `placed:true` |
 | `ui`（`theme`、`palette`、`fs`） | core.js（`App.setTheme`） |
 | `sit`、`sceneDone`、`guide`、`cardDay` | practice.js（town.js 也寫 `sceneDone`；字卡自評改走 Learn） |
 | `drill`、`drillOpt` | drill.js |
-| `today`（`date goal done learned reviewed applied`：今日課紀錄；`goal`＝多目的的人今天選的目的，隔天重設） | home.js |
+| `home.mode`、`home.lay3` | home.js 管理八種首頁模式和自訂排列。共用課程目的只寫入 `profile.goals`，回訪保留使用者最近一次選擇 |
+| `today.date`、`today.tracks['程度:課程']` | home.js 保留每日各程度和課程的題序、已完成步數、實戰和結算。只計實際作答，收藏與預覽不推進。實戰完成須核對對應的活動 |
+| `gameDifficulty[lv]`、`games.free`、`games.quiet`、`games.best` | games.js 按程度保存難度。不限時與限時分開記最高分，活動星數沿用原識別碼 |
 | `cleared['biz:<單元id>']`（單元星數）、`cleared['biz:r:<文章id>']`（商務閱讀星數） | biz.js（C） |
 
 `trip.level` 也由 profile 同步（zero→K0）；舊旅程不再有「新開始／切換難度」。
@@ -143,29 +145,30 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 ## 返回鍵
 頂列 `#backBtn` 是全站**唯一**返回鍵（首頁不顯示、不佔位）；各頁內容區不要再放 ← 按鈕。
 
-## 路由一覽（2026-11-28，V3.19.0）
-底部導覽 4 鈕：`home`(1) 首頁、`path`(2) 學習、`lookup`(3) 查、`me`(4) 我的。學習頁分頁固定順序：五十音、旅遊、日檢、商務、歌曲、閱讀（歌曲＝`songs`、閱讀＝`read`，是獨立頁，點了離開學習頁，底部仍亮「學習」）。`kb*`／`tree`／`phrasebook` 歸查；`review`／`cards`／`settings` 歸我的；`act` 依 `back` 參數定位。其餘 `nav:false`，用 `navParent` 指定點亮哪一鈕（沒指定＝點亮首頁）。頂列 ☰ 開側邊樹（≥1024px 常駐左側）、內頁顯示麵包屑（js/nav.js）。
+## 路由一覽（V3.46.0）
+五個主要入口依序為首頁、工具、遊戲、學習、我的。手機使用底部導覽，寬螢幕提供側欄。工具頁和首頁可進入 3D 心智圖。歌曲列在遊戲區和歌曲跟唱首頁，商務會話和閱讀另有職場首頁捷徑。
 
 | 路由 | 模組 | 說明 |
 |---|---|---|
-| `home`（nav 1） | home.js | 首頁（V3.33.0 改版，使用者要求更直覺）：①問候＋目前程度「⇄ 切換」②「今天的練習」卡：3 步驟（新學→複習／小測驗→用出來，做完打 ✓）＋大按鈕「開始／繼續」，多目的有「今天練：⇄ 換」，有字詞目標才顯示進度條（設定目標移到設定頁）③繼續上次 ④「我現在想…」4 格：用要做的事帶路（到期複習優先、依目的 1～2 個、固定「查一個字或一句話」）⑤「我的學習」6 格目的入口 ⑥離線準備 ⑦⚙️ 設定、🔄 重選程度與目的。未定位（`profile.placed` false）先選程度→目的，body 加 `.ob-mode` |
-| `today` | home.js | 今日練習（沒設學習目標＝提示去設定）：`Learn.prepare(goal)` → ①字卡（到期複習自評 2 鍵：記得／看答案→想起來了／忘了；新學先教）→ ②小測驗（新學全部四選一）→ 結算＋「用出來」一個應用（旅遊進店 1 任務、日檢 5 題、商務一段、五十音下一行）。每天新學量＝依目標（剩下字詞÷剩下天數），明天到期超過 20 會少排 |
+| `home`（nav 1） | home.js、encounter.js | 首次選擇行前、人在日本、日檢、職場、歌曲、文章、五十音或遊戲，再選入門至 N1 或使用程度測驗。人在日本和五十音可直接進入。主按鈕與四個捷徑依目的和進度調整，其他功能可展開。每日一句可聽、翻面、換題與收藏 |
+| `today` | home.js | `Learn.prepare(goal, size)` 產生新學與到期題組。接續時沿用當日該程度與課程的題序。`Learn.dueCount()` 為全部到期數，每輪最多 15。學習量可另在設定調整 |
 | `settings` | home.js | 設定頁：學習目標（最上面）、程度、目的、外觀、語音、其他、清除 |
-| `path`（nav 2）、`path-unit` | path.js | 學習分頁與單元。單元流程：①先看一遍（字卡只看答案、按「下一張」，不自評）→②小考（每一項都考；學會＝最後一次答對）→ 旅遊另有排句子、進店實戰 |
+| `path`（nav 4）、`path-unit` | path.js | 學習分頁與單元。單元流程：①先看一遍（字卡只看答案、按「下一張」，不自評）→②小考（每一項都考；學會＝最後一次答對）→ 旅遊另有排句子、進店實戰 |
 | `act` | activity.js | 活動框架 `{steps, title, back, next, lv}`；結算 `Activity.endScreen`。`App.showResult` 用同一套版面 |
-| `play`、`event` | world.js、world-quest.js | 冒險地圖：params `{r, d, s}` 或 `{map:1}`（選地區）；狀況題 |
-| `songs`、`song` | songs.js | 歌曲：熱門歌、我的歌、跟唱；每句逐詞中文（文法詞灰字）＋整句中文（手填優先，沒有就顯示「自動」：js/lyric-zh.js） |
-| `read`、`read-article` | reader.js | 閱讀：文章、新聞、匯入網址 |
-| `lookup`（nav 3） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
-| `kb`、`kb-page`、`tree` | kb.js、mind-tree.js | 辭典；`tree`＝相依樹。舊 `mind`、`mind3d`（`#mind3d` 深連結）轉址保留 |
+| `play`、`event` | world.js、world-quest.js | `{map:1}` 選地區，`{r,d}` 走進街區，`{r,d,s}` 直接進店。可點路面，或讓地圖取得焦點後用方向鍵行走。`world.pos` 記住各街區位置 |
+| `games`（nav 3）、`game` | games.js | 點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
+| `songs`、`song` | songs.js、link-import.js | 網址匯入在匹配不明時顯示歌手、曲長和時間軸狀態供選擇。也可匯入音檔、純歌詞或 LRC。純歌詞可逐句讀，沒有播放不計聽過 |
+| `read`、`read-article` | reader.js | 每日短文、新聞、匯入網址和貼文，支援段落接續、查詞與收藏 |
+| `lookup`（nav 2） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
+| `kb`、`kb-page`、`tree`、`mind3d` | kb.js、mind-tree.js、mind-space.js | 辭典、相依樹與 3D 圖共用文法及變化資料。同一關係以先修或後續優先，再列相關。圖和清單切換保留焦點。`#mind3d` 可直接開圖，舊 `mind` 入口仍保留 |
 | `phrasebook` | phrasebook.js | 旅遊手冊：常用句、緊急、大字給店員看 |
 | `review`、`cards` | review.js、practice.js | 到期複習（單一 SRS）；字卡牌組（翻卡、標難度、「考考看」四選一） |
 | `challenge`、`challenge-play` | challenge.js | 日檢挑戰：JLPT 題型（漢字讀音題放進句子並畫線） |
-| `biz`、`biz-unit`、`biz-read` | biz.js | 商務閱讀（入口只在學習 › 商務）；單元流程 `{id}` |
+| `biz`、`biz-unit`、`biz-read` | biz.js | 商務閱讀（學習 › 商務或職場首頁）；單元流程 `{id}` |
 | `boot`、`boot-play` | drill.js | 聽力特訓（入口在旅遊分頁） |
 | `menu` | practice.js（＋town.js 的 TownAPI 元件） | 情境任務小遊戲 `menu {id, m}`（入口：場景單元的練習卡）；舊 `drill` 路由已刪 |
 | `kana-guide`、`kana-drill`、`kana-quiz` | kana-guide.js、kana-lesson.js | 入門講義、50 音訓練表、假名測驗 |
-| `me` | me.js | 我的：學習紀錄、字卡、設定、備份 |
+| `me`（nav 5） | me.js | 分開顯示日語程度、冒險等級、今天練過與已學會數。直接開啟不會清單、一般字卡、設定與備份 |
 練習答錯一律 `Learn.record(item.id, 0, {src:'town'|'menu'|'boot'|'world', item})`（會進不會清單，與 `Tracker.add` 效果相同）。舊模組 trip、practice-map、stage、scene、town、quest、3D 心智圖已於 V3.11.0 刪除；存檔的 `trip`、`sit`、`sceneDone`、`mind` 欄位保留不讀。
 
 ## 狀況題格式（data/travel*.js）
@@ -255,7 +258,7 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - `js/activity.js`＋`js/activities/{flashcard,choice,wordbank,listen}.js`：`Activity.run/session/register`，活動只呼叫 `ctx.mark(item, grade)`，由 runner 統一 `Learn.record(id, grade, {src, item, type})`；路由 `act`（參數 `{type, ids|items, params}` 或 `{steps, title, back, next, lv}`）。shop 步驟用 `World.shopSim`。
 - `js/path.js`：`Path.units(goal,{lv})`、`Path.unit(id)`、`Path.loadUnit(id)`、`Path.nextUnit(goal)`、`Path.prepare(goal)`；路由 `path`（參數 `{tab}` 或 `{goal}`）、`path-unit`。旅遊 14 場景包、日檢 N5–N3 單元＋模擬考、五十音 12 單元（唯一五十音入口）、商務 8 單元、歌曲新聞入口卡。
 - `Learn.queue`：非歌曲／五十音目的的新學優先取 `Path.nextUnit(goal)`；`Learn.prepare` 先 `Path.prepare`。
-- `js/lookup.js`（查：單一搜尋＋依目的工具卡，3D 與匯入網址為實驗入口）、`js/me.js`（我的：複習、統計、成就、御朱印、設定、經典練習、備份）。
+- `js/lookup.js` 負責工具搜尋、查詞、文法、敬語及字卡入口。`js/me.js` 負責學習統計、成就、複習及備份入口。
 - `World.shopSim(el,{shop,goal,items})`、`World.shopsByType()`、`World.shopPhrases(id)`、`World.loadShop(id)`。
 - 回歸測試：`node tools/test-romaji.mjs`、`node tools/test-jptext.mjs`、`node tools/test-activity.mjs`、`node tools/check-world.mjs`。
 

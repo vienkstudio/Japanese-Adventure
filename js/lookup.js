@@ -46,8 +46,14 @@
   const WMAP = {};
   function wordCard(w) {
     if (!w) return;
-    App.modal(`<h2 lang="ja">${esc(w.jp)}</h2>${w.kana && w.kana !== w.jp ? `<p lang="ja">${esc(w.kana)}</p>` : ''}<p>${esc(w.zh || '')}</p><div>${lvB(w.lv)}</div>`,
-      [{ label: '🔊 聽讀音', onClick: () => App.speak(w.kana || w.jp) }, { label: '完整說明 ›', onClick: () => App.go('kb-page', { id: w.id }) }, { label: '關閉' }]);
+    const { jp, kana, zh, lv } = w;
+    const id = (w.id && Learn.idOf(w.id)) || Learn.idOf({ jp, kana }, 'vocab');
+    const item = { id, jp, kana, zh, lv, type: 'vocab', source: w.id ? '辭典' : '常用詞' };
+    const actions = [{ label: '聽讀音', keepOpen: true, onClick: () => App.speak(kana || jp) }];
+    if (w.id) actions.push({ label: '完整說明 ›', onClick: () => App.go('kb-page', { id: w.id }) });
+    actions.push({ label: '關閉' });
+    App.modal(`<h2 lang="ja">${esc(jp)}</h2>${kana && kana !== jp ? `<p lang="ja">${esc(kana)}</p>` : ''}<p>${esc(zh || '')}</p>
+      <div>${lv ? lvB(lv) : ''}${App.trackBtn(item)}${App.noteBtn ? App.noteBtn(item, () => wordCard(w)) : ''}</div>`, actions);
   }
   function catalogCard(w) {
     if(!w)return;
@@ -59,7 +65,7 @@
       ${w.exampleJp?`<p class="lk-relation">例句：<span lang="ja">${esc(w.exampleJp)}</span>${w.exampleZh?'<br>'+esc(w.exampleZh):''}</p>`:''}
       <div>${lvB(w.lv)}${App.trackBtn(item)}${App.noteBtn?App.noteBtn(w,()=>catalogCard(w)):''}</div>
       <p class="muted">來源：${esc(source)}・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
-      [{label:'🔊 聽讀音',onClick:()=>App.speak(w.kana)},{label:'關閉'}]);
+      [{label:'聽讀音',keepOpen:true,onClick:()=>App.speak(w.kana || w.jp)},{label:'關閉'}]);
   }
 
   /* ---------- 載入（同一檔只載一次；失敗不擋搜尋） ---------- */
@@ -292,14 +298,14 @@
   const NV = () => window.NAV || null;
   const navCard = (t, cls) => `<button type="button" class="lk-tool${cls ? ' ' + cls : ''}" data-nv="${esc(t.id)}"${t.last ? ' data-last="1"' : ''}><span class="i" aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b><small>${esc(t.last ? t.lastTxt || '上次用的' : t.desc)}</small></span></button>`;
   function home() {
-    const p = App.profile(), gs = p.goals && p.goals.length ? p.goals : ['travel'], travel = gs.includes('travel'), N = NV();
+    const p = App.profile(), gs = p.goals && p.goals.length ? p.goals : ['travel'], travel = gs[0] === 'travel', N = NV();
     const q = travel ? quick(gs.length > 2 ? 3 : 4) : [];
     const emer = `<button type="button" class="lk-emer${travel ? '' : ' sm'}" data-nv="phrasebook~0"><span class="i" aria-hidden="true">🆘</span><span><b>緊急求助</b><small>110 警察・119 救護車・求救句</small></span><span aria-hidden="true">›</span></button>`;
     // 查頁首頁依目的排序（紅隊 v2 P1-9）：旅遊 🆘→常用句→手冊→辭典；日檢 文法→單字；商務 敬語→單字；三個辭典入口合成一張卡
     const dict = N ? ['dict~0', 'dict~1', 'dict~2'].map(N.byId).filter(Boolean) : [];
     const pb = N ? N.byId('phrasebook') : null, first = gs[0];
     const dOrd = first === 'exam' ? [1, 0, 2] : first === 'work' ? [2, 0, 1] : [0, 1, 2];
-    const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h">${App.ico ? App.ico('dict') : '<span aria-hidden="true">📘</span>'}<b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}</div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
+    const dictH = dict.length ? `<div class="lk-dict"><div class="lk-dict-h">${App.ico ? App.ico('dict') : '<span aria-hidden="true">📘</span>'}<b>辭典</b><small>N5–N1 單字、文法、敬語</small></div><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}<button type="button" data-nv="dict~4">3D 心智圖</button></div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
     // 🧳 旅途中：急用的分類一鍵直達手冊（緊急、交通、住宿、過敏、遺失、廁所、喝水）
     const trip = `<h2 class="lk-h">🧳 旅途中<small>急用的句子一鍵打開</small></h2><div class="lk-trip" role="group" aria-label="旅途中常用">${TRIP.map(([i, n, k, v]) => `<button type="button" data-pb${k}="${esc(v)}"><span aria-hidden="true">${i}</span>${esc(n)}</button>`).join('')}</div>`;
     // V3.36.3 介面整理：🆘 緊急、旅遊手冊已在頂端工具列，這裡不再重複一次（emer、pb 留給舊呼叫端）
@@ -441,7 +447,7 @@
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
     if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
-    if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp, kana: x.kana })}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
+    if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-extra="${key(x)}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
     const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
@@ -478,7 +484,7 @@
     params = params || {};
     if (params.view === 'gram' || params.view === 'keigo') return renderGram(el, params.view);
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
-    // V3.39.2 使用者：「在工具中跳出前次進度就好」——繼續上次放這裡，首頁不再放複習／繼續上次
+    // 隨時能從工具頁接續最近一次確實作答的練習。
     const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
     el.innerHTML = `<section class="lk">
       <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
@@ -503,15 +509,38 @@
       const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
       const fin = () => { p.done = true; refresh(); }; p.then(fin, fin);
     };
-    const keepQ = () => { if (App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };
-    inp.oninput = () => { UI.q = inp.value; clearTimeout(t); t = setTimeout(() => { paint(); kick(); keepQ(); }, 150); };
-    inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); } };
-    x.onclick = () => { UI.q = ''; inp.value = ''; catalogRequest++; CATALOG={q:'',rows:[],busy:false,error:false}; paint(true); keepQ(); inp.focus(); };
+    const keepQ = () => { if (box.isConnected && App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };
+    let composing = false;
+    const run = () => {
+      clearTimeout(t);
+      if (!box.isConnected || composing) return;
+      const changed = UI.q !== inp.value;
+      UI.q = inp.value;
+      if (!changed && last === UI.q.trim() && box.childElementCount) return;
+      kick(); paint(true); keepQ();
+    };
+    inp.addEventListener('compositionstart', () => { composing = true; clearTimeout(t); });
+    inp.addEventListener('compositionend', () => { composing = false; run(); });
+    inp.oninput = e => {
+      clearTimeout(t);
+      x.hidden = !inp.value;
+      if (!composing && !e.isComposing) t = setTimeout(run, 150);
+    };
+    inp.onkeydown = e => {
+      if (e.key !== 'Enter' || e.isComposing || composing || e.keyCode === 229) return;
+      e.preventDefault(); run(); inp.blur();
+    };
+    x.onclick = () => {
+      clearTimeout(t); composing = false; inp.value = ''; UI.q = '';
+      catalogRequest++; CATALOG = { q: '', rows: [], busy: false, error: false };
+      paint(true); keepQ(); inp.focus();
+    };
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
       if (d.big != null) { const w = KEYS[+d.big]; if (!w) return; const pb = PB(); if (pb && pb.showBig) pb.showBig(w); else App.speak(w.kana || w.jp); }
       else if (d.say != null) { const w = KEYS[+d.say]; if (w) App.speak(w.jp); }
+      else if (d.extra != null) wordCard(KEYS[+d.extra]);
       else if (d.catalog != null) catalogCard(KEYS[+d.catalog]);
       else if (d.wnq != null) { const n = App.Notes.all().find(x => x.k === d.wnq); if (n) App.Notes.edit(n, () => paint(true)); }
       else if (d.catalogMore != null) { CATALOG.all = true; paint(true); }
@@ -527,7 +556,7 @@
       else if (d.hot != null) { const hh = HOTK[+d.hot]; if (hh) openHot(hh); }
       else if (d.mine) { const i = d.mine.indexOf(':'), k = d.mine.slice(0, i), id = d.mine.slice(i + 1); App.go(k === 'song' ? 'song' : 'read-article', k === 'song' ? { id } : { doc: id }); }
     };
-    paint(true); kick();
+    kick(); paint(true);
     if (!NV()) withNav(() => { if (box.isConnected && !UI.q.trim()) paint(true); else refresh(); });
   }
   // nav.js 由 index.html 與查頁一起載入；萬一沒有就補載

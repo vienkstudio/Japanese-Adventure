@@ -202,7 +202,7 @@
     const lvRow = lv => {
       const o = treeOpen(lv), wl = learnedCount(lv, 'word'), gl = learnedCount(lv, 'gram');
       return `<div class="kb-tn">
-        <button type="button" class="kb-tg" data-tree="${lv}" aria-expanded="${o}">${o ? '▾' : '▸'}</button>
+        <button type="button" class="kb-tg" aria-label="${lv} 分類" data-tree="${lv}" aria-expanded="${o}">${o ? '▾' : '▸'}</button>
         <button type="button" class="kb-ti${on(lv)}" data-nav="lv" data-lv="${lv}"><i class="kb-dot ${lv.toLowerCase()}"></i>${lv}<small>${wl + gl}/${total(lv, 'word') + total(lv, 'gram')}</small></button></div>
         ${o ? `<div class="kb-tsub">
           <button type="button" class="kb-ti${on(lv + '/word')}" data-nav="db" data-kind="word" data-lv="${lv}">📘 單字<small>${total(lv, 'word')}</small></button>
@@ -222,17 +222,22 @@
   let ROOT = null, CUR = null, PEEK = null, LIM = {}, PAGE = 0, SCROLL = {};
   const curKey = p => p.p === 'db' ? (p.lv || 'all') + '/' + p.kind : p.p === 'lv' ? p.lv : (p.p || 'home');
   function crumbs(list) {
-    return `<nav class="kb-crumb" aria-label="位置"><button type="button" class="kb-menu" data-a="drawer" aria-label="辭典目錄">📑 目錄</button>${list.map((c, i) =>
+    return `<nav class="kb-crumb" aria-label="位置"><button type="button" class="kb-menu" data-a="drawer" aria-label="辭典目錄" aria-expanded="false" aria-controls="kb-directory">📑 目錄</button>${list.map((c, i) =>
       i < list.length - 1 ? `<button type="button" class="kb-cb" data-go='${esc(JSON.stringify(c[1]))}'>${esc(c[0])}</button><span class="kb-sep">/</span>` : `<span class="kb-cb cur">${esc(c[0])}</span>`).join('')}</nav>`;
   }
   function shell(el, key, crumb) {
     el.innerHTML = `<div class="kb">
-      <aside class="kb-side">${treeHTML(key)}</aside>
+      <aside class="kb-side" id="kb-directory" aria-label="辭典目錄">${treeHTML(key)}</aside>
       <div class="kb-scrim" data-a="drawer"></div>
       <div class="kb-main">${crumbs(crumb)}<div class="kb-content"></div></div>
       <aside class="kb-peek" aria-label="詳情"></aside></div>`;
     ROOT = el.querySelector('.kb');
     ROOT.addEventListener('click', onClick);
+    ROOT.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && ROOT.classList.contains('drawer')) {
+        e.preventDefault(); closeDrawer(); ROOT.querySelector('.kb-menu')?.focus();
+      }
+    });
     ROOT.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kb-row,.kb-gcard')) { e.preventDefault(); e.target.click(); } });
     ROOT.addEventListener('change', onChange);
     ROOT.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.drag); });
@@ -580,7 +585,12 @@
     if (d.page) { PAGE = +d.page; body(); const b = ROOT.querySelector('.kb-body'); if (b) b.scrollIntoView({ block: 'start' }); return; }
     if (d.sortby) { VS(DB.kind).sort = d.sortby; savePR(); const s = ROOT.querySelector('select[data-set="sort"]'); if (s) s.value = d.sortby; return body(); }
     const a = d.a;
-    if (a === 'drawer') return ROOT.classList.toggle('drawer');
+    if (a === 'drawer') {
+      const open = ROOT.classList.toggle('drawer');
+      ROOT.querySelector('.kb-menu')?.setAttribute('aria-expanded', String(open));
+      ROOT.querySelector(open ? '.kb-side button' : '.kb-menu')?.focus({ preventScroll: true });
+      return;
+    }
     if (a === 'peekx') return closePeek();
     if (a === 'lvcard') { PR.home = PR.home || {}; PR.home[d.lv] = !homeOpen(d.lv); savePR(); return rerender(); }
     if (a === 'fpanel') { const fp = ROOT.querySelector('.kb-fp'); fp.hidden = !fp.hidden; if (!fp.hidden) fpanel(fp); return; }
@@ -596,7 +606,11 @@
       return;
     }
   }
-  function closeDrawer() { if (ROOT) ROOT.classList.remove('drawer'); }
+  function closeDrawer() {
+    if (!ROOT) return;
+    ROOT.classList.remove('drawer');
+    ROOT.querySelector('.kb-menu')?.setAttribute('aria-expanded', 'false');
+  }
 
   /* ---------------- 路由 ---------------- */
   function render(el, p) {

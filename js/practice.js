@@ -182,11 +182,16 @@
     return D.concat(Y).filter(x => x && x[0]).map(x => ({ id: 'kana:' + x[0], kind: 'kana', jp: x[0], kana: x[1], romaji: x[2], zh: '讀音 ' + x[2] + (x[3] ? '・諧音「' + x[3] + '」' : ''), hint: '', ex: '', exzh: '', emoji: '', lv: 'x', source: x[0].length > 1 ? '拗音' : '濁音・半濁音' }));
   }
   // N5–N1 單字：知識庫詞庫（第一次用時載入）
-  let jlptLoading = null;
+  let jlptLoading = null, jlptError = false;
   function jlptCards() {
     const L = window.MIND && MIND.lex;
-    if (!L || !L.N1) {
-      if (!jlptLoading) jlptLoading = Promise.all(['N5', 'N4', 'N3', 'N2', 'N1'].map(l => App.loadScript('data/mind/lex-' + l.toLowerCase() + '.js'))).then(() => { const b = document.querySelector('#pBody'); if (b && UI.deck === 'jlpt') cardsView(b); }).catch(() => { jlptLoading = null; });
+    if (!L || !['N5','N4','N3','N2','N1'].every(k => L[k])) {
+      if (jlptError) return [];
+      if (!jlptLoading) jlptLoading = Promise.all(['N5', 'N4', 'N3', 'N2', 'N1'].map(l => App.loadScript('data/mind/lex-' + l.toLowerCase() + '.js'))).then(() => { const b = document.querySelector('#pBody'); if (b && UI.deck === 'jlpt') cardsView(b); }).catch(() => {
+        jlptLoading = null; jlptError = true;
+        const b = document.querySelector('.route-cards #pBody');
+        if (b && UI.deck === 'jlpt') cardsView(b);
+      });
       return [];
     }
     const out = [];
@@ -221,23 +226,36 @@
   }
   function cardsView(body) {
     const all = deckCards(UI.deck);
-    const list = all.filter(c => (UI.lvF === 'all' || c.lv === UI.lvF) && (UI.dF === 'all' || diffOf(c.id) === +UI.dF));
+    const levelCards = UI.lvF === 'all' ? all : all.filter(c => c.lv === UI.lvF);
+    const groups = [[], [], [], []];
+    for (const card of levelCards) groups[diffOf(card.id)].push(card);
+    const list = UI.dF === 'all' ? levelCards : groups[+UI.dF];
     if (UI.ci >= list.length) UI.ci = 0;
     const cnt = lv => all.filter(c => c.lv === lv).length;
     const c = list[UI.ci];
     const LVS = ['N5', 'N4', 'N3', 'N2', 'N1', 'x'];
-    body.innerHTML = `<div class="tabs">${allDecks().map(([k, i, n]) => `<button data-dk="${k}" class="${UI.deck === k ? 'on' : ''}">${i} ${n}</button>`).join('')}</div>${String(UI.deck).startsWith('ul:') ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這個清單</button><small class="muted">在任何單字卡按「📂 加入清單」就會加進來</small></div>` : ''}
-      <div class="tabs c-df" role="group" aria-label="依熟悉度篩選">${[['all', '全部'], ['3', '😵 不會'], ['2', '🤔 普通'], ['1', '😊 輕鬆'], ['0', '未評']].map(([k, n]) => `<button data-df="${k}" class="${UI.dF === k ? 'on' : ''}" aria-pressed="${UI.dF === k}">${n} ${k === 'all' ? all.length : all.filter(x => diffOf(x.id) === +k).length}</button>`).join('')}</div>
+    const decks = allDecks();
+    const canLevel = !KANA_DECK[UI.deck] && !['mine','sent','notes'].includes(UI.deck) && !String(UI.deck).startsWith('ul:');
+    const state = () => ({ deck: UI.deck, lv: UI.lvF, familiarity: UI.dF, index: UI.ci });
+    const pickers = `<div class="card-pickers">
+      <label>牌組<select id="deck-picker">${decks.map(([k, , name]) => `<option value="${esc(k)}"${UI.deck === k ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
+      ${!canLevel ? '' : `<label>程度<select id="level-picker"><option value="all">全部（${all.length}）</option>${LVS.filter(l => cnt(l) || l === UI.lvF).map(l => `<option value="${l}"${UI.lvF === l ? ' selected' : ''}>${l === 'x' ? '未分級' : l}（${cnt(l)}）</option>`).join('')}</select></label>`}
+    </div>`;
+    const empty = jlptError && UI.deck === 'jlpt'
+      ? '詞庫載入失敗，請確認連線或離線準備。<button type="button" id="cRetry" class="btn block">重新載入</button>'
+      : UI.deck === 'jlpt' && !all.length ? '載入詞庫中…'
+      : UI.dF !== 'all' || UI.lvF !== 'all' ? '沒有符合的字卡。<button type="button" id="cReset" class="btn block">清除篩選</button>'
+      : UI.deck === 'sent' ? '到冒險地圖的店裡說對一句，就能收集句卡。'
+      : '還沒有字卡。查詞時按「＋ 不會清單」就能收進來。<button type="button" id="cFind" class="btn block">去查詞</button>';
+    body.innerHTML = `${pickers}${String(UI.deck).startsWith('ul:') ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這個清單</button><small class="muted">在任何單字卡按「📂 加入清單」就會加進來</small></div>` : ''}
+      <div class="tabs c-df" role="group" aria-label="依熟悉度篩選">${[['all', '全部'], ['3', '😵 不會'], ['2', '🤔 普通'], ['1', '😊 輕鬆'], ['0', '未評']].map(([k, n]) => `<button data-df="${k}" class="${UI.dF === k ? 'on' : ''}" aria-pressed="${UI.dF === k}">${n} ${k === 'all' ? levelCards.length : groups[+k].length}</button>`).join('')}</div>
       ${list.length ? `<div class="c-go"><button type="button" class="btn primary" id="cRev">▶ 複習這 ${Math.min(20, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">✏️ 考 ${Math.min(10, list.length)} 題</button>` : ''}</div>` : ''}
-      <details class="c-filt"${UI.lvF !== 'all' ? ' open' : ''}><summary>更多篩選${UI.lvF !== 'all' ? '（已套用）' : ''}</summary>
-      ${KANA_DECK[UI.deck] || UI.deck === 'mine' || UI.deck === 'sent' ? '' : `<div class="tabs" style="margin-top:0"><button data-lf="all" class="${UI.lvF === 'all' ? 'on' : ''}">全部級 ${all.length}</button>${LVS.filter(cnt).map(l => `<button data-lf="${l}" class="${UI.lvF === l ? 'on' : ''}">${CARDS.LV_NAME[l]} ${cnt(l)}</button>`).join('')}</div>`}
-      ${KANA_DECK[UI.deck] ? '' : `<div class="lv-legend" style="font-size:.82em">底線顏色：${LVS.map(lvBadge).join('')}</div><div class="muted" style="font-size:.78em;margin-top:4px">${esc(window.CARDS ? CARDS.NOTE : '')}</div>`}</details>
-      ${c ? `<div class="c-card" id="cCard"><div class="c-in">
+      ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false"><div class="c-in">
           <div class="c-face"><div class="c-top"><span>${UI.ci + 1} / ${list.length}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
             ${c.emoji ? `<div style="font-size:2em">${esc(c.emoji)}</div>` : ''}
             <div class="c-jp jp"><span class="lv-u ${lvCls(c.lv)}">${esc(c.jp)}</span></div>
             <div class="muted" style="margin-top:12px;font-size:.85em">👆 點卡片翻面・🔊 自動發音</div></div>
-          <div class="c-face c-back"><div class="c-top"><span>${esc(c.source || '')}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
+          <div class="c-face c-back" aria-hidden="true"><div class="c-top"><span>${esc(c.source || '')}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
             ${c.kana && c.kana !== c.jp ? `<div class="jp" style="font-size:1.4em">${esc(c.kana)}</div>` : ''}
             <div class="muted">${esc(c.romaji || '')}</div>
             <div style="font-size:1.3em;font-weight:900;margin:4px 0">${esc(c.zh)}</div>
@@ -246,28 +264,58 @@
           </div></div></div>
         <div class="c-rate" role="group" aria-label="標這張的難度"><span class="c-rlab">標記</span>${[[3, '😵', '不會'], [2, '🤔', '普通'], [1, '😊', '輕鬆']].map(([v, e, n]) => `<button class="btn${diffOf(c.id) === v ? ' on' : ''}" data-rate="${v}"><span style="font-size:1.4em">${e}</span>${n}</button>`).join('')}</div>
         <div class="c-nav"><button class="btn sm" id="cPrev">◀ 上一張</button>
-          <span><button class="btn sm ghost" id="cSay">🔊</button></span>
+          <span><button class="btn sm ghost" id="cSay" aria-label="播放讀音">🔊</button></span>
           <button class="btn sm" id="cNext">下一張 ▶</button></div>
+          ${canLevel && window.CARDS?.NOTE ? `<details class="c-filt"><summary>程度標示說明</summary><div class="lv-legend">${LVS.map(lvBadge).join('')}</div><p class="muted">${esc(CARDS.NOTE)}</p></details>` : ''}
 `
-        : `<div class="panel center muted">${UI.deck === 'jlpt' && !(window.MIND && MIND.lex && MIND.lex.N1) ? '📗 載入詞庫中…' : UI.deck === 'mine' || UI.dF === '3' ? '還沒有標「😵 不會」的字：答錯、或翻卡時按 😵 就會出現在這裡。' : UI.deck === 'sent' ? '還沒有句卡：在冒險的店裡說對一句就會收集。' : '這個條件下沒有字卡，換個篩選吧！'}</div>`}`;
-    const re = () => cardsView(body);
+        : `<div class="panel center muted" role="status">${empty}</div>`}`;
+    const re = selector => {
+      cardsView(body);
+      App.replaceEntry('cards', state());
+      if (selector) body.querySelector(selector)?.focus({ preventScroll: true });
+    };
     const wid = String(UI.deck).startsWith('ul:') ? UI.deck.slice(3) : null;
     if (wid) {
       const L = App.WLists.lists().find(x => x.id === wid);
       body.querySelector('#wlRen').onclick = () => { App.modal(`<h2>清單改名</h2><input class="rd-in wl-rn" maxlength="30" value="${esc(L ? L.name : '')}" aria-label="清單名稱" style="width:100%">`, [{ label: '儲存', cls: 'primary', onClick: () => { const v = [...document.querySelectorAll('.wl-rn')].pop(); App.WLists.rename(wid, v && v.value); re(); } }, { label: '取消' }]); };
       body.querySelector('#wlDel').onclick = () => { App.modal(`<h2>刪除「${esc(L ? L.name : '')}」？</h2><p>只刪清單，單字本身、備註、不會清單都不受影響。</p>`, [{ label: '刪除', cls: 'primary', onClick: () => { App.WLists.remove(wid); UI.deck = 'mine'; UI.ci = 0; re(); } }, { label: '取消' }]); };
     }
-    body.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => { UI.deck = b.dataset.dk; UI.lvF = 'all'; UI.ci = 0; re(); });
+    const change = deck => {
+      UI.deck = deck;
+      const lv = App.profile().lv;
+      UI.lvF = deck === 'jlpt' && lv !== 'zero' ? lv.toUpperCase() : 'all';
+      UI.dF = 'all'; UI.ci = 0; re('#deck-picker');
+    };
+    body.querySelector('#deck-picker').onchange = e => change(e.target.value);
+    const lvPick = body.querySelector('#level-picker');
+    if (lvPick) lvPick.onchange = () => { UI.lvF = lvPick.value; UI.ci = 0; re('#level-picker'); };
+    const reset = body.querySelector('#cReset');
+    if (reset) reset.onclick = () => { UI.lvF = 'all'; UI.dF = 'all'; UI.ci = 0; re('#cCard'); };
+    const find = body.querySelector('#cFind');
+    if (find) find.onclick = () => App.go('lookup', { focus: 1 });
+    const retry = body.querySelector('#cRetry');
+    if (retry) retry.onclick = () => { jlptError = false; re(); };
     const asItem = x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : x.kind === 'phrase' || x.kind === 'sent' || x.kind === 'idiom' || x.kind === 'proverb' ? 'phrase' : 'vocab', source: x.source || '字卡' });
     const dn = { all: '', 3: '😵 不會', 2: '🤔 普通', 1: '😊 輕鬆', 0: '未評' }[UI.dF] || '';
     const rv = body.querySelector('#cRev');   // V3.44.0：篩出來的牌直接複習（翻卡自評，記進複習排程；答「忘了」留在不會）
-    if (rv) rv.onclick = () => App.go('act', { steps: [{ type: 'flashcard', items: App.shuffle(list.slice()).slice(0, 20).map(asItem), title: '字卡複習' + (dn ? '・' + dn : '') }], title: '🎴 字卡複習', back: { route: 'cards', label: '回字卡' } });
-    body.querySelectorAll('[data-lf]').forEach(b => b.onclick = () => { UI.lvF = b.dataset.lf; UI.ci = 0; re(); });
-    body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { UI.dF = b.dataset.df; UI.ci = 0; re(); });
+    if (rv) rv.onclick = () => App.go('act', { steps: [{ type: 'flashcard', items: App.shuffle(list.slice()).slice(0, 20).map(asItem), title: '字卡複習' + (dn ? '・' + dn : '') }], title: '🎴 字卡複習', back: { route: 'cards', params: state(), label: '回字卡' } });
+    body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { UI.dF = b.dataset.df; UI.ci = 0; re('[data-df].on'); });
     if (!c) return;
     const say = () => App.speak(c.kind === 'kana' ? c.jp : (c.kana || c.jp));
-    body.querySelector('#cCard').onclick = () => {
-      const cc = body.querySelector('#cCard'); cc.classList.toggle('flip');
+    body.querySelector('#cCard').onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        UI.ci = (UI.ci + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+        re('#cCard');
+      }
+    };
+    body.querySelector('#cCard').onclick = e => {
+      e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
+      const cc = body.querySelector('#cCard'); const flipped = cc.classList.toggle('flip');
+      cc.setAttribute('aria-label', flipped ? [c.kana, c.zh, '回到正面'].filter(Boolean).join('，') : c.jp + '，翻面並聽讀音');
+      cc.querySelector('.c-face').setAttribute('aria-hidden', String(flipped));
+      cc.querySelector('.c-back').setAttribute('aria-hidden', String(!flipped));
       if (!cc.classList.contains('flip')) return;
       say(); countCard();
     };
@@ -276,11 +324,11 @@
     const qz = body.querySelector('#cQuiz');
     if (qz) qz.onclick = () => {
       const pick = App.shuffle(list.slice()).slice(0, 10).map(asItem);
-      App.go('act', { steps: [{ type: 'choice', items: pick, params: { mode: KANA_DECK[UI.deck] ? 'kana' : 'mix', retry: false, pool: all }, title: '字卡小考' + (dn ? '・' + dn : '') }], title: '🎴 字卡小考', back: { route: 'cards', label: '回字卡' } });
+      App.go('act', { steps: [{ type: 'choice', items: pick, params: { mode: KANA_DECK[UI.deck] ? 'kana' : 'mix', retry: false, pool: levelCards.length > 160 ? App.shuffle(levelCards.slice()).slice(0, 160) : levelCards.length >= 4 ? levelCards : all }, title: '字卡小考' + (dn ? '・' + dn : '') }], title: '🎴 字卡小考', back: { route: 'cards', params: state(), label: '回字卡' } });
     };
     if (!c) return;
-    body.querySelector('#cPrev').onclick = () => { UI.ci = (UI.ci - 1 + list.length) % list.length; re(); };
-    body.querySelector('#cNext').onclick = () => { UI.ci = (UI.ci + 1) % list.length; re(); };
+    body.querySelector('#cPrev').onclick = () => { UI.ci = (UI.ci - 1 + list.length) % list.length; re('#cPrev'); };
+    body.querySelector('#cNext').onclick = () => { UI.ci = (UI.ci + 1) % list.length; re('#cNext'); };
     body.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
       const v = +b.dataset.rate;
       const cc = body.querySelector('#cCard');
@@ -294,13 +342,25 @@
       let msg = `已標記「${b.textContent.trim()}」`;
       if (v !== 3 && wasIn) msg += '・移出不會';
       App.toast(msg);
-      const stillIn = UI.dF === 'all' || +UI.dF === +b.dataset.rate;
+      const stillIn = (UI.deck !== 'mine' || v === 3) && (UI.dF === 'all' || +UI.dF === v);
       if (stillIn) UI.ci = (UI.ci + 1) % Math.max(1, list.length);
       re();
     });
   }
 
-  App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'review', render(el, p) { if (p && p.deck && allDecks().some(d => d[0] === p.deck)) { UI.deck = p.deck; UI.lvF = 'all'; UI.ci = 0; } const dn = window.Learn ? Learn.due(15).length : 0; el.innerHTML = '<div class="sec-t" style="margin-top:4px">🎴 字卡</div><button type="button" class="my-due' + (dn ? ' hot' : '') + '" id="cdRv"><span class="i" aria-hidden="true">🔁</span><span><b>今日待複習 ' + dn + '</b><small>' + (dn ? '到期的字在這裡一起複習（字卡只是作答方式）' : '今天沒有到期的；下面牌組可自由翻看') + '</small></span><span aria-hidden="true">›</span></button><div id="pBody"></div>'; el.querySelector('#cdRv').onclick = () => App.go('review'); cardsView(el.querySelector('#pBody')); } });
+  App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'review', render(el, p) {
+    const req = p || {};
+    const profile = App.profile();
+    const defaultDeck = () => profile.goals[0] === 'kana' || profile.lv === 'zero' ? 'hira' : profile.goals[0] === 'exam' ? 'jlpt' : 'word';
+    const decks = allDecks();
+    if (decks.some(d => d[0] === req.deck) || !decks.some(d => d[0] === UI.deck) || UI.owner !== profile.lv + ':' + profile.goals[0]) {
+      UI.deck = decks.some(d => d[0] === req.deck) ? req.deck : defaultDeck();
+      UI.lvF = /^(N[1-5]|x|all)$/.test(req.lv) ? req.lv : UI.deck === 'jlpt' && profile.lv !== 'zero' ? profile.lv.toUpperCase() : 'all';
+      UI.dF = /^(all|[0-3])$/.test(req.familiarity) ? req.familiarity : 'all';
+      UI.ci = Number.isInteger(req.index) && req.index >= 0 ? req.index : 0;
+    }
+    UI.owner = profile.lv + ':' + profile.goals[0];
+    const dn = window.Learn ? Learn.dueCount() : 0; el.innerHTML = '<div class="sec-t" style="margin-top:4px">🎴 字卡</div><button type="button" class="my-due' + (dn ? ' hot' : '') + '" id="cdRv"><span class="i" aria-hidden="true">🔁</span><span><b>今日待複習 ' + dn + '</b><small>' + (dn ? '到期的字在這裡一起複習（字卡只是作答方式）' : '今天沒有到期的；下面牌組可自由翻看') + '</small></span><span aria-hidden="true">›</span></button><div id="pBody"></div>'; el.querySelector('#cdRv').onclick = () => App.go('review'); cardsView(el.querySelector('#pBody')); } });
 
   /* =========================================================
      路由：menu — 互動情境遊戲（params {id, m}）
@@ -434,11 +494,12 @@
     params = params || {};
     if (window.Accent === undefined || window.MENU_CULTURE === undefined) {   // 店員口音（js/accent.js）、流程與習俗（data/menus-culture.js）：第一次進來才載入
       el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+      const waiting = el.firstElementChild;
       const ld = src => App.loadScript(src).catch(() => { });
       Promise.all([window.Accent === undefined ? ld('js/accent.js') : 0, window.MENU_CULTURE === undefined ? ld('data/menus-culture.js') : 0]).then(() => {
         if (window.Accent === undefined) window.Accent = null;
         if (window.MENU_CULTURE === undefined) window.MENU_CULTURE = {};
-        if (el.isConnected) renderMenu(el, params);
+        if (waiting.isConnected) renderMenu(el, params);
       });
       return;
     }
@@ -930,7 +991,7 @@
       const XPS = [0, 10, 15, 20];   // XP 規則（全站統一）：刷新最佳星數才補差額＋首次三星 +10；重玩沒進步給 3 XP
       const xp = !stars ? 0 : stars > prevSt ? XPS[stars] - XPS[prevSt] + (stars === 3 ? 10 : 0) : 3;
       const r = xp ? App.addXP(xp, stars === 3 && prevSt < 3 ? '情境挑戰・首次三星' : '情境挑戰') : { gained: 0 };
-      if (stars) { if (!App.state.sceneDone) App.state.sceneDone = {}; App.state.sceneDone[id] = true; App.save(); }
+      if (stars) { document.dispatchEvent(new CustomEvent('questcomplete', { detail: { id: 'menu:' + key, stars } })); if (!App.state.sceneDone) App.state.sceneDone = {}; App.state.sceneDone[id] = true; App.save(); }
       const nx = mi + 1 < ms.length ? { label: '下一個情境 ➜', route: 'menu', params: Object.assign({}, params, { id, m: mi + 1 }) } : back;
       pane.innerHTML = `<div class="t-sum"><div class="t-big">${stars ? '🎉' : '💀'}</div><h3>${stars ? '任務完成！' : '旅伴們生氣了…'}</h3><p>💯 ${S.score} 分・最高 🔥${S.best} 連擊</p>
         <button class="btn" id="mAg">🔄 再玩一次</button><button class="btn primary" id="mSt">${back.label}</button></div>`;

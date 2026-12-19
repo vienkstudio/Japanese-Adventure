@@ -330,6 +330,8 @@
         try {
           const m = it ? { jp: it.jp, kana: it.kana, romaji: it.romaji || romaji(it), zh: it.zh, hint: it.hint, emoji: it.emoji, source: it.source, lv: it.lv } : null;
           Learn.record(id, g, { src, item: m, type: it && it.type, retryAt: g ? 0 : tomorrow() });
+          // 只有本場真的作答才推進課程，收藏、加字卡與其他場的記錄不計。
+          if (typeof opts.onAnswer === 'function') opts.onAnswer(id, g, steps[k].type);
         } catch (e) { console.warn('Learn.record', e); }
       };
       let k = 0, unfinished = '';

@@ -1,6 +1,6 @@
 /* 我的（路由 me，導覽 4）：今日到期與複習（→ review）、已學會統計（Learn 狀態）、連勝與成就、旅程印章帳、設定、備份（經典練習已拆進路線各旅遊包與五十音分頁）。
    只讀 Learn／App／Game 的狀態，不另存資料；成就由現有進度即時計算。樣式 css/lookup.css（前綴 my-）。
-   今天到期＝Learn.due(15)（與首頁今日課同一函式、同一上限）。
+   今天到期＝Learn.dueCount()，每次複習最多 15 個。
    「學會」＝Learn.stats().known（review 以上、隔天以上還記得；與複習頁同一函式）。 */
 (function () {
   'use strict';
@@ -50,7 +50,11 @@
     const C = counts();
     const zero = (p.lv || 'zero') === 'zero';
     const kana = window.Learn && Learn.kanaLearned ? Learn.kanaLearned().length : 0;
-    const due = window.Learn && Learn.due ? Learn.due(DUE_N).length : 0;
+    const due = window.Learn ? Learn.dueCount() : 0;
+    const mine = window.Tracker && Tracker.list ? Tracker.list().length : 0;
+    const deck = zero || p.goals[0] === 'kana' ? 'hira' : p.goals[0] === 'exam' ? 'jlpt' : 'word';
+    const today = new Date().toDateString();
+    const trained = Object.values(App.state.learn || {}).filter(e => e && e.reps > 0 && e.last && new Date(e.last).toDateString() === today).length;
     const ach = achievements(sk, C, kana, p), got = ach.filter(a => a[2]).length;
     const daily = G && G.DAILY ? G.DAILY : [];
     const dd = G && G.daily ? G.daily() : { claimed: {} };
@@ -61,13 +65,18 @@
       .concat([tile(C.v.known, '單字', lrn(C.v)), tile(C.p.known, '句子', lrn(C.p)), tile(C.g.known, '文法', lrn(C.g))]);
     el.innerHTML = `<section class="my">
       <div class="my-head"><span class="my-av" aria-hidden="true">${esc(G && G.avatar ? G.avatar() : '🙂')}</span>
-        <div><b>Lv.${lv} ${esc((App.TITLES || [])[lv - 1] || '')}</b><small>${xp} XP・${esc((App.LV_NAMES || {})[p.lv] || '')}</small></div></div>
+        <div><b>日語${zero ? '入門' : ' ' + esc(p.lv.toUpperCase())} · ${sk.days ? '連續 ' + sk.days + ' 天' : '學習紀錄'}</b><small>冒險 Lv.${lv} · ${xp} XP</small></div></div>
 
       <button type="button" class="my-due${due ? ' hot' : ''}" data-go="review">
-        <span class="i" aria-hidden="true">🔁</span>
-        <span><b>今日待複習 ${due}</b><small>${due ? '先複習再學新的，記得最牢' : '可以提前複習或看不會清單'}</small></span><span aria-hidden="true">›</span></button>
+        <span class="i" aria-hidden="true">${App.ico("review")}</span>
+        <span><b>今日待複習 ${due}</b><small>${due ? '這輪複習 ' + Math.min(due, DUE_N) + ' 個' : '查看下次複習，或先選一副字卡'}</small></span><span aria-hidden="true">›</span></button>
 
-      <div class="my-box"><h2>📊 已學會</h2>
+      <div class="my-picks">
+        <button type="button" data-go="cards" data-deck="mine">${App.ico('star')}<span>不會清單<small>${mine ? mine + ' 個待加強' : '還沒有收藏'}</small></span></button>
+        <button type="button" data-go="cards" data-deck="${deck}">${App.ico('cards')}<span>字卡練習<small>選牌組與程度</small></span></button>
+      </div>
+
+      <div class="my-box"><h2>已學會<small>今天練過 ${trained} 個</small></h2>
         <div class="my-tiles${tiles.length === 3 ? ' t3' : ''}">${tiles.join('')}</div>
       </div>
 
@@ -78,9 +87,8 @@
       </details>
 
       <div class="my-rows">
-        <button type="button" class="st-row" data-go="cards">🎴 字卡<small>牌組・😵 不會 ${(window.Tracker && Tracker.list ? Tracker.list().length : 0)} 個 ›</small></button>
-        <button type="button" class="st-row" data-go="settings">⚙️ 設定<small>程度、目的、外觀、語音 ›</small></button>
-        <button type="button" class="st-row" data-a="bk">💾 備份／還原<small>${App.saveStatus === 'cloud' ? '已雲端存檔' : '存在這台裝置'}</small></button>
+        <button type="button" class="st-row" data-go="settings"><span>${App.ico("settings")} 設定</span><small>程度、目的、外觀、語音 ›</small></button>
+        <button type="button" class="st-row" data-a="bk"><span>${App.ico("offline")} 備份／還原</span><small>${App.saveStatus === 'cloud' ? '已雲端存檔' : App.saveStatus === 'none' ? '無法存檔，請先匯出' : '存在這台裝置'}</small></button>
       </div>
     </section>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));

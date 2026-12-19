@@ -69,7 +69,14 @@
 .my-fire.on{background:var(--warn-t);color:var(--text)}
 .my-due{display:flex;align-items:center;gap:var(--sp-3);width:100%;border:none;border-radius:var(--r-l);background:var(--card);color:var(--text);box-shadow:var(--shadow);padding:var(--sp-4);min-height:64px;font:inherit;text-align:left;cursor:pointer;margin-bottom:var(--sp-3)}
 .my-due.hot{background:var(--pri);color:var(--on-pri)}
-.my-due .i{font-size:1.6em}
+.my-due .i{font-size:1.1em;display:flex}
+.my-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.my-picks button{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-3);text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);font:inherit;font-weight:750;color:var(--text)}
+.my-picks small{display:block;font-weight:500;color:var(--muted);font-size:var(--fs-xs);margin-top:2px}
+.my-picks .ico,.my-rows .ico{color:var(--pri);width:1.22em;height:1.22em}
+.my-rows .st-row span{display:flex;align-items:center;gap:var(--sp-2)}
+.my-rows .st-row small{white-space:normal}
+@media(max-width:360px){.my-picks button{padding:10px;gap:6px}.my-picks .ico{display:none}.my-box .my-tiles:not(.t3){grid-template-columns:repeat(2,1fr)}}
 .my-due span:nth-child(2){flex:1;display:flex;flex-direction:column}
 .my-due b{font-size:var(--fs-lg)}
 .my-due small{font-size:var(--fs-sm);color:var(--muted)}
@@ -127,7 +134,9 @@
 .lk-dict{background:var(--card);border-radius:var(--r-m);box-shadow:var(--shadow);padding:var(--sp-3);margin-top:var(--sp-3)}
 .lk-dict-h{display:flex;align-items:baseline;gap:8px;margin-bottom:var(--sp-2)}
 .lk-dict-h small{color:var(--muted);font-size:var(--fs-xs)}
-.lk-dict-b{display:flex;flex-wrap:wrap;gap:6px}
+.lk-dict-b{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lk-dict .lk-dict-b button{min-width:0;white-space:normal;padding:4px 8px}
+@media(max-width:620px){.lk-dict-b{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lk-dict-b button{flex:1 1 auto;min-width:84px;white-space:nowrap;padding:0 12px;min-height:44px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--bg);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
 /* 🧳 旅途中：急用分類一鍵直達 */
 .lk-trip{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:6px 0 10px}

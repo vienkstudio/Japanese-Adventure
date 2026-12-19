@@ -49,7 +49,12 @@
   const RP = {};
   function loadRegion(id) {
     const R = regionOf(id); if (!R) return Promise.reject(new Error('region'));
-    return RP[id] || (RP[id] = R.files.reduce((p, f) => p.then(() => App.loadScript('data/world/' + f + '.js').catch(() => console.warn('世界資料載入失敗', f))), Promise.resolve()));
+    if (RP[id]) return RP[id];
+    // 部分檔案離線時保留可用街區，連線後允許重載缺檔。
+    let partial = false;
+    return RP[id] = R.files.reduce((p, f) => p.then(() => App.loadScript('data/world/' + f + '.js').catch(() => {
+      partial = true; console.warn('世界資料載入失敗', f);
+    })), Promise.resolve()).then(() => { if (partial) delete RP[id]; });
   }
   let EVP = null;
   const loadEvents = () => EVP || (EVP = ['data/travel.js', 'data/travel-ext.js', 'data/travel-stops.js'].reduce((p, f) => p.then(() => App.loadScript(f)), Promise.resolve()));
@@ -326,14 +331,34 @@
         me.classList.toggle('flip', p[0] < pos[0]);
         pos = p; place(); follow(true); await wait(walkHook ? 140 : 35);   // 場景「走進店裡」：慢慢走，看得到小人走過去
       }
+      if (my !== moving || !map.isConnected) return false;
       if (cfg.onMove) cfg.onMove(pos);
-      return my === moving && map.isConnected;
+      return true;
     }
     async function goObj(key, ci) {
       const all = ci != null ? comps[ci].tiles : comps.filter(c => c.key === key).flatMap(c => c.tiles);
       const near = (x, y) => all.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1);
       const p = route(near); if (!p) return;
       if (await walk(p)) cfg.onObj(key);
+    }
+    // 街區可用方向鍵移動。連成一片的同一招牌只保留一個鍵盤焦點。
+    if (cfg.onMove) {
+      map.tabIndex = 0;
+      map.setAttribute('role', 'group');
+      map.setAttribute('aria-label', '街區地圖，可點路面或用方向鍵移動，按 Tab 選地點，再按 Enter 走過去');
+      const visited = new Set();
+      map.querySelectorAll('.wd-t[data-o]').forEach(t => {
+        const key = cid[t.dataset.x + ',' + t.dataset.y];
+        if (visited.has(key)) { t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); }
+        else visited.add(key);
+      });
+      const arrows = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+      map.addEventListener('keydown', e => {
+        if (e.target !== map || e.altKey || e.metaKey || e.ctrlKey || !Object.hasOwn(arrows, e.key)) return;
+        e.preventDefault();
+        const [dx, dy] = arrows[e.key], x = pos[0] + dx, y = pos[1] + dy;
+        if (cfg.walk(at(x, y))) walk([[x, y]]);
+      });
     }
     map.addEventListener('click', async e => {
       const t = e.target.closest('.wd-t'), lb = e.target.closest('.wd-lb[data-c]');
@@ -342,6 +367,7 @@
       const x = +t.dataset.x, y = +t.dataset.y, c = at(x, y);
       if (t.dataset.o) return goObj(c, cid[x + ',' + y]);
       if (!cfg.walk(c)) return;
+      if (cfg.onMove) map.focus({ preventScroll: true });
       const p = route((a, b) => a === x && b === y); if (!p) return;
       if (await walk(p) && cfg.onStep) cfg.onStep(c, x, y);
     });
@@ -1534,7 +1560,7 @@
       cls: c => c === '=' ? 't-road' : c === '.' ? 't-walk' : c === '^' ? 't-green' : c === '~' ? 't-water' : c === '#' ? 't-bld' : 't-void',
       deco: (c, x, y) => c === '#' ? `<i class="win w${(x * 7 + y * 13) % 4}"></i>` : c === '^' ? `<i class="tree${(x + y) % 3 ? '' : ' s'}"></i>` : c === '~' ? '<i class="wave"></i>' : '',
       art: A ? () => A.district(d, W.shops) : null,
-      onObj: openPlace, onMove: p => { w.pos[d.id] = p; }
+      onObj: openPlace, onMove: p => { w.pos[d.id] = p; App.save(); }
     });
     w.pos[d.id] = start; App.save();
     STAGE.querySelector('#wd-info').onclick = districtInfo;
@@ -1566,17 +1592,23 @@
     if (params.map || !params.r) return World.mapPage(el);
     const r = params.r;
     el.innerHTML = '<p class="center muted wd-wait">🚃 移動中…</p>';
+    const loading = el.firstElementChild;
     loadRegion(r).then(() => {
-      if (!el.isConnected) return;
+      if (!loading.isConnected) return;
       const R = regionOf(r);
-      const d = W.districts[params.d] || W.districts[w.last[r]] || W.districts[R.order.find(id => W.districts[id])];
+      const target = params.d && R.order.includes(params.d) ? params.d : w.last[r];
+      const d = target ? W.districts[target] : W.districts[R.order.find(id => W.districts[id])];
+      if ((target && !d) || (params.s && !W.shops[params.s]) || (!d && R.order.length)) {
+        el.innerHTML = App.failHTML('目的地暫時無法載入，請連線後重試。', 'wd-wait');
+        return;
+      }
       if (!d) { el.innerHTML = '<div class="panel center"><h2>🚧 這個地區還在準備中</h2><button class="btn primary" id="wb">回日本地圖</button></div>'; el.querySelector('#wb').onclick = () => App.go('play', { map: 1 }); return; }
       const sid = params.s;
       const s = sid ? W.shops[sid] : null;
       PARAMS = { r, d: d.id, s: s ? s.id : null };
       w.at = Object.assign({ label: `${d.icon} ${d.name}${s ? '・' + s.icon + ' ' + s.name : ''}` }, PARAMS); App.save();
       if (s) { fromDistrict = fd; renderShop(el, s, d); } else renderDistrict(el, d);
-    }).catch(e => { console.error(e); el.innerHTML = App.failHTML('', 'wd-wait'); });
+    }).catch(e => { if (loading.isConnected) { console.warn(e); el.innerHTML = App.failHTML('', 'wd-wait'); } });
   }
   App.register('play', { title: '冒險地圖', icon: '🗾', nav: false, navParent: 'path', render });
 

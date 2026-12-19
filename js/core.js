@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.45.0';
+  const APP_VERSION = '3.46.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -452,7 +452,7 @@
       const el = document.createElement('button');
       el.className = 'btn ' + (b.cls || '');
       el.textContent = b.label;
-      el.onclick = () => { close(); b.onClick && b.onClick(); };
+      el.onclick = () => { if (!b.keepOpen) close(); b.onClick && b.onClick(); };
       bb.appendChild(el);
     });
     document.body.appendChild(bg);
@@ -509,7 +509,15 @@
     save();
     toast(`✨ +${n} XP ${reason ? '・' + esc(reason) : ''}`, 'xp');
     // 升級彈窗等其他彈窗（結果畫面）關掉後才出現，避免兩個主按鈕疊在一起
-    const lvModal = () => { if (document.querySelector('.modal-bg')) return setTimeout(lvModal, 400); modal(`<div class="lvup">${mascot('cheer', 88)}</div><h2>升級！Lv.${after}</h2><p>獲得稱號：<b>${esc(titles()[after - 1] || titles()[titles().length - 1])}</b></p>${unlockHTML(after)}`, [{ label: '太棒了！', cls: 'primary' }]); };
+    const page = CUR, start = Date.now();
+    const lvModal = () => {
+      if (S.xp <= 0) return;
+      if (CUR !== page || document.querySelector('#main .ac-stage, .route-challenge-play, .route-game') || Date.now() - start > 8000) {
+        toast(`升到 Lv.${after}！${esc(titles()[after - 1] || '')}`, 'ok'); return;
+      }
+      if (document.querySelector('.modal-bg')) return setTimeout(lvModal, 400);
+      modal(`<div class="lvup">${mascot('cheer', 88)}</div><h2>升級！Lv.${after}</h2><p>獲得稱號：<b>${esc(titles()[after - 1] || titles()[titles().length - 1])}</b></p>${unlockHTML(after)}`, [{ label: '太棒了！', cls: 'primary' }]);
+    };
     if (after > before) setTimeout(lvModal, 600);
     if (after > before) remindBackup(`升到 Lv.${after} 了`);
     return { gained: n, levelUp: after > before };
@@ -560,6 +568,7 @@
     const prev = S.cleared[id] || 0;
     if (!S.lastDone || typeof S.lastDone !== 'object') S.lastDone = {};
     S.lastDone[String(id).split(':')[0]] = dayKey(); S.lastDoneAt = Date.now();
+    if (stars) document.dispatchEvent(new CustomEvent('questcomplete', { detail: { id: String(id), stars } }));
     if (!stars) { save(); return { stars, prevStars: prev, gained: 0, levelUp: false, firstClear: false }; }
     let xp = 3;
     if (stars > prev) { xp = XPS[stars] - XPS[prev] + (stars === 3 ? 10 : 0); S.cleared[id] = stars; }
@@ -625,6 +634,7 @@
   // 只換掉目前這筆歷史紀錄（不重繪）：之後按返回／從下一頁回來會落到 name，而不是目前畫面
   function replaceEntry(name, params) {
     params = params || {};
+    if (CUR?.name === name) CUR = { name, params };
     if (canHist) try { history.replaceState({ jpq: 1, i: IDX, name, params }, ''); STK[IDX] = { name, params }; } catch (e) { }
     else if (CUR) { CUR = { name, params }; }
   }
@@ -753,6 +763,14 @@
     grammar: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
     paste: 'M9 4h6v3H9zM9 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H15M9 12h6M9 16h4',
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    cards: 'M6 6h14v15H6zM3 16V3h14M10 11h6M10 15h4',
+    arrow: 'M5 12h14m-6-6 6 6-6 6',
+    tune: 'M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6m8 4v6',
+    clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2',
+    check: 'm5 12 4 4L19 6',
+    tree: 'M9 4h6v5H9zM3 15h6v5H3zm12 0h6v5h-6zM6 15v-3h12v3m-6-3V9',
+    swap: 'M4 8h16l-4-4m4 12H4l4 4',
+    settings: 'M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6m8 4v6',
     practice: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'
   };
   const ico = (n, cls) => NAV_SVG[n] ? `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : '';
@@ -764,7 +782,7 @@
     (root || document).querySelectorAll(ICO_SEL).forEach(e => { if (e.querySelector('svg')) return; const k = e.textContent.trim().replace(/\uFE0F/g, ''); if (EMO_ICO[k]) { e.innerHTML = ico(EMO_ICO[k]); e.classList.add('ico-w'); } });
   }
   // V3.45.0 使用者：「功能提示在右上角以燈泡顯示即可」——頁面裡的操作說明收起來，頂列出現 💡，點了才看
-  const HINT_SEL = '.rd-hint, .sg-help, .gm-dnote, [data-hint]';
+  const HINT_SEL = '.rd-hint, .sg-help, [data-hint]';
   function hintScan() {
     const main = document.getElementById('main'), box = document.querySelector('#top .nv-fix'); if (!main || !box) return;
     const tips = [...main.querySelectorAll(HINT_SEL)].map(e => { e.classList.add('hint-off'); return (e.dataset.hint || e.textContent || '').trim(); }).filter(Boolean);
@@ -791,8 +809,8 @@
     if (!cur) { let x = cur0; for (let i = 0; i < 4 && x && routes[x] && !routes[x].nav; i++) x = routes[x].navParent; cur = x && routes[x] && routes[x].nav ? x : 'home'; }
     nav.innerHTML = order.filter(n => routes[n].nav).sort((a, b) => (routes[a].navOrder || 9) - (routes[b].navOrder || 9)).map(n => {
       const r = routes[n];
-      const dn = n === 'me' || n === 'review' ? (window.Learn ? Learn.due(15).length : Tracker.dueCount()) : 0;   // 紅點＝今天到期數（與首頁、我的同一個 Learn.due(15).length）
-      const badge = dn ? `<span class="badge">${dn}</span>` : '';
+      const dn = n === 'me' || n === 'review' ? (window.Learn ? Learn.dueCount() : Tracker.dueCount()) : 0;
+      const badge = dn ? `<span class="badge" aria-label="待複習 ${dn} 個">${dn > 99 ? '99+' : dn}</span>` : '';
       return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span>${badge}</a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
     }).join('');
     nav.querySelectorAll('a[data-route]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.route); });
@@ -808,7 +826,7 @@
       document.getElementById('lvBtn').onclick = () => modal(`<h2>Lv.${lv} ${esc(titles()[lv - 1] || '')}</h2><p class="muted">程度：${esc(LV_NAMES[S.profile.lv])}（在「我的」→ 設定可改）</p><p>${S.xp} XP・下一級還差 <b>${Math.max(0, hi - S.xp)}</b> XP</p><p>🔥 連續 ${sk.days} 天${sk.risk ? '（今天還沒練！練一題就能保住）' : ''}</p>`, [{ label: '關閉', cls: 'primary' }]);
       let bk = document.getElementById('backBtn');
       if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.textContent = '←'; const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
-      bk.hidden = !!(routes[cur0] && routes[cur0].nav);   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
+      bk.hidden = !!(routes[cur0]?.nav && !(cur0 === 'lookup' && /^(gram|keigo)$/.test(parseHash().params?.view)));   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
     }
   }
   /* ---------------- 外觀：主題色、淺深色、字級 ---------------- */
@@ -925,8 +943,12 @@
       lazy: true,
       render(el) {
         el.innerHTML = '<div class="skel" role="status" aria-busy="true"><span class="vh">載入中…</span><i class="sk-h"></i><i></i><i></i><i class="sk-b"></i><i></i></div>';
-        load().then(() => { if (CUR && CUR.name === name && routes[name] && !routes[name].lazy) render(); })
-          .catch(() => { el.innerHTML = failHTML(); });
+        const pending = el.firstElementChild;
+        load().then(() => {
+          if (!pending.isConnected || CUR?.name !== name) return;
+          if (routes[name] && !routes[name].lazy) render();
+          else el.innerHTML = failHTML();
+        }).catch(() => { if (pending.isConnected && CUR?.name === name) el.innerHTML = failHTML(); });
       }
     })));
     return load;
@@ -1233,7 +1255,7 @@
     speak: speakJP, kataKana, tuneChoices, isGenericReply, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
     back, backTo, replaceEntry, guardBack,
-    resetAll() { LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },
+    resetAll() { LS.del('jpq-today-run'); LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },
     get saveStatus() { return CL.status; },
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },

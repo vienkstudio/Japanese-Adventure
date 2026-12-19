@@ -74,6 +74,7 @@
   }
   async function delDoc(id) {
     await App.idb.del('doc:' + id);
+    if (App.state.readLast?.doc === id) { delete App.state.readLast; App.save(); }
     await App.idb.set('docs:index', (await docIndex()).filter(x => x.id !== id));
   }
 
@@ -417,11 +418,72 @@
     return null;
   }
 
+  // 自訂文章留在 IndexedDB，進度只記文章代號和段落，避免把內文或標題寫進同步存檔。
+  function rememberPosition(article, A, params) {
+    const last = App.state.readLast, key = A.daily ? 'daily' : 'doc', id = params[key];
+    const pos = last?.[key] === id && Number.isInteger(last.paragraph) ? last.paragraph : 0;
+    const mark = App.state.readLast = { [key]: id, lv: App.profile().lv, paragraph: 0,
+      title: A.daily ? A.title : '上次匯入的文章' };
+    const bar = article.querySelector('.rd-bar'), top = document.getElementById('top');
+    const offset = () => (top?.getBoundingClientRect().height || 0) + bar.offsetHeight + 8;
+    const measure = () => article.style.setProperty('--rd-top', (top?.getBoundingClientRect().height || 0) + 'px');
+    measure();
+    const observer = window.ResizeObserver && new ResizeObserver(measure);
+    if (observer && top) observer.observe(top);
+    const paras = article.getElementsByClassName('rd-para');
+    if (params.resume && pos > 0 && pos < paras.length) {
+      mark.paragraph = pos;
+      window.scrollBy(0, paras[pos].getBoundingClientRect().top - offset());
+    }
+    App.save();
+    let frame = 0, pending = 0;
+    function save() {
+      clearTimeout(pending);
+      if (App.state.readLast === mark) App.save();
+      pending = 0;
+    }
+    function capture() {
+      frame = 0;
+      if (!article.isConnected || App.state.readLast !== mark || !paras.length) return;
+      let lo = 0, hi = paras.length - 1;
+      const y = offset();
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (paras[mid].getBoundingClientRect().bottom <= y) lo = mid + 1;
+        else hi = mid;
+      }
+      if (mark.paragraph !== lo) {
+        mark.paragraph = lo;
+        clearTimeout(pending);
+        pending = setTimeout(save, 300);
+      }
+    }
+    const scroll = () => { if (!frame) frame = requestAnimationFrame(capture); };
+    const flush = () => { if (pending) save(); };
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('routechange', () => {
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pagehide', flush);
+      if (observer) observer.disconnect();
+      cancelAnimationFrame(frame);
+      flush();
+    }, { once: true });
+  }
   async function articleView(el, params) {
+    if (params.today) {
+      const t = READING.pick(lvNow(), App.today());
+      const a = ST().done[t.id] && READING.daily.find(v => v.lv === t.lv && !ST().done[v.id]);
+      params = { daily: (a || t).id };
+      App.replaceEntry('read-article', params);
+    }
     el.innerHTML = '<p class="center muted rd-load">📖 準備字典中…</p>';
     const loading=el.firstElementChild;
     const A = await loadArticle(params);
     if(!loading.isConnected)return;
+    if (!A && ((params.doc && App.state.readLast?.doc === params.doc) || (params.daily && App.state.readLast?.daily === params.daily))) {
+      delete App.state.readLast; App.save();
+    }
     if (!A) { el.innerHTML = '<div class="panel center"><p>找不到這篇文章（可能已刪除）。</p><button class="btn primary" type="button">回閱讀</button></div>'; el.querySelector('button').onclick = () => App.go('read'); return; }
     await JPText.ready();
     if (!loading.isConnected) return;
@@ -429,6 +491,7 @@
     tokenizeAll(S);
     draw(el, S);
     const article=el.firstElementChild;
+    rememberPosition(article, A, params);
     // 文章有字典裡沒有的漢字詞 → 再載 N2/N1 詞庫重算
     if (JPText.needsEnrich([A.title,...A.paras.map(p=>p.jp)].join('\n'))) {
       JPText.enrich([A.title,...A.paras.map(p=>p.jp)].join('\n')).then(() => {
@@ -450,11 +513,11 @@
         <div class="rd-tg" role="group" aria-label="顯示">
           <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
           <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
-          <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文翻譯</button>
-          <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞下面的灰色小字">文法詞</button>
+          <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}" aria-label="中文翻譯">中文</button>
+          <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞下面的灰色小字" aria-label="文法詞">文法</button>
         </div>
         <button type="button" class="btn ghost rd-all" aria-label="朗讀全文">🔊</button>
-        <button type="button" class="btn sm primary rd-topdone" aria-label="讀完了">✔ 讀完</button>
+        <button type="button" class="btn sm primary rd-topdone" aria-label="讀完了">讀完</button>
       </div>
       <div class="rd-doc ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.g !== false ? 'g' : ''} ${A.daily ? 'daily' : 'mine'}">
         <div class="rd-meta">${A.lv ? lvBadge(A.lv) : '<span class="chip">我的文章</span>'}<span class="muted">${len} 字</span>${A.url ? `<a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>` : ''}${licOf(A.url)}</div>

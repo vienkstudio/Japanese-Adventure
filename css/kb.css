@@ -30,11 +30,12 @@
 .kb-side{position:fixed;left:0;top:0;bottom:0;width:min(84vw,300px);background:var(--card);z-index:70;transform:translateX(-102%);transition:transform .2s;overflow-y:auto;padding:12px 10px calc(16px + var(--safeB,0px));box-shadow:var(--shadow2)}
 .kb-scrim{position:fixed;inset:0;background:var(--text);opacity:0;pointer-events:none;z-index:69;transition:opacity .2s}
 .kb.drawer .kb-side{transform:none}
+@media(max-width:959.98px){.kb:not(.drawer) .kb-side{visibility:hidden}}
 .kb.drawer .kb-scrim{opacity:.35;pointer-events:auto}
 .kb-tree{display:flex;flex-direction:column;gap:1px}
 .kb-th{font-size:.75rem;font-weight:800;color:var(--muted);margin:12px 8px 2px}
 .kb-tn{display:flex;align-items:center}
-.kb-tg{border:none;background:none;min-width:36px;min-height:44px;cursor:pointer;color:var(--muted);border-radius:8px;font-size:.85rem}
+.kb-tg{border:none;background:none;min-width:44px;min-height:44px;cursor:pointer;color:var(--muted);border-radius:8px;font-size:.85rem}
 .kb-tg:hover{background:var(--chip)}
 .kb-ti{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:none;background:none;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer;font-size:.95rem;font-weight:700}
 .kb-ti small{margin-left:auto;color:var(--muted);font-weight:600;font-size:.78rem}

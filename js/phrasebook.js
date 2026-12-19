@@ -127,7 +127,11 @@
 .pb{max-width:720px;margin:0 auto;padding:6px 4px 48px}
 .pb h1{font-size:var(--fs-xl);margin:6px 0 10px}
 .pb-search{width:100%;font:inherit;font-size:var(--fs-md);padding:12px 16px;border-radius:var(--r-pill);border:1px solid var(--line2);background:var(--card);color:var(--text);min-height:48px}
-.pb-cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.pb-cats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:10px 0 4px}
+.pb .pb-cats button{padding:6px 2px;display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:var(--t-cap);border-radius:var(--r-m)}
+@media(max-width:690px){.pb-cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:380px){.pb .pb-cats button{flex-direction:column}}
+@media(max-width:500px){:is([data-fs=l],[data-fs=xl]) .pb-cats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pb-cats::-webkit-scrollbar{display:none}
 .pb-cats button{flex:none;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-weight:800;padding:8px 16px;min-height:44px;cursor:pointer}
 .pb-cats button.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
@@ -329,7 +333,7 @@
   }
 
   /* ---------- 📥 離線狀態：手冊＋緊急句由 sw.js 安裝時預快取；完整的「旅遊必備包」在首頁「📥 離線準備」（js/offline.js）下載並逐檔核對 ---------- */
-  const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'data/vocab-families.js', 'data/grammar-match.js', 'data/grammar-lookup.js', 'data/grammar-expect.js', 'data/grammar-extra.js', 'data/grammar-core.js', 'js/grammar-sys.js', 'js/lyric-translate.js', 'css/grammar-sys.css', 'js/vocab-overlay.js', 'js/lookup.js', 'css/lookup.css', 'data/grammar-match.js', 'data/grammar-lookup.js', 'data/grammar-extra.js', 'data/grammar-core.js', 'data/grammar-expect.js', 'js/grammar-sys.js', 'js/lyric-translate.js', 'js/grammar-ui.js', 'css/grammar-sys.css', 'index.html'];
+  const OFFLINE_BASE = ['js/phrase.js', 'data/phrasebook-data.js', 'js/phrasebook.js', 'data/world/index.js', 'data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js', 'data/vocab-families.js', 'data/grammar-match.js', 'data/grammar-lookup.js', 'data/grammar-expect.js', 'data/grammar-extra.js', 'data/grammar-core.js', 'js/grammar-sys.js', 'js/lyric-translate.js', 'css/grammar-sys.css', 'js/vocab-overlay.js', 'js/lookup.js', 'css/lookup.css', 'js/grammar-ui.js', 'index.html'];
   const hasAll = fs => Promise.all(fs.map(f => caches.match(new URL(f, location.href).href, { ignoreSearch: true }))).then(rs => rs.every(Boolean));
   function offlineBox(el) {
     const box = el.querySelector('#pb-off'); if (!box) return;
@@ -351,14 +355,14 @@
     el.innerHTML = `<section class="pb">
       <h1>📖 旅遊會話手冊</h1>
       <input class="pb-search" type="search" placeholder="搜尋：多少錢、退稅、儲值、ikura…" value="${esc(UI.q)}" aria-label="搜尋會話">
-      <div class="pb-cats">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${CICO(id, n)}</button>`).join('')}</div>
+      <div class="pb-cats" role="group" aria-label="旅途情境">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${CICO(id, n)}</button>`).join('')}</div>
       <div class="pb-off" id="pb-off" role="status"></div>
       <div id="pb-list"></div>${App.voiceHTML ? App.voiceHTML() : ''}</section>`;
     offlineBox(el);
     const box = el.querySelector('#pb-list');
     const paint = () => {
       box.innerHTML = list();
-      el.querySelectorAll('[data-cat]').forEach(b => { const on = !UI.q && b.dataset.cat === UI.cat; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { const bar = b.parentNode; bar.scrollLeft = Math.max(0, b.offsetLeft - bar.offsetLeft - 16); } });
+      el.querySelectorAll('[data-cat]').forEach(b => { const on = !UI.q && b.dataset.cat === UI.cat; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     };
     const ensureWorld = () => {
       if (wDone || !String(UI.q || '').trim()) return;
@@ -371,8 +375,15 @@
     };
     const inp = el.querySelector('.pb-search');
     let t = null;
-    inp.oninput = () => { UI.q = inp.value; clearTimeout(t); t = setTimeout(() => { paint(); ensureWorld(); }, 120); };
-    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { UI.cat = b.dataset.cat; UI.q = ''; inp.value = ''; paint(); window.scrollTo(0, 0); });
+    inp.oninput = () => {
+      UI.q = inp.value; clearTimeout(t);
+      t = setTimeout(() => {
+        if (!box.isConnected) return;
+        App.replaceEntry('phrasebook', UI.q.trim() ? { q: UI.q } : { cat: UI.cat });
+        paint(); ensureWorld();
+      }, 120);
+    };
+    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { clearTimeout(t); UI.cat = b.dataset.cat; UI.q = ''; inp.value = ''; App.replaceEntry('phrasebook', { cat: UI.cat }); paint(); window.scrollTo(0, 0); });
     paint(); ensureWorld();
   }
 

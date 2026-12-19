@@ -1,4 +1,4 @@
-// 相依樹（路由 tree；舊 mind3d 轉址過來）：用可展開的樹狀清單看「先學什麼 → 學完能接什麼」
+// 相依樹（路由 tree；mind3d 共用同一批節點與關係）：用可展開的樹狀清單看「先學什麼 → 學完能接什麼」
 // 文法：data/mind/grammar.js 的 pre（先修）→ 子節點＝把它列為先修的文法；動詞變化：data/mind/conj.js 的 from（由哪一形變來）
 // params：{ focus: 'gram:…' | 'cj:…', tab: 'gram' | 'conj' }；點名稱開辭典頁（kb-page）
 (function () {
@@ -53,23 +53,31 @@
       const hit = GRAM.filter(g => wv(g.pat + ' ' + (g.zh || '')).toLowerCase().includes(q)).slice(0, 40);
       return hit.length ? `<ul class="mt-tree mt-hits">${hit.map(g => `<li><button type="button" class="mt-n" data-focus="${esc(g.id)}">${label(g.id)}</button></li>`).join('')}</ul>` : '<p class="muted center">找不到</p>';
     }
-    const roots = GRAM.filter(g => !(g.pre || []).length);
+    const roots = GRAM.filter(g => !ancestors(g.id).length);
     return `<ul class="mt-tree">${roots.map(g => node(g.id)).join('')}</ul>`;
   }
   function render(el, p) {
     p = p || {};
+    // 監聽器只綁定本頁容器，離開後不可攔截首頁等模組的 data-open。
+    const scope = document.createElement('div');
+    el.replaceChildren(scope);
+    el = scope;
+    UI.q = typeof p.q === 'string' ? p.q : '';
     let focus = p.focus && (G_BY.has(p.focus) || C_BY.has(p.focus)) ? p.focus : '';
     if (p.tab) UI.tab = p.tab === 'conj' ? 'conj' : 'gram';
     if (focus) UI.tab = focus.startsWith('cj:') ? 'conj' : 'gram';
+    const keep = () => App.replaceEntry('tree', { tab: UI.tab, focus, q: UI.q });
     const paint = () => {
+      keep();
       el.innerHTML = `<section class="mt">
-        <h1 class="mt-t">🌳 關聯圖</h1>
+        <div class="ms-bar"><h1 class="mt-t">關聯圖</h1><button class="ms-list" type="button" data-to-space>${App.ico('tree')} 3D 心智圖</button></div>
         <div class="tabs" role="tablist">${[['gram', '📗 文法'], ['conj', '🔁 動詞變化']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" class="${UI.tab === k ? 'on' : ''}" aria-selected="${UI.tab === k}">${n}</button>`).join('')}</div>
         ${UI.tab === 'gram' && !focus ? `<input type="search" class="mt-q" placeholder="搜尋文法（例：て、可能、～たい）" value="${esc(UI.q)}" aria-label="搜尋文法">` : ''}
         <div class="mt-body">${focus ? focusHTML(focus) : listHTML()}</div></section>`;
       el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; focus = ''; paint(); });
+      el.querySelector('[data-to-space]').onclick = () => App.go('mind3d', { tab: UI.tab, focus });
       const q = el.querySelector('.mt-q');
-      if (q) q.oninput = () => { UI.q = q.value; el.querySelector('.mt-body').innerHTML = listHTML(); };
+      if (q) q.oninput = () => { UI.q = q.value; keep(); el.querySelector('.mt-body').innerHTML = listHTML(); };
     };
     // 事件委派：展開時才補子節點；點名稱開辭典；點先修／搜尋結果切換焦點
     el.addEventListener('toggle', e => {
@@ -85,6 +93,7 @@
     paint();
   }
   App.register('tree', { title: '關聯圖', icon: '🌳', nav: false, navParent: 'kb', render });
-  // 舊路由 mind3d（3D 心智圖已改成相依樹）→ 轉址
-  App.register('mind3d', { title: '關聯圖', icon: '🌳', nav: false, navParent: 'kb', transient: true, render(el, p) { App.go('tree', p && p.focus ? { focus: p.focus } : {}); } });
+  App.register('mind3d', { title: '3D 心智圖', icon: '🌐', nav: false, navParent: 'kb',
+    render(el, p) { MindSpace.render(el, p || {}, { GRAM, G_BY, C_BY, kidsOf, ancestors, st }); }
+  });
 })();

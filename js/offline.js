@@ -78,7 +78,8 @@
   function render(el) {
     if (!ok()) { el.innerHTML = `<section class="of"><h1>📥 離線準備</h1><p class="of-bad">這個瀏覽器不支援離線保存。請改用 Chrome、Safari 或 Edge 開啟，出國前也可先截圖緊急句。</p></section>`; return; }
     el.innerHTML = '<p class="center muted" style="margin:48px 0">讀取離線清單…</p>';
-    manifest().then(m => { if (el.isConnected) draw(el, m); }).catch(e => { el.innerHTML = `<section class="of"><h1>📥 離線準備</h1><p class="of-bad">讀不到離線清單：${esc(e.message)}。請連上網路後再開一次。</p></section>`; });
+    const waiting = el.firstElementChild;
+    manifest().then(m => { if (waiting.isConnected) draw(el, m); }).catch(e => { if (!waiting.isConnected) return; el.innerHTML = `<section class="of"><h1>📥 離線準備</h1><p class="of-bad">讀不到離線清單：${esc(e.message)}。請連上網路後再開一次。</p></section>`; });
   }
   function packHTML(k, m) {
     const P = PACKS[k], files = m.packs[k], size = files.reduce((a, x) => a + x[1], 0), s = status(k), R = RUN[k];
@@ -121,7 +122,8 @@
   async function run(el, k, only, verifyOnly) {
     if (RUN[k] && RUN[k].phase) return;
     const R = RUN[k] = { phase: 'dl', p: 0, t: '準備中…' }, m = await manifest().catch(() => null);
-    const redraw = () => { if (el.isConnected && m) draw(el, m); };
+    // 下載可跨頁持續；共用的 #main 在離開後仍然存在，不能覆蓋新頁面。
+    const redraw = () => { if (el.isConnected && el.classList.contains('route-offline') && m) draw(el, m); };
     if (!m) { R.phase = null; R.fail = []; App.toast('讀不到離線清單，請連上網路'); return redraw(); }
     try {
       if (!verifyOnly) {

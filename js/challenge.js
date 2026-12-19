@@ -562,9 +562,11 @@
 
   /* ---------------- 等級選單 ---------------- */
   let selLv = null;
-  function renderMenu(el) {
+  function renderMenu(el, params = {}) {
+    selLv = LVS.includes(params.lv) ? params.lv : lvKey();
     el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
-    need(null).then(() => { if (el.isConnected) drawMenu(el); }).catch(() => { el.innerHTML = App.failHTML(); });
+    const loading = el.firstElementChild;
+    need(null).then(() => { if (loading.isConnected) drawMenu(el); }).catch(() => { if (loading.isConnected) el.innerHTML = App.failHTML(); });
   }
   function drawMenu(el) {
     const L = selLv || (selLv = lvKey());
@@ -596,7 +598,7 @@
       <div class="ch-opt"><button type="button" class="btn sm" id="ch-mmode" aria-pressed="${c.mockMode !== 'practice'}">📝 診斷測驗：${c.mockMode !== 'practice' ? '考試模式（交卷後看答案）' : '練習模式（每題看答案）'}</button><button type="button" class="btn sm" id="ch-mtimer" aria-pressed="${c.mockTimer !== false}">⏱ 診斷測驗計時：${c.mockTimer !== false ? '開' : '關'}</button><small class="muted">開始後不能切換，結果會註明作答條件</small></div>
     </section>`;
     el.querySelectorAll('[data-cont]').forEach(b => b.onclick = () => { const G = pds[+b.dataset.cont].G; App.go('challenge-play', { lv: G.L, t: G.t }); });
-    el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { selLv = b.dataset.lv; drawMenu(el); });
+    el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { selLv = b.dataset.lv; App.replaceEntry('challenge', { lv: selLv }); drawMenu(el); el.querySelector('[data-lv="' + selLv + '"]')?.focus({ preventScroll: true }); });
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => App.go('challenge-play', { lv: L, t: b.dataset.t }));
     el.querySelector('#ch-timer').onclick = () => { c.timed = !c.timed; App.save(); drawMenu(el); };
     el.querySelector('#ch-mmode').onclick = () => { c.mockMode = c.mockMode === 'practice' ? 'exam' : 'practice'; App.save(); drawMenu(el); };
@@ -643,8 +645,9 @@
       return play(el, G);
     }
     el.innerHTML = '<p class="center muted" style="margin:48px 0">出題中…</p>';
+    const loading = el.firstElementChild;
     need(L).then(() => {
-      if (!el.isConnected) return;
+      if (!loading.isConnected) return;
       const qs = makeRound(L, t);
       if (!qs.length) { el.innerHTML = '<div class="panel center"><p>😵 這個等級暫時出不了題</p></div>'; return; }
       flushExam(runOf(t));   // 換一份：上一份未交卷的作答先記下來
@@ -653,10 +656,13 @@
       if (t === 'mock') { G.exam = rec().mockMode !== 'practice'; G.defer = G.exam; G.limit = qs.reduce((n, q) => n + (SECS[q.k] || 30), 0); G.timedMock = rec().mockTimer !== false; if (G.timedMock) G.deadline = Date.now() + G.limit * 1000; startMock(el, G); }
       saveRun(G);
       play(el, G);
-    }).catch(() => { el.innerHTML = App.failHTML(); });
+    }).catch(() => { if (loading.isConnected) el.innerHTML = App.failHTML(); });
   }
   function voiceState() { try { return App.voiceOK ? App.voiceOK() : null; } catch (e) { return null; } }
   // 意見 D3：診斷測驗中途按返回要確認；離開期間計時暫停（G.paused＝剩餘毫秒），回來從同一題接著做
+  document.addEventListener('routechange', e => {
+    if (e.detail?.name !== 'challenge-play') { stopMock(); stopTimer(); }
+  });
   let REL = null;
   function guardMock(G) {
     if (REL) { REL(); REL = null; }
@@ -797,7 +803,7 @@
     App.showResult({
       title, stars, correct: G.ok, total: n, gained: r.gained, wrong: G.wrong, note,
       retry: () => App.go('challenge-play', { lv: G.L, t: G.t, fresh: 1 }),
-      back: { label: nextLv ? '挑戰選單' : '換題型', route: G.t === 'mix' ? 'challenge' : undefined },
+      back: { label: nextLv ? '挑戰選單' : '換題型', route: 'challenge', params: { lv: G.L } },
       next: stars && nextLv && G.t !== 'mock' && G.t !== 'mix' ? { label: `挑戰 ${nextLv} ➜`, route: 'challenge-play', params: { lv: nextLv, t: G.t } } : null
     });
   }

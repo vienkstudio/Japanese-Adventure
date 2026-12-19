@@ -336,15 +336,26 @@
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => App.go('play', { r: b.dataset.r }));
   }
   function mapPage(el) {
-    const n = next();
+    const n = next(), at = st().at || {}, rec = World.REC[lv()] || World.REC.zero;
+    const saved = at.r && at.d && W.regions.some(r => r.id === at.r && r.order.includes(at.d));
+    const walk = saved ? at : n.params.r ? n.params : rec;
+    const region = W.regions.find(r => r.id === walk.r);
+    const area = (saved ? at.label : n.params.r ? n.sub : rec.sub) || '';
+    const street = String(area).split('・')[0].trim() || region?.name || '街區';
+    const shop = n.params.s ? n.params : rec;
+    const action = !n.params.s ? '再訪店家' : n.label === '開始冒險' ? '進店實戰' : n.label;
     el.innerHTML = `<section class="jp-page">
-      <h2 class="jp-t">🗾 冒險地圖・選地區</h2>
-      <button type="button" class="jp-cont" id="jp-next"><span>▶</span><span>${esc(n.label)}<small>${esc(n.sub || '')}</small></span></button>
-      <div id="jp-mapbox"></div>
-      <div class="jp-grid"><button type="button" class="jp-tile" id="jp-gs">🗺️ 旅程印章帳<small>${stampCount()}／${allShops().length} 間店</small></button></div>
+      <h2 class="jp-t">冒險地圖</h2>
+      <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<span>${esc(action)}<small>${esc(n.params.s ? n.sub || '' : rec.sub)}</small></span></button>
+      <div class="jp-grid">
+        <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}走進街區</span><small>${esc(street)}・點路面移動</small></button>
+        <button type="button" class="jp-tile" id="jp-gs"><span>${App.ico('travel')}旅程印章帳</span><small>已走訪 ${stampCount()}／${allShops().length} 間店</small></button>
+      </div>
+      <div id="jp-mapbox" role="group" aria-label="選擇其他地區"></div>
     </section>`;
     japan(el.querySelector('#jp-mapbox'));
-    el.querySelector('#jp-next').onclick = () => App.go(n.route, n.params);
+    el.querySelector('#jp-next').onclick = () => App.go('play', { r: shop.r, d: shop.d, s: shop.s });
+    el.querySelector('#jp-walk').onclick = () => App.go('play', { r: walk.r, d: walk.d });
     el.querySelector('#jp-gs').onclick = goshuin;
   }
   // 全部店家（index.js 的推薦清單，不必載入地區資料）

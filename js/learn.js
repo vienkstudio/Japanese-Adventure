@@ -126,7 +126,7 @@
     if (ctx && ctx.lv && !(e.m && e.m.lv)) putMeta(e, { lv: ctx.lv });
     return e;
   }
-  const emit = (id, e) => { try { document.dispatchEvent(new CustomEvent('learnchange', { detail: { id, e } })); } catch (er) { } };
+  const emit = (id, e, answered = false) => { try { document.dispatchEvent(new CustomEvent('learnchange', { detail: { id, e, answered } })); } catch (er) { } };
   // 分散到期：間隔 ≥1 天的卡，如果那天已排滿 DUE_CAP 張，往後順延（最多間隔的 3 成、至少 2 天），避免一次學 26 個隔天全部到期
   function spread(t, stab, self) {
     if (!(stab >= 0.5)) return t;
@@ -144,6 +144,7 @@
     id = idOf(id, ctx.type); if (!id) return null;
     const e = ensure(id, ctx), now = Date.now(), g = clamp(Math.round(+grade || 0), 0, 3);
     if (!e.reps && !e.f) e.f = now;   // f：第一次作答時間（「學會」要隔天以上還記得）
+    delete e.savedNew;
     e.reps++; e.g = g;
     if (g === 0) {
       e.lapses++; e.str = 0;
@@ -163,7 +164,7 @@
     }
     e.last = now; if (ctx.src) e.src = ctx.src;
     if (!ctx.nosave) App.save();
-    emit(id, e);
+    emit(id, e, true);
     return e;
   }
   // 手動設定狀態（知識庫三態）：'new'｜'learning'｜'review'｜'mastered'
@@ -172,6 +173,7 @@
     id = idOf(id, ctx.type); if (!id || !(s in ST_ORDER)) return null;
     if (s === 'new' && !L()[id] && !ctx.item) return null;
     const e = ensure(id, ctx), now = Date.now();
+    delete e.savedNew;
     e.s = s;
     if (s === 'new') { e.stab = 0; e.due = 0; e.str = 0; }
     else if (s === 'learning') { e.stab = Math.min(e.stab || 1, 1.5); e.due = now; }
@@ -189,8 +191,14 @@
     ctx = ctx || {};
     id = idOf(id, ctx.type); if (!id) return null;
     const LL = L();
-    if (on === false) { const e = LL[id]; if (!e) return null; delete e.star; e.ack = e.lapses || 0; App.save(); emit(id, e); return e; }
+    if (on === false) {
+      const e = LL[id]; if (!e) return null;
+      if (e.savedNew && !e.reps && e.s === 'learning') e.s = 'new';
+      delete e.savedNew; delete e.star; e.ack = e.lapses || 0;
+      App.save(); emit(id, e); return e;
+    }
     const e = ensure(id, ctx);
+    if (e.s === 'new' && !e.reps) e.savedNew = 1;
     e.star = 1; delete e.ack; if (!e.add) e.add = Date.now();
     if (e.s === 'new' || e.s === 'mastered') { e.s = 'learning'; e.due = 0; e.str = 0; if (e.stab >= 2) e.stab = 1.5; }
     if (!ctx.nosave) App.save();
@@ -283,7 +291,7 @@
   const SEION = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
   function kanaLearned() {
     const LL = L(), out = new Set(((S().kanaL || {}).h || []).filter(c => SEION.includes(c)));
-    for (const c of SEION) { const e = LL['kana:' + c]; if (e && (e.reps || e.s !== 'new')) out.add(c); }
+    for (const c of SEION) { const e = LL['kana:' + c]; if (e && (e.reps || (e.s !== 'new' && !e.savedNew))) out.add(c); }
     return [...SEION].filter(c => out.has(c));
   }
   function kanaFresh(n) {
@@ -464,10 +472,10 @@
     },
     work: () => ({ route: 'biz', params: {}, label: '商務情境練習' })
   };
-  function queue(goal) {
+  function queue(goal, size) {
     let p = { lv: 'zero', goals: ['travel'] }; try { p = App.profile(); } catch (e) { }
     goal = goal || (p.goals && p.goals[0]) || 'travel';
-    const n = ['n3', 'n2', 'n1'].includes(p.lv) ? 8 : p.lv === 'zero' ? 5 : 6;
+    const n = Number.isInteger(size) ? Math.max(0, Math.min(30, size)) : ['n3', 'n2', 'n1'].includes(p.lv) ? 8 : p.lv === 'zero' ? 5 : 6;
     let fresh = goal === 'exam' ? examFresh(n) : goal === 'work' ? workFresh(n) : goal === 'fun' ? funFresh(n) : goal === 'kana' ? kanaMix(n) : travelFresh(n, p.lv);
     try {
       const pu = goal !== 'fun' && goal !== 'kana' && !(goal === 'travel' && TRAVEL_HI(p.lv)) && window.Path && typeof Path.nextUnit === 'function' ? Path.nextUnit(goal) : null;
@@ -476,10 +484,10 @@
         fresh = fromUnit.concat(fresh.filter(x => !fromUnit.some(y => y.id === x.id))).slice(0, n);
       }
     } catch (e) { }
-    return { goal, due: due(15).map(view), fresh, apply: (APPLY[goal] || APPLY.travel)() };
+    return { goal, due: due(15).map(view), fresh: fresh.slice(0, n), apply: (APPLY[goal] || APPLY.travel)() };
   }
   // 需要的內容先載入（日檢：文法＋當級詞庫）再回傳 queue
-  function prepare(goal) {
+  function prepare(goal, size) {
     let p = { goals: ['travel'] }; try { p = App.profile(); } catch (e) { }
     goal = goal || (p.goals && p.goals[0]) || 'travel';
     const src = goal === 'exam' ? ['data/mind/grammar.js', 'data/mind/lex-' + lvKey().toLowerCase() + '.js'] : goal === 'fun' ? ['data/reading/daily.js'] : goal === 'travel' && TRAVEL_HI(p.lv) ? ['data/travel.js'] : [];
@@ -488,7 +496,7 @@
     // 用完整詞庫（同歌詞頁 songs.js:388）：冷啟動會把「飲み込んで」拆成「込む＝擁擠」並當新詞教（Claude 對抗 R10 P0-2）
     if (goal === 'fun') pr = pr.then(loadSong).then(s => s ? App.loadScript('js/jp-text.js').then(() => window.JPText && JPText.ready(true)) : 0).catch(() => { });
     if (window.Path && typeof Path.prepare === 'function' && goal !== 'fun' && goal !== 'kana') pr = pr.then(() => Path.prepare(goal)).catch(() => { });
-    return pr.then(() => queue(goal));
+    return pr.then(() => queue(goal, size));
   }
 
   /* ---------------- 知識庫狀態相容層（取代 localStorage jpq.mind.v1） ----------------

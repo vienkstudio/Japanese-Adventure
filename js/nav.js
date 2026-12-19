@@ -40,7 +40,7 @@
         { name: '商務閱讀', kw: ['商務閱讀', '商業文章', '職場文章', '商務文章'], route: 'biz' }] }),
     T('dict', 'lookup', '📘', '辭典', 'N5–N1 單字、文法、敬語、活用；關聯圖', ['辭典', '字典', '词典', '單字', '单词', '生字', 'dictionary', 'vocab', '知識庫', '資料庫', '百科', 'database', '文法', '句型', '语法', '接續', 'grammar', '敬語', '敬语', '尊敬語', '謙讓語', '丁寧語', 'keigo', '心智圖', '相依', '先修', '樹狀', 'mindmap', '關聯圖'], { route: 'kb',
       sub: [{ name: '單字', desc: 'N5–N1 單字：讀音、意思、例句', route: 'kb', params: { p: 'db', kind: 'word' }, kw: ['字典', '辭典', '词典', '單字', '单词', '生字', 'dictionary', 'vocab'] }, { name: '文法句型', desc: '依級數查文法：接續、例句、相似文法', route: 'kb', params: { p: 'db', kind: 'gram' }, kw: ['文法', '句型', '语法', '接續', 'grammar'] },
-        { name: '敬語', desc: '尊敬語、謙讓語、丁寧語對照', route: 'lookup', params: { view: 'keigo' }, kw: ['敬語', '敬语', '尊敬語', '謙讓語', '丁寧語', 'keigo'] }, { name: '關聯圖', route: 'tree', kw: ['心智圖', '思維導圖', '相依樹', '相依', '先修', '樹狀', 'mindmap', '關聯圖'] }] }),
+        { name: '敬語', desc: '尊敬語、謙讓語、丁寧語對照', route: 'lookup', params: { view: 'keigo' }, kw: ['敬語', '敬语', '尊敬語', '謙讓語', '丁寧語', 'keigo'] }, { name: '關聯圖', route: 'tree', kw: ['相依樹', '相依', '先修', '樹狀', '關聯圖'] }, { name: '3D 心智圖', route: 'mind3d', kw: ['3D', '立體', '心智圖', '思維導圖', 'mindmap', 'mind3d'] }] }),
     T('phrasebook', 'lookup', '📖', '旅遊手冊', '點餐、購物、交通、住宿、緊急；大字給店員看', ['手冊', '旅遊手冊', '點餐', '常用句', '旅遊句', '給店員看', '大字', '出示', 'phrase', '会话', '緊急', '急救', '救命', '求救', '警察', '醫院', '医院', '生病', '受傷', '救護車', '110', '119', 'help', 'sos'], { route: 'phrasebook', params: { cat: 'must' },
       sub: [{ name: '緊急求助', icon: '🆘', route: 'phrasebook', params: { cat: 'emer' }, kw: ['緊急', '急救', '救命', '求救', '警察', '醫院', '医院', '生病', '受傷', '救護車', '110', '119', 'いちいちきゅう', 'ひゃくじゅうきゅう', 'いちいちまる', 'ひゃくとおばん', 'ichiichikyuu', 'help', 'sos'] }] }),   // 119／110 逐位讀法也要找得到（R10 guides T10-03）
     T('settings', 'me', '⚙️', '設定', '程度、目的、字級、深色、語音', ['設定', '设置', '字太小', '字太大', '字級', '大字', '深色', '夜間', '暗色', '黑色', '語音', '聲音', '音效', '程度', '目的', 'settings', 'dark'], { route: 'settings',
@@ -65,7 +65,7 @@
   }
   // 舊工具 id（V3.3.0 以前的釘選、上次用的、深連結）→ 合併後的工具或子入口
   const OLD_ID = { 'kana-drill': 'kana-guide~0', 'kana-table': 'kana', 'kana-quiz': 'kana-test', 'kana-battle': 'kana-test', 'kana-cards': 'cards~0', 'ex-cards': 'cards~1', emer: 'phrasebook~0', speak: 'travel', dialog: 'travel', menu: 'travel', task: 'travel', event: 'travel',
-    'tr-path': 'travel', 'ex-path': 'exam', gram: 'dict~1', keigo: 'dict~2', kb: 'dict', mind3d: 'dict~3', tree: 'dict~3', biz: 'work', 'biz-read': 'read~2', news: 'read~0', url: 'read~1', review: 'today~0', path: 'travel' };
+    'tr-path': 'travel', 'ex-path': 'exam', gram: 'dict~1', keigo: 'dict~2', kb: 'dict', mind3d: 'dict~4', tree: 'dict~3', biz: 'work', 'biz-read': 'read~2', news: 'read~0', url: 'read~1', review: 'today~0', path: 'travel' };
   const byId = id => { id = OLD_ID[id] || id; const m = String(id || '').match(/^(.+)~(\d+)$/); if (m) return subOf(TOOLS.find(t => t.id === m[1]) || PLACES.find(t => t.id === m[1]), +m[2]); return TOOLS.find(t => t.id === id) || PLACES.find(t => t.id === id) || null; };
 
   /* ---------- 狀態 ---------- */
@@ -181,19 +181,22 @@
   /* ---------- 繼續上次：最後一個「真的作答過」的內容頁（只是打開看看不算）：先記成候選，作答（Learn 記錄）或拿到獎勵後才成立 ---------- */
   let PEND = null;
   function promote(force) {
-    if (!PEND || !PEND.title) return;
-    if (force || (App.state.lastDoneAt || 0) > PEND.t) { st().cont = PEND; PEND = null; App.save(); }
+    if (!PEND || !force) return;
+    if (!PEND.title) PEND.title = PEND.where || PEND.name;
+    st().cont = PEND; PEND = null; App.save();
   }
-  document.addEventListener('learnchange', () => promote(true));
+  document.addEventListener('learnchange', e => { if (e.detail?.answered) promote(true); });
+  document.addEventListener('questcomplete', () => promote(true));
   const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
   const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.kg-host', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
   function remember(name, p) {
+    PEND = null;
     if (!CONT.test(name)) return;
     const where = crumb(name, p), sn = (locate(name, p) || {}).sec;
     let n = 0;
-    PEND = { name, params: p || {}, title: '', where, t: Date.now() };
+    const candidate = PEND = { name, params: p || {}, title: '', where, t: Date.now() };
     const tick = () => {
-      if (curName !== name) return;   // 已經離開
+      if (PEND !== candidate || curName !== name) return;   // 已經離開
       let title = name === 'play' ? '🗾 冒險地圖' : '';
       if (!title) for (const q of TITLE_SEL) {
         const h = document.querySelector('#main ' + q) || document.querySelector(q);
@@ -204,7 +207,7 @@
       if (!title && ++n < 12) return setTimeout(tick, 500);
       if (PEND && PEND.name === name) PEND.title = title || where || name;
     };
-    setTimeout(tick, 600);
+    tick();
   }
   const cont = () => { const c = st().cont; return c && c.name && CONT.test(c.name) ? c : null; };   // 舊存檔裡指向瀏覽頁的不再顯示
 
@@ -212,7 +215,13 @@
   const OPEN = new Set();
   let drawer = null, curName = 'home', curP = {}, painting = false;
   const isWide = () => { try { return matchMedia('(min-width: 1024px)').matches; } catch (e) { return false; } };
-  const nodeBtn = (o, act) => `<button type="button" class="nv-n${act ? ' on' : ''}" data-r="${esc(o.route || '')}" data-p="${esc(JSON.stringify(o.params || {}))}"${o.tool ? ` data-t="${esc(o.tool)}"` : ''}><span aria-hidden="true">${esc(o.icon || '•')}</span><span>${esc(o.name)}</span></button>`;
+  function navIcon(route, tab, legacy) {
+    const glyph = { fun: 'read', learn: 'path', phrasebook: 'book', songs: 'song', biz: 'work', challenge: 'drill',
+      boot: 'listen', 'kana-guide': 'kana', 'kana-quiz': 'drill', 'kana-drill': 'paste', backup: 'offline' };
+    const icon = tab || route;
+    return (App.ico && App.ico(legacy === '🆘' ? 'sos' : glyph[icon] || icon)) || esc(legacy || '•');
+  }
+  const nodeBtn = (o, act) => `<button type="button" class="nv-n${act ? ' on' : ''}" data-r="${esc(o.route || '')}" data-p="${esc(JSON.stringify(o.params || {}))}"${o.tool ? ` data-t="${esc(o.tool)}"` : ''}><span aria-hidden="true">${navIcon(o.route, o.params?.tab, o.icon)}</span><span>${esc(o.name)}</span></button>`;
   function groupHTML(sec) {
     const k = sec.id + ':g', open = OPEN.has(k);
     if (sec.group === 'packsFlat') return `${packs().slice(0, 6).map(([id, ic, n]) => nodeBtn({ route: 'path-unit', params: { id: 'tr-' + id }, icon: ic, name: n }, curName === 'path-unit' && String(curP.id || '').startsWith('tr-' + id))).join('')}${packs().length > 6 ? nodeBtn({ route: 'path', params: { tab: 'travel' }, icon: '⋯', name: `全部 ${packs().length} 個場景` }, false) : ''}`;
@@ -228,7 +237,7 @@
     // V3.39.0（UI/UX 審查 #1 #2）：名稱本身可點直接前往、右側箭頭才展開；沒有子項的不做成可展開
     const goalHTML = g => {
       const k = 'learn:' + g.id, op = OPEN.has(k) || hg === g.id, inner = groupHTML(Object.assign({}, g, { id: 'learn-' + g.id })) + tools(g.tools);
-      const go = `<span class="nv-go" role="link" tabindex="0" data-r="${esc(g.route || 'path')}" data-p="${esc(JSON.stringify(g.params || {}))}"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</span>`;
+      const go = `<span class="nv-go" role="link" tabindex="0" data-r="${esc(g.route || 'path')}" data-p="${esc(JSON.stringify(g.params || {}))}"><span aria-hidden="true">${navIcon(g.route, g.id, g.icon)}</span> ${esc(g.name)}</span>`;
       if (!inner) return nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id);
       return `<details class="nv-g nv-goal" data-g="${esc(k)}"${op ? ' open' : ''}><summary class="${hg === g.id ? 'on' : ''}">${go}</summary>${inner}</details>`;
     };
@@ -238,7 +247,7 @@
         const open = OPEN.has(sec.id) || hs === sec.id || (sec.id === 'learn' && !OPEN.has('learn:closed'));   // 學習預設展開（6 個目的）
         const inner = (sec.goals ? sec.goals.map(goalHTML).join('') : tools(sec.tools)) + (sec.id === 'lookup' ? nodeBtn({ route: 'phrasebook', params: { cat: 'emer' }, icon: '🆘', name: '緊急求助' }, curName === 'phrasebook' && curP.cat === 'emer') : '');
         if (!inner) return `<div class="nv-sec">${nodeBtn({ route: sec.route, icon: sec.icon, name: sec.name }, hs === sec.id)}</div>`;
-        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span class="nv-go" role="link" tabindex="0" data-r="${esc(sec.route)}" data-p="{}"><span aria-hidden="true">${sec.icon}</span>${esc(sec.name)}</span></summary>
+        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span class="nv-go" role="link" tabindex="0" data-r="${esc(sec.route)}" data-p="{}"><span aria-hidden="true">${navIcon(sec.route, '', sec.icon)}</span>${esc(sec.name)}</span></summary>
           ${inner}</details>`;
       }).join('')}</nav>`;
   }
@@ -310,13 +319,14 @@
     }
     const fb = document.getElementById('nvFind'); if (fb) fb.hidden = curName === 'lookup';   // 查詞頁本身就有搜尋框，頂列不重複
     // V3.40.2（介面對照 P0①）：子頁頂列只留「← 標題」＋🆘；🔍、🔥Lv 只在底部分頁的主頁（首頁、工具、遊戲、學習、我的）
-    document.body.classList.toggle('nv-sub', !/^(home|lookup|games|path|me)$/.test(curName));
+    const sub = !/^(home|lookup|games|path|me)$/.test(curName) || (curName === 'lookup' && /^(gram|keigo)$/.test(curP.view));
+    document.body.classList.toggle('nv-sub', sub);
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');
     if (!cb) { cb = document.createElement('button'); cb.id = 'nvCrumb'; cb.type = 'button'; cb.className = 'nv-crumb'; cb.onclick = () => { const L = locate(curName, curP); if (!L || !L.sec) return; if (L.goal) App.go(L.goal.route || 'path', L.goal.route && L.goal.route !== 'path' ? (L.goal.params || {}) : { tab: L.goal.id }); else App.go(L.sec.route); }; if (logo) logo.after(cb); else top.appendChild(cb); }
     const c = crumb(curName, curP);
     const L0 = locate(curName, curP), xl = document.documentElement.dataset.fs === 'xl';
-    cb.textContent = xl && L0 && L0.sec ? where(L0).icon + ' ›' : c; cb.hidden = !c || /^(home|path|lookup|games|me)$/.test(curName); cb.setAttribute('aria-label', c ? '目前位置：' + c + '（回上層）' : '');
+    cb.textContent = xl && L0 && L0.sec ? where(L0).icon + ' ›' : c; cb.hidden = !c || !sub; cb.setAttribute('aria-label', c ? '目前位置：' + c + '（回上層）' : '');
     top.classList.toggle('nv-has-crumb', !!c && !cb.hidden);
   }
   document.addEventListener('routechange', e => {
@@ -324,7 +334,7 @@
     if (!keep) { curName = d.name || 'home'; curP = d.params || {}; }
     try { topBar(); } catch (er) { }
     if (drawer && (isWide() || document.body.classList.contains('nv-open'))) paintTree();
-    promote(); remember(curName, curP);
+    remember(curName, curP);
     if (isWide()) { ensureDrawer(); if (!document.body.classList.contains('nv-open')) { document.body.classList.add('nv-open', 'nv-wide'); drawer.setAttribute('aria-hidden', 'false'); drawer.inert = false; paintTree(); } }
   });
   try { matchMedia('(min-width: 1024px)').addEventListener('change', ev => { if (ev.matches) { ensureDrawer(); document.body.classList.add('nv-open', 'nv-wide'); drawer.inert = false; paintTree(); } else { document.body.classList.remove('nv-open', 'nv-wide'); if (drawer) drawer.inert = true; } }); } catch (e) { }
