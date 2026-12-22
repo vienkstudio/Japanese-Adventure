@@ -256,3 +256,6 @@
 .kb-row .kb-jp{font-size:1.1rem}
 .kb-row .kb-zh{color:var(--muted)}
 .kb-row>.kb-k.fam{margin-left:auto;font-size:1rem;padding-right:4px}
+/* V3.48.1 讀音只標在漢字上方 */
+.kb-row .kb-jp{line-height:1.9}
+.kb-row .kb-jp rt{font-size:.5em;color:var(--muted);font-weight:400}

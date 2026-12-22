@@ -390,3 +390,10 @@ input[type=file].rd-in{padding:8px}
 .vd-page .sg-line.on{background:color-mix(in srgb,var(--pri) 10%,var(--card));border-color:transparent}
 .vd-page .sg-jp{font-size:1.2rem;font-weight:600;line-height:2}
 .vd-page .sg-zh{color:var(--muted);font-size:var(--fs-sm)}
+/* V3.48.1 影片即時單字字幕 */
+.vd-now{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin:6px 0 8px;padding:8px 12px;border-radius:12px;background:var(--chip,rgba(127,127,127,.12));text-align:center}
+.vd-now[hidden]{display:none}
+.vd-nw{display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.vd-nw b{font-size:1.35rem;line-height:1.9}
+.vd-nw rt{font-size:.5em;color:var(--muted);font-weight:400}
+.vd-nw small{color:var(--muted);font-size:max(13px,.85rem)}

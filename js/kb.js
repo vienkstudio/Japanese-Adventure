@@ -175,7 +175,7 @@
   function rowHTML(it) {
     const k = it.kind === 'conj' ? 'new' : lvlOf(it);
     return `<div class="kb-row" data-open="${esc(it.id)}" role="button" tabindex="0">
-      <span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(it.jp)}</b>${it.kana && it.kana !== it.jp ? `<span class="kb-kana jp">${esc(it.kana)}</span>` : ''}</span>
+      <span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp" lang="ja">${App.ruby ? App.ruby(it.jp, it.kana) : esc(it.jp)}</b></span>
       <span class="kb-zh">${esc(it.zh)}</span></span>
       ${k === 'new' ? '' : `<span class="fam kb-k ${k}" role="img" aria-label="熟度：${LVL_NAME[k]}" title="${LVL_NAME[k]}">${ST_ICON[ST_KEY.indexOf(k)]}</span>`}</div>`;   // V3.48.0 照參考圖：右邊只放熟度星號，發音在點開的詳情裡
   }

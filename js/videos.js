@@ -211,7 +211,7 @@
 
   function mount(V, H, params) {
     const s = V.s, root = V.root, box = root.querySelector('.vd-top'), has = (s.words || []).length, yt = s.src.type === 'yt';
-    box.innerHTML = `<div class="vd-lv" data-vlv></div><div class="vd-bar"><div class="tabs vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
+    box.innerHTML = `<div class="vd-lv" data-vlv></div><div class="vd-now" data-vnow aria-live="polite" hidden></div><div class="vd-bar"><div class="tabs vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
       ${yt ? `<select class="vd-cc" aria-label="影片畫面上的字幕">${[['ja', '字幕：日文'], ['zh', '字幕：中文'], ['off', '字幕：不顯示']].map(([k, n]) => `<option value="${k}"${k === ccGet() ? ' selected' : ''}>${n}</option>`).join('')}</select>` : ''}</div>
       <section class="vd-words">${has ? '<p class="muted rd-tip">讀取單字中…</p>' : '<p class="muted rd-tip vd-none">在「字幕」貼上字幕後，這裡會列出單字。</p>'}</section>
       <section class="vd-sub rd-box" ${s.lines.length ? 'hidden' : ''}>${subForm(s, yt)}</section>`;
@@ -237,7 +237,16 @@
         ${W.map(w => `<div class="vd-w"><button type="button" class="vd-at" data-at="${w.at}" aria-label="從 ${mm(w.at)} 播放，聽 ${esc(w.it.jp)}">▶ ${mm(w.at)}</button><span class="vd-wt"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b><span>${esc(w.it.zh)}</span></span>${App.trackBtn(w.it, true)}</div>`).join('')}`;
       $$('[data-at]').forEach(b => b.onclick = () => { V.looked = true; V.P2.seek(+b.dataset.at); V.P2.play(); setTimeout(() => H.sync(V), 60); });
       $('[data-vstudy]').onclick = () => Reader.study(W.map(w => w.it), { route: 'video', params: { id: s.id }, label: '回影片' });
-      V.onTick = t => { const on = V.P2.playing(); $$('.vd-w').forEach((r, k) => r.classList.toggle('on', on && t >= W[k].at && t < W[k].at + 8)); };
+      // V3.48.1 即時單字字幕：播到哪，影片下方就顯示這幾秒聽得到的單字（讀音標在漢字上），清單跟著捲
+      const now = root.querySelector('[data-vnow]'), rows = $$('.vd-w'); let last = '';
+      V.onTick = t => {
+        const on = V.P2.playing(), hit = [];
+        rows.forEach((r, k) => { const a = on && t >= W[k].at && t < W[k].at + 8; r.classList.toggle('on', a); if (a) hit.push(k); });
+        const key = hit.join(','); if (key === last) return; last = key;
+        if (now) { now.hidden = !hit.length; now.innerHTML = hit.map(k => `<span class="vd-nw"><b lang="ja">${JPText.ruby(W[k].it.jp, W[k].it.kana)}</b><small>${esc(W[k].it.zh)}</small></span>`).join(''); }
+        const r = rows[hit[hit.length - 1]];
+        if (r && root.classList.contains('vt-word')) { const b = r.getBoundingClientRect(); if (b.top < 120 || b.bottom > innerHeight - 80) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      };
     };
     if (has) lexReady().then(drawWords).catch(() => { const p = $('.vd-words'); if (p) p.innerHTML = '<p class="muted rd-tip">單字讀取失敗，請重新整理。</p>'; });
     bindSub(V, H, $);

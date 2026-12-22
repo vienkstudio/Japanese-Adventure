@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.48.0';
+  const APP_VERSION = '3.48.1';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -196,6 +196,19 @@
 
   /* ---------------- 工具 ---------------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // V3.48.1 讀音只標在漢字上方（前後的送假名不標）；對不上就整個詞上方標讀音
+  const KJ = /[㐀-鿿々〆ヶ]/, hira = s => String(s).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  function ruby(S, R) {
+    S = String(S || ''); if (!R || !KJ.test(S)) return esc(S);
+    const r = hira(R), h = hira(S); let a = 0, b = 0;
+    while (a < S.length && a < r.length && !KJ.test(S[a]) && h[a] === r[a]) a++;
+    while (b < S.length - a && b < r.length - a && !KJ.test(S[S.length - 1 - b]) && h[S.length - 1 - b] === r[r.length - 1 - b]) b++;
+    const mid = S.slice(a, S.length - b), mr = r.slice(a, r.length - b);
+    if (!mid || !mr) return esc(S);
+    const m = mid.match(/^([㐀-鿿々]+)([ぁ-ゟ]+)([㐀-鿿々]+)$/);
+    if (m) { const k = mr.indexOf(m[2], 1); if (k > 0 && mr.length - k - m[2].length > 0) return esc(S.slice(0, a)) + `<ruby>${esc(m[1])}<rt>${esc(mr.slice(0, k))}</rt></ruby>${esc(m[2])}<ruby>${esc(m[3])}<rt>${esc(mr.slice(k + m[2].length))}</rt></ruby>` + esc(S.slice(S.length - b)); }
+    return esc(S.slice(0, a)) + `<ruby>${esc(mid)}<rt>${esc(mr)}</rt></ruby>` + esc(S.slice(S.length - b));
+  }
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const sample = (a, n) => shuffle(a).slice(0, n);
 
@@ -1252,7 +1265,7 @@
 
   window.App = {
     get state() { return S; },
-    VERSION: APP_VERSION, failHTML,
+    VERSION: APP_VERSION, failHTML, ruby,
     LEVELS, get TITLES() { return titles(); }, TITLE_SETS, titleKey, levelOf,
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,
