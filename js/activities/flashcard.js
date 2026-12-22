@@ -26,7 +26,7 @@
 
   Activity.register('flashcard', {
     start(el, ctx) {
-      const items = ctx.items.slice(), p = ctx.params;
+      const p = ctx.params, items = ctx.items.filter(it => !p.leftSince || ((Learn.get(it.id) || {}).last || 0) < p.leftSince);   // leftSince：只補前一步沒出到題的
       let zhFirst = p.zhFirst != null ? !!p.zhFirst : getPref();
       const autoSay = p.speak !== false;
       // 進活動前就決定哪些是第一次看到（活動中記錄後不會變）
@@ -36,6 +36,7 @@
       return pre.then(() => new Promise(resolve => {
         let i = 0;
         const bind = it => {
+          App.stroke(el);   // 假名卡答案面附筆順
           const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
           // 自評：記得（≥1）＝小音效＋彈跳，停 0.2 秒讓彈跳看得到；忘了＝溫和、不懲罰
           let busy = false;
@@ -60,6 +61,7 @@
             const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
             el.querySelector('#acNext').onclick = () => { i++; show(); };
             if (autoSay) ctx.say(it);
+            App.stroke(el);
             return;
           }
           if (teach[it.id]) {
@@ -85,6 +87,59 @@
         };
         show();
       }));
+    }
+  });
+
+  /* 活動 swipe：右滑「會了」、左滑「要學」（V3.47.0）
+     - 正面先想，點卡翻面看答案；滑動、下方兩鈕、鍵盤 ← → 都可以
+     - 自己說會只當「還不熟」：後面接選擇題，隔天再考一次才算「記住了」
+     - 看不到 0.7 秒就滑走不算：提示再看一次，不記錄
+     params：{speak?:bool} */
+  const MIN_LOOK = 700, SWIPE = 70;
+  Activity.register('swipe', {
+    start(el, ctx) {
+      const items = ctx.items.slice(), auto = ctx.params.speak !== false;
+      return new Promise(resolve => {
+        let i = 0;
+        const show = () => {
+          if (!ctx.alive()) return resolve({ results: ctx.results });
+          const it = items[i];
+          if (!it) return resolve({ results: ctx.results, meta: { n: items.length } });
+          ctx.progress(i, items.length);
+          let back = false, peek = false, t0 = Date.now(), gone = false, sx = null, dx = 0, moved = false;
+          el.innerHTML = `<div class="ac-sw" tabindex="0" role="group" aria-label="單字卡，點一下翻面，右滑會了，左滑要學"></div>
+            <div class="ac-act ac-dock"><div class="ac-grade two"><button type="button" class="btn" data-sw="0"><span aria-hidden="true">←</span>要學</button><button type="button" class="btn primary" data-sw="1">會了<span aria-hidden="true">→</span></button></div></div>`;
+          const box = el.querySelector('.ac-sw');
+          const face = () => {
+            box.innerHTML = Activity.card(it, { face: back ? 'back' : 'front', ex: back ? pickEx(it, ctx) : false });
+            App.stroke(box);
+            const b = box.querySelector('.ac-say'); if (b) b.onclick = e => { e.stopPropagation(); ctx.say(it); };
+          };
+          const flip = () => { back = !back; peek = true; face(); if (back && auto) ctx.say(it); };
+          const go = ok => {
+            if (gone) return;
+            if (Date.now() - t0 < MIN_LOOK) { box.style.transform = ''; App.toast('太快了，先想一下意思'); return; }
+            if (!ok && !back) { flip(); box.style.transform = ''; t0 = 0; return; }   // 要學：先看一次答案，再滑一次才換下一張
+            gone = true;
+            ctx.mark(it, ok ? (peek ? 1 : 2) : 0, { self: true });   // 翻過答案才說會：只算「有印象」
+            if (ctx.self) ctx.self(ok, box);
+            const next = () => { i++; show(); };
+            if (ctx.reduced && ctx.reduced()) return next();
+            box.style.transition = 'transform .18s, opacity .18s'; box.style.transform = `translateX(${ok ? 110 : -110}%) rotate(${ok ? 8 : -8}deg)`; box.style.opacity = '0';
+            setTimeout(next, 190);
+          };
+          face();
+          box.onclick = () => { if (moved) { moved = false; return; } flip(); };
+          box.onkeydown = e => { if (e.target !== box) return; if (e.key === 'ArrowRight') go(true); else if (e.key === 'ArrowLeft') go(false); else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+          box.onpointerdown = e => { if (e.target.closest('button')) return; sx = e.clientX; dx = 0; moved = false; try { box.setPointerCapture(e.pointerId); } catch (er) { } };
+          box.onpointermove = e => { if (sx == null) return; dx = e.clientX - sx; if (Math.abs(dx) > 8) { moved = true; box.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; } };
+          const end = () => { if (sx == null) return; sx = null; if (Math.abs(dx) >= SWIPE) go(dx > 0); else box.style.transform = ''; };
+          box.onpointerup = end; box.onpointercancel = () => { sx = null; box.style.transform = ''; };
+          el.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => go(b.dataset.sw === '1'));
+          try { box.focus({ preventScroll: true }); } catch (e) { }
+        };
+        show();
+      });
     }
   });
 })();

@@ -47,7 +47,7 @@ const homes = {};
 N.SECTIONS.forEach(sec => (sec.tools || []).concat(...(sec.goals || []).map(g => g.tools)).forEach(id => { homes[id] = (homes[id] || 0) + 1; }));
 // 不放側邊樹的工具：今日課（首頁大按鈕）、對話／情境任務（場景單元的練習）、御朱印帳（冒險地圖）
 // 跟唱、文章・新聞：由「學習 › 歌曲／閱讀」分頁本身代表，不在樹裡重複列
-const OFF_TREE = ['today', 'goshuin', 'read'];   // V3.45.0 歌曲移到「遊戲」底下，側邊樹要出現 1 次；   // 紅隊 v2：聽力特訓在旅遊底下有固定入口
+const OFF_TREE = ['today', 'goshuin', 'read', 'dict', 'videos', 'songs'];   // V3.47.0 影片由「學習 › 影片」分頁本身代表   // V3.47.0 辭典由「學習 › 辭典」分頁本身代表   // V3.45.0 歌曲移到「遊戲」底下，側邊樹要出現 1 次；   // 紅隊 v2：聽力特訓在旅遊底下有固定入口
 N.TOOLS.forEach(t => ok(homes[t.id] === (OFF_TREE.includes(t.id) ? undefined : 1), `${t.id}：側邊樹裡出現 ${homes[t.id] || 0} 次（應${OFF_TREE.includes(t.id) ? '不出現' : '剛好 1 次'}）`));
 const names = N.TOOLS.concat(N.PLACES).map(t => t.name), icons = N.TOOLS.concat(N.PLACES).map(t => t.icon);
 ok(new Set(names).size === names.length, '名稱重複：' + names.filter((x, i) => names.indexOf(x) !== i).join());
@@ -71,7 +71,7 @@ ok(N.byId('tree')?.route === 'tree', '舊 tree 識別碼仍開啟相依樹');
 const Q = [
   ['五十音', 'kana'], ['假名表', 'kana'], ['あいうえお', 'kana'], ['aiueo', 'kana'], ['hiragana', 'kana'], ['katakana', 'kana'],
   ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel~2'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
-  ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['JLPT', 'exam'], ['N2', 'exam'],
+  ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['影片', 'video'], ['動畫', 'video'], ['日劇', 'video'], ['アニメ', 'videos'], ['ドラマ', 'videos'], ['動漫', 'videos'], ['字幕', 'videos'], ['JLPT', 'exam'], ['N2', 'exam'],
   ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
   ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~4'], ['3D 心智圖', 'dict~4'], ['相依', 'dict~3'], ['關聯圖', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
   ['複習', 'today~0'], ['忘記了', 'today~0'], ['我想看五十音表', 'kana'], ['御朱印', 'goshuin'], ['特訓', 'boot'], ['講義', 'kana-guide'], ['零基礎', 'kana-guide'], ['訓練表', 'kana-guide~0'], ['書寫', 'kana-guide~0'], ['列印', 'kana-guide~0'],

@@ -95,9 +95,9 @@
     return new Promise(res => {
       const empty = s.lines.filter(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)).length;
       const bg = document.createElement('div'); bg.className = 'modal-bg';
-      bg.innerHTML = `<div class="modal gs-tr"><h2>🌏 整首翻譯</h2>
-        <p class="muted">把還沒有中文的 ${empty} 句送到翻譯服務（副歌重複的句子只送一次）。已經有中文的句子不會被改。翻好的句子標「機翻」，抓到可能有錯的標「參考」，都可以按 ✏️ 修改。</p>
-        <p class="muted">⚠ 歌詞會送到你選的翻譯服務；不按「開始翻譯」就不會送出。</p>
+      bg.innerHTML = `<div class="modal gs-tr"><h2>🌏 ${s.cat ? '整支' : '整首'}翻譯</h2>
+        <p class="muted">把還沒有中文的 ${empty} 句送到翻譯服務（重複的句子只送一次）。已經有中文的句子不會被改。${s.cat ? '' : '翻好的句子標「機翻」，抓到可能有錯的標「參考」，都可以按 ✏️ 修改。'}</p>
+        <p class="muted">⚠ ${s.cat ? '字幕' : '歌詞'}會送到你選的翻譯服務；不按「開始翻譯」就不會送出。</p>
         <div class="gs-provs" role="radiogroup" aria-label="翻譯服務">${PROV.map(([k, n], i) => `<label><input type="radio" name="gsprov" value="${k}"${i === 0 ? ' checked' : ''}> ${n}</label>`).join('')}</div>
         <label class="rd-lbl gs-key" hidden>Claude API 金鑰（只留在這次開啟的記憶體，不會存檔或備份）<input type="password" class="rd-in" autocomplete="off" value="${esc(KEY)}"></label>
         <p class="gs-st muted" role="status"></p>
@@ -144,11 +144,11 @@
   const lid = id => 'g:' + String(id).replace(/^gram:/, '');
   const coreIds = () => ((window.GRAMMAR_CORE && GRAMMAR_CORE.ids) || []);
   function listView(el, sys) {
+    { const l = String(App.profile().lv || '').toUpperCase(); UI.lv = LVS.includes(l) ? l : /^N[12]$/.test(l) ? 'N3' : 'N5'; }   // V3.48.0 跟左上角級數；核心課只到 N3
     const ids = coreIds().filter(id => (sys.byId(id) || {}).lv === UI.lv);
     const done = id => window.Learn && Learn.status(lid(id)) !== 'new';
-    el.innerHTML = `<section class="gs-lessons"><h1 class="lk-title">📗 文法循序課<small>核心 60 條・每課 1 個文法＋3 題，答錯自動收進不會清單</small></h1>
-      <div class="lk-tabs" role="group" aria-label="級數">${LVS.map(l => `<button type="button" class="lk-tab${UI.lv === l ? ' on' : ''}" data-glv="${l}" aria-pressed="${UI.lv === l}">${l}</button>`).join('')}</div>
-      <p class="muted">已學 ${ids.filter(done).length}／${ids.length}　學完的文法會排進「複習」。</p>
+    el.innerHTML = `<section class="gs-lessons"><h1 class="lk-title">📗 文法循序課<small>核心 60 條・每課 1 個文法＋3 題，答錯自動收進複習</small></h1>
+      <p class="muted"><b>${UI.lv}</b>${/^N[12]$/i.test(App.profile().lv || '') ? '（核心課只到 N3）' : ''}・已學 ${ids.filter(done).length}／${ids.length}　學完的文法會排進「複習」。</p>
       <div class="lk-list">${ids.map((id, i) => { const g = sys.byId(id); return `<button type="button" class="lk-w" data-gl="${esc(id)}"><span class="gs-no">${i + 1}</span><b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh)}</span>${done(id) ? '<span class="rd-done">✔</span>' : '<span class="go" aria-hidden="true">›</span>'}</button>`; }).join('')}</div>
       <p class="muted gs-tip">說明與例句取自本站文法庫；練習題由文法規則自動出題（AI 自審，待人工複核）。</p></section>`;
     el.onclick = e => {
@@ -204,14 +204,14 @@
         const k = +b.dataset.pick, r = sys.grade(L, qi, k, hooks);
         if (!r.correct) wrong++;
         el.querySelectorAll('[data-pick]').forEach((x, i) => { x.disabled = true; if (i === q.ans) x.classList.add('ok'); else if (i === k) x.classList.add('ng'); });
-        el.querySelector('.gs-fb').innerHTML = `<div class="ch-exp ${r.correct ? 'ok' : 'ng'}"><p class="ch-res">${r.correct ? '⭕ 答對了！' : '❌ 答錯了　正解：<b class="jp">' + esc(r.answer) + '</b>'}</p><div class="ch-why" style="white-space:pre-line">${esc(r.exp)}</div>${r.correct ? '' : '<p class="muted">📌 已收進不會清單</p>'}</div><button type="button" class="btn primary block" data-next>${qi + 1 >= L.questions.length ? '完成這課' : '下一題 ➜'}</button>`;
+        el.querySelector('.gs-fb').innerHTML = `<div class="ch-exp ${r.correct ? 'ok' : 'ng'}"><p class="ch-res">${r.correct ? '⭕ 答對了！' : '❌ 答錯了　正解：<b class="jp">' + esc(r.answer) + '</b>'}</p><div class="ch-why" style="white-space:pre-line">${esc(r.exp)}</div>${r.correct ? '' : '<p class="muted">📌 已收進複習</p>'}</div><button type="button" class="btn primary block" data-next>${qi + 1 >= L.questions.length ? '完成這課' : '下一題 ➜'}</button>`;
         el.querySelector('[data-next]').onclick = step;
       });
     };
     const finish = () => {
       // 學完：寫進既有複習排程（Learn.record）；答錯的已由 trackerHooks 收進不會清單
       try { if (window.Learn) Learn.record(L.learnId, wrong ? 1 : 2, { item: sys.trackerItem(id), src: 'lesson', type: 'grammar' }); } catch (e) { }
-      el.innerHTML = `<section class="gs-lesson">${head}<div class="panel center"><p class="ch-res">${wrong ? `答錯 ${wrong} 題，已收進不會清單` : '🎉 全部答對！'}</p><p class="muted">這個文法已排進「複習」，到期時會再出現。</p>
+      el.innerHTML = `<section class="gs-lesson">${head}<div class="panel center"><p class="ch-res">${wrong ? `答錯 ${wrong} 題，已收進複習` : '🎉 全部答對！'}</p><p class="muted">這個文法已排進「複習」，到期時會再出現。</p>
         <div class="gs-opts">${nextId ? `<button type="button" class="btn primary block" data-go-id="${esc(nextId)}">下一課：<span lang="ja">${esc((sys.byId(nextId) || {}).pat || '')}</span> ➜</button>` : ''}<button type="button" class="btn block" data-go-r="review">📌 去複習</button><button type="button" class="btn block" data-go-r="glesson">回課程清單</button></div></div></section>`;
       el.querySelectorAll('[data-go-id]').forEach(b => b.onclick = () => App.go('glesson', { id: b.dataset.goId }));
       el.querySelectorAll('[data-go-r]').forEach(b => b.onclick = () => App.go(b.dataset.goR));

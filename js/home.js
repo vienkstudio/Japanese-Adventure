@@ -73,10 +73,9 @@
   const GOALS = [['kana', '🔤', '五十音', '平假名、片假名與發音'], ['travel', '🧳', '去日本旅遊', '點餐、購物、問路、緊急求助'], ['exam', '📝', '考日檢', 'N5–N1 單字、文法與挑戰題'],
     ['work', '💼', '工作・商務', '敬語、Email、開會'], ['fun', '🎵', '歌曲・閱讀', '用歌詞或文章學日文，收藏的字可隨時複習']];
   const MODES = [
-    ['pre', 'travel', '行前準備', 'travel'], ['trip', 'book', '人在日本', 'travel'],
-    ['exam', 'exam', '準備日檢', 'exam'], ['work', 'work', '職場日語', 'work'],
-    ['song', 'song', '歌曲跟唱', 'fun'], ['read', 'read', '文章新聞', 'fun'],
-    ['kana', 'kana', '學五十音', 'kana'], ['casual', 'games', '玩遊戲', 'travel']
+    ['exam', 'exam', '日檢', 'exam'], ['pre', 'travel', '旅遊', 'travel'], ['work', 'work', '商務', 'work'],
+    ['kana', 'kana', '五十音', 'kana'], ['trip', 'book', '人在日本', 'travel'], ['song', 'song', '歌曲影片', 'fun'],
+    ['read', 'read', '文章', 'fun', 1], ['casual', 'games', '遊戲', 'travel', 1]   // 第 5 格＝以前選過的人繼續用，不再列給新選的人（文章在影音、遊戲在底部）
   ];
   const modes = new Map(MODES.map(([id, icon, name, goal]) => [id, { id, icon, name, goal }]));
   const KANA_N = 46;
@@ -153,8 +152,8 @@
   const goalLine = g => g.done ? `🎉 字詞目標進度 100%` : g.over ? `⏰ 字詞目標進度 ${g.pct}%・已過截止日 ${-g.days} 天` : `🎯 字詞目標進度 ${g.pct}%・${g.days ? '剩 ' + g.days + ' 天' : '今天截止'}`;
   const scopeName = s => s === 'all' ? '全部' : s;
   // 每天新學幾個：有學習目標就依「剩下的詞÷剩下天數」；沒有目標才用設定或程度預設
-  const freshN = lv => {
-    const g = goalInfo(); if (g) return g.over ? Math.min(30, g.left) : g.daily; const p = App.profile(); if (p.fresh != null) return p.fresh; const b = ['n3', 'n2', 'n1'].includes(lv) ? 8 : lv === 'zero' ? 5 : 6; return p.mins <= 5 ? Math.min(b, 3) : p.mins >= 15 ? b + (p.mins >= 30 ? 6 : 3) : b; };
+  const freshN = (lv, m) => {   // m：還沒存檔的每天分鐘數（首次問卷預覽用）
+    const g = goalInfo(); if (g) return g.over ? Math.min(30, g.left) : g.daily; const p = App.profile(); if (p.fresh != null) return p.fresh; const b = ['n3', 'n2', 'n1'].includes(lv) ? 8 : lv === 'zero' ? 5 : 6, q = m || p.mins; return q <= 5 ? Math.min(b, 3) : q >= 15 ? b + (q >= 30 ? 6 : 3) : b; };
   const APPLY_TXT = { travel: '情境對話', exam: '日檢 5 題', fun: '歌曲跟唱', work: '商務會話', kana: '假名聽辨' };
   const APPLY_SEC = { travel: 180, exam: 75, fun: 180, work: 240, kana: 180 };
   // 先留時間給到期的詞和一小段實戰。目標超過單輪可用時間時，拆成多輪。
@@ -214,9 +213,9 @@
   });
 
   // 自訂區塊保留舊的 lay3 順序。未自訂時依照目的及實際待辦顯示。
-  const BLK_NAME = { today: '主要任務', rv: '到期複習', cont: '上次練習', quick: '旅途急用', scenes: '場景進度', song: '繼續跟唱', roll: '隨機練習', three: '工具與遊戲', all: '全部課程', sample: '今日一句' };
+  const BLK_NAME = { today: '主要任務', rv: '該複習的字', cont: '上次練習', quick: '旅途急用', scenes: '場景進度', song: '繼續跟唱', roll: '隨機練習', three: '工具與遊戲', all: '全部課程', sample: '今日一句' };
   const ALL_B = Object.keys(BLK_NAME);
-  const defaultHidden = ['quick', 'scenes', 'song', 'roll', 'three', 'all'];
+  const defaultHidden = ['rv', 'cont', 'quick', 'scenes', 'song', 'roll', 'three', 'all'];
   // 3.45 以前的排列不含「今日一句」，保留原資料，讓使用者切回。
   function recommendedLayout() {
     const h = hst();
@@ -229,7 +228,7 @@
     return { order, hide };
   }
   function saveLay(H) { hst().layoutMode = 'custom'; hst().lay3 = { order: H.order.slice(), hide: H.hide.slice() }; App.save(); }
-  let hmEdit = false, picker = '';
+  let hmEdit = false;
   function sceneProg() {
     const P = window.NAV && NAV.packs ? NAV.packs() : [];
     const st = id => App.stars ? App.stars('path:tr-' + id) : 0;
@@ -247,9 +246,9 @@
   const opts = (selected, name) => {
     const isMode = name === 'mode';
     const choice = (v, inner) => `<button type="button" data-${name}="${v}" aria-pressed="${selected === v}">${inner}</button>`;
-    const buttons = isMode ? MODES.map(([v, icon, title]) => choice(v, `${App.ico(icon)}<span>${title}</span>`))
+    const buttons = isMode ? MODES.filter(m => !m[4] || m[0] === selected).map(([v, icon, title]) => choice(v, `${App.ico(icon)}<span>${title}</span>`))
       : App.LV_IDS.map(id => choice(id, `<b>${levelCode(id)}</b><small>${levelLabels[id]}</small>`));
-    return `<div class="start-options ${isMode ? 'intent' : 'level'}" role="group" aria-label="${isMode ? '使用目的' : '日文程度'}">${buttons.join('')}</div>`;
+    return `<div class="start-options ${isMode ? 'intent' : 'level'}" role="group" aria-label="${isMode ? '目的' : '級數'}">${buttons.join('')}</div>`;
   };
   // 每個入口都有可還原的實際目的地。標籤說明要做的事，路由仍使用既有模組。
   const actions = {
@@ -257,32 +256,26 @@
     ktest: ['drill', '假名小考', 'kana-quiz'], pre: ['travel', '旅遊場景', 'path', { tab: 'travel' }], map: ['play', '冒險地圖', 'play'],
     trip: ['book', '旅遊手冊', 'phrasebook', { cat: 'must' }], transport: ['move', '搭車問路', 'phrasebook', { cat: 'move' }],
     eat: ['eat', '點餐', 'phrasebook', { cat: 'eat' }], stay: ['stay', '住宿', 'phrasebook', { cat: 'stay' }],
-    offline: ['offline', '離線準備', 'offline'], exam: ['exam', '日檢課程', 'path', { tab: 'exam' }], chal: ['drill', '日檢挑戰', 'challenge'],
+    offline: ['offline', '離線準備', 'offline'], exam: ['exam', '日檢', 'path', { tab: 'exam' }], chal: ['trophy', '日檢考題', 'challenge'],
     dict: ['dict', '辭典', 'kb', { p: 'db', kind: 'word' }], gram: ['grammar', '文法', 'lookup', { view: 'gram' }], tree: ['tree', '3D 心智圖', 'mind3d'],
-    work: ['work', '商務會話', 'path', { tab: 'work' }], biz: ['read', '商務閱讀', 'biz'], keigo: ['chat', '敬語', 'lookup', { view: 'keigo' }],
-    read: ['read', '文章', 'read', { sec: 'art' }], news: ['book', '新聞', 'read', { sec: 'news' }], song: ['song', '歌曲跟唱', 'songs'],
+    work: ['work', '商務', 'path', { tab: 'work' }], biz: ['read', '商務閱讀', 'biz'], keigo: ['chat', '敬語', 'lookup', { view: 'keigo' }],
+    read: ['read', '文章', 'read', { sec: 'art' }], news: ['book', '新聞', 'read', { sec: 'news' }], song: ['song', '歌曲', 'songs'], mysong: ['song', '我的歌曲', 'songs', { tab: 'mine' }], video: ['video', '影片', 'videos'],
     games: ['games', '遊戲', 'games'], boot: ['listen', '聽力特訓', 'boot'], practice: ['drill', '練習', 'path', { tab: 'drill' }],
-    cards: ['cards', '字卡', 'cards'], mine: ['star', '不會清單', 'cards', { deck: 'mine' }], rv: ['review', '複習', 'review'],
+    cards: ['cards', '字卡', 'cards'], mine: ['star', '還不會的', 'review'], rv: ['review', '複習', 'review'],
     find: ['lookup', '查詞句', 'lookup', { focus: 1 }], settings: ['settings', '設定', 'settings']
   };
   const favorites = {
-    kana: ['guide', 'kana', 'ktest', 'cards'], pre: ['pre', 'map', 'trip', 'boot'], trip: ['transport', 'eat', 'stay', 'offline'],
-    exam: ['exam', 'chal', 'gram', 'cards'], work: ['work', 'keigo', 'biz', 'cards'], read: ['news', 'gram', 'dict', 'mine'],
-    song: ['song', 'read', 'find', 'mine'], casual: ['map', 'boot', 'song', 'mine']
+    kana: ['kana', 'dict', 'practice', 'video'], pre: ['pre', 'dict', 'practice', 'trip'], trip: ['find', 'transport', 'eat', 'offline'],
+    exam: ['exam', 'dict', 'practice', 'video'], work: ['work', 'keigo', 'dict', 'practice'], read: ['news', 'dict', 'practice', 'song'],
+    song: ['song', 'video', 'mysong', 'rv'], casual: ['video', 'song', 'dict', 'practice']
   };
-  const library = [['課程', ['kana', 'pre', 'exam', 'work', 'practice', 'chal', 'guide', 'pen', 'ktest']],
-    ['實用工具', ['find', 'trip', 'dict', 'gram', 'tree', 'keigo', 'offline']],
-    ['看、聽、玩', ['read', 'news', 'biz', 'song', 'games', 'boot', 'map']],
-    ['我的學習', ['cards', 'mine', 'rv', 'settings']]];
   const actionButton = (id, label) => {
     const [icon, title] = actions[id];
     return `<button type="button" data-open="${id}">${App.ico(icon)}<span>${esc(label || title)}</span></button>`;
   };
   function openAction(id) {
     if (!Object.hasOwn(actions, id)) return;
-    const [, , route, params] = actions[id], p = App.profile(), lv = p.lv === 'zero' ? 'N5' : p.lv.toUpperCase();
-    if (id === 'cards' && homeMode(p) === 'exam') return App.go('cards', { deck: 'jlpt', lv });
-    if (id === 'chal' || id === 'exam') return App.go(route, { ...params, lv });
+    const [, , route, params] = actions[id];
     return App.go(route, { ...params });
   }
   function focusTask(p, mode, sc, due) {
@@ -312,7 +305,7 @@
     if (complete) return go('今天的練習完成了', `新學答對 ${d.learned || 0} 個，複習 ${d.reviewed || 0} 個。`, count || pl.due ? '再練一輪' : '查看學習紀錄', count || pl.due ? action : () => App.go('me'));
     if (!count && !pl.due) return go('今天換個方式練習', '新字和複習都已排好，挑一段實戰試試。', '自由練習', () => openAction(km ? 'kana' : mode));
     const steps = [pl.due && `複習 ${pl.due} 個`, count && `新學 ${count} 個${km ? '假名' : ''}`, APPLY_TXT[goal]].filter(Boolean);
-    return { ...go(title, steps.join(' ・ '), '開始今日練習', action), minutes: pl.min, goal };
+    return { ...go(title, steps.join(' ・ '), '開始', action), minutes: pl.min, goal };
   }
   const resumeApplication = (goal, d, fallback) => {
     if (!d.application) return fallback();
@@ -323,19 +316,20 @@
     return `<section class="journey" aria-labelledby="hm-task">
       <div class="journey-art" aria-hidden="true"></div>
       <div class="journey-copy">
-        <div class="journey-label">${App.ico(modes.get(mode).icon)} ${modes.get(mode).name}${task.minutes ? `<span>約 ${task.minutes} 分鐘</span>` : ''}</div>
-        <h2 id="hm-task">${esc(task.title)}</h2><p>${esc(task.desc)}</p>
+        <div class="journey-label">今天${task.minutes ? `・約 ${task.minutes} 分鐘` : ''}</div>
+        <h1 id="hm-task">${esc(task.title)}</h1><p>${esc(task.desc)}</p>
         ${pg ? `<progress aria-label="今日練習" value="${pg.done}" max="${pg.tot}"></progress>` : ''}
-        <button type="button" class="journey-start" id="hm-main"${task.goal ? ` data-g2="${task.goal}"` : ''}>${esc(task.label)} ${App.ico('arrow')}</button>
+        <button type="button" class="journey-start" id="hm-main"${task.goal ? ` data-g2="${task.goal}"` : ''}>${esc(task.label)}</button>
       </div></section>
       ${target ? `<button type="button" class="hm-goalbar" id="hm-goalbar"><b>${esc(goalLine(target))}</b><small>${esc(scopeName(target.t.scope))} 已學 ${target.studied}／${target.t.words} 個</small><i style="--p:${target.pct}%" aria-hidden="true"></i></button>` : ''}`;
   }
-  function preferences(H) {
-    return `<section class="hm-edp"><h2>自訂首頁</h2><p class="muted">選擇區塊，調整顯示順序。</p>
+  const PICK = ['dict', 'mysong', 'practice', 'exam', 'chal', 'rv', 'kana', 'guide', 'ktest', 'pre', 'map', 'work', 'keigo', 'gram', 'read', 'news', 'biz', 'find', 'trip', 'transport', 'eat', 'stay', 'offline', 'song', 'video', 'games', 'boot'];
+  function preferences(H, ids, auto) {
+    return `<section class="hm-edp"><h2>自訂首頁</h2><p class="muted">常用的 4 個</p><div class="hm-favs">${ids.map((id, k) => `<select data-fav="${k}" aria-label="常用 ${k + 1}">${(PICK.includes(id) ? PICK : [id].concat(PICK)).map(x => `<option value="${x}"${x === id ? ' selected' : ''}>${actions[x][1]}</option>`).join('')}</select>`).join('')}</div><p class="muted">區塊與順序</p>
       ${H.order.map((id, k) => `<div class="hm-edr"><label><input type="checkbox" data-hide="${id}"${H.hide.includes(id) ? '' : ' checked'}> ${BLK_NAME[id]}</label>
         <button type="button" data-mv="${id}:-1" aria-label="上移${BLK_NAME[id]}"${k ? '' : ' disabled'}>↑</button>
         <button type="button" data-mv="${id}:1" aria-label="下移${BLK_NAME[id]}"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
-      <div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button><button type="button" class="btn primary sm" id="hm-edit">完成</button></div></section>`;
+      <div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button>${hst().lay3 ? `<button type="button" class="btn ghost sm" id="hm-layout">${auto ? '用我排過的' : '用推薦的'}</button>` : ''}</div></section>`;
   }
   function render(el) {
     const p = App.profile();
@@ -349,59 +343,34 @@
     const tile = (id, icon, title, desc) => `<button type="button" class="journey-link" id="hm-${id}">${App.ico(icon)}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${App.ico('arrow')}</button>`;
     const blocks = {
       today: hero(task, p, mode),
-      rv: due || !auto ? tile('rv', 'review', due ? `待複習 ${due} 個` : '複習', due ? `這輪先練 ${Math.min(15, due)} 個` : '目前沒有到期的字') : '',
+      rv: due || !auto ? tile('rv', 'review', due ? `待複習 ${due} 個` : '複習', due ? `這輪先練 ${Math.min(15, due)} 個` : '現在沒有要複習的字') : '',
       cont: previous ? tile('cont', 'clock', '上次練習', c.title) : '',
       quick: `<div class="journey-tools">${['trip', 'find', 'transport', 'eat'].map(id => actionButton(id)).join('')}</div>${offBtn()}`,
       scenes: tile('scene', 'travel', `旅遊場景 ${sc.done}／${sc.total}`, sc.next ? '下一站 · ' + sc.next[2] : '重溫旅遊場景'),
       song: tile('song', 'song', song?.id ? '繼續跟唱' : '歌曲跟唱', song?.title || '跟著歌詞練習'),
       roll: tile('roll', 'games', '隨機練習', '從遊戲、歌曲、場景和假名中抽一個'),
       three: `<div class="journey-tools pair">${actionButton('find')}${actionButton('games')}</div>`,
-      all: tile('learn', 'path', '全部課程', '五十音、旅遊、日檢、商務、閱讀'),
+      all: tile('learn', 'path', '全部課程', '五十音、日檢、旅遊、商務'),
       sample: '<div id="hm-sample"></div>'
     };
+    const own = Array.isArray(hst().fav) && hst().fav.length === 4 && hst().fav.every(id => Object.hasOwn(actions, id)) ? hst().fav : null;
     let ids = favorites[mode].slice();
-    if (kanaMode(p) && ['exam', 'pre', 'work'].includes(mode)) ids = ['kana', 'guide', ...ids.slice(0, 2)];
-    if (mode === 'song' && !song?.id) ids[0] = 'games';
-    const shortcuts = `<section class="journey-quick"><div class="journey-heading"><h2>${mode === 'trip' ? '旅途中常用' : '常用功能'}</h2>
-      <button type="button" id="hm-all" aria-expanded="false" aria-controls="hm-library">全部功能 ${App.ico('plus')}</button></div>
-      <div class="journey-tools">${ids.map(id => actionButton(id)).join('')}</div>
-      <div id="hm-library" hidden>${library.map(([label, list]) => `<div><h3>${label}</h3><div class="journey-tools">${list.filter(id => !ids.includes(id)).map(id => actionButton(id)).join('')}</div></div>`).join('')}</div></section>`;
+    if (kanaMode(p) && ['exam', 'pre', 'work'].includes(mode)) ids = ['kana', 'dict', 'practice', 'video'];
+    if (own) ids = own.slice();
+    const shortcuts = `<section class="journey-quick"><div class="journey-heading"><h2>常用</h2><button type="button" id="hm-edit" aria-expanded="${hmEdit}">${hmEdit ? '完成' : '編輯'}</button></div>
+      <div class="journey-tools">${ids.map(id => actionButton(id)).join('')}</div></section>`;
     const layout = H.order.filter(id => show(id) && blocks[id]);
-    const item = id => `<div data-b="${id}" class="journey-block">${blocks[id]}</div>`;
-    const main = layout.map(item);
-    main.splice(Math.max(0, layout.indexOf('today') + 1), 0, shortcuts);
-    el.innerHTML = `<section class="hm journey-home">
-      <div class="journey-top"><h1 lang="ja">${greet()}</h1>
-        <div><button type="button" id="hm-mode" aria-expanded="${picker === 'mode'}" aria-label="切換目的，目前${modes.get(mode).name}">${modes.get(mode).name} ${App.ico('swap')}</button>
-        <button type="button" id="hm-lv" aria-expanded="${picker === 'lv'}" aria-label="切換程度，目前${levelCode(p.lv)}">${levelCode(p.lv)} ${App.ico('tune')}</button></div>
-      </div>
-      ${picker ? `<div class="journey-picker">${opts(picker === 'lv' ? p.lv : mode, picker)}${picker === 'lv' ? '<button type="button" class="btn ghost" id="hm-diag">做定位小測驗</button>' : ''}</div>` : ''}
-      ${hmEdit ? preferences(H) : ''}
-      <div class="journey-layout">${main.join('')}</div>
-      <details class="journey-config"${hmEdit ? ' open' : ''}><summary>首頁與學習設定</summary>
-      <div class="journey-foot">${hmEdit ? '' : `<button type="button" id="hm-start">${App.ico('swap')} 重選起點</button><button type="button" id="hm-edit">${App.ico('tune')} 自訂首頁</button>`}<button type="button" data-open="settings">${App.ico('settings')} 學習設定</button></div>
-      ${hst().lay3 && !hmEdit ? `<button type="button" class="journey-layout-switch" id="hm-layout">${auto ? '切回我的自訂排列' : '切換到推薦首頁'} ${App.ico('swap')}</button>` : ''}
-      </details>
-    </section>`;
+    const main = layout.map(id => `<div data-b="${id}" class="journey-block">${blocks[id]}</div>`);
+    main.splice(Math.max(0, layout.indexOf('today') + 1), 0, shortcuts + (hmEdit ? preferences(H, ids, auto) : ''));
+    el.innerHTML = `<section class="hm journey-home"><div class="journey-layout">${main.join('')}</div></section>`;
     const q = s => el.querySelector(s);
     const on = (s, fn) => { const node = q(s); if (node) node.onclick = fn; };
     const redraw = selector => { render(el); if (selector) q(selector)?.focus({ preventScroll: true }); };
     el.querySelectorAll('[data-open]').forEach(btn => btn.onclick = () => openAction(btn.dataset.open));
-    on('#hm-all', e => {
-      const all = q('#hm-library'), btn = e.currentTarget;
-      all.hidden = !all.hidden; btn.setAttribute('aria-expanded', !all.hidden);
-      btn.innerHTML = all.hidden ? '全部功能 ' + App.ico('plus') : '收起功能 −';
-    });
-    for (const id of ['lv', 'mode']) on('#hm-' + id, () => { picker = picker === id ? '' : id; hmEdit = false; redraw('#hm-' + id); });
-    el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); picker = ''; redraw('#hm-mode'); });
-    el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { App.setProfile({ lv: b.dataset.lv }); picker = ''; redraw('#hm-lv'); });
-    on('#hm-edit', () => { hmEdit = !hmEdit; picker = ''; redraw(); (q('.hm-edp') || q('.journey-top')).scrollIntoView({ block: 'start' }); });
-    on('#hm-start', () => { picker = ''; hmEdit = false; window.scrollTo(0, 0); onboard(el, true); });
-    on('#hm-layout', () => {
-      hst().layoutMode = auto ? 'custom' : 'auto';
-      picker = ''; App.save(); redraw('#hm-mode'); window.scrollTo(0, 0);
-    });
-    on('#hm-reset', () => { hst().layoutMode = 'auto'; App.save(); redraw('#hm-reset'); });
+    on('#hm-edit', () => { hmEdit = !hmEdit; redraw('#hm-edit'); });
+    on('#hm-layout', () => { hst().layoutMode = auto ? 'custom' : 'auto'; App.save(); redraw('#hm-layout'); });
+    el.querySelectorAll('[data-fav]').forEach(s => s.onchange = () => { const f = ids.slice(), k = +s.dataset.fav, dup = f.indexOf(s.value); if (dup >= 0) f[dup] = f[k]; f[k] = s.value; hst().fav = f; App.save(); redraw('[data-fav="' + s.dataset.fav + '"]'); });
+    on('#hm-reset', () => { delete hst().fav; hst().layoutMode = 'auto'; App.save(); redraw('#hm-reset'); });
     el.querySelectorAll('[data-mv]').forEach(btn => btn.onclick = () => {
       const [id, d] = btn.dataset.mv.split(':'), i = H.order.indexOf(id), next = i + Number(d);
       if (next < 0 || next >= H.order.length) return;
@@ -419,14 +388,23 @@
     on('#hm-scene', () => sc.next ? App.go('path-unit', { id: 'tr-' + sc.next[0] }) : openAction('pre'));
     on('#hm-song', () => song?.id ? App.go('song', { id: song.id }) : openAction('song'));
     on('#hm-roll', roll);
-    on('#hm-diag', () => { picker = ''; startQuiz(el, { from: 'home' }); });
-    on('#hm-learn', () => App.go('path'));
+    on('#hm-learn', () => App.go('path', { tab: 'all' }));
     on('#hm-off', () => openAction('offline'));
     offAuto(el);
     const sample = q('#hm-sample');
     if (sample) needSrc(['js/encounter.js']).then(() => {
       if (sample.isConnected) return Encounter.show(sample, mode, p);
     }).catch(() => { if (sample.isConnected) sample.parentElement.remove(); });
+  }
+  /* V3.48.0 左上角「級數・目的」：全站唯一改級數和目的的地方，選了馬上套用，每一頁跟著變 */
+  function modeName() { return App.profile().placed ? modes.get(homeMode()).name : ''; }
+  function pick() {
+    const p = App.profile();
+    App.modal(`<div class="pk"><h2>想用日文做什麼</h2>${opts(homeMode(p), 'mode')}<h2>級數</h2>${opts(p.lv, 'lv')}<button type="button" class="pk-q">不確定？做小測驗</button></div>`, [{ label: '完成', cls: 'primary' }]);
+    const bg = [...document.querySelectorAll('.modal-bg')].pop(); bg.classList.add('keep');   // 後面的頁面重畫時，這個視窗留著
+    const mark = () => { const n = App.profile(); bg.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === homeMode(n))); bg.querySelectorAll('[data-lv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lv === n.lv)); };
+    bg.querySelectorAll('[data-mode],[data-lv]').forEach(b => b.onclick = () => { if (b.dataset.mode) setMode(b.dataset.mode); else App.setProfile({ lv: b.dataset.lv }); App.render(); mark(); });
+    bg.querySelector('.pk-q').onclick = () => { bg.remove(); App.go('home'); startQuiz(document.getElementById('main'), { from: 'home' }); };
   }
   // 📥 離線準備（js/offline.js）：狀態存在 localStorage 'jpq-offline'（{app:{v,n,at}, dict:{…}}），本版核對通過才算綠色
   const offSt = () => { try { return JSON.parse(localStorage.getItem('jpq-offline') || '{}') || {}; } catch (e) { return {}; } };
@@ -441,10 +419,6 @@
     const s = offSt(); if (offChecked || !Object.keys(s).some(k => s[k] && s[k].v !== App.VERSION)) return;
     offChecked = true;
     App.loadScript && App.loadScript('js/offline.js').then(() => window.Offline && Offline.autoCheck()).then(() => { const b = el.querySelector('#hm-off'); if (b) b.outerHTML = offBtn(); const n = el.querySelector('#hm-off'); if (n) n.onclick = () => App.go('offline'); }).catch(() => { });
-  }
-  function greet() {
-    const h = new Date().getHours();
-    return h < 5 || h >= 18 ? 'こんばんは' : h < 11 ? 'おはよう' : 'こんにちは';
   }
   /* =========================================================
      今日練習 today：params {goal:'travel'|'exam'|'fun'|'work'|'kana'}
@@ -631,7 +605,7 @@
   };
   function answer(R, id, grade, kind) {
     if (R !== RUN || R.phase !== 'run' || !(R.due.has(id) || R.neu.has(id))) return;
-    if (kind === 'flashcard') R.cnt[id] = Math.max(1, R.cnt[id] || 0);
+    if (kind === 'flashcard' || (kind === 'choice' && R.due.has(id))) R.cnt[id] = Math.max(1, R.cnt[id] || 0);
     if (kind === 'choice' && R.neu.has(id)) { R.cnt[id] = 2; R.qg[id] = grade; }
     R.day.prog = progOf(R);
     App.save();
@@ -641,16 +615,17 @@
     const rev = Q.due.filter(x => fc.has(x.id)).length, neu = Q.fresh.filter(x => fc.has(x.id)).length, qd = Q.fresh.filter(x => qz.has(x.id)).length;
     return { goal: R.goal, done: rev + neu + qd, tot: Q.due.length + Q.fresh.length * 2, rev, revN: Q.due.length, neu, neuN: Q.fresh.length };
   }
-  // 今日練習＝活動框架：①字卡（到期複習先考、新的先教）→ ②小測驗（四選一、不重考），結算由今日練習自己畫
+  // 今日練習＝活動框架：①複習（到期的先答題，答對才算記住；出不了題的才用字卡）→ ②新學字卡 → ③小測驗，結算由今日練習自己畫
   function runLesson(el) {
     const R = RUN, Q = R.Q, { fc, qz } = doneSets(R);
-    const cards = Q.due.concat(Q.fresh).filter(x => !fc.has(x.id)), quiz = Q.fresh.filter(x => !qz.has(x.id));
+    const due = Q.due.filter(x => !fc.has(x.id)), cards = Q.fresh.filter(x => !fc.has(x.id)), quiz = Q.fresh.filter(x => !qz.has(x.id));
     const steps = [];
-    if (cards.length) steps.push({ type: 'flashcard', items: cards, off: Q.due.length + Q.fresh.length - cards.length, title: Q.due.length && cards.some(x => Q.due.includes(x)) ? '① 複習＋新學' : '① 新學' });
-    if (quiz.length) steps.push({ type: 'choice', items: quiz, off: Q.fresh.length - quiz.length, params: { mode: 'mix', retry: false }, title: '② 小測驗' });
+    if (due.length) steps.push({ type: 'choice', items: due, off: Q.due.length - due.length, params: { mode: 'mix' }, title: '複習' }, { type: 'flashcard', items: due, params: { teach: false, leftSince: Date.now() }, title: '複習' });
+    if (cards.length) steps.push({ type: 'flashcard', items: cards, off: Q.fresh.length - cards.length, title: '新學' });
+    if (quiz.length) steps.push({ type: 'choice', items: quiz, off: Q.fresh.length - quiz.length, params: { mode: 'mix', retry: false }, title: '小測驗' });
     if (!steps.length) return finishLesson(el);
     const my = R.run = {};
-    Activity.session(el, steps, { title: '今日練習', end: false, onAnswer: (id, grade, kind) => { if (R.run === my) answer(R, id, grade, kind); }, k0: cards.length ? 0 : 1, back: { route: 'home' } }).then(sm => {
+    Activity.session(el, steps, { title: '今日練習', end: false, onAnswer: (id, grade, kind) => { if (R.run === my) answer(R, id, grade, kind); }, k0: (Q.due.length && !due.length ? 2 : 0) + (Q.fresh.length && !cards.length ? 1 : 0), back: { route: 'home' } }).then(sm => {
       if (RUN !== R || R.run !== my) return;
       if (sm.quit) { if (R.day.run) R.day.prog = progOf(R); App.save(); return; }
       R.sm = sm;
@@ -739,27 +714,27 @@
   ];
   // 某級題目答錯 → 程度：假名錯＝完全沒學過；N5 題錯＝會五十音(≈N5)；N4 錯＝≈N5；N3 錯＝≈N4；N2 錯＝≈N3；N1 錯＝≈N2；全對＝≈N1
   const FAIL_AT = { kana: 'zero', n5: 'n5', n4: 'n5', n3: 'n4', n2: 'n3', n1: 'n2' };
-  // 程度選項旁標 JLPT 對照
-  const LV_N = { zero: '', n5: '準備 N5', n4: '準備 N4', n3: '準備 N3', n2: '準備 N2', n1: '' };   // 程度＝正在準備的級數
-  const lvName = id => esc(App.LV_NAMES[id]) + (LV_N[id] ? `<em class="ob-n">${LV_N[id]}</em>` : '');
+  const lvName = id => esc(App.LV_NAMES[id]);
   const quickHelp = () => '<div class="ob-help"><button type="button" class="btn" data-ob-help="emergency">🆘 緊急求助</button> <button type="button" class="btn" data-ob-help="lookup">🔎 立即查詞句</button></div>';
   function bindQuickHelp(el) {
     el.querySelectorAll('[data-ob-help]').forEach(b => b.onclick = () => App.go(b.dataset.obHelp === 'emergency' ? 'phrasebook' : 'lookup', b.dataset.obHelp === 'emergency' ? { cat: 'emer' } : {}));
   }
-  const goalList = sel => GOALS.map(([id, ic, n, d]) => `<button type="button" class="ob-opt${sel.includes(id) ? ' on' : ''}" data-goal="${id}" aria-pressed="${sel.includes(id)}"><span aria-hidden="true">${ic}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('');
   let quizFlow = null;
   function onboard(el, retake, draft) {
     document.body.classList.add('ob-mode');
     const p = App.profile();
     const saved = p.placed;
-    const picks = draft || { mode: saved ? homeMode(p) : 'pre', lv: saved ? p.lv : '' };
+    const picks = draft || { mode: saved ? homeMode(p) : 'pre', lv: saved ? p.lv : '', mins: p.mins || 8 };
     el.innerHTML = `<section class="ob welcome">
       <div class="welcome-view"><div><h1>${saved ? '重新選擇起點' : '日語冒險'}</h1><p>${saved ? '進度、字卡和星星都會保留。' : '從你用得上的日文開始。'}</p></div></div>
       <div class="welcome-form">
         <div class="welcome-title"><h2>想用日文做什麼？</h2></div>
         ${opts(picks.mode, 'mode')}
-        <div class="welcome-title"><h2>選擇程度</h2><button type="button" id="ob-quiz">不確定？做小測驗</button></div>
+        <div class="welcome-title"><h2>選擇級數</h2><button type="button" id="ob-quiz">不確定？做小測驗</button></div>
         ${opts(picks.lv, 'lv')}
+        <div class="welcome-title"><h2>每天練多久？</h2></div>
+        <div class="st-seg ob-min" role="group" aria-label="每天練習時間">${[5, 8, 15, 30].map(m => `<button type="button" data-min="${m}">${m} 分</button>`).join('')}</div>
+        <p class="ob-plan" id="ob-plan" role="status"></p>
         <button class="btn primary block" type="button" id="ob-go"></button>
         <div class="welcome-skip">${saved ? '<button id="ob-cancel" type="button">保留原設定</button>' : `<button data-ob-help="lookup" type="button">${App.ico('lookup')} 直接查詞</button><button data-ob-help="emergency" type="button">${App.ico('sos')} 緊急求助</button>`}</div>
       </div>
@@ -768,19 +743,23 @@
     function update() {
       const m = picks.mode, shortcut = m === 'trip' || m === 'kana';
       go.disabled = !picks.lv && !shortcut;
-      go.innerHTML = (go.disabled ? '選好程度就能開始' : m === 'trip' ? '開啟旅途工具' : '開始' + (m === 'kana' ? '學五十音' : ' · ' + modes.get(m).name)) + App.ico('arrow');
+      go.innerHTML = (go.disabled ? '選好級數就能開始' : m === 'trip' ? '開啟旅途工具' : '開始' + (m === 'kana' ? '學五十音' : ' · ' + modes.get(m).name)) + App.ico('arrow');
       el.querySelectorAll('[data-mode],[data-lv]').forEach(btn => {
         const k = btn.dataset.mode ? 'mode' : 'lv';
         btn.setAttribute('aria-pressed', picks[k] === btn.dataset[k]);
       });
+      el.querySelectorAll('[data-min]').forEach(b => { const on = +b.dataset.min === picks.mins; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const n = freshN(picks.lv || 'zero', picks.mins);
+      el.querySelector('#ob-plan').textContent = m === 'trip' ? '' : `每天計畫：先複習學過的字，再新學 ${n} 個，最後小測驗。`;
     }
     el.querySelectorAll('[data-mode],[data-lv]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.mode ? 'mode' : 'lv';
       picks[k] = btn.dataset[k]; update();
     });
+    el.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { picks.mins = +b.dataset.min; update(); });
     go.onclick = () => {
       if (go.disabled) return;
-      setMode(picks.mode, { lv: picks.lv || 'zero' });
+      setMode(picks.mode, { lv: picks.lv || 'zero', mins: picks.mins });
       document.body.classList.remove('ob-mode'); App.go('home');
     };
     el.querySelector('#ob-quiz').onclick = () => startQuiz(el, { from: 'start', picks, retake });
@@ -802,8 +781,8 @@
     }
     if (suggestion) App.setProfile({ lv: suggestion });
     if (flow.from === 'settings') return App.go('settings', { sec: 'lv' });
-    picker = suggestion ? '' : 'lv';
     App.go('home');
+    if (!suggestion) pick();
   }
   function quiz(el, i) {
     if (i >= QUIZ.length) return result(el, 'n1');
@@ -826,8 +805,8 @@
       <p class="ob-q">${LV_ICON[lv]}<small>建議起點</small></p>
       <h1>${lvName(lv)}</h1>
       <p class="lead">${esc(App.LV_DESC[lv])}</p>
-      <p class="muted">只有幾題，是「從哪裡開始比較順」的建議，不是正式程度判定；覺得太難或太簡單，首頁隨時可以切換。</p>
-      <button type="button" class="btn primary block" id="ob-ok">採用建議程度</button>
+      <p class="muted">只有幾題，是「從哪裡開始比較順」的建議，不是正式檢定；覺得太難或太簡單，隨時可以從左上角改。</p>
+      <button type="button" class="btn primary block" id="ob-ok">用這個級數</button>
       <button type="button" class="btn ghost block" id="ob-back">我自己選</button>
     </section>`;
     el.querySelector('#ob-ok').onclick = () => exitQuiz(el, lv);
@@ -917,7 +896,7 @@
       ${g && !g.done ? planWarn(g.raw, p.mins) : ''}
       <p class="st-lbl">要學幾個字詞</p>${seg('tw', t.words, [[100, '100'], [300, '300'], [500, '500'], [1000, '1000'], [2000, '2000']])}
       <label class="st-lbl">或自己填<input type="number" id="st-tw" min="10" max="20000" step="10" value="${t.words}" inputmode="numeric"></label>
-      <p class="st-lbl">範圍 <small class="muted">只決定目標計哪些字詞；不改首頁程度，也不改日檢頁的練習等級</small></p>${seg('ts', t.scope, [['all', '全部'], ['N5', 'N5'], ['N4', 'N4'], ['N3', 'N3'], ['N2', 'N2'], ['N1', 'N1']])}
+      <p class="st-lbl">範圍 <small class="muted">只決定目標計哪些字詞；不改左上角的級數</small></p>${seg('ts', t.scope, [['all', '全部'], ['N5', 'N5'], ['N4', 'N4'], ['N3', 'N3'], ['N2', 'N2'], ['N1', 'N1']])}
       <label class="st-lbl">截止日<input type="date" id="st-tu" value="${esc(t.until)}" min="${ymd(new Date())}"></label>
       <p class="st-lbl">每次練習長度</p>${seg('mins', p.mins, [[5, '5 分'], [8, '8 分'], [15, '15 分'], [30, '30 分']])}
       <div class="st-row2"><button type="button" class="btn primary" id="st-tsave">${p.target ? '更新目標' : '設定目標'}</button>${p.target ? '<button type="button" class="btn ghost" id="st-tclear">取消目標</button>' : ''}</div>
@@ -941,7 +920,7 @@
       const gi = goalInfo(); App.toast(gi && planHeavy(gi.raw, App.profile().mins) ? `⚠️ 已設定，但每天要新學約 ${gi.raw} 個，可能做不完` : '🎯 已設定字詞目標', gi && planHeavy(gi.raw, App.profile().mins) ? '' : 'ok'); settings(el, { focus: 'daily' });
     };
     const c = box.querySelector('#st-tclear');
-    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消字詞目標，今日練習照常（每天新學量改依程度）'); settings(el, { focus: 'daily' }); };
+    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消字詞目標，今日練習照常（每天新學量改依級數）'); settings(el, { focus: 'daily' }); };
   }
   function settings(el, params) {
     const u = App.state.ui, p = App.profile(), G = window.Game;
@@ -953,15 +932,12 @@
       <h1>設定</h1>
       ${targetBox(p)}
       <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
-        <div class="ob-list">${App.LV_IDS.map(id => `<button type="button" class="ob-opt${p.lv === id ? ' on' : ''}" data-lv="${id}" aria-pressed="${p.lv === id}"><span aria-hidden="true">${LV_ICON[id]}</span><span><b>${lvName(id)}</b><small>${esc(App.LV_DESC[id])}</small></span></button>`).join('')}</div>
+        <button type="button" class="st-row" id="st-pick"><span>級數・目的</span><small>${esc(App.LV_NAMES[p.lv] + '・' + modeName())} ›</small></button>
         <p class="st-lbl">提示（讀音、中文、答案提示）</p>${seg('assist', p.assist, [['full', '全部顯示'], ['some', '只給讀音'], ['none', '不要提示']])}
         <p class="st-lbl">介面文字（日文／中文比例）</p>${seg('jz', (App.state.ui || {}).jz || 'zh', [['zh', '只有中文（預設）'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}
-        <p class="st-note">介面語言由你決定。更換程度會調整讀音和中文提示，之後仍可單獨修改。</p>
-        <p class="st-note">改程度只會換內容與提示，進度、星星、XP 都保留。</p>
+        <p class="st-note">介面語言由你決定。更換級數會調整讀音和中文提示，之後仍可單獨修改。</p>
+        <p class="st-note">改級數只會換內容與提示，進度、星星、XP 都保留。</p>
         <button type="button" class="btn block" id="st-quiz">🤔 重新做定位測驗</button>
-      </div>
-      <div class="st-box" id="st-goal"><h2>🎯 學日文的目的</h2><p class="st-note">可複選。首頁可隨時切換目前的主要目的。</p>
-        <div class="ob-list">${goalList(p.goals)}</div>
       </div>
       <div class="st-box" id="st-look"><h2>🎨 字級・外觀</h2>
         <p class="st-lbl">主題色</p>
@@ -979,6 +955,11 @@
         <label class="st-rng"><span>🗣️ 日語發音<b id="st-vt-v">${Math.round(App.vol('tts') * 100)}%</b></span><input type="range" id="st-vt" min="0.1" max="1" step="0.1" value="${App.vol('tts')}"></label>
         <p class="st-lbl">動態效果（粒子、彈跳、搖晃）</p>${seg('motion', u.motion === 'reduce' ? 'reduce' : 'normal', [['normal', '正常'], ['reduce', '減少']])}
       </div>
+      <div class="st-box" id="st-remind"><h2>每日提醒</h2>
+        <label class="st-lbl">時間<input type="time" id="st-rt" value="${esc(u.remind || '20:00')}"></label>
+        <button type="button" class="btn block" id="st-rgo">加到手機行事曆</button>
+        <p class="st-note">會下載一個行事曆檔，打開後加入，時間到由手機提醒。要取消就到行事曆刪掉「日語練習」。</p>
+      </div>
       <div class="st-box" id="st-danger"><h2>⚠️ 危險區</h2>
         <button type="button" class="btn block st-danger" id="st-clear">🗑️ 清除全部進度</button>
       </div>
@@ -988,23 +969,18 @@
     el.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { App.setTheme(null, b.dataset.pal); settings(el); });
     el.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { App.setTheme(b.dataset.theme); settings(el); });
     el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { App.setTheme(null, null, b.dataset.fs); settings(el); });
-    el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { App.setProfile({ lv: b.dataset.lv }); App.toast(`程度改為：${App.LV_NAMES[b.dataset.lv]}`, 'ok'); settings(el); });
+    q('#st-pick').onclick = pick;
     el.querySelectorAll('[data-assist]').forEach(b => b.onclick = () => { App.setProfile({ assist: b.dataset.assist }); settings(el); });
     el.querySelectorAll('[data-jz]').forEach(b => b.onclick = () => { App.setJz(b.dataset.jz); settings(el); });
     el.querySelectorAll('[data-mins]').forEach(b => b.onclick = () => { App.setProfile({ mins: +b.dataset.mins }); App.toast(`每次練習：${b.dataset.mins} 分鐘`, 'ok'); settings(el, { focus: 'daily' }); });
     bindTarget(el);
-    el.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
-      const g = App.profile().goals, i = g.indexOf(b.dataset.goal);
-      if (i < 0) g.push(b.dataset.goal); else if (g.length > 1) g.splice(i, 1); else return App.toast('至少選一個目的');
-      App.setProfile({ goals: g }); settings(el);
-    });
     q('#st-quiz').onclick = () => startQuiz(el, { from: 'settings' });
     const sections = [
-      ['lv', '程度與提示', App.LV_NAMES[p.lv]],
-      ['goal', '學習目的', GOALS.filter(([id]) => p.goals.includes(id)).map(g => g[2]).join('、')],
+      ['lv', '級數、目的與提示', App.LV_NAMES[p.lv] + '・' + modeName()],
       ['daily', '字詞目標', p.target ? p.target.words + ' 個' : '未設定'],
       ['look', '外觀與字級', { light: '淺色', dark: '深色' }[u.theme] || '跟隨系統'],
       ['voice', '日語發音', '聲音、語速'],
+      ['remind', '每日提醒', u.remind || '未設定'],
       ['other', '其他偏好', '頭像、音效、動態'],
       ['danger', '清除進度', '無法復原']
     ];
@@ -1030,11 +1006,18 @@
     vs.oninput = () => { q('#st-vs-v').textContent = Math.round(vs.value * 100) + '%'; }; vs.onchange = () => { App.setVol('sfx', vs.value); if (G) G.sfx('ok'); };
     vt.oninput = () => { q('#st-vt-v').textContent = Math.round(vt.value * 100) + '%'; }; vt.onchange = () => { App.setVol('tts', vt.value); App.speak('こんにちは'); };
     el.querySelectorAll('[data-motion]').forEach(b => b.onclick = () => { App.state.ui.motion = b.dataset.motion === 'reduce' ? 'reduce' : ''; App.save(); App.applyTheme(); settings(el); });
+    q('#st-rgo').onclick = () => {
+      const [hh, mm] = (q('#st-rt').value || '20:00').split(':'), d = new Date(), z = n => String(n).padStart(2, '0'), day = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate());
+      u.remind = hh + ':' + mm; App.save();
+      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Japanese-Adventure//ZH', 'BEGIN:VEVENT', 'UID:daily-practice@japanese-adventure', `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${day}T${hh}${mm}00`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', 'SUMMARY:日語練習', 'DESCRIPTION:' + location.origin + location.pathname, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:日語練習', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.href = url; a.download = '日語練習提醒.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      App.toast('打開下載的檔案，加入行事曆', 'ok');
+    };
     q('#st-av').onclick = () => {
       if (G && has(G, 'pickAvatar')) G.pickAvatar(() => App.render());
     };
     q('#st-clear').onclick = () => {
-      if (!clearArmed) { clearArmed = true; App.toast('⚠️ 會清除 XP、不會清單、所有進度。再點一次確定'); setTimeout(() => { clearArmed = false; }, 3000); return; }
+      if (!clearArmed) { clearArmed = true; App.toast('⚠️ 會清除 XP、複習紀錄、所有進度。再點一次確定'); setTimeout(() => { clearArmed = false; }, 3000); return; }
       clearArmed = false; App.resetAll();
     };
   }
@@ -1043,5 +1026,5 @@
   App.register('home', { title: '首頁', icon: '🏠', nav: true, navOrder: 1, render });
   App.register('today', { title: '今日練習', icon: '▶', nav: false, navParent: 'home', render: lesson });
   App.register('settings', { title: '設定', icon: '⚙️', nav: false, navParent: 'me', render: settings });
-  window.Home = { render, settings, onboard, lazy, need, needSrc, loadCSS };
+  window.Home = { modeName, pick, render, settings, onboard, lazy, need, needSrc, loadCSS };
 })();

@@ -33,7 +33,7 @@
   --font:"Noto Sans TC","Noto Sans JP","PingFang TC","Hiragino Sans","Microsoft JhengHei",sans-serif;
 
   /* JLPT 分級色（固定） */
-  --n5:#1fa88d;--n4:#3b7be0;--n3:#d99a00;--n2:#e5702a;--n1:#d9473a;--nx:#9a9a9a;
+  --n5:#4caf7d;--n4:#4f8fe0;--n3:#9b7be0;--n2:#e6b13e;--n1:#d9473a;--nx:#9a9a9a;
 
   /* 看板插畫色（固定，模擬真實日本看板） */
   --sg-y:#ffd23f;--sg-g:#16a05d;--sg-b:#2a6fdb;--sg-r:#e03131;--sg-k:#2b2b2b;--sg-w:#fff;--sg-o:#ff8a3d;--sg-p:#ff7aa8;--sg-ink:#222;

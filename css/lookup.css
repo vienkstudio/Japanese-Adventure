@@ -158,3 +158,15 @@
 .lk-w .zh.wide~.lv-b{order:1;margin-left:auto}
 .lk-note{margin:4px 2px 0;font-size:var(--fs-xs);color:var(--muted)}
 .lk-cont{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;min-height:48px;margin-bottom:var(--sp-2);padding:8px 12px;border:1px solid var(--pri);border-radius:var(--r-m);background:var(--pri-t);color:var(--text);font:inherit;text-align:left}.lk-cont small{color:var(--muted);flex-basis:100%}.lk-cont span{margin-left:auto}
+
+/* V3.47.0 我的：日曆、單字本 */
+.my-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.my-cal small{color:var(--muted);font-size:var(--fs-xs)}
+.my-cal i{font-style:normal;font-size:var(--fs-sm);padding:4px 0;border-radius:var(--r-m);background:var(--chip);color:var(--muted)}
+.my-cal .on{background:var(--pri);color:var(--on-pri);font-weight:800}
+.my-cal .f{opacity:.4}
+.my-cal .t{outline:2px solid var(--pri);outline-offset:1px}
+.my-wk select{min-height:44px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);padding:0 var(--sp-2)}
+.my-wk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.my-box h2{align-items:center}
+.my-box h2 .btn{margin:0}

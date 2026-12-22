@@ -23,7 +23,7 @@
 .dr-card h2 small{font-size:.75em;color:var(--gold);white-space:nowrap}
 .dr-card p{margin:4px 0 10px;color:var(--muted);font-size:.9em}
 .dr-chips{display:flex;flex-wrap:wrap;gap:6px}
-.dr-chip.go{background:var(--pri);color:var(--on-pri)}
+.dr-run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.dr-run select{min-width:0;min-height:48px;border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--text);font:inherit;padding:0 10px}.dr-run .btn{margin:0;min-width:96px}
 .dr-chip:active,.dr-tg:active,.dr-next:active,.dr-pad button:active,.dr-sopt:active{transform:scale(.96)}
 .dr-top{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
 .dr-top b{font-size:.85em;color:var(--muted);white-space:nowrap}
@@ -185,8 +185,42 @@
     counter: { lb: '🧮 量詞', counter: true }
   };
 
+  /* ---------- 跟讀：聽一句、照著說；瀏覽器把聲音轉成文字後比對。辨識會出錯，所以不記進學習紀錄 ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const nz = s => String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s、。，,．.！!？?「」『』（）()・〜~ー-]/g, '').toLowerCase();
+  function near01(a, b) {
+    a = nz(a); b = nz(b); if (!a || !b) return 0;
+    let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+    return 1 - p[b.length] / Math.max(a.length, b.length);
+  }
+  function askShadow(body, q, report) {
+    const p = q.p; let done = false, tries = 0, best = 0;
+    body.innerHTML = `<div class="dr-npc"><span class="dr-tag">${esc(q.sc.icon || '')} ${esc(q.sc.name)}</span><button type="button" class="dr-play" aria-label="再聽一次">🔊</button>
+        <div class="dr-say"><p class="jp dr-jp" lang="ja">${esc(p.jp)}</p><p class="dr-kana" lang="ja">${esc(p.kana || '')}</p><p class="dr-kana">${esc(p.zh)}</p></div></div>
+      <button type="button" class="dr-next" id="dr-mic">🎤 按下後照著說</button><p class="dr-ask" id="dr-heard" aria-live="polite">錄音由瀏覽器的語音服務辨識，不存檔。</p>`;
+    const mic = body.querySelector('#dr-mic'), out = body.querySelector('#dr-heard'), hear = () => speak(p.kana || p.jp);
+    body.querySelector('.dr-play').onclick = hear; setTimeout(() => { if (body.isConnected) hear(); }, 250);
+    const end = (pt, max = 1) => { if (done) return; done = true; mic.remove(); report(pt, max, null); };
+    mic.onclick = () => {
+      App.stopSpeak(); let got = false; const r = new SR(); r.lang = 'ja-JP'; r.interimResults = false; r.maxAlternatives = 3;
+      mic.disabled = true; mic.textContent = '🎤 正在聽…';
+      r.onresult = e => { got = true; const L = [...e.results[0]].map(x => x.transcript), s = Math.max(...L.map(t => Math.max(near01(t, p.jp), near01(t, p.kana)))); best = Math.max(best, s); tries++;
+        out.innerHTML = `聽到：<b lang="ja">${esc(L[0])}</b>　相似 ${Math.round(s * 100)}%${s < .7 && tries < 3 ? '，再說一次試試' : ''}`; if (s >= .7 || tries >= 3) end(best >= .7 ? 1 : 0); };
+      r.onerror = e => { got = true; if (/not-allowed|service/.test(e.error)) { out.textContent = '沒有麥克風權限，這題不計分。'; return end(0, 0); } out.textContent = '沒聽清楚，再試一次。'; if (++tries >= 3) end(0); };
+      r.onend = () => { if (!got) out.textContent = '沒聽到聲音，再試一次。'; mic.disabled = false; mic.textContent = '🎤 再說一次'; };
+      try { r.start(); } catch (e) { mic.disabled = false; }
+    };
+  }
+
   /* ---------- 三種模式 ---------- */
   const MODES = {
+    shadow: {
+      icon: '🎤', name: '跟讀', desc: '聽一句、照著說，看辨識結果像不像。',
+      filters: () => [['', '全部']].concat((window.SCENES || []).filter(sc => (sc.phrases || []).length).map(sc => [sc.id, `${sc.icon || ''} ${sc.name}`])),
+      build: f => App.shuffle((window.SCENES || []).filter(sc => !f || sc.id === f).flatMap(sc => (sc.phrases || []).map(p => ({ p, sc })))).slice(0, N),
+      ask: askShadow
+    },
     clerk: {
       icon: '🗣️', name: '店員問句聽解', desc: '同一件事店員有 3～5 種講法，先聽懂他在問什麼，再選怎麼回。',
       filters: () => [['', '全部']].concat(Object.keys(D.SCENE_NAMES).map(k => [k, D.SCENE_NAMES[k]])),
@@ -207,39 +241,70 @@
       size: () => `${Object.keys(NUM).length} 類・${Object.keys(D.COUNTERS).length} 個量詞`,
       build: f => Array.from({ length: N }, () => f || pick(Object.keys(NUM))),
       ask: askNum
-    },
-    build: {
-      icon: '🧩', name: '組句子', desc: '看中文，把詞塊排成正確的日文句子。不只是選，要自己組出來。',
-      filters: () => [['', '全部']].concat(buildScenes().map(sc => [sc.id, `${sc.icon || ''} ${sc.name}`])),
-      size: () => `${buildPool('').length} 句`,
-      build: f => queue(buildPool(f), N),
-      ask: askBuild
     }
   };
 
   /* ---------- 特訓首頁 ---------- */
-  function renderHub(el) {
-    const o = OPT(), best = App.state.drill || {};
-    const rates = [[0.7, '慢'], [0.85, '正常'], [1.05, '快']];
+  // params.t：listen＝聽力（店員問句、數字）；sign＝看標示；沒給＝全部。題目類別用選單挑，不排成一整片按鈕
+  const HUB = { listen: ['clerk', 'num', 'shadow'], sign: ['sign'] };
+  function renderHub(el, p) {
+    const o = OPT(), best = App.state.drill || {}, t = (p || {}).t, list = (HUB[t] || ['clerk', 'num', 'shadow', 'sign']).filter(k => k !== 'shadow' || SR);
+    const rates = [[0.7, '慢'], [0.85, '正常'], [1.05, '快']], cur = o.f || (o.f = {});
     el.innerHTML = `<section class="dr">
-      <h1 class="dr-h">🎧 聽力特訓</h1>
-      <p class="dr-sub">旅行時最難的是：聽懂店員、看懂看板、抓住數字</p>${App.voiceHTML ? App.voiceHTML() : ""}
-      <div class="dr-set"><div class="dr-g"><span>提示</span><button type="button" class="dr-tg${o.hint ? ' on' : ''}" id="dr-hint">${o.hint ? '👀 顯示文字' : '🙈 只聽聲音'}</button>
-        </div><div class="dr-g"><span>語速</span>${rates.map(([r, n]) => `<button type="button" class="dr-tg${o.rate === r ? ' on' : ''}" data-rate="${r}">${n}</button>`).join('')}</div></div>
-      ${Object.keys(MODES).map(k => { const M = MODES[k]; const b = best[k] || 0; return `<div class="dr-card">
-        <h2>${M.icon} ${esc(M.name)}<small>${b ? '★'.repeat(b) + '☆'.repeat(3 - b) : ''}</small></h2>
-        <p>${esc(M.desc)}<br><small>${esc(M.size())}</small></p>
-        <div class="dr-chips">${M.filters().map(([f, n], i) => `<button type="button" class="dr-chip${i ? '' : ' go'}" data-m="${k}" data-f="${f}">${i ? '' : '▶ '}${esc(n)}</button>`).join('')}</div>
+      <h1 class="dr-h">${t === 'sign' ? '🪧 看標示' : '🎧 聽力特訓'}</h1>${t !== 'sign' && App.voiceHTML ? App.voiceHTML() : ''}
+      ${list.map(k => { const M = MODES[k], b = best[k] || 0, fs = M.filters(); return `<div class="dr-card">
+        <h2>${M.icon} ${esc(M.name)}<small>${b ? '✓ 做過' : ''}</small></h2>
+        <p>${esc(M.desc)}</p>
+        <div class="dr-run"><select data-fs="${k}" aria-label="${esc(M.name)}的範圍">${fs.map(([f, n]) => `<option value="${esc(f)}"${f === (cur[k] || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="btn primary" data-m="${k}">開始</button></div>
       </div>`; }).join('')}
+      ${t === 'sign' ? '' : `<div class="dr-set"><div class="dr-g"><span>提示</span><button type="button" class="dr-tg${o.hint ? ' on' : ''}" id="dr-hint">${o.hint ? '👀 顯示文字' : '🙈 只聽聲音'}</button>
+        </div><div class="dr-g"><span>語速</span>${rates.map(([r, n]) => `<button type="button" class="dr-tg${o.rate === r ? ' on' : ''}" data-rate="${r}">${n}</button>`).join('')}</div></div>`}
     </section>`;
-    el.querySelector('#dr-hint').onclick = () => { o.hint = !o.hint; App.save(); renderHub(el); };
-    el.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { o.rate = +b.dataset.rate; App.save(); speak('いらっしゃいませ'); renderHub(el); });
-    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => App.go('boot-play', { m: b.dataset.m, f: b.dataset.f }));
+    const h = el.querySelector('#dr-hint'); if (h) h.onclick = () => { o.hint = !o.hint; App.save(); renderHub(el, p); };
+    el.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { o.rate = +b.dataset.rate; App.save(); speak('いらっしゃいませ'); renderHub(el, p); });
+    el.querySelectorAll('[data-fs]').forEach(s => s.onchange = () => { cur[s.dataset.fs] = s.value; App.save(); });
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => App.go('boot-play', { m: b.dataset.m, f: cur[b.dataset.m] || '', ...(t ? { t } : {}) }));
+  }
+
+  /* ---------- 練習頁的兩種題組（路由 drill-run，只負責出題）：k＝order 排句子、pic 看圖選字；f＝場景 ---------- */
+  // 看圖選字只收看圖就懂的具體名詞；同一張圖有兩個詞的（ラーメン／つけ麺）不收
+  const PIC = 'おにぎり お弁当 お茶 お箸 スプーン トイレ サンドイッチ パン 電池 充電器 傘 ゴミ箱 コピー機 コーヒー 紅茶 ケーキ パンケーキ 薬 マスク 口紅 歯ブラシ 枝豆 乾杯 ズボン 靴 Tシャツ ジャケット 靴下 バッグ 駅 信号 地図 橋 電車 地下鉄 新幹線 鍵 エレベーター 浴衣 神社 写真 鈴 紅葉 桜 飛行機 救急車 病院 財布 消防車'.split(' ');
+  // 圖看起來像的一組：不會同時出現在同一題
+  const PIC_G = ['電車 地下鉄 新幹線 駅', 'お茶 コーヒー 紅茶', 'ケーキ パンケーキ', 'パン サンドイッチ', 'おにぎり お弁当', 'Tシャツ ジャケット 浴衣', '病院 救急車 薬', '消防車 救急車', '電池 充電器', '桜 紅葉', 'バッグ 財布'].map(x => x.split(' '));
+  const LVD = ['N5', 'N4', 'N3', 'N2', 'N1'];
+  function renderRun(el, p) {
+    p = p || {};
+    el.innerHTML = '<p class="center muted">載入中…</p>';
+    const ld = el.firstElementChild;   // 載入期間換到別頁就不要跳過去
+    const back = { route: 'path', params: p.f ? { tab: 'drill', k: 'place', s: p.s || '' } : { tab: 'drill' }, label: '回練習' };
+    const start = (title, type, items, params) => {
+      if (!ld.isConnected) return;
+      if (!items.length) { App.toast('這裡還沒有題目'); return App.go(back.route, back.params); }
+      App.go('act', { title, steps: [{ type, items, params, title }], back, next: { label: '再練一輪', route: 'drill-run', params: p } });
+    };
+    // 先出還不會、沒做過的，再補還不熟；剛做過的排最後
+    const rank = { no: 0, new: 1, mid: 2, ok: 3 }, now = Date.now();
+    const order = list => App.shuffle(list.slice()).map(x => { const id = Learn.idOf(x), e = id && Learn.get(id); return [(id ? rank[Learn.level(id)] : 1) + (e && now - (e.last || 0) < 18e5 ? 10 : 0), x]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    if (p.k === 'pic') {
+      const by = new Map();
+      (window.SCENES || []).forEach(sc => (sc.vocab || []).forEach(v => { if (v.emoji && PIC.includes(v.jp) && !by.has(v.jp)) by.set(v.jp, Object.assign(App.wordItem(v, sc.name, 'vocab'), { pg: PIC_G.filter(g => g.includes(v.jp)).flat() })); }));
+      const all = [...by.values()].map(x => x);
+      return start('看圖選字', 'choice', order(all).slice(0, N), { mode: 'pic', pool: all });
+    }
+    const pr = App.profile(), lv = String(pr.lv || '').toUpperCase(), exam = !p.f && (pr.goals[0] === 'exam' || LVD.indexOf(lv) >= 1);
+    if (!exam) return start('排句子', 'wordbank', order(buildPool(p.f).map(x => Object.assign(App.wordItem(x.p, x.sc.name, 'phrase'), { hint: x.p.use || '' }))).slice(0, N * 3), { max: 6, n: N });
+    const has = window.MIND && MIND.gram ? Promise.resolve() : App.loadScript('data/mind/grammar.js');
+    has.then(() => {
+      const list = MIND.gram.filter(g => g.lv === (LVD.includes(lv) ? lv : 'N5') && g.ex && g.ex[0] && g.ex[1] && g.ex[0].length <= 32)
+        .map(g => ({ type: 'phrase', jp: g.ex[0], zh: g.ex[1], lv: g.lv, source: '文法 ' + g.pat, hint: `文法 ${g.pat}：${g.zh}${g.conn ? `（${g.conn}）` : ''}` }));
+      start('排句子', 'wordbank', order(list).slice(0, N * 3), { max: 6, n: N });
+    }).catch(() => { if (ld.isConnected) el.innerHTML = App.failHTML ? App.failHTML('') : '<p>載入失敗</p>'; });
   }
 
   /* ---------- 一輪 10 題 ---------- */
   function renderPlay(el, params) {
     params = params || {};   // {m, f, from:'path'}：從路線「更多練習」進來時返回＝回路線
+    if (params.m === 'build') { App.replaceEntry('drill-run', { k: 'order', f: params.f || '' }); return renderRun(el, { k: 'order', f: params.f || '' }); }   // 舊入口：組句子＝練習的「排句子」
     const mode = params.m || 'clerk', f = params.f || '';
     const M = MODES[mode]; if (!M) { App.go('boot'); return; }
     const qs = M.build(f);
@@ -254,6 +319,7 @@
       M.ask(body, qs[R.i], (got, max, item) => {
         R.pts += got; R.max += max;
         if (got < max && item) { ((w) => Learn.record(w.id, 0, { src: 'boot', item: w }))(item); if (!R.wrong.some(w => w.id === item.id)) R.wrong.push(item); }
+        else if (item) Learn.right(item.id, { src: 'boot' });   // 答對只更新已在學的，不把聽過的句子都塞進複習
         try { G.sfx(got === max ? 'ok' : 'hurt'); } catch (e) { }
         const after = el.querySelector('#dr-after');
         after.innerHTML = `<button type="button" class="dr-next">${R.i + 1 >= qs.length ? '看結果' : '下一題 ➜'}</button>`;
@@ -273,7 +339,7 @@
         title: stars ? `${M.icon} ${M.name} 完成！` : '再練一次',
         stars, correct: R.pts, total: R.max, gained, wrong: R.wrong,
         retry: () => App.go('boot-play', params.from === 'path' ? { m: mode, f, from: 'path' } : { m: mode, f }),
-        back: params.from === 'path' ? { label: '回學習' } : { label: '回特訓', route: 'boot' }
+        back: params.from === 'path' ? { label: '回學習' } : { label: '回聽力', route: 'boot', params: params.t ? { t: params.t } : {} }
       });
     }
     show();
@@ -437,42 +503,7 @@
     if (cur) out.push(cur);
     return out.map(x => x.trim()).filter(Boolean);
   }
-  const buildScenes = () => (window.SCENES || []).filter(sc => sc && sc.id && (sc.phrases || []).some(p => { const n = chunk(p.jp).length; return n >= 3 && n <= 6; }));
   const buildPool = f => (window.SCENES || []).filter(sc => !f || sc.id === f).flatMap(sc => (sc.phrases || []).map(p => ({ p, sc, parts: chunk(p.jp) }))).filter(x => x.parts.length >= 3 && x.parts.length <= 6);
-  function askBuild(body, q, report) {
-    const { p, sc, parts } = q, hint = hintOn();
-    let tiles = App.shuffle(parts.map((t, i) => ({ t, i })));
-    if (tiles.every((x, k) => x.i === k)) tiles = tiles.reverse();
-    const picked = [];
-    const item = App.wordItem(p, sc.name, 'phrase');
-    body.innerHTML = `<div class="dr-npc"><span class="dr-tag">${esc(sc.icon || '')} ${esc(sc.name)}</span>
-        <p class="dr-need">💬 ${esc(p.zh)}</p>${p.use ? `<p class="dr-kana">🕒 ${esc(p.use)}</p>` : ''}
-        ${hint ? `<button type="button" class="dr-reveal" id="dr-hear">🔊 聽一次</button>` : ''}</div>
-      <div class="dr-line" id="dr-line" aria-label="你組的句子"></div>
-      <div class="dr-tiles" id="dr-tiles"></div>
-      <button type="button" class="dr-next" id="dr-check" disabled>✅ 確認</button>
-      <div id="dr-fb"></div>`;
-    const line = body.querySelector('#dr-line'), box = body.querySelector('#dr-tiles'), chk = body.querySelector('#dr-check');
-    const hear = body.querySelector('#dr-hear'); if (hear) hear.onclick = () => speak(p.kana || p.jp);
-    let done = false;
-    const paint = () => {
-      line.innerHTML = picked.length ? picked.map((x, k) => `<button type="button" class="dr-tile on" data-k="${k}" lang="ja">${esc(x.t)}</button>`).join('') : '<span class="dr-kana">點下面的詞塊，依順序排成句子</span>';
-      box.innerHTML = tiles.map((x, k) => picked.includes(x) ? `<span class="dr-tile ghost">${esc(x.t)}</span>` : `<button type="button" class="dr-tile" data-t="${k}" lang="ja">${esc(x.t)}</button>`).join('');
-      chk.disabled = picked.length !== parts.length || done;
-      line.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (done) return; picked.splice(+b.dataset.k, 1); paint(); });
-      box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (done) return; picked.push(tiles[+b.dataset.t]); App.speak(tiles[+b.dataset.t].t); paint(); });
-    };
-    paint();
-    chk.onclick = () => {
-      if (done) return; done = true;
-      const ok = picked.map(x => x.t).join('') === parts.join('');
-      line.classList.add(ok ? 'ok' : 'ng'); chk.disabled = true;
-      speak(p.kana || p.jp);
-      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 組對了' : '❌ 正確順序'}：</b><span lang="ja">${esc(parts.join(' ／ '))}</span></p><p class="dr-kana" lang="ja">${esc(p.kana || '')}</p>${App.trackBtn(item)}</div>`;
-      report(ok ? 1 : 0, 1, item);
-    };
-  }
-
   function askCounter(body, report) {
     const it = pick(D.COUNT_ITEMS), n = rnd(1, 5);
     const form = c => [D.COUNTERS[c][(n - 1) * 2], D.COUNTERS[c][(n - 1) * 2 + 1]];
@@ -497,6 +528,7 @@
   }
 
   App.register('boot', { title: '聽力特訓', icon: '🎧', nav: false, navParent: 'path', render: renderHub });
+  App.register('drill-run', { title: '練習', icon: '▶', nav: false, navParent: 'path', transient: true, render: renderRun });
   App.register('boot-play', { title: '聽力特訓', icon: '🎧', nav: false, navParent: 'path', render: renderPlay });
   window.DrillAPI = { numKana, hourK, dayK, monthK, floorK, MODES, NUM };
 })();

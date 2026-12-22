@@ -288,6 +288,8 @@
 
   // duration：影片長度（秒，可無），用來挑時間軸長度相符的 LRC 版本
   // 回傳 {title, lines, track, artist, timed, id, dur, cover, coverBy, want, origTitle, note, choices:[{id, track, artist, dur, timed}]}
+  // 只要片名和頻道（影片頁用，不找歌詞）
+  const ytMeta = id => request('https://www.youtube.com/oembed?' + new URLSearchParams({ url: 'https://www.youtube.com/watch?v=' + id, format: 'json' }), 'application/json', 5000).then(m => ({ title: String(m && m.title || ''), by: String(m && m.author_name || '') })).catch(() => ({ title: '', by: '' }));
   async function youtube(id, duration) {
     const address = 'https://www.youtube.com/watch?v=' + id;
     const endpoint = 'https://www.youtube.com/oembed?' + new URLSearchParams({ url: address, format: 'json' });
@@ -498,5 +500,5 @@
     return items;
   }
 
-  window.LinkImport = { WIKI_NAME, WIKI_LIC, wikiOf, wikiText, OPEN_MSG, NEWS_CATS, NEWS_KEY, newsList, newsDoc, cleanTitle, sameSong, baseTitle, coverParse, coverBy, coverTitle, lyricsRank, NHK, EASY_FEEDS, latestEasy, nhkHome, publicURL, article, latestNHK, audio, youtubeID, youtube, lyrics, lyricsById, parseLRC, songTitle };
+  window.LinkImport = { WIKI_NAME, WIKI_LIC, wikiOf, wikiText, OPEN_MSG, NEWS_CATS, NEWS_KEY, newsList, newsDoc, cleanTitle, sameSong, baseTitle, coverParse, coverBy, coverTitle, lyricsRank, NHK, EASY_FEEDS, latestEasy, nhkHome, publicURL, article, latestNHK, audio, youtubeID, youtube, ytMeta, lyrics, lyricsById, parseLRC, songTitle };
 })();

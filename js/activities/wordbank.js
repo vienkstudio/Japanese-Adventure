@@ -4,16 +4,50 @@
    第一次排對 2、排錯 0（最後重排一次，排對 1）
    詞塊全部放好就自動檢查（不用按「檢查」）；排對 1.2 秒自動下一題，排錯才停下顯示正解
    詞塊下方顯示羅馬字（依 assist：full 或零基礎；Phrase.romaji，全站同一套長音寫法）
-   params：{retry?:bool（預設 true）, max?:詞塊上限（預設 6）} */
+   params：{retry?:bool（預設 true）, max?:詞塊上限（預設 6）, n?:從 items 挑幾題（3 塊以上優先）} */
 (function () {
   'use strict';
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const PART = /(?:[はがをにでへとも]|から|まで)$/;
   const strip = s => String(s || '').replace(/[\s　。．.！!？?]+$/g, '').replace(/[\s　]/g, '');
   const key = a => a.map(strip).join('');
+  // 用斷詞結果切塊（V3.47.0）：助詞、助動詞、補助動詞、修飾語跟著前後的詞走，不會切出「か買い物と」「が｜る」這種塊
+  //   mv＝這塊可以和相鄰的塊換位置（主題、受詞、時間…）；cl＝塊裡有修飾子句，前面的塊可能屬於那個子句，不能跨過去換
+  const TIME = /^(今日|きょう|昨日|きのう|明日|あした|今朝|けさ|今晩|今夜|昨夜|夕べ|毎日|毎朝|毎晩|毎週|毎月|毎年|先週|今週|来週|先月|今月|来月|去年|昨年|今年|来年|最近|いつも|よく|時々|ときどき|たいてい)$/;
+  // 複合助詞、接尾：斷詞器當成獨立的詞，排句子時要跟著前面的詞（ピカソによって、日本の文化について、忘れっぽい、散歩がてら）
+  const TAIL = /^(に(よ|関|対|つい|つき|つけ|おい|おけ|向|とっ|わた|際|先|伴|沿|基|反し|加え|応じ|かけ|あた|当た)|を(めぐ|受け|はじめ|通|もっ|もと|問わ|きっかけ|中心|除|込め)|っ|てら|てはじめ|がてら|かね|とく$|だから|とともに|いただけ(に)?$)/;
+  const AFTER_NI = /^(とって|ついて|つれて|よっ|より|よる|よれ|おいて|おける|わたって|関し|関す|対し|対す|際し|伴[いっう]|基づ|応じ|限って|限らず|かけて|かたくな)/;
+  function byToken(jp) {
+    const J = window.JPText; if (!J || !J.tokenize || !(J.levels || []).length) return null;
+    const T = J.tokenize(String(jp).replace(/[。．.！!\s]+$/, '')), out = [];
+    T.forEach((t, i) => {
+      const p = T[i - 1], pos = t.pos || '', pp = p ? p.pos || '' : '';
+      const open = p && /[「『（(]$/.test(p.s), afterPart = pp === 'part' && !/[てで]$/.test(p.s) && p.s !== 'の';
+      let glue = !!p && (open || p.s === 'の' || (pos === 'sym' && !/^[「『（(]/.test(t.s)) || /^(part|aux|cop|suf)$/.test(pos)
+        || (/^(pre|num|unk)$/.test(pp) && !TIME.test(p.base || p.s) && !(pp === 'num' && /[^0-9０-９一二三四五六七八九十百千万]/.test(p.s))) || (pos === 'unk' && (/^[ぁ-ゖ]$/.test(t.s) || (!afterPart && !TIME.test(p.base || p.s))))
+        || /^[おご]$/.test(p.s) || TAIL.test(t.s) || (/^(すると|する|し)/.test(t.s) && /^(n|name)$/.test(pp) && /^(v|conj)$/.test(pos) && t.s !== 'しか') || (/^は[ぁ-ゖ]$/.test(t.s) && /^(n|name|pron)$/.test(pp)) || (/に$/.test(p.s) && AFTER_NI.test(t.s)) || (/と$/.test(p.s) && /^(いう|いっ[てた]|いえ)/.test(t.s))
+        || (/^(i|na|adn|v)$/.test(pp) && /^(n|name|num|na)$/.test(pos) && !(pp === 'v' && /([てでにばら]|ながら)$/.test(p.s)))
+        || (/^(n|name)$/.test(pp) && /^(n|name|num|na|v)$/.test(pos) && !TIME.test(p.base || p.s))
+        || (J.isFunc && J.isFunc(t, p) && !afterPart));
+      if (p && /[、？?]$/.test(p.s)) glue = false;
+      if (/^(ください|下さい|お願い|おねがい)/.test(t.s) && !open) glue = false;
+      if (glue && out.length) { const o = out[out.length - 1]; if (/^(v|i)$/.test(pp) && /^(n|name)$/.test(pos)) o.cl = true; o.s += t.s; o.t.push(t); } else out.push({ s: t.s, t: [t], cl: false });
+    });
+    out.forEach(o => { const l = o.t[o.t.length - 1]; o.mv = !o.t.some(t => t.pos === 'v' && t === l) && ((l.pos === 'part' && /^(は|が|を|に|で|へ|と|から|まで|には|では|にも)$/.test(l.s) && !/^(v|i|aux)$/.test((o.t[o.t.length - 2] || {}).pos || '')) || (o.t.length === 1 && TIME.test(l.base || l.s))); });
+    return out;
+  }
   // 句子 → 詞塊（≤max 塊；太多就把相鄰的短塊合併）
   function chunks(jp, max) {
     max = max || 6;
+    const B = byToken(jp);
+    if (B && B.length > 1) {
+      while (B.length > max) {
+        let k = 0, bl = Infinity;
+        for (let i = 0; i < B.length - 1; i++) { const l = B[i].s.length + B[i + 1].s.length + (/[、？?]$/.test(B[i].s) ? 6 : 0); if (l < bl) { bl = l; k = i; } }
+        const a = B[k], b = B[k + 1]; B.splice(k, 2, { s: a.s + b.s, t: a.t.concat(b.t), cl: a.cl || b.cl || a.mv, mv: b.mv && !a.mv });
+      }
+      const r = B.map(x => x.s); r.mv = B.map(x => x.mv); r.cl = B.map(x => x.cl); return r;
+    }
     let c = [];
     try { c = window.Phrase && typeof Phrase.chunk === 'function' ? Phrase.chunk(jp) : []; } catch (e) { c = []; }
     if (!c.length) c = String(jp).replace(/[。！!]$/, '').split(/(?<=[、？?])/).map(s => s.trim()).filter(Boolean);
@@ -35,8 +69,9 @@
     // 找出述語前、連續的助詞結尾詞塊（最多 4 塊一起換）
     let i = 0;
     while (i < c.length - 1) {
-      if (!PART.test(strip(c[i]))) { i++; continue; }
-      let j = i; while (j + 1 < c.length - 1 && PART.test(strip(c[j + 1]))) j++;
+      const mv = k => c.mv ? c.mv[k] : PART.test(strip(c[k]));
+      if (!mv(i)) { i++; continue; }
+      let j = i; while (j + 1 < c.length - 1 && mv(j + 1) && !(c.cl && c.cl[j + 1])) j++;
       if (j > i && j - i < 4) {
         const run = c.slice(i, j + 1), bag = a => a.map(strip).sort().join('\u0001');
         out.slice().forEach(base => {
@@ -73,17 +108,36 @@
     return (accept || []).some(a => key(a) === k);
   }
 
+  // 排錯的原因：找第一個放錯的位置，依助詞與句尾規則說明（最多兩條）；規則說不出來就只指出該接在誰後面
+  const WHY = { は: '標示主題', が: '標示誰、什麼', を: '標示動作的對象', に: '標示時間、地點或對象', で: '標示場所或方法', へ: '標示方向', と: '表示「和」', も: '表示「也」', から: '表示起點或原因', まで: '表示終點' };
+  function why(c, picked) {
+    const out = [], n = c.length, last = c[n - 1], q = t => '「' + strip(t) + '」';
+    if (strip(picked[n - 1]) !== strip(last)) out.push(`${q(last)}是句尾，要放在最後。`);
+    const i = c.findIndex((t, k) => strip(t) !== strip(picked[k]));
+    if (i >= 0 && i < n - 1) {
+      const t = strip(c[i]), m = t.match(/(から|まで|[はがをにでへとも])$/), nx = c[i + 1];
+      if (/の$/.test(t) && t.length > 1) out.push(`${q(t)}修飾後面的${q(nx)}，要緊接在它前面。`);
+      else if (m && t.length > m[1].length) out.push(`${q(t)}的「${m[1]}」${WHY[m[1]]}，這句要放在${q(nx)}前面。`);
+      else out.push(i ? `${q(t)}要接在${q(c[i - 1])}後面。` : `這句從${q(t)}開始。`);
+    }
+    return out.slice(0, 2);
+  }
+
   Activity.register('wordbank', {
-    chunks, orders, judge, chunkKana, chunkRomaji,
+    why, chunks, orders, judge, chunkKana, chunkRomaji,
     start(el, ctx) {
       const p = ctx.params, retry = p.retry !== false, max = p.max || 6;
       const ready = window.Phrase ? Promise.resolve() : App.loadScript('js/phrase.js').catch(() => { });
-      return ready.then(() => new Promise(resolve => {
-        const qs = [];
-        ctx.items.forEach(it => {
-          if (it.type === 'kana' || !it.jp) return;
-          const c = it.accept && it.accept[0] ? it.accept[0].slice() : chunks(it.jp, max);
-          if (c.length < 2) return;
+      // 斷詞字典最多等 6 秒，載不到就用規則切
+      const dict = Promise.race([(window.JPText ? Promise.resolve() : App.loadScript('js/jp-text.js')).then(() => JPText.ready()).catch(() => { }), new Promise(r => setTimeout(r, 6000))]);
+      return Promise.all([ready, dict]).then(() => new Promise(resolve => {
+        const qs = [], cut = new Map();
+        const cOf = it => { if (!cut.has(it)) cut.set(it, it.accept && it.accept[0] ? it.accept[0].slice() : chunks(it.jp, max)); return cut.get(it); };
+        // params.n：從 items 挑 n 題，3 塊以上的優先（兩塊的句子幾乎不用想）
+        let src = ctx.items.filter(it => it.type !== 'kana' && it.jp && cOf(it).length > 1);
+        if (p.n) src = src.filter(it => cOf(it).length > 2).concat(src.filter(it => cOf(it).length < 3)).slice(0, p.n);
+        src.forEach(it => {
+          const c = cOf(it);
           const ks = chunkKana(c, it.kana || (Activity.isKanaStr(it.jp) ? it.jp : ''));
           qs.push({ it, c, ro: c.map((t, i) => chunkRomaji(t, ks[i])), accept: orders(c, it.accept), second: false });
           if (ctx.useEx) ctx.useEx(it.jp);
@@ -127,7 +181,7 @@
             const ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = ctx.showKana() ? ctx.kana(it) : '';
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 排對了！' : '✗ 正確的句子：'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(q.c.join(''))}</span>${kn ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>`;
+            fb.innerHTML = `<p>${ok ? '✓ 排對了！' : '✗ 正確的句子：'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(q.c.join(''))}</span>${kn ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>${ok ? '' : `<ul class="ac-why">${why(q.c, picked.map(b => b.t)).concat(it.hint ? [it.hint] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}`;
             ctx.say(it);
             ctx.advance(ok, el, () => { n++; show(); }, 1200);
           };

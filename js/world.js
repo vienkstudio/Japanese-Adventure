@@ -623,7 +623,7 @@
           simRec(model, miss ? (miss > 1 ? 0 : 1) : 2);
           addCard(model); Q.on('spoke', { model });
           setTimeout(() => fin(miss), 700);
-        } else if (r.short) {   // 還沒排完：只提示，不算失誤、不收進不會清單
+        } else if (r.short) {   // 還沒排完：只提示，不算失誤、不收進複習
           fb.className = 'wd-fb'; fb.textContent = '👉 ' + r.fb;
         } else {
           miss++; mistake(); G.sfx('ng'); G.shake(); mood('puzzled', 'え？');
@@ -1326,7 +1326,7 @@
     if (g.key) { try { App.reward(g.key, stars, `${S.name}・${g.title}`); } catch (e) { } }
     G.sfx('win');
     const diff = SIM.diff || [];   // 日文說對、但和旅伴的委託條件不同（例：要袋子、刷卡）
-    sheet(`<div class="wd-sim-done"><p class="wd-sim-st">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><h3>✓ ${esc(g.title)}　${diff.length ? `日文完成，但委託有 ${diff.length} 項不同` : '完成！'}</h3>${diff.map(d => `<p class="muted">📋 旅伴想要「${esc(d.want)}」，你選了「${esc(d.got)}」</p>`).join('')}<p class="muted">${SIM.miss ? `失誤 ${SIM.miss} 次` : '零失誤！'}</p></div>`, { home: 1 });
+    sheet(`<div class="wd-sim-done"><h3>✓ ${esc(g.title)}　${diff.length ? `日文完成，但委託有 ${diff.length} 項不同` : '完成！'}</h3>${diff.map(d => `<p class="muted">📋 旅伴想要「${esc(d.want)}」，你選了「${esc(d.got)}」</p>`).join('')}<p class="muted">${SIM.miss ? `失誤 ${SIM.miss} 次` : '零失誤！'}</p></div>`, { home: 1 });
     const fin = SIM.finish;
     setTimeout(() => fin({ done: true, stars, diff }), 1200);
     return true;

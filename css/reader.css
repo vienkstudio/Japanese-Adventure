@@ -343,3 +343,50 @@ input[type=file].rd-in{padding:8px}
 #sgMatches:not(:empty){display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));margin:8px 0 16px}
 #sgMatches button{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-height:48px;text-align:left;overflow-wrap:anywhere;white-space:normal}
 #sgMatches small{color:var(--muted);font-size:var(--fs-sm)}
+
+/* V3.47.0 朗讀到的句子 */
+.rd-w.now{background:var(--warn-t);border-radius:4px}
+
+/* V3.47.0 影片學習：片單與觀看頁（播放器、逐句畫面沿用上面的 .sg-*） */
+.vd-wall .sg-img:before{content:none}
+.vd-wall .sg-img i{left:auto;right:6px;font-size:var(--t-cap)}
+.vd-wall .sg-img em{position:absolute;left:6px;bottom:4px;font-style:normal;font-weight:800;color:#fff;background:var(--ok);border-radius:var(--r-pill);padding:0 8px;font-size:var(--t-cap)}
+.vd-wall .sg-cov b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4;margin-top:4px}
+.vd-zh{font-size:var(--t-cap);line-height:1.5}
+.vd-wall .sg-cov small{margin-top:2px}
+.vd-file{position:relative;overflow:hidden;cursor:pointer}
+.vd-file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.vd-file:focus-within{outline:2px solid var(--pri);outline-offset:2px}
+.sg-film{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.sg-page:is(.vt-word,.vt-sub) .sg-head h2{font-size:var(--fs-lg);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vd-bar{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}
+.vd-tabs{margin:0;flex:none}
+.vd-cc{flex:0 1 auto;margin-left:auto;min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700}
+.sg-ctl:has(.sg-back5) .sg-time{min-width:2.6em}
+.sg-ctl:has(.sg-back5) .sg-ctl-row{gap:6px}
+.sg-ctl .sg-back5~.sg-finish{margin-left:auto;padding:8px 14px}
+.sg-page.vt-word :is(.vd-sub,.sg-quick,.sg-more,.sg-trb,.sg-help,.sg-gsum,.sg-lyr,.sg-recs),.sg-page.vt-sub :is(.vd-words,.sg-vocab){display:none}
+.vd-w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-2);align-items:center;padding:var(--sp-2) var(--sp-1);border-bottom:1px solid var(--line)}
+.vd-w.on{background:var(--warn-t);border-radius:var(--r-m)}
+.vd-at{min-width:72px;min-height:44px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+.vd-wt{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.vd-wt b{font-size:var(--fs-lg);line-height:1.7}
+.vd-sub h3{margin:0 0 var(--sp-1);font-size:var(--fs-md)}
+.vd-how{margin:var(--sp-2) 0;padding-left:1.4em;line-height:1.9}
+.vd-zhd>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.vd-dict{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--line)}
+.vd-dict .rd-in{flex:1;min-width:0}
+.sg-back5{padding:0 12px;font-size:var(--fs-sm)}
+.rd-tg button.on{background:color-mix(in srgb,var(--pri) 15%,var(--card));color:var(--text);border-color:color-mix(in srgb,var(--pri) 55%,transparent)}   /* V3.48.0 開著的狀態用淺色，珊瑚色只給主按鈕 */
+/* V3.48.0 照參考圖：影片下面是級數五色條；單字｜字幕 和 顯示 ▾、⋯ 同一列；字幕字大、中文在下 */
+.vd-lv{margin:var(--sp-2) 0 0}.vd-lv .lvmix-bar{width:120px;height:8px}
+.vd-bar .vd-q{margin:0 0 0 auto;flex:none;gap:6px}
+.vd-bar .vd-q .sg-dispp{left:auto;right:0}
+.sg-page.vd-page.vt-word .vd-bar .sg-quick{display:flex}
+.sg-page.vd-page.vt-word .sg-more:not([hidden]){display:block}
+.vd-page .sg-no{width:auto;height:auto;min-width:28px;min-height:44px;border:0;background:none;color:var(--muted);font-size:var(--fs-xs);font-weight:600;padding:0}
+.vd-page .sg-line.on .sg-no{background:none;color:var(--pri-d)}
+.vd-page .sg-line{padding:10px 8px;border-radius:12px}
+.vd-page .sg-line.on{background:color-mix(in srgb,var(--pri) 10%,var(--card));border-color:transparent}
+.vd-page .sg-jp{font-size:1.2rem;font-weight:600;line-height:2}
+.vd-page .sg-zh{color:var(--muted);font-size:var(--fs-sm)}

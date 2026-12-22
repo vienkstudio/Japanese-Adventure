@@ -53,7 +53,7 @@
     if (w.id) actions.push({ label: '完整說明 ›', onClick: () => App.go('kb-page', { id: w.id }) });
     actions.push({ label: '關閉' });
     App.modal(`<h2 lang="ja">${esc(jp)}</h2>${kana && kana !== jp ? `<p lang="ja">${esc(kana)}</p>` : ''}<p>${esc(zh || '')}</p>
-      <div>${lv ? lvB(lv) : ''}${App.trackBtn(item)}${App.noteBtn ? App.noteBtn(item, () => wordCard(w)) : ''}</div>`, actions);
+      <div>${lv ? lvB(lv) : ''}${App.trackBtn(item)}${App.noteBtn ? App.noteBtn(item, () => wordCard(w)) : ''}</div>${App.strokeFold(jp)}`, actions);
   }
   function catalogCard(w) {
     if(!w)return;
@@ -262,7 +262,7 @@
   const plain = s => String(s || '').replace(/｜([^｜《》\n]+)《[^《》\n]+》/g, '$1');
   function findMine(q, n) {
     const hit = t => norm(plain(t)).includes(q) || toHira(norm(plain(t))).includes(toHira(q));
-    return MINE.songs.filter(x => hit(x.title)).map(x => ({ k: 'song', id: x.id, t: plain(x.title) }))
+    return MINE.songs.filter(x => hit(x.title)).map(x => ({ k: x.cat ? 'video' : 'song', id: x.id, t: plain(x.title) }))
       .concat(MINE.docs.filter(x => hit(x.title)).map(x => ({ k: 'doc', id: x.id, t: plain(x.title) }))).slice(0, n);
   }
 
@@ -300,18 +300,10 @@
   function home() {
     const p = App.profile(), gs = p.goals && p.goals.length ? p.goals : ['travel'], travel = gs[0] === 'travel', N = NV();
     const q = travel ? quick(gs.length > 2 ? 3 : 4) : [];
-    const emer = `<button type="button" class="lk-emer${travel ? '' : ' sm'}" data-nv="phrasebook~0"><span class="i" aria-hidden="true">🆘</span><span><b>緊急求助</b><small>110 警察・119 救護車・求救句</small></span><span aria-hidden="true">›</span></button>`;
-    // 查頁首頁依目的排序（紅隊 v2 P1-9）：旅遊 🆘→常用句→手冊→辭典；日檢 文法→單字；商務 敬語→單字；三個辭典入口合成一張卡
-    const dict = N ? ['dict~0', 'dict~1', 'dict~2'].map(N.byId).filter(Boolean) : [];
-    const pb = N ? N.byId('phrasebook') : null, first = gs[0];
-    const dOrd = first === 'exam' ? [1, 0, 2] : first === 'work' ? [2, 0, 1] : [0, 1, 2];
-    const dictH = dict.length ? `<div class="lk-dict"><h2 class="lk-dict-h">分類查詢</h2><div class="lk-dict-b">${dOrd.map(i => dict[i]).filter(Boolean).map(t => `<button type="button" data-nv="${esc(t.id)}">${esc(t.name.replace(/^辭典・/, ''))}</button>`).join('')}<button type="button" data-nv="dict~4">3D 心智圖</button></div></div>` : (N ? '' : '<p class="lk-tip">⏳ 載入中…</p>');
     // 🧳 旅途中：急用的分類一鍵直達手冊（緊急、交通、住宿、過敏、遺失、廁所、喝水）
     const trip = `<h2 class="lk-h">🧳 旅途中<small>急用的句子一鍵打開</small></h2><div class="lk-trip" role="group" aria-label="旅途中常用">${TRIP.map(([i, n, k, v]) => `<button type="button" data-pb${k}="${esc(v)}"><span aria-hidden="true">${i}</span>${esc(n)}</button>`).join('')}</div>`;
-    // V3.36.3 介面整理：🆘 緊急、旅遊手冊已在頂端工具列，這裡不再重複一次（emer、pb 留給舊呼叫端）
-    void emer; void pb;
     const travelH = (travel ? trip : '') + (q.length ? `<h2 class="lk-h">💬 常用句<small>點一下放大給店員看</small></h2><div class="lk-list">${q.map(phRow).join('')}</div>` : '');
-    return first === 'travel' ? travelH + dictH : dictH + (travel ? travelH : '');
+    return travelH;   // 辭典在「學習」；緊急在頂列 🆘
   }
   // 搜尋結果最上面：功能命中（≤3）；其他功能命中排在內容後面
   function navHits(raw) {
@@ -347,12 +339,12 @@
   }
   function gramView(view) {
     const isG = view === 'gram';
-    if (isG && !GV.lv) { const l = String(App.profile().lv || '').toUpperCase(); GV.lv = LVS.includes(l) ? l : 'N5'; }
+    if (isG) { const l = String(App.profile().lv || '').toUpperCase(); GV.lv = LVS.includes(l) ? l : 'N5'; }   // V3.48.0 級數只看左上角
     const all = gramList(view), list = all.slice(0, GV.n);
-    const tabs = isG ? LVS.map(l => `<button type="button" class="lk-tab${GV.lv === l ? ' on' : ''}" data-gl="${l}" aria-pressed="${GV.lv === l}">${l}</button>`).join('')
+    const tabs = isG ? ''
       : [['keigo', '🙇 敬語'], ['biz', '💼 商務句型']].map(([k, n]) => `<button type="button" class="lk-tab${GV.tab === k ? ' on' : ''}" data-gt="${k}" aria-pressed="${GV.tab === k}">${n}</button>`).join('');
-    return `<h1 class="lk-title">${isG ? '📗 文法句型' : '🙇 敬語・商務句型'}<small>${all.length ? all.length + ' 個・點一下看接續與例句' : ''}</small></h1>
-      <div class="lk-tabs" role="group" aria-label="${isG ? '級數' : '分類'}">${tabs}</div>
+    return `<h1 class="lk-title">${isG ? '📗 ' + GV.lv + ' 文法句型' : '🙇 敬語・商務句型'}<small>${all.length ? all.length + ' 個・點一下看接續與例句' : ''}</small></h1>
+      ${tabs ? `<div class="lk-tabs" role="group" aria-label="分類">${tabs}</div>` : ''}
       ${list.length ? `<div class="lk-list">${list.map(gramRow).join('')}</div>` : `<p class="lk-tip">⏳ 載入中…</p>`}
       ${all.length > list.length ? `<button type="button" class="lk-all" data-gmore="1">再顯示 ${Math.min(12, all.length - list.length)} 個（共 ${all.length}）</button>` : ''}`;
   }
@@ -418,7 +410,7 @@
   ];
   const EMER_RE = /救護|救命|急救|警察|報警|受傷|生病|發燒|医院|醫院|病院|火災|失火|地震|被偷|搶劫|不見|掉了|遺失|弄丟|迷路|過敏|緊急|求救|help|110|119|救急|警察|なくし|落とし/i;
   // 工具區頂端：現場最常用的 4 個入口（不計 XP、不問程度）
-  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook">${App.ico ? App.ico('chat') : '<span aria-hidden="true">💬</span>'}<b>旅遊常用句</b></button><button type="button" class="lk-t" data-tool="offline">${App.ico ? App.ico('offline') : '<span aria-hidden="true">📥</span>'}<b>離線包</b></button><button type="button" class="lk-t" data-tool="dict">${App.ico ? App.ico('dict') : '📘'}<b>完整辭典</b></button></div>`;
+  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook">${App.ico ? App.ico('chat') : '<span aria-hidden="true">💬</span>'}<b>旅遊手冊</b></button><button type="button" class="lk-t" data-tool="offline">${App.ico ? App.ico('offline') : '<span aria-hidden="true">📥</span>'}<b>離線包</b></button></div>`;
   function ovHTML(raw) {
     if (!window.VocabOverlay) return null;
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
@@ -462,7 +454,7 @@
     if (!gm0) h += gmH;
     if (ln.length) h += `<h2 class="lk-h">🌐 外來語</h2><div class="lk-list">${ln.map(x => `<button type="button" class="lk-w" data-say="${key({ jp: x.jp })}"><b lang="ja">${esc(x.jp)}</b><span class="zh">${esc(x.o ? x.o.name + '：' + x.o.src : String(x.e[1] || ''))}</span><span class="go" aria-hidden="true">🔊</span></button>`).join('')}</div>`;
     h += hotH;
-    if (my.length) h += `<h2 class="lk-h">⭐ 我的文章與歌曲</h2><div class="lk-list">${my.map(x => `<button type="button" class="lk-w" data-mine="${x.k}:${esc(x.id)}"><span aria-hidden="true">${x.k === 'song' ? '🎵' : '📄'}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
+    if (my.length) h += `<h2 class="lk-h">⭐ 我的文章、歌曲與影片</h2><div class="lk-list">${my.map(x => `<button type="button" class="lk-w" data-mine="${x.k}:${esc(x.id)}"><span aria-hidden="true">${{ song: '🎵', video: '🎬' }[x.k] || '📄'}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
     if (phraseFirst) h = phraseH + `<details class="lk-more"><summary>詞義與更多結果</summary>${h}</details>`;
     const busy = !(more && more.done) || CATALOG.q !== raw.trim() || CATALOG.busy;   // U18：各來源都回來之前不說「找不到」
     const nv = navHits(raw);
@@ -555,7 +547,7 @@
       else if (d.pbs) App.go('phrasebook', { q: d.pbs });
       else if (d.aliasq) { UI.q = d.aliasq; inp.value = d.aliasq; paint(); kick(); keepQ(); }
       else if (d.hot != null) { const hh = HOTK[+d.hot]; if (hh) openHot(hh); }
-      else if (d.mine) { const i = d.mine.indexOf(':'), k = d.mine.slice(0, i), id = d.mine.slice(i + 1); App.go(k === 'song' ? 'song' : 'read-article', k === 'song' ? { id } : { doc: id }); }
+      else if (d.mine) { const i = d.mine.indexOf(':'), k = d.mine.slice(0, i), id = d.mine.slice(i + 1); App.go(k === 'doc' ? 'read-article' : k, k === 'doc' ? { doc: id } : { id }); }
     };
     kick(); paint(true);
     if (!NV()) withNav(() => { if (box.isConnected && !UI.q.trim()) paint(true); else refresh(); });

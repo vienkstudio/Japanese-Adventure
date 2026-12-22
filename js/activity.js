@@ -329,7 +329,7 @@
         all.push(r);
         try {
           const m = it ? { jp: it.jp, kana: it.kana, romaji: it.romaji || romaji(it), zh: it.zh, hint: it.hint, emoji: it.emoji, source: it.source, lv: it.lv } : null;
-          Learn.record(id, g, { src, item: m, type: it && it.type, retryAt: g ? 0 : tomorrow() });
+          Learn.record(id, g, { src, item: m, type: it && it.type, retryAt: g ? 0 : tomorrow(), self: !!r.self });
           // 只有本場真的作答才推進課程，收藏、加字卡與其他場的記錄不計。
           if (typeof opts.onAnswer === 'function') opts.onAnswer(id, g, steps[k].type);
         } catch (e) { console.warn('Learn.record', e); }
@@ -423,7 +423,7 @@
       <p class="sum-why muted">「明天到期」＝明天該複習、免得忘掉的字數（系統會依你記得的程度排時間）。</p>
       ${showStars ? starsHTML(s) : ''}
       ${s.diff && s.diff.length ? `<div class="ac-wrong"><p>📋 委託有 ${s.diff.length} 項和你的選擇不同（日文本身沒錯）</p><ul>${s.diff.map(d => `<li>旅伴想要「${esc(d.want)}」<small>你選了「${esc(d.got)}」</small></li>`).join('')}</ul></div>` : ''}
-      ${s.xp ? `<p class="ac-xp">+<span class="ac-xpn">${s.xp}</span> XP</p>` : ''}
+
       ${s.wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${s.wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.type === 'kana' ? (w.kana || w.jp) : w.jp)}</span><small>${esc(w.type === 'kana' ? romaji(w) : w.zh)}</small></li>`).join('')}</ul></div>` : ''}
       <div class="ac-btns">
         ${nx && nx.route ? `<button type="button" class="btn primary block" id="acNext">${esc(nx.label || '下一步 ▶')}</button>` : ''}
@@ -440,7 +440,6 @@
     if (!host || !s || !s.total || s.unfinished) return;
     if (host.classList && s.stars >= 3) host.classList.add('ac-gold');
     try { host.insertAdjacentHTML('afterbegin', starsHTML(s)); } catch (e) { return; }
-    if (xpEl && s.xp && !(xpEl.querySelector && xpEl.querySelector('.ac-xpn'))) xpEl.innerHTML = `+<span class="ac-xpn">${+s.xp}</span> XP`;
     endFX(host, s);
   }
   // 結算演出：星星逐顆落下＋音效 → ≥2 星煙火（3 星加金色光暈＝CSS .gold）→ XP 數字往上跳
@@ -495,11 +494,11 @@
     title: '練習', icon: '▶', nav: false, navParent: 'path',
     render(el, p) {
       p = p || {};
-      el.innerHTML = '<p class="ac-load">載入中…</p>';
+      el.innerHTML = '<p class="ac-load">載入中…</p>'; const ld = el.firstElementChild;
       const steps = Array.isArray(p.steps) && p.steps.length ? p.steps : p.type ? [{ type: p.type, ids: p.ids, items: p.items, params: p.params, title: p.title }] : [];
       if (!steps.length) { el.innerHTML = '<p class="ac-load">沒有要練習的內容</p>'; return; }
       const opts = { title: p.title, back: p.back, next: p.next, reward: p.reward, lv: p.lv, route: true };
-      Promise.all([needCSS(), load('js/phrase.js')]).then(() => session(el, steps, opts)).catch(e => { console.warn(e); el.innerHTML = App.failHTML('', 'ac-load'); });
+      Promise.all([needCSS(), load('js/phrase.js')]).then(() => ld.isConnected ? session(el, steps, opts) : null).catch(e => { console.warn(e); if (ld.isConnected) el.innerHTML = App.failHTML('', 'ac-load'); });
     }
   });
 
@@ -543,7 +542,8 @@
         <p class="ac-zh">${esc(it.zh)}</p>
         ${loanOf(it)}
         ${hint ? `<p class="ac-hint">${esc(hint)}</p>` : ''}
-        ${ex ? exHTML(ex, it) : ''}`;
+        ${ex ? exHTML(ex, it) : ''}
+        ${it.type === 'kana' ? `<div data-stk="${esc(it.jp)}"></div>` : ''}`;
     }
     return `<div class="ac-card${face === 'back' ? ' flip' : ''}">${o.isNew ? '<p class="ac-new">新的</p>' : ''}${body}${o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>'}${o.src !== false && it.source ? `<p class="ac-src">${esc(it.source)}</p>` : ''}</div>`;
   }

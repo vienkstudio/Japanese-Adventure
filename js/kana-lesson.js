@@ -80,7 +80,7 @@
     Q.cur = { k, opts, prompt, labels: opts.map(show), ans: null };
   }
   function quizStage() {
-    if (!Q) return `<div class="kn-qstart"><p>每回 10 題，答錯的字自動加入 📌不會清單。</p><button type="button" class="btn primary" data-kq="start">▶ 開始</button></div>`;
+    if (!Q) return `<div class="kn-qstart"><p>每回 10 題，答錯的字自動加入複習。</p><button type="button" class="btn primary" data-kq="start">▶ 開始</button></div>`;
     if (Q.done) return `<div class="kn-qstart"><p class="kn-big">${Q.ok >= 9 ? '🏆 太強了！' : Q.ok >= 7 ? '👍 不錯喔！' : '💪 再加油！'}</p><p>成績：${Q.ok} / 10</p>
       ${Q.wrong.length ? `<p class="kn-note">答錯的字，多看幾遍：</p><div class="kn-wrong">${Q.wrong.map(k => `<button type="button" data-ks="${esc(k[0])}" lang="ja">${esc(k[0])} ${esc(k[1])} <small>${esc(k[2])}・${esc(k[3])}</small></button>`).join('')}</div>` : '<p>全對！換下一個範圍挑戰吧！</p>'}
       <button type="button" class="btn primary" data-kq="start">🔄 再練 10 題</button></div>`;
@@ -131,7 +131,8 @@
       const c = Q.cur, i = +d.kqa, right = c.opts[i] === c.k;
       c.ans = i; App.speak(c.k[0]);
       setTimeout(() => { const n = root.querySelector('[data-kq=next]'); if (n) try { n.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 60);
-      if (right) Q.ok++; else { Q.wrong.push(c.k); if (window.Tracker) Tracker.add(itemOf(c.k), true); }
+      if (right) Q.ok++; else Q.wrong.push(c.k);
+      if (window.Learn) { const it = itemOf(c.k); Learn.record(it.id, right ? 2 : 0, { src: 'kana', item: it, type: 'kana' }); }   // 對、錯都記，和其他練習同一份程度
       stage(root);
       if (right) { const q = Q; setTimeout(() => { if (Q === q && root.isConnected && q.cur === c) qNext(root); }, 900); }
     }

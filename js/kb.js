@@ -6,7 +6,7 @@
   const LV = M.LEVELS;
   const SCc = Object.fromEntries(M.SCENES.map(s => [s.id, s]));
   const KIND = { word: { name: '單字', icon: '📘' }, gram: { name: '文法', icon: '📗' }, conj: { name: '動詞變化', icon: '🔁' } };
-  const ST_NAME = ['未學', '學習中', '已掌握'], ST_ICON = ['○', '◐', '●'];
+  const ST_KEY = ['new', 'no', 'mid', 'ok'], ST_NAME = ['沒學過', '還不會', '還不熟', '記住了'], ST_ICON = ['☆☆☆', '★☆☆', '★★☆', '★★★'], KNOWN = 3;   // 與全站程度同一套（Learn.LEVELS）
   const TRAVEL = M.TRAVEL || ['trans', 'travel', 'food', 'shop', 'med'];
   const DESK = () => innerWidth >= 960;
 
@@ -16,9 +16,8 @@
   const saveST = () => App.save();
   // 文法重複條目已合併：learned／ing／fav 由 Learn.idOf 依 GALIAS 對應；最近開啟清單直接換 id
   (() => { const A = M.GALIAS || {}; if (ST.recent.some(id => A[id])) { ST.recent = [...new Set(ST.recent.map(id => A[id] || id))]; saveST(); } })();
-  const ST_ID = ['new', 'learning', 'review'];
-  const stOf = id => { const s = Learn.status(id); return s === 'review' || s === 'mastered' ? 2 : s === 'learning' ? 1 : 0; };
-  function setSt(id, s, nosave) { if (stOf(id) === s) return; Learn.setStatus(id, ST_ID[s], { src: 'kb', item: Learn.kbItem(id), nosave }); }
+  const stOf = id => ST_KEY.indexOf(Learn.level(id));
+  function setSt(id, s, nosave) { if (stOf(id) === s) return; Learn.setLevel(id, ST_KEY[s], { src: 'kb', item: Learn.kbItem(id), nosave }); if (s === 1 && !nosave) App.toast('已放進複習'); }
   // 最近開啟：單字存穩定 ID「vs:等級:詞 ID」，不存會隨詞表增刪而錯開的位置 w:等級:序號（R10 daily-life／native-testing）
   // 舊的 w: 位置紀錄沒有版本，不猜是哪個詞：保留在資料裡，畫面上不顯示
   function stableOf(id) { if (!id || !id.startsWith('w:')) return id; const it = getItem(id); return it && it.raw ? 'vs:' + it.lv + ':' + Learn.rowId(it.raw) : null; }
@@ -29,8 +28,24 @@
   const PR = (() => { try { return JSON.parse(App.store.get(PK) || '{}'); } catch (e) { return {}; } })();
   PR.v = PR.v || {}; PR.grp = PR.grp || {};
   const savePR = () => App.store.set(PK, JSON.stringify(PR));
+  // V3.47.0 程度篩選全站同一套（Learn.level）：還不會／還不熟／記住了／沒學過
+  const lvlOf = it => Learn.level(it.id);
+  const LVL_NAME = Object.fromEntries(Learn.LEVELS);
+  // 「只看」：程度、核心、收藏、最近看過收在同一個選單
+  const onlyOpts = kind => [['', '全部'], ['todo', '還沒記住'], ...Learn.LEVELS.map(([k, n]) => [k, ({ no: '★ ', mid: '★★ ', ok: '★★★ ' }[k] || '') + n]), ...(kind === 'word' ? [['core', '常用字']] : []), ['fav', '收藏'], ['recent', '最近看過']];
+  const wide = f => f.only === 'fav' || f.only === 'recent';
   const defV = kind => ({ view: 'list', sort: 'ord', group: kind === 'gram' ? 'cat' : 'sc', f: {} });
-  const VS = kind => (PR.v[kind] = Object.assign(defV(kind), PR.v[kind] || {}));
+  const VS = kind => {
+    // 舊存檔的篩選值（多選詞類、狀態排序、分組、看板…）畫面上看不到也清不掉：一律換成現在選單裡有的，沒有就回預設
+    const v = PR.v[kind] = Object.assign(defV(kind), PR.v[kind] || {}), d = defV(kind), f = v.f && typeof v.f === 'object' ? v.f : (v.f = {});
+    const one = (a, ok) => Array.isArray(a) && a.length === 1 && ok(a[0]) ? a : [];
+    f.only = [f.only, f.k, f.fav && 'fav', f.core && 'core'].find(x => x && onlyOpts(kind).some(o => o[0] === x)) || '';
+    f.sc = kind === 'word' ? one(f.travel ? ['*tr'] : f.sc, x => x === '*tr' || !!SCc[x]) : []; f.pos = kind === 'word' ? one(f.pos, x => !!M.POS[x]) : []; f.cat = kind === 'gram' ? one(f.cat, x => M.GCAT.includes(x)) : [];
+    if (Array.isArray(f.lv) && f.lv.length && f.lv.length !== 1 && f.lv.length !== LV.length) f.lv = profLvs();
+    Object.keys(f).forEach(k => { if (!['only', 'sc', 'pos', 'cat', 'lv', 'lv0'].includes(k)) delete f[k]; });
+    v.group = d.group; if (!['list', 'table'].includes(v.view)) v.view = 'list'; if (v.view === 'list') v.sort = 'ord';
+    return v;
+  };
 
   function profLv() {
     let p = null; try { p = App.profile && App.profile(); } catch (e) { }
@@ -51,6 +66,33 @@
       const kana = (a[1] || '').replace(/\s*[（(].*?[）)]/g, '');
       return { id: 'w:' + lv + ':' + i, kind: 'word', lv, ord: i, raw: a[0], jp: jp0(a[0]), kana: kana || jp0(a[0]), zh: a[2] || '', pos: a[3], grp: a[4], sc: String(a[6] || 'abs').split(','), core: !!a[7] };
     }));
+  }
+  // 相關詞：意思相近（中文釋義有同一個詞、詞性相同）、相反、自動詞／他動詞（data/word-pairs.js）
+  let NEAR = null, PAIR = null;
+  const zhKeys = w => [...new Set(String(w.zh).replace(/[（(][^）)]*[）)]/g, '').split(/[；;，,、／/]/).map(s => s.trim().replace(/[的地]$/, '')).filter(s => s.length >= 2))];
+  function near(it) {
+    if (!NEAR || NEAR.n !== LV.filter(l => words(l)).length) { NEAR = { n: LV.filter(l => words(l)).length, m: new Map() }; LV.forEach(l => (words(l) || []).forEach(w => zhKeys(w).forEach(k => { const a = NEAR.m.get(k); if (a) a.push(w); else NEAR.m.set(k, [w]); }))); }
+    const hit = new Map(); zhKeys(it).forEach(k => (NEAR.m.get(k) || []).forEach(w => { if (w !== it && w.jp !== it.jp && w.pos === it.pos) hit.set(w, (hit.get(w) || 0) + 1); }));
+    const d = w => Math.abs(LV.indexOf(w.lv) - LV.indexOf(it.lv));
+    return [...hit].sort((a, b) => b[1] - a[1] || d(a[0]) - d(b[0])).slice(0, 6).map(x => x[0].id);
+  }
+  function pairs(it) {   // → {anti:[寫法], tr:[他動詞], intr:[自動詞]}
+    const D = window.WORD_PAIRS; if (!D) return { anti: [], tr: [], intr: [] };
+    if (!PAIR) {
+      PAIR = new Map(); const at = k => PAIR.get(k) || (PAIR.set(k, { anti: [], tr: [], intr: [] }), PAIR.get(k)), put = (k, t, v) => { const a = at(k)[t]; if (!a.includes(v)) a.push(v); };
+      D.anti.split('|').forEach(s => { const [a, b] = s.split(','); put(a, 'anti', b); put(b, 'anti', a); });
+      D.vt.split('|').forEach(s => { const [a, b] = s.split(','); put(a, 'tr', b); put(b, 'intr', a); });
+    }
+    return PAIR.get(it.jp) || { anti: [], tr: [], intr: [] };
+  }
+  const chipJp = jp => { for (const l of LV) { const w = (words(l) || []).find(x => x.jp === jp); if (w) return relChip(w.id); } return `<span class="kb-rel off">${esc(jp)}</span>`; };
+  // 相關詞可能在別的級數：先出頁面，五級都載好再補上
+  function relHTML(it) {
+    const P = pairs(it), rl = (t, h) => h ? `<div class="kb-relh">${t}</div><div class="kb-rels">${h}</div>` : '';
+    return rl('相反', P.anti.map(chipJp).join('')) + rl('對應的他動詞（做這件事）', P.tr.map(chipJp).join('')) + rl('對應的自動詞（自然發生）', P.intr.map(chipJp).join('')) + rl('意思相近', near(it).filter(id => !P.anti.concat(P.tr, P.intr).includes(getItem(id).jp)).map(relChip).join(''));
+  }
+  function relSoon() {
+    Promise.all([loadLvs(LV), window.WORD_PAIRS ? 0 : App.loadScript('data/word-pairs.js')]).catch(() => { }).then(() => document.querySelectorAll('[data-relx]').forEach(d => { const it = getItem(d.dataset.relx); if (it) { d.innerHTML = relHTML(it); d.removeAttribute('data-relx'); } }));
   }
   const loadLv = lv => words(lv) ? Promise.resolve(words(lv)) : App.loadScript('data/mind/lex-' + lv.toLowerCase() + '.js').then(() => words(lv));
   const loadLvs = lvs => Promise.all(lvs.map(loadLv));
@@ -74,26 +116,16 @@
     : { id: 'gram:' + it.jp, jp: it.jp, zh: it.zh, source: '辭典 ' + (it.lv || '') + ' 文法' };
 
   /* ---------------- 篩選／排序／分組 ---------------- */
-  const has = (a, v) => Array.isArray(a) && a.length && a.includes(v);
   function filterList(list, f, kind) {
-    const wv = t => String(t || '').replace(/[〜～~]/g, '〜');   // 波浪號三種寫法視為同一個
-    const q = wv((f.q || '').trim().toLowerCase());
+    const o = f.only, RI = o === 'recent' ? new Set(recentIds()) : null;
     return list.filter(it => {
       if (f.lv && f.lv.length && !f.lv.includes(it.lv)) return false;
-      if (f.st && f.st.length && !f.st.includes(stOf(it.id))) return false;
-      if (f.fav && !ST.fav[it.id]) return false;
+      if (o && !(o === 'fav' ? ST.fav[it.id] : RI ? RI.has(it.id) : o === 'core' ? it.core : o === 'todo' ? lvlOf(it) !== 'ok' : lvlOf(it) === o)) return false;
       if (kind === 'word') {
         if (f.pos && f.pos.length && !f.pos.includes(it.pos)) return false;
-        if (f.sc && f.sc.length && !it.sc.some(s => f.sc.includes(s))) return false;
-        if (f.core && !it.core) return false;
-        if (f.travel && !it.sc.some(s => TRAVEL.includes(s))) return false;
+        if (f.sc && f.sc.length && !it.sc.some(s => f.sc[0] === '*tr' ? TRAVEL.includes(s) : f.sc.includes(s))) return false;
       } else if (kind === 'gram') {
         if (f.cat && f.cat.length && !f.cat.includes(it.cat)) return false;
-      }
-      if (q) {
-        if (wv(it.jp).toLowerCase().includes(q) || wv(it.kana).includes(q) || it.zh.includes(q)) return true;
-        if (/^[a-z]+$/.test(q) && it.kind === 'word') return (it._ro || (it._ro = romaji(it.kana))).includes(q);
-        return false;
       }
       return true;
     });
@@ -134,22 +166,23 @@
   /* ---------------- 共用片段 ---------------- */
   const lvB = lv => lv ? `<span class="kb-lv ${lv.toLowerCase()}">${lv}</span>` : '';
   const sayB = (t, sm) => `<button type="button" class="kb-ib${sm ? ' sm' : ''}" data-say="${esc(t)}" aria-label="發音">🔊</button>`;
-  const favB = id => `<button type="button" class="kb-ib kb-fav${ST.fav[id] ? ' on' : ''}" data-fav="${esc(id)}" aria-label="收藏">${ST.fav[id] ? '★' : '☆'}</button>`;
+  const favB = id => `<button type="button" class="kb-ib kb-fav${ST.fav[id] ? ' on' : ''}" data-fav="${esc(id)}" aria-label="收藏" aria-pressed="${!!ST.fav[id]}">${ST.fav[id] ? '♥' : '♡'}</button>`;
   const stB = id => { const s = stOf(id); return `<button type="button" class="kb-ib kb-st s${s}" data-st="${esc(id)}" aria-label="狀態：${ST_NAME[s]}" title="${ST_NAME[s]}（點擊切換）">${ST_ICON[s]}</button>`; };
   const bar = (n, t) => `<span class="kb-bar"><i style="width:${t ? Math.round(n / t * 100) : 0}%"></i></span>`;
   const relChip = id => { const it = getItem(id); return it ? `<button type="button" class="kb-rel${ST.learned[id] ? ' done' : ''}" data-open="${esc(id)}">${ST.learned[id] ? '✓ ' : ''}${esc(it.jp)}${it.lv ? ` <small>${it.lv}</small>` : ''}</button>` : ''; };
   const scName = s => SCc[s] ? SCc[s].icon + ' ' + SCc[s].name : '';
   const subOf = it => it.kind === 'word' ? scName(it.sc[0]) : it.kind === 'gram' ? it.cat : '變化';
   function rowHTML(it) {
-    return `<div class="kb-row" data-open="${esc(it.id)}" role="button" tabindex="0">${stB(it.id)}
-      <span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(it.jp)}</b>${it.kana && it.kana !== it.jp ? `<span class="kb-kana jp">${esc(it.kana)}</span>` : ''}${it.core && it.lv === 'N3' ? '<span class="kb-core">核心</span>' : ''}</span>
+    const k = it.kind === 'conj' ? 'new' : lvlOf(it);
+    return `<div class="kb-row" data-open="${esc(it.id)}" role="button" tabindex="0">
+      <span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(it.jp)}</b>${it.kana && it.kana !== it.jp ? `<span class="kb-kana jp">${esc(it.kana)}</span>` : ''}</span>
       <span class="kb-zh">${esc(it.zh)}</span></span>
-      ${it.kind !== 'conj' ? sayB(it.kind === 'gram' && it.ref.ex && it.ref.ex[0] ? it.ref.ex[0] : it.jp) : ''}${favB(it.id)}</div>`;
+      ${k === 'new' ? '' : `<span class="fam kb-k ${k}" role="img" aria-label="熟度：${LVL_NAME[k]}" title="${LVL_NAME[k]}">${ST_ICON[ST_KEY.indexOf(k)]}</span>`}</div>`;   // V3.48.0 照參考圖：右邊只放熟度星號，發音在點開的詳情裡
   }
   function learnedCount(lv, kind) {
-    if (kind === 'gram') return GRAM.filter(g => g.lv === lv && stOf(g.id) === 2).length;
+    if (kind === 'gram') return GRAM.filter(g => g.lv === lv && stOf(g.id) === KNOWN).length;
     const ws = words(lv);
-    return ws ? ws.filter(w => stOf(w.id) === 2).length : Learn.stats({ lv, type: 'v' }).known;
+    return ws ? ws.filter(w => stOf(w.id) === KNOWN).length : Learn.stats({ lv, type: 'v' }).known;
   }
   const total = (lv, kind) => (M.STATS[kind === 'gram' ? 'gram' : 'lex'] || {})[lv] || 0;
 
@@ -212,8 +245,8 @@
       <div class="kb-th">等級</div>${LV.map(lvRow).join('')}
       <div class="kb-th">其他</div>
       <button type="button" class="kb-ti${on('conj')}" data-nav="conj">🔁 動詞變化<small>${CONJ.length}</small></button>
-      <button type="button" class="kb-ti${on('fav')}" data-nav="fav">⭐ 收藏<small>${Learn.views(e => e.fav).length}</small></button>
-      <button type="button" class="kb-ti${on('recent')}" data-nav="recent">🕘 最近開啟</button>
+      <button type="button" class="kb-ti" data-nav="fav">♥ 收藏<small>${Learn.views(e => e.fav).length}</small></button>
+      <button type="button" class="kb-ti" data-nav="recent">🕘 最近看過</button>
       <button type="button" class="kb-ti" data-nav="3d">🌳 關聯圖</button>
     </div>`;
   }
@@ -229,7 +262,7 @@
     el.innerHTML = `<div class="kb">
       <aside class="kb-side" id="kb-directory" aria-label="辭典目錄">${treeHTML(key)}</aside>
       <div class="kb-scrim" data-a="drawer"></div>
-      <div class="kb-main">${crumbs(crumb)}<div class="kb-content"></div></div>
+      <div class="kb-main">${crumb ? crumbs(crumb) : ''}<div class="kb-content"></div></div>
       <aside class="kb-peek" aria-label="詳情"></aside></div>`;
     ROOT = el.querySelector('.kb');
     ROOT.addEventListener('click', onClick);
@@ -238,48 +271,15 @@
         e.preventDefault(); closeDrawer(); ROOT.querySelector('.kb-menu')?.focus();
       }
     });
-    ROOT.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kb-row,.kb-gcard')) { e.preventDefault(); e.target.click(); } });
+    ROOT.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kb-row')) { e.preventDefault(); e.target.click(); } });
     ROOT.addEventListener('change', onChange);
-    ROOT.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.drag); });
-    ROOT.addEventListener('dragover', e => { if (e.target.closest('[data-drop]')) e.preventDefault(); });
-    ROOT.addEventListener('drop', e => { const c = e.target.closest('[data-drop]'); if (!c) return; e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (id) { setSt(id, +c.dataset.drop); body(); } });
     return el.querySelector('.kb-content');
   }
   const C = () => ROOT && ROOT.querySelector('.kb-content');
 
-  /* ---------------- 首頁 ---------------- */
-  const homeOpen = lv => PR.home && PR.home[lv] !== undefined ? !!PR.home[lv] : lv === profLv();
-  function renderHome(el) {
-    const me = profLv();
-    const c = shell(el, 'home', [['辭典', { home: 1 }]]);
-    const lvCard = lv => {
-      const big = homeOpen(lv);
-      const wl = learnedCount(lv, 'word'), gl = learnedCount(lv, 'gram'), wt = total(lv, 'word'), gt = total(lv, 'gram');
-      const ready = (wl + gl) / Math.max(1, wt + gt) >= .8 && LV[LVI[lv] + 1];
-      return `<div class="kb-lvc${big ? ' open' : ''}">
-        <button type="button" class="kb-lvh" data-a="lvcard" data-lv="${lv}" aria-expanded="${!!big}"><span>${big ? '▾' : '▸'}</span><i class="kb-dot ${lv.toLowerCase()}"></i><b>${lv}</b>${lv === me ? '<em class="kb-me">你的程度</em>' : ''}<small>${wl + gl}/${wt + gt}</small></button>
-        ${big ? `<div class="kb-lvb">
-          <button type="button" class="kb-lvl" data-nav="db" data-kind="word" data-lv="${lv}"><span>📘 單字</span><span>${wl}/${wt}</span>${bar(wl, wt)}</button>
-          <button type="button" class="kb-lvl" data-nav="db" data-kind="gram" data-lv="${lv}"><span>📗 文法</span><span>${gl}/${gt}</span>${bar(gl, gt)}</button>
-          ${ready ? `<p class="kb-ready">✨ 已學 80%，可挑戰 ${LV[LVI[lv] + 1]}</p>` : ''}</div>` : ''}</div>`;
-    };
-    c.innerHTML = `<h1 class="kb-h1">📘 辭典</h1>
-      ${nextCard()}
-      <div class="kb-sec">各等級進度</div>
-      ${LV.map(lvCard).join('')}
-      <div class="kb-sec">快速開啟</div>
-      <div class="kb-quick">
-        <button type="button" class="kb-qb" data-nav="db" data-kind="word" data-lv="${me}" data-preset="travel">🧳 旅遊必備單字</button>
-        <button type="button" class="kb-qb" data-nav="conj">🔁 動詞變化</button>
-        <button type="button" class="kb-qb" data-nav="fav">⭐ 收藏</button>
-      </div>
-      <p class="kb-foot muted">詞彙清單：open-anki-jlpt-decks（MIT，源自 tanos.co.uk JLPT 清單，CC BY）；JLPT 官方 2010 年後未公布清單，分級僅供參考。「核心」＝在本站冒險、手冊、特訓或文法例句中出現過的字。中文釋義、分類與文法為本站整理。</p>`;
-    loadLv(me).then(() => { if (C() === c && !c.querySelector('.kb-next-w')) { const n = c.querySelector('.kb-next'); if (n) n.outerHTML = nextCard(); } }).catch(() => { });
-  }
-
   /* ---------------- 等級頁 ---------------- */
   function renderLv(el, lv) {
-    const c = shell(el, lv, [['辭典', { home: 1 }], [lv, { p: 'lv', lv }]]);
+    const c = shell(el, lv, [['辭典', {}], [lv, { p: 'lv', lv }]]);
     const wl = learnedCount(lv, 'word'), gl = learnedCount(lv, 'gram'), wt = total(lv, 'word'), gt = total(lv, 'gram');
     c.innerHTML = `<h1 class="kb-h1"><i class="kb-dot ${lv.toLowerCase()}"></i>${lv}</h1>
       <div class="kb-lvc open"><div class="kb-lvb">
@@ -290,109 +290,126 @@
   }
 
   /* ---------------- 資料庫頁 ---------------- */
-  let DB = null; // {kind, title, base:[]|fn, special}
-  const VIEWS = [['list', '☰', '清單'], ['table', '▦', '表格'], ['board', '▥', '看板'], ['gallery', '▣', '畫廊']];
+  let DB = null; // {kind, special}
+  const VIEWS = [['list', '清單'], ['table', '表格'], ['tree', '關聯圖'], ['mind3d', '3D 心智圖']];
+  // 種類只放內容；收藏、最近看過在「只看」，關聯圖、心智圖在「顯示」
+  const TYPES = [['word', '單字'], ['gram', '文法'], ['keigo', '敬語'], ['conj', '動詞變化'], ['phrase', '會話句'], ['adj', '形容詞'], ['idiom', '片語'], ['proverb', '諺語']];
+  function openType(t) {
+    if (t === 'word' || t === 'gram') return App.go('kb', { p: 'db', kind: t });
+    if (t === 'keigo') return App.go('lookup', { view: 'keigo' });
+    if (t === 'conj') return App.go('kb', { p: t });
+    App.go('cards', { deck: t });
+  }
+  const typeSel = cur => `<select class="kb-s" data-type aria-label="種類">${TYPES.map(t => `<option value="${t[0]}"${t[0] === cur ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>`;
+  const N_MEM = 6, N_QUIZ = 10;
+  // 收藏、最近看過跨級數：選了就把級數放到「全部」，離開時換回原來的
+  function setOnly(f, val) {
+    const was = wide(f); f.only = val;
+    if (wide(f) && !was) { f.lv0 = f.lv; f.lv = LV.slice(); }
+    else if (!wide(f) && was) { if (f.lv.length === LV.length && f.lv0) f.lv = f.lv0; delete f.lv0; }
+  }
+  const here = kind => { const o = VS(kind).f.only; return Object.assign({ p: 'db', kind }, o === 'fav' || o === 'recent' ? { only: o } : {}); };   // 這一頁的網址參數
+  const lvCur = f => f.lv.length === 1 ? f.lv[0] : f.lv.length >= LV.length ? 'all' : 'me';
   function renderDB(el, p) {
     const kind = p.kind === 'gram' ? 'gram' : 'word', v = VS(kind);
-    if (p.lv) { v.f = Object.assign({}, v.f, { lv: [p.lv] }); }
-    if (p.preset === 'travel') v.f = Object.assign({}, v.f, { travel: true });
-    if (p.preset === 'core') v.f = Object.assign({}, v.f, { core: true });
     if (!v.f.lv || !v.f.lv.length) v.f.lv = profLvs();
+    setOnly(v.f, p.only || (wide(v.f) ? '' : v.f.only));   // 收藏、最近看過只在這次看，下次進辭典不留著
+    if (p.lv) v.f.lv = [p.lv];
     savePR();
     DB = { kind, special: null };
     LIM = {}; PAGE = 0;
-    const lvs = v.f.lv.length <= 2 ? v.f.lv.join('・') : '多個等級';
-    const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, [['辭典', { home: 1 }], [lvs, v.f.lv.length === 1 ? { p: 'lv', lv: v.f.lv[0] } : {}], [KIND[kind].name, { p: 'db', kind }]]);
-    c.innerHTML = `<h1 class="kb-h1">${KIND[kind].icon} ${lvs} ${KIND[kind].name}<small class="kb-cnt"></small></h1>
-      ${kind === 'gram' ? nextCard(true, v.f.lv.length === 1 ? v.f.lv[0] : null) : ''}
-      <div class="kb-views" role="tablist">${VIEWS.map(x => `<button type="button" role="tab" class="kb-vt${v.view === x[0] ? ' on' : ''}" data-view="${x[0]}" aria-selected="${v.view === x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div>
-      <div class="kb-tools">
-        <input type="search" class="kb-q" placeholder="搜尋 日文／讀音／中文／羅馬字" value="${esc(v.f.q || '')}" autocomplete="off" enterkeyhint="search" aria-label="搜尋">
-        <label class="kb-sel">排序<select data-set="sort">${[['ord', '學習順序'], ['kana', '五十音'], ['recent', '最近開啟'], ['st', '狀態']].map(o => `<option value="${o[0]}"${v.sort === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>
-        <label class="kb-sel">分組<select data-set="group">${(kind === 'gram' ? [['cat', '類別'], ['st', '狀態'], ['lv', '等級'], ['none', '無']] : [['sc', '場景'], ['pos', '詞類'], ['st', '狀態'], ['lv', '等級'], ['none', '無']]).map(o => `<option value="${o[0]}"${v.group === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>
-      </div>
-      <div class="kb-chips"></div>
+    const mine = profLvs(), cur = lvCur(v.f);
+    const lvO = [...(mine.length > 1 ? [['me', mine.join('・')]] : []), ...LV.map(l => [l, l]), ['all', '全部']];
+    const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, null);
+    DB.lvO = lvO;
+    c.innerHTML = `${window.NAV && NAV.tabs ? NAV.tabs('dict') : ''}<div class="kb-top">${typeSel(kind)}
+        <button type="button" class="kb-s kb-fbtn" data-a="fpanel" aria-expanded="false"></button></div>
       <div class="kb-fp" hidden></div>
-      <div class="kb-body"><p class="muted center">載入中…</p></div>`;
-    let qT = 0;
-    c.querySelector('.kb-q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { v.f.q = e.target.value; savePR(); LIM = {}; PAGE = 0; body(); }, 200); });
+      <div class="kb-body"><p class="muted center">載入中…</p></div>
+      <div class="kb-do" hidden><button type="button" class="btn primary" data-a="mem"></button></div>
+      <p class="kb-foot muted">詞彙清單：open-anki-jlpt-decks（MIT，源自 tanos.co.uk JLPT 清單，CC BY）。JLPT 官方 2010 年後未公布清單，分級僅供參考。「核心」＝在本站出現過的字。</p>`;
     chips(); body();
+    if (p.go === 'mem' || p.go === 'quiz') run(p.go, c);
   }
-  function otherFav() {
+  // 目前篩出來的這一批
+  function current() {
+    const kind = DB.kind, v = VS(kind), lvs = v.f.lv && v.f.lv.length ? v.f.lv : LV;
+    return (wide(v.f) ? loadLvs(LV) : kind === 'gram' ? Promise.resolve() : loadLvs(lvs)).then(() => {
+      const base = kind === 'gram' ? GRAM : lvs.reduce((a, l) => a.concat(words(l) || []), []);
+      return sortList(filterList(base, v.f, kind), v.f.only === 'recent' && v.view === 'list' ? 'recent' : v.sort);
+    });
+  }
+  const actItem = it => it.kind === 'gram'
+    ? { id: it.id, type: 'grammar', jp: it.jp, zh: it.zh, lv: it.lv, source: '辭典 ' + it.lv + ' 文法', ex: it.ref.ex && it.ref.ex[0] ? [{ jp: it.ref.ex[0], zh: it.ref.ex[1] || '' }] : [] }
+    : { id: it.id, type: 'vocab', jp: it.jp, kana: it.kana, zh: it.zh, lv: it.lv, source: '辭典 ' + it.lv };
+  // 背：順序與「沒考完先補考」都在 Learn.memSteps；考：先考學過的，不夠才補沒學過的
+  // at：按下當時畫面上的節點；詞庫載入期間已經換頁就不再跳過去
+  const rangeSig = kind => { const f = Object.assign({}, VS(kind).f); delete f.only; return JSON.stringify(f); };   // 級數、場景、詞類…；「只看」不算
+  function run(what, at) {
+    const kind = DB.kind;
+    current().then(list => {
+      if (at && !at.isConnected) return;
+      if (!list.length) return App.toast('這個篩選沒有項目');
+      const back = { route: 'kb', params: here(kind), label: '回辭典' };
+      const name = KIND[kind].name;
+      if (what === 'mem') {
+        return App.go('act', { title: '背' + name, steps: Learn.memSteps('kb:' + kind, list.map(actItem), { n: N_MEM, sig: rangeSig(kind) }), back, next: { label: '再背 ' + N_MEM + ' 張', route: 'kb-run', params: { kind, what } } });
+      }
+      const seen = App.shuffle(list.filter(it => lvlOf(it) !== 'new')), fresh = App.shuffle(list.filter(it => lvlOf(it) === 'new'));
+      const pick = App.shuffle(seen.concat(fresh).slice(0, N_QUIZ)).map(actItem);
+      App.go('act', { title: '考' + name, steps: [{ type: 'choice', items: pick, params: { mode: 'mix', retry: false }, title: '考' + name }], back, next: { label: '再考 ' + N_QUIZ + ' 題', route: 'kb-run', params: { kind, what } } });
+    }).catch(() => App.toast('詞彙載入失敗，請確認連線'));
+  }
+  // 只看收藏／最近看過：同一頁下面列出其他種類（文法、句子…），不必換選單找
+  function extras(kind, only) {
+    const ids = only === 'fav' ? Object.keys(ST.fav) : recentIds(), other = ids.map(getItem).filter(it => it && it.kind !== kind), row = other.length ? `<h2 class="kb-h2">其他種類 <small class="muted">${other.length}</small></h2><div class="kb-list">${other.slice(0, 60).map(rowHTML).join('')}</div>` : '';
+    const legacy = ST.recent.filter(i => i.startsWith('w:')).length;
+    if (only !== 'fav') return row + (legacy ? `<p class="muted kb-note">另有 ${legacy} 筆舊版紀錄無法確認是哪個詞，先不顯示（進度與收藏不受影響）。</p>` : '');
+    // 辭典找不到的收藏（詞已刪、換寫法、句子等）：用卡片上存的資料列出來，可以只取消收藏（R10 native-testing C2）
     const o = Learn.views(e => e.fav).filter(v => !Learn.kbIdOf(v.id));
-    if (!o.length) return '';
-    return `<h2 class="kb-h2">其他收藏 <small class="muted">${o.length}</small></h2><div class="kb-list">${o.slice(0, 60).map(v => `<div class="kb-row kb-orph"><span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(v.jp || v.id.replace(/^[a-z]+:/, ''))}</b>${v.kana && v.kana !== v.jp ? `<span class="kb-kana jp">${esc(v.kana)}</span>` : ''}</span>
-      <span class="kb-zh">${esc(v.zh || '（辭典裡找不到這一項）')}</span></span><button type="button" class="btn sm" data-unfav="${esc(v.id)}" aria-label="取消收藏">★ 取消收藏</button></div>`).join('')}</div>`;
+    return row + (o.length ? `<h2 class="kb-h2">其他收藏 <small class="muted">${o.length}</small></h2><div class="kb-list">${o.slice(0, 60).map(v => `<div class="kb-row kb-orph"><span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(v.jp || v.id.replace(/^[a-z]+:/, ''))}</b>${v.kana && v.kana !== v.jp ? `<span class="kb-kana jp">${esc(v.kana)}</span>` : ''}</span>
+      <span class="kb-zh">${esc(v.zh || '（辭典裡找不到這一項）')}</span></span><button type="button" class="btn sm" data-unfav="${esc(v.id)}" aria-label="取消收藏">♥ 取消收藏</button></div>`).join('')}</div>` : '');
   }
-  function renderSpecial(el, which) {
-    DB = { kind: 'mix', special: which };
-    LIM = {}; PAGE = 0;
-    const t = which === 'fav' ? '⭐ 收藏' : '🕘 最近開啟';
-    const c = shell(el, which, [['辭典', { home: 1 }], [t.slice(2), { p: which }]]);
-    c.innerHTML = `<h1 class="kb-h1">${t}</h1><div class="kb-body"><p class="muted center">載入中…</p></div>`;
-    let ids = which === 'fav' ? null : ST.recent.slice();
-    const favLv = Learn.views(e => e.fav).map(v => v.lv).filter(l => LV.includes(l));
-    const lvs = [...new Set((ids || []).filter(i => i.startsWith('vs:')).map(vsLv).concat(favLv))];
-    const legacy = which === 'fav' ? 0 : ST.recent.filter(i => i.startsWith('w:')).length;
-    const nFav = which === 'fav' ? Learn.views(e => e.fav).length : 0;
-    // 收藏記的等級是加入當時的；詞後來換了等級就找不到 → 找不齊時再把其他等級載進來
-    const collect = () => (ids ? recentIds() : Object.keys(ST.fav)).map(getItem).filter(Boolean);
-    loadLvs(lvs).then(() => which === 'fav' && collect().length < nFav ? loadLvs(LV) : null).then(() => {
-      const b = c.querySelector('.kb-body'); if (!b) return;
-      const list = collect();
-      // 補載過其他等級：把收藏卡上的舊等級改成現在的，下次冷開就不必全載
-      if (which === 'fav') { let ch = 0; Learn.views(e => e.fav).forEach(v => { const k = Learn.kbIdOf(v.id), lv = k && k.startsWith('w:') ? k.split(':')[1] : '', e = App.state.learn && App.state.learn[v.id]; if (lv && e && e.m && e.m.lv !== lv) { e.m.lv = lv; ch++; } }); if (ch) App.save(); }
-      const of = which === 'fav' ? otherFav() : '';
-      b.innerHTML = (list.length ? `<div class="kb-list">${list.slice(0, 60).map(rowHTML).join('')}</div>` : of ? '' : `<p class="kb-empty">${which === 'fav' ? '還沒有收藏。點任一項右邊的 ☆ 就會收進這裡。' : '還沒有開過任何項目。'}</p>`)
-        + (legacy ? `<p class="muted kb-note">另有 ${legacy} 筆舊版紀錄無法確認是哪個詞，先不顯示（進度與收藏不受影響）。</p>` : '')
-        + of;
-      // 辭典找不到的收藏（詞已刪、換寫法、句子等）：用卡片上存的資料列出來，可以只取消收藏（R10 native-testing C2）
-      b.querySelectorAll('[data-unfav]').forEach(x => x.onclick = () => { Learn.fav(x.dataset.unfav, false); App.toast('已取消收藏'); renderSpecial(el, which); });
-    }).catch(() => { });
-  }
+  // 篩選鈕：沒篩＝「篩選」，有篩＝列出條件；全部選項收在一個面板
   function chips() {
-    const box = ROOT && ROOT.querySelector('.kb-chips'); if (!box || !DB || DB.special) return;
-    const kind = DB.kind, f = VS(kind).f;
-    const act = [];
-    if (f.lv && f.lv.length) act.push(['lv', '等級', f.lv.join('、')]);
-    if (f.st && f.st.length) act.push(['st', '狀態', f.st.map(s => ST_NAME[s]).join('、')]);
-    if (f.pos && f.pos.length) act.push(['pos', '詞類', f.pos.map(x => M.POS[x]).join('、')]);
-    if (f.sc && f.sc.length) act.push(['sc', '場景', f.sc.map(x => SCc[x] ? SCc[x].name : x).join('、')]);
-    if (f.cat && f.cat.length) act.push(['cat', '類別', f.cat.join('、')]);
-    const quick = [['todo', '只看未學', f.st && f.st.length === 2 && !f.st.includes(2)], ['fav', '⭐ 收藏', f.fav]];
-    if (kind === 'word') quick.splice(1, 0, ['core', '核心常用', f.core], ['travel', '🧳 旅遊必備', f.travel]);
-    box.innerHTML = act.map(a => `<span class="kb-fc"><button type="button" class="kb-fcb" data-a="fpanel">${a[1]}：<b>${esc(a[2])}</b></button><button type="button" class="kb-fx" data-unf="${a[0]}" aria-label="移除 ${a[1]} 篩選">✕</button></span>`).join('')
-      + `<button type="button" class="kb-add" data-a="fpanel">＋ 篩選</button>`
-      + quick.map(q => `<button type="button" class="kb-qc${q[2] ? ' on' : ''}" data-quick="${q[0]}" aria-pressed="${!!q[2]}">${q[1]}</button>`).join('');
-    const fp = ROOT.querySelector('.kb-fp');
-    if (fp && !fp.hidden) fpanel(fp);
+    const b = ROOT && ROOT.querySelector('.kb-fbtn'); if (!b || !DB || DB.special) return;
+    const f = VS(DB.kind).f, on = [f.only && onlyOpts(DB.kind).find(o => o[0] === f.only)[1], f.sc[0] && (f.sc[0] === '*tr' ? '旅遊' : SCc[f.sc[0]].name), f.pos[0] && M.POS[f.pos[0]], f.cat[0]].filter(Boolean);
+    const ls = ROOT.querySelector('[data-lvsel]'); if (ls && f.lv) ls.value = lvCur(f);
+    b.textContent = on.length ? on.slice(0, 2).join('・') + (on.length > 2 ? ` ＋${on.length - 2}` : '') : '篩選';
+    b.classList.toggle('on', !!on.length);
+    const fp = ROOT.querySelector('.kb-fp'); if (fp && !fp.hidden) fpanel(fp);
   }
   function fpanel(fp) {
-    const kind = DB.kind, f = VS(kind).f;
-    const row = (k, name, opts) => `<div class="kb-fph">${name}</div><div class="kb-fpr">${opts.map(o => `<button type="button" class="kb-qc${has(f[k], o[0]) ? ' on' : ''}" data-tog="${k}" data-val="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;
-    let h = row('lv', '等級', LV.map(l => [l, l])) + row('st', '狀態', ST_NAME.map((n, i) => [i, n]));
-    if (kind === 'word') h += row('pos', '詞類', Object.keys(M.POS).map(k => [k, M.POS[k]])) + row('sc', '場景', M.SCENES.map(s => [s.id, s.icon + s.name]));
-    else h += row('cat', '類別', M.GCAT.map(c => [c, c]));
-    fp.innerHTML = `<div class="kb-fpt"><b>篩選</b><button type="button" class="kb-qc" data-a="freset">全部清除</button><button type="button" class="kb-ib" data-a="fpanel" aria-label="關閉">✕</button></div>${h}`;
+    const kind = DB.kind, v = VS(kind), f = v.f;
+    const sel = (k, name, opts, cur) => `<label>${name}<select class="kb-s" data-f="${k}">${opts.map(o => `<option value="${esc(o[0])}"${String(o[0]) === String(cur || '') ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    const all = [['', '全部']];
+    fp.innerHTML = `<div class="kb-fg"><label>級數<select class="kb-s" data-lvsel>${(DB.lvO || []).map(o => `<option value="${o[0]}"${o[0] === lvCur(f) ? ' selected' : ''}>${o[0] === 'me' ? o[1] + '（預設）' : o[1]}</option>`).join('')}</select></label>${sel('only', '記得多少', onlyOpts(kind), f.only)}
+      ${kind === 'word' ? sel('sc', '場景', [...all, ['*tr', '旅遊必備'], ...M.SCENES.map(s => [s.id, s.name])], f.sc[0]) + sel('pos', '詞類', [...all, ...Object.keys(M.POS).map(k => [k, M.POS[k]])], f.pos[0])
+        : sel('cat', '類別', [...all, ...M.GCAT.map(c => [c, c])], f.cat[0])}
+      ${sel('view', '顯示', VIEWS, v.view)}</div>
+      <div class="kb-fe"><button type="button" class="btn sm ghost" data-a="freset">清除</button><button type="button" class="btn sm ghost" data-a="quiz">直接測驗 ${N_QUIZ} 題</button><button type="button" class="btn sm primary" data-a="fpanel">看結果 <span class="kb-cnt"></span></button></div>`;
+    cnt();
   }
+  let CNT = 0;
+  const cnt = () => {
+    if (!ROOT) return;
+    ROOT.querySelectorAll('.kb-cnt').forEach(e => { e.textContent = CNT + ' 個'; });
+    const d = ROOT.querySelector('.kb-do'); if (!d) return;
+    d.hidden = !CNT;   // 篩出 0 個：沒東西可背、可考
+    d.querySelector('[data-a="mem"]').textContent = `背 ${Math.min(N_MEM, CNT)} 個字，背完就考`;
+  };
   function body() {
     if (!ROOT || !DB || DB.special) return;
     const b = ROOT.querySelector('.kb-body'); if (!b) return;
-    const kind = DB.kind, v = VS(kind), f = v.f;
-    const lvs = f.lv && f.lv.length ? f.lv : LV;
-    const ready = kind === 'gram' ? Promise.resolve() : loadLvs(lvs);
-    ready.then(() => {
-      if (!b.isConnected) return;
-      const base = kind === 'gram' ? GRAM : lvs.reduce((a, l) => a.concat(words(l) || []), []);
-      // 狀態值在 f.st 為數字陣列
-      const list = sortList(filterList(base, f, kind), v.sort);
-      const cnt = ROOT.querySelector('.kb-cnt'); if (cnt) cnt.textContent = list.length + ' 項';
+    const kind = DB.kind, v = VS(kind), f = v.f, w = wide(f);
+    current().then(list => {
+      if (!b.isConnected || DB.kind !== kind) return;
+      CNT = list.length; cnt();
       b.className = 'kb-body v-' + v.view;
-      if (!list.length) { b.innerHTML = `<p class="kb-empty">沒有符合的項目。<button type="button" class="kb-qc" data-a="freset">清除篩選</button></p>`; return; }
-      if (v.view === 'table') b.innerHTML = tableHTML(list, kind);
-      else if (v.view === 'board') b.innerHTML = boardHTML(list);
-      else if (v.view === 'gallery') b.innerHTML = galleryHTML(list);
-      else b.innerHTML = listHTML(groupList(list, v.group, kind));
+      const ex = w ? extras(kind, f.only) : '';
+      if (!list.length && !ex) b.innerHTML = `<p class="kb-empty">${f.only === 'fav' ? '還沒有收藏。點任一項右邊的 ♡ 就會收進這裡。' : f.only === 'recent' ? '還沒有看過任何項目。' : '沒有符合的項目。'}<button type="button" class="kb-qc" data-a="freset">清除篩選</button></p>`;
+      else b.innerHTML = (!list.length ? '' : v.view === 'table' ? tableHTML(list, kind) : listHTML(groupList(list, w ? 'none' : v.group, kind))) + ex;
+      b.querySelectorAll('[data-unfav]').forEach(x => x.onclick = () => { Learn.fav(x.dataset.unfav, false); App.toast('已取消收藏'); body(); });
     }).catch(() => { b.innerHTML = App.failHTML('詞彙載入失敗，可能是網路中斷', 'kb-empty'); });
   }
   function listHTML(groups) {
@@ -401,9 +418,9 @@
       const k = DB.kind + '|' + g.key;
       const open = PR.grp[k] !== undefined ? PR.grp[k] : (first || groups.length === 1);
       first = false;
-      const done = g.items.filter(x => stOf(x.id) === 2).length, lim = LIM[k] || 20;
+      const done = g.items.filter(x => stOf(x.id) === KNOWN).length, lim = LIM[k] || 20;
       return `<section class="kb-grp${open ? ' open' : ''}">
-        <button type="button" class="kb-gh" data-grp="${esc(k)}" aria-expanded="${open}"><span class="kb-car">${open ? '▾' : '▸'}</span><span class="kb-gn">${g.icon ? g.icon + ' ' : ''}${esc(g.name)}</span><span class="kb-gc">${g.items.length}</span>${bar(done, g.items.length)}<span class="kb-gp">${Math.round(done / g.items.length * 100)}%</span></button>
+        <button type="button" class="kb-gh" data-grp="${esc(k)}" aria-expanded="${open}"><span class="kb-car">${open ? '▾' : '▸'}</span><span class="kb-gn">${g.icon ? g.icon + ' ' : ''}${esc(g.name)}</span><span class="kb-gc">${done ? done + '／' : ''}${g.items.length}</span></button>
         ${open ? `<div class="kb-list">${g.items.slice(0, lim).map(rowHTML).join('')}</div>${g.items.length > lim ? `<button type="button" class="kb-more" data-more="${esc(k)}">顯示更多（還有 ${g.items.length - lim}）</button>` : ''}` : ''}</section>`;
     }).join('');
   }
@@ -417,28 +434,10 @@
       </tbody></table></div>
       ${pages > 1 ? `<div class="kb-pager"><button type="button" class="kb-qc" data-page="${PAGE - 1}"${PAGE ? '' : ' disabled'}>‹ 上一頁</button><span>${PAGE + 1} / ${pages}</span><button type="button" class="kb-qc" data-page="${PAGE + 1}"${PAGE < pages - 1 ? '' : ' disabled'}>下一頁 ›</button></div>` : ''}`;
   }
-  function boardHTML(list) {
-    return `<div class="kb-board">${[0, 1, 2].map(s => {
-      const items = list.filter(x => stOf(x.id) === s), k = 'board|' + s, lim = LIM[k] || 30;
-      return `<div class="kb-col" data-drop="${s}"><div class="kb-colh">${ST_ICON[s]} ${ST_NAME[s]}<small>${items.length}</small></div>
-        ${items.slice(0, lim).map(it => `<div class="kb-card" draggable="${DESK()}" data-drag="${esc(it.id)}"><button type="button" class="kb-cardt" data-open="${esc(it.id)}"><b class="jp">${esc(it.jp)}</b>${it.kana && it.kana !== it.jp ? `<span class="kb-kana jp">${esc(it.kana)}</span>` : ''}<small>${esc(it.zh)}</small></button>
-          <div class="kb-cardb">${[0, 1, 2].filter(x => x !== s).map(x => `<button type="button" class="kb-mv" data-setst="${esc(it.id)}" data-s="${x}">→ ${ST_NAME[x]}</button>`).join('')}</div></div>`).join('')}
-        ${items.length > lim ? `<button type="button" class="kb-more" data-more="${k}" data-step="30">顯示更多（還有 ${items.length - lim}）</button>` : ''}</div>`;
-    }).join('')}</div>`;
-  }
-  function galleryHTML(list) {
-    const k = 'gallery', lim = LIM[k] || 24;
-    return `<p class="muted kb-tip">點卡片翻面看讀音與中文，當閃卡用。</p><div class="kb-gal">${list.slice(0, lim).map(it => `<div class="kb-gcard" data-flip="1" role="button" tabindex="0">
-      <div class="kb-gf"><b class="jp">${esc(it.jp)}</b>${lvB(it.lv)}</div>
-      <div class="kb-gb"><span class="kb-kana jp">${esc(it.kana || '')}</span><span class="kb-ro">${esc(romaji(it.kana))}</span><span>${esc(it.zh)}</span>${window.Loan ? Loan.html(it.jp, 'kb-og') : ''}
-        <span class="kb-gbt">${sayB(it.jp, 1)}<button type="button" class="kb-qc" data-open="${esc(it.id)}">開啟</button></span></div></div>`).join('')}</div>
-      ${list.length > lim ? `<button type="button" class="kb-more" data-more="${k}" data-step="24">顯示更多（還有 ${list.length - lim}）</button>` : ''}`;
-  }
-
   /* ---------------- 動詞變化頁 ---------------- */
   function renderConj(el) {
     DB = { kind: 'conj', special: 'conj' };
-    const c = shell(el, 'conj', [['辭典', { home: 1 }], ['動詞變化', { p: 'conj' }]]);
+    const c = shell(el, 'conj', [['辭典', {}], ['動詞變化', { p: 'conj' }]]);
     const KN = { form: '變化形', tense: '時態', aspect: '體貌' };
     c.innerHTML = `<h1 class="kb-h1">🔁 動詞變化<small class="kb-cnt">${CONJ.length} 項</small></h1>
       ${['form', 'tense', 'aspect'].map((k, i) => { const items = CONJ.filter(x => x.ref.kind === k); return items.length ? `<section class="kb-grp open"><div class="kb-gh static"><span class="kb-gn">${KN[k]}</span><span class="kb-gc">${items.length}</span></div><div class="kb-list">${items.map(rowHTML).join('')}</div></section>` : ''; }).join('')}`;
@@ -449,7 +448,7 @@
   function formTable(f) { return `<table class="kb-ft">${M.CONJ.filter(c => f[c.id]).map(c => `<tr><th><button type="button" class="kb-lnk" data-open="cj:${c.id}">${esc(c.name)}</button></th><td class="jp">${esc(f[c.id])}${sayB(f[c.id], 1)}</td></tr>`).join('')}</table>`; }
   function itemHTML(it, mode) {
     const s = stOf(it.id), r = it.ref;
-    const crumb = mode === 'full' ? crumbs([['辭典', { home: 1 }], ...(it.lv ? [[it.lv, { p: 'lv', lv: it.lv }]] : []), [KIND[it.kind].name, it.kind === 'conj' ? { p: 'conj' } : { p: 'db', kind: it.kind, lv: it.lv }], [it.jp, {}]]) : '';
+    const crumb = mode === 'full' ? crumbs([['辭典', {}], ...(it.lv ? [[it.lv, { p: 'lv', lv: it.lv }]] : []), [KIND[it.kind].name, it.kind === 'conj' ? { p: 'conj' } : { p: 'db', kind: it.kind, lv: it.lv }], [it.jp, {}]]) : '';
     let props = `${lvB(it.lv)}`, main = '', more = '';
     if (it.kind === 'word') {
       props += `<span class="kb-pp">${esc(scName(it.sc[0]))}</span>${it.sc.slice(1).filter(x => SCc[x]).map(x => `<span class="kb-pp">${esc(scName(x))}</span>`).join('')}<span class="kb-pp">${esc(M.POS[it.pos] || '')}${it.grp ? '・' + esc(M.GRP[it.grp] || '') : ''}</span>${it.core ? '<span class="kb-pp core">核心常用</span>' : ''}`;
@@ -459,13 +458,15 @@
       // 例句先挑基本用法：文法級數低（N5 起）、句子短的優先，不拿高級句型的例句當第一句
       const ex = it.jp.length >= 2 ? M.gram.filter(g => g.ex && g.ex[0] && g.ex[0].includes(it.jp)).map(g => [(['N5', 'N4', 'N3', 'N2', 'N1'].indexOf(g.lv) + 1 || 6) * 100 + g.ex[0].length, g]).sort((a, b) => a[0] - b[0]).map(x => x[1])[0] || null : null;
       if (ex) main += `<div class="kb-ex"><div class="kb-exj jp">${esc(ex.ex[0])}${sayB(ex.ex[0], 1)}</div><div class="muted">${esc(ex.ex[1] || '')}</div><button type="button" class="kb-lnk" data-open="${esc(ex.id)}">出自文法 ${esc(ex.pat)}</button></div>`;
+      more += App.strokeFold(it.jp);
       if (isVerb(it) && M.conjugate) { const f = M.conjugate(it.jp, it.grp); if (f) more += tog('conj', '🔁 動詞變化表', formTable(f), false); }
       else if (M.adjForms) { const a = M.adjForms(it.jp, it.pos); if (a) more += tog('adj', '🔁 形容詞變化', `<table class="kb-ft">${Object.keys(a).map(k => `<tr><th>${esc(k)}</th><td class="jp">${esc(a[k])}</td></tr>`).join('')}</table>`, false); }
       const kan = (it.jp.match(/[一-鿿]/g) || []).slice(0, 2), rel = [];
       kan.forEach(ch => { for (const lv of LV) for (const w of words(lv) || []) { if (rel.length >= 12) break; if (w !== it && w.jp.includes(ch) && !rel.includes(w)) rel.push(w); } });
       const same = (words(it.lv) || []).filter(w => w !== it && w.sc[0] === it.sc[0]).sort((a, b) => Math.abs(a.ord - it.ord) - Math.abs(b.ord - it.ord)).slice(0, 10);
-      more += rel.length ? `<div class="kb-relh">同漢字的詞</div><div class="kb-rels">${rel.map(w => relChip(w.id)).join('')}</div>` : '';
-      more += same.length ? `<div class="kb-relh">同場景（${esc(scName(it.sc[0]))}）</div><div class="kb-rels">${same.map(w => relChip(w.id)).join('')}</div>` : '';
+      more = `<div data-relx="${esc(it.id)}"></div>` + more; relSoon();
+      more += tog('rel', '同漢字、同場景的詞', (rel.length ? `<div class="kb-relh">同漢字</div><div class="kb-rels">${rel.map(w => relChip(w.id)).join('')}</div>` : '')
+        + (same.length ? `<div class="kb-relh">同場景（${esc(scName(it.sc[0]))}）</div><div class="kb-rels">${same.map(w => relChip(w.id)).join('')}</div>` : ''), false);
     } else if (it.kind === 'gram') {
       props += `<span class="kb-pp">${esc(it.cat)}</span>`;
       main = `<dl class="kb-dl"><dt>意思</dt><dd>${esc(it.zh)}</dd>${r.conn ? `<dt>接續</dt><dd class="jp">${esc(r.conn)}</dd>` : ''}</dl>`;
@@ -482,7 +483,7 @@
         <div class="kb-step"><div class="kb-relh">學完可接 ➡</div><div class="kb-rels">${post.length ? post.slice(0, 12).map(relChip).join('') : '<span class="muted">—</span>'}</div></div></div>`;
       more += tog('rel', '↔ 相近／對比', r.rel.length ? `<div class="kb-rels">${r.rel.map(relChip).join('')}</div>` : '', true);
       more += tog('cj', '🔁 用到的變化', (r.conj || []).length ? `<div class="kb-rels">${r.conj.map(c => relChip('cj:' + c)).join('')}</div>` : '', false);
-      more += `<p class="muted kb-tip">「下一步」推薦會先補齊未標「已掌握」的先修；已會的可直接標記已掌握。</p>`;
+      more += `<p class="muted kb-tip">「下一步」會先推薦還沒記住的先修；已經會的可以直接標「記住了」。</p>`;
     } else {
       const c = r, KN = { form: '變化形', tense: '時態', aspect: '體貌' };
       props += `<span class="kb-pp">${KN[c.kind] || ''}</span>`;
@@ -502,7 +503,7 @@
       <div class="kb-props">${props}</div>
       <div class="kb-seg" role="group" aria-label="學習狀態">${ST_NAME.map((n, i) => `<button type="button" class="kb-sg${s === i ? ' on' : ''}" data-setst="${esc(it.id)}" data-s="${i}" aria-pressed="${s === i}">${ST_ICON[i]} ${n}</button>`).join('')}</div>
       ${main}${more}
-      <div class="kb-iact">${it.kind !== 'conj' ? App.trackBtn(trackItem(it)) + (App.noteBtn ? App.noteBtn(trackItem(it)) : '') : ''}<button type="button" class="btn sm" data-a="to3d" data-id="${esc(it.id)}">🌳 先學／後續</button></div>
+      <div class="kb-iact">${it.kind !== 'conj' && App.noteBtn ? App.noteBtn(trackItem(it)) : ''}<button type="button" class="btn sm" data-a="to3d" data-id="${esc(it.id)}">🌳 先學／後續</button></div>
     </article>`;
   }
   function openItem(id) {
@@ -526,34 +527,42 @@
     const id = p && p.id;
     CUR = { page: id };
     el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
+    const ld = el.firstElementChild;   // 載入期間換到別頁就不要蓋過去
     needFor(id).then(() => {
-      if (!el.isConnected) return;
+      if (!ld.isConnected) return;
       const it = getItem(id);
-      const c = shell(el, it ? (it.lv ? it.lv + '/' + it.kind : it.kind) : '', [['辭典', { home: 1 }]]);
+      const c = shell(el, it ? (it.lv ? it.lv + '/' + it.kind : it.kind) : '', [['辭典', {}]]);
       ROOT.classList.add('full');
       if (!it) { c.innerHTML = '<p class="kb-empty">找不到這個項目。</p>'; return; }
       touch(id);
       ROOT.querySelector('.kb-main .kb-crumb').remove();
       c.innerHTML = itemHTML(it, 'full');
-    }).catch(() => { el.innerHTML = App.failHTML(); });
+    }).catch(() => { if (ld.isConnected) el.innerHTML = App.failHTML(); });
   }
 
   /* ---------------- 事件 ---------------- */
   function rerender() { App.render(); }
   function onChange(e) {
-    const t = e.target;
-    if (t.dataset.set && DB && !DB.special) { VS(DB.kind)[t.dataset.set] = t.value; savePR(); LIM = {}; PAGE = 0; body(); }
+    const t = e.target, d = t.dataset;
+    if (d.type !== undefined) return openType(t.value);
+    if (!DB || DB.special) return;
+    const v = VS(DB.kind), f = v.f;
+    if (d.lvsel !== undefined) f.lv = t.value === 'me' ? profLvs() : t.value === 'all' ? LV.slice() : [t.value];
+    else if (d.f === 'view') { if (t.value === 'tree' || t.value === 'mind3d') return App.go(t.value); v.view = t.value; }
+    else if (d.f === 'only') { setOnly(f, t.value); CUR = here(DB.kind); App.replaceEntry('kb', CUR); }
+    else if (d.f) f[d.f] = t.value ? [t.value] : [];
+    else return;
+    savePR(); LIM = {}; PAGE = 0; chips(); body();
   }
   function onClick(e) {
-    const t = e.target.closest('[data-say],[data-fav],[data-st],[data-setst],[data-open],[data-nav],[data-tree],[data-go],[data-a],[data-view],[data-quick],[data-tog],[data-unf],[data-grp],[data-more],[data-page],[data-sortby],[data-full],[data-flip]');
+    const t = e.target.closest('[data-say],[data-fav],[data-st],[data-setst],[data-open],[data-nav],[data-tree],[data-go],[data-a],[data-grp],[data-more],[data-page],[data-sortby],[data-full]');
     if (!t || !ROOT.contains(t)) return;
     if (e.target.closest('.track-btn')) return;
     const d = t.dataset;
     if (d.say) { e.stopPropagation(); return App.speak(d.say); }
-    if (d.fav) { if (ST.fav[d.fav]) delete ST.fav[d.fav]; else ST.fav[d.fav] = 1; saveST(); document.querySelectorAll(`[data-fav="${CSS.escape(d.fav)}"]`).forEach(b => { b.classList.toggle('on', !!ST.fav[d.fav]); b.textContent = ST.fav[d.fav] ? '★' : '☆'; }); return; }
-    if (d.st) { const s = (stOf(d.st) + 1) % 3; setSt(d.st, s); document.querySelectorAll(`[data-st="${CSS.escape(d.st)}"]`).forEach(b => { b.className = 'kb-ib kb-st s' + s; b.textContent = ST_ICON[s]; b.title = ST_NAME[s]; b.setAttribute('aria-label', '狀態：' + ST_NAME[s]); }); refreshItem(); return; }
-    if (d.setst) { setSt(d.setst, +d.s); if (DB && !DB.special && VS(DB.kind).view === 'board') body(); else document.querySelectorAll(`[data-st="${CSS.escape(d.setst)}"]`).forEach(b => { b.className = 'kb-ib kb-st s' + d.s; b.textContent = ST_ICON[+d.s]; }); refreshItem(); return; }
-    if (d.flip) { t.classList.toggle('flip'); return; }
+    if (d.fav) { if (ST.fav[d.fav]) delete ST.fav[d.fav]; else ST.fav[d.fav] = 1; saveST(); document.querySelectorAll(`[data-fav="${CSS.escape(d.fav)}"]`).forEach(b => { b.classList.toggle('on', !!ST.fav[d.fav]); b.textContent = ST.fav[d.fav] ? '♥' : '♡'; b.setAttribute('aria-pressed', !!ST.fav[d.fav]); }); return; }
+    if (d.st) { const s = (stOf(d.st) + 1) % 4; setSt(d.st, s); document.querySelectorAll(`[data-st="${CSS.escape(d.st)}"]`).forEach(b => { b.className = 'kb-ib kb-st s' + s; b.textContent = ST_ICON[s]; b.title = ST_NAME[s]; b.setAttribute('aria-label', '狀態：' + ST_NAME[s]); }); refreshItem(); return; }
+    if (d.setst) { setSt(d.setst, +d.s); document.querySelectorAll(`[data-st="${CSS.escape(d.setst)}"]`).forEach(b => { b.className = 'kb-ib kb-st s' + d.s; b.textContent = ST_ICON[+d.s]; }); refreshItem(); return; }
     if (d.open) { closeDrawer(); return openItem(d.open); }
     if (d.full) return App.go('kb-page', { id: d.full });
     if (d.tree) { PR.tree = PR.tree || Object.fromEntries(LV.map(l => [l, l === profLv() ? 1 : 0])); PR.tree[d.tree] = PR.tree[d.tree] ? 0 : 1; savePR(); const s = ROOT.querySelector('.kb-side'); s.innerHTML = treeHTML(curKey(CUR || {})); return; }
@@ -566,24 +575,10 @@
       return App.go('kb', { p: d.nav });
     }
     if (d.go) { let p = {}; try { p = JSON.parse(d.go); } catch (er) { } return App.go('kb', p); }
-    if (d.view) { VS(DB.kind).view = d.view; savePR(); ROOT.querySelectorAll('.kb-vt').forEach(b => { b.classList.toggle('on', b.dataset.view === d.view); b.setAttribute('aria-selected', b.dataset.view === d.view); }); LIM = {}; PAGE = 0; return body(); }
-    if (d.quick) {
-      const f = VS(DB.kind).f;
-      if (d.quick === 'todo') f.st = f.st && f.st.length === 2 && !f.st.includes(2) ? [] : [0, 1];
-      else f[d.quick] = !f[d.quick];
-      savePR(); LIM = {}; PAGE = 0; chips(); return body();
-    }
-    if (d.tog) {
-      const f = VS(DB.kind).f, k = d.tog, val = k === 'st' ? +d.val : d.val;
-      f[k] = (f[k] || []).includes(val) ? f[k].filter(x => x !== val) : (f[k] || []).concat(val);
-      if (k === 'lv' && !f.lv.length) f.lv = profLvs();
-      savePR(); LIM = {}; PAGE = 0; chips(); return body();
-    }
-    if (d.unf) { const f = VS(DB.kind).f; f[d.unf] = d.unf === 'lv' ? LV.slice() : []; savePR(); LIM = {}; PAGE = 0; chips(); return body(); }
     if (d.grp) { const sec = t.closest('.kb-grp'), open = !sec.classList.contains('open'); PR.grp[d.grp] = open; savePR(); return body(); }
     if (d.more) { LIM[d.more] = (LIM[d.more] || (+d.step || 20)) + (+d.step || 40); return body(); }
     if (d.page) { PAGE = +d.page; body(); const b = ROOT.querySelector('.kb-body'); if (b) b.scrollIntoView({ block: 'start' }); return; }
-    if (d.sortby) { VS(DB.kind).sort = d.sortby; savePR(); const s = ROOT.querySelector('select[data-set="sort"]'); if (s) s.value = d.sortby; return body(); }
+    if (d.sortby) { VS(DB.kind).sort = d.sortby; savePR(); return body(); }
     const a = d.a;
     if (a === 'drawer') {
       const open = ROOT.classList.toggle('drawer');
@@ -592,17 +587,17 @@
       return;
     }
     if (a === 'peekx') return closePeek();
-    if (a === 'lvcard') { PR.home = PR.home || {}; PR.home[d.lv] = !homeOpen(d.lv); savePR(); return rerender(); }
-    if (a === 'fpanel') { const fp = ROOT.querySelector('.kb-fp'); fp.hidden = !fp.hidden; if (!fp.hidden) fpanel(fp); return; }
-    if (a === 'freset') { const v = VS(DB.kind); v.f = { lv: profLvs() }; savePR(); const q = ROOT.querySelector('.kb-q'); if (q) q.value = ''; LIM = {}; PAGE = 0; chips(); return body(); }
+    if (a === 'mem' || a === 'quiz') return run(a, t);
+    if (a === 'fpanel') { const fp = ROOT.querySelector('.kb-fp'); fp.hidden = !fp.hidden; ROOT.querySelector('.kb-fbtn').setAttribute('aria-expanded', String(!fp.hidden)); if (!fp.hidden) fpanel(fp); return; }
+    if (a === 'freset') { const v = VS(DB.kind); setOnly(v.f, ''); Object.assign(v, defV(DB.kind), { f: { lv: v.f.lv } }); CUR = here(DB.kind); App.replaceEntry('kb', CUR); savePR(); LIM = {}; PAGE = 0; chips(); return body(); }
     if (a === 'to3d') return App.go('tree', { focus: d.id });
     if (a === 'lvknown') {
       // 不跳 confirm：直接標記，提供一鍵復原
-      const ch = GRAM.filter(g => LVI[g.lv] <= LVI[d.lv] && stOf(g.id) !== 2).map(g => [g.id, stOf(g.id) === 1]);
-      ch.forEach(([id]) => setSt(id, 2, true)); saveST(); rerender();
-      App.toast(`✓ 已把 ${d.lv} 以下 ${ch.length} 條文法標為已掌握 <button type="button" class="kb-undo">復原</button>`, 'ok');
+      const LL = App.state.learn, ch = GRAM.filter(g => LVI[g.lv] <= LVI[d.lv] && stOf(g.id) !== KNOWN).map(g => { const k = Learn.idOf(g.id); return [g.id, k, LL[k] ? JSON.stringify(LL[k]) : '']; });
+      ch.forEach(([id]) => setSt(id, KNOWN, true)); saveST(); rerender();
+      App.toast(`✓ 已把 ${d.lv} 以下 ${ch.length} 條文法標為記住了 <button type="button" class="kb-undo">復原</button>`, 'ok');
       const u = document.querySelector('#toastBox .toast:last-child .kb-undo');
-      if (u) u.onclick = () => { ch.forEach(([id, ing]) => setSt(id, ing ? 1 : 0, true)); saveST(); rerender(); u.closest('.toast').remove(); };
+      if (u) u.onclick = () => { ch.forEach(([, k, old]) => { if (old) App.state.learn[k] = JSON.parse(old); else delete App.state.learn[k]; }); saveST(); rerender(); u.closest('.toast').remove(); };
       return;
     }
   }
@@ -620,9 +615,8 @@
     if (p.p === 'db') renderDB(el, p);
     else if (p.p === 'lv' && LV.includes(p.lv)) renderLv(el, p.lv);
     else if (p.p === 'conj') renderConj(el);
-    else if (p.p === 'fav' || p.p === 'recent') renderSpecial(el, p.p);
-    else if (!p.home) { const v = VS('word'); v.f = Object.assign({}, v.f, { lv: profLvs() }); savePR(); renderDB(el, { p: 'db', kind: 'word' }); }
-    else renderHome(el);
+    else if (p.p === 'fav' || p.p === 'recent') renderDB(el, { p: 'db', kind: 'word', only: p.p });
+    else renderDB(el, { p: 'db', kind: 'word' });
     const y = SCROLL[JSON.stringify(p)];
     if (y) setTimeout(() => scrollTo(0, y), 60);
   }
@@ -631,7 +625,9 @@
     document.addEventListener('profilechange', () => { const m = document.getElementById('main'); if (m && /route-kb/.test(m.className)) App.render(); });
   }
   M.kb = { ST, saveST, stOf, setSt, getItem, words, loadLv, gramPath, why: id => WHY.get(id) || null, open: id => App.go('kb-page', { id }) };
-  App.register('kb', { title: '辭典', icon: '📘', nav: false, navParent: 'lookup', render });
+  App.register('kb', { title: '辭典', icon: '📘', nav: false, navParent: 'path', render });
+  // 結算頁「再背／再考」：只負責出下一批
+  App.register('kb-run', { title: '辭典', icon: '📘', nav: false, navParent: 'kb', transient: true, render(el, p) { el.innerHTML = '<p class="center muted">載入中…</p>'; DB = { kind: (p || {}).kind === 'gram' ? 'gram' : 'word', special: null }; run((p || {}).what === 'quiz' ? 'quiz' : 'mem', el.firstElementChild); } });
   App.register('kb-page', { title: '辭典', icon: '📘', nav: false, navParent: 'kb', render: renderPage });
   // 舊路由 mind：轉址（{focus} 進相依樹，其餘進知識庫）
   App.register('mind', { title: '辭典', icon: '📘', nav: false, navParent: 'kb', transient: true, render(el, p) { p = p || {}; App.go(p.focus ? 'tree' : 'kb', p.focus ? { focus: p.focus } : {}); } });

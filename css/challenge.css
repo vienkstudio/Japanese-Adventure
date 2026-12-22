@@ -65,3 +65,30 @@
 .ch-review li.ok{background:var(--ok-t)}
 .ch-review li.ng{background:var(--err-t)}
 .ch-mt.low{color:var(--err)}
+
+/* V3.47.0 日檢測驗：小卷為主、四科、整套；弱項圖；列印 */
+.ch-lvs{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}
+.ch-lvs select{flex:1;min-height:46px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;font-weight:700;padding:0 var(--sp-3)}
+.ch .btn.block{margin:0 0 var(--sp-2);flex-direction:column;gap:2px;min-height:56px}
+.ch .btn.block>small{font-weight:400;font-size:var(--fs-xs)}
+.ch-4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin:0 0 var(--sp-2)}
+.ch-4 button{display:grid;gap:2px;min-height:60px;padding:var(--sp-2);border:1px solid var(--line2);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;cursor:pointer}
+.ch-4 small,.ch-rd p{color:var(--muted);font-size:var(--fs-xs)}
+.ch-rd h2{font-size:var(--fs-md);margin:var(--sp-2) 0}
+.ch-hist{list-style:none;margin:0;padding:0}
+.ch-hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-2);align-items:center;font-size:var(--fs-sm);padding:4px 0}
+.ch-hist i{height:8px;border-radius:999px;background:var(--chip);overflow:hidden}.ch-hist i b{display:block;height:100%;background:var(--pri)}
+.ch-hist em{font-style:normal}
+.ch-set{margin-top:var(--sp-3)}.ch-set summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-weight:700}
+.ch-chk{display:flex;align-items:center;gap:var(--sp-2);min-height:44px}
+.ch-chk input{width:20px;height:20px}
+#ch-paper{display:none}
+.ch-mv{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin-top:var(--sp-2)}
+@media print{
+  body.ch-printing>*:not(#ch-paper){display:none!important}
+  body.ch-printing{background:white;color:black}
+  body.ch-printing #ch-paper{display:block;padding:0 1em}
+  body.ch-printing #ch-paper,body.ch-printing #ch-paper *{color:black!important;background:white!important;border-color:black!important;box-shadow:none!important}
+  #ch-paper .q{break-inside:avoid;margin:0 0 1em}#ch-paper .q p{margin:0}#ch-paper ol{margin:4px 0 0;padding-left:2em}
+  #ch-paper .key{break-before:page}
+}

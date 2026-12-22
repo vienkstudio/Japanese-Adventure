@@ -6,14 +6,14 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.46.1';
+  const APP_VERSION = '3.48.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
   const fresh = () => JSON.parse(JSON.stringify(DEF));
   /* ---- 單一程度 profile（取代 world.lv、trip.level、L1–L4）與外觀 ui ---- */
   const LV_IDS = ['zero', 'n5', 'n4', 'n3', 'n2', 'n1'];
-  const LV_NAMES = { zero: '完全沒學過', n5: '會五十音', n4: '會簡單句', n3: '日常會話', n2: '工作程度', n1: '已過 N2・準備 N1' };   // 評審 v18：要考 N1 的人選得到
+  const LV_NAMES = { zero: '入門', n5: 'N5', n4: 'N4', n3: 'N3', n2: 'N2', n1: 'N1' };   // V3.48.0 級數只有這一套說法（入門、N5–N1）
   const LV_DESC = { zero: '從五十音開始，每個字都有讀音和中文', n5: '看得懂假名，想學旅行常用句', n4: '會說簡單的句子，想更自然', n3: '能日常對話，想聽懂店員的各種說法', n2: '能用敬語，想練交涉與正式場合', n1: '幾乎沒問題，想挑戰言外之意' };
   const ASSIST_DEF = { zero: 'full', n5: 'full', n4: 'some', n3: 'some', n2: 'none', n1: 'none' };   // N3 仍給讀音（N2 以上漢字多），中文收在提示
   const OLD2LV = { K0: 'zero', N5: 'n5', N4: 'n4', N3: 'n3', N2: 'n2', N1: 'n1' };
@@ -212,7 +212,7 @@
   function voiceWarn() {
     if (warned || voiceOK() !== false) return;
     warned = true;
-    toast('🔇 找不到日文語音：聽力題改成看文字（手冊、特訓、不會清單頁上方有安裝方法）');
+    toast('🔇 找不到日文語音：聽力題改成看文字（手冊、特訓頁上方有安裝方法）');
   }
   function voiceHTML() { return voiceOK() === false ? `<div class="voice-warn">${VOICE_TIP}</div>` : ''; }
   /* ---- 語音包：S.voice = {pack, voiceURI, rate, pitch}（rate／pitch 是使用者微調倍率，預設 1） ---- */
@@ -333,10 +333,10 @@
     return S2.has(h) ? { v, url: 'audio/voice/' + v.id + '/' + h + '.mp3' } : null;
   }
   // 同步開始播放；回傳 Promise<boolean>（true＝真的播出來了）。onFail：播放失敗（離線沒快取、被擋）時呼叫
-  function startClip(hit, rate, onFail) {
+  function startClip(hit, rate, onFail, onEnd) {
     const my = ++CLIP.req, a = audioEl();
     try { a.pause(); } catch (e) { }
-    a.onerror = null; a.src = CLIP.blob[hit.url] || hit.url;
+    a.onerror = null; a.onended = onEnd ? () => { if (my === CLIP.req) onEnd(true); } : null; a.src = CLIP.blob[hit.url] || hit.url;
     a.preservesPitch = true; a.playbackRate = clampN((rate || 0.85) / 0.85 * vcfg().rate, 0.5, 2, 1); a.volume = vol('tts');
     const fail = () => { if (my === CLIP.req && onFail) onFail(); return false; };
     a.onerror = () => { fail(); };
@@ -408,18 +408,19 @@
       const hit = clipFor(text);   // 同步判斷（iOS 要在點擊當下開始播放）
       if (hit) {
         try { speechSynthesis.cancel(); } catch (e) { }
-        startClip(hit, rate, () => speakJP(text, rate, Object.assign({}, opts, { noClip: true })));
+        startClip(hit, rate, () => speakJP(text, rate, Object.assign({}, opts, { noClip: true })), opts && opts.onEnd);
         return;
       }
     }
     CLIP.req++; if (CLIP.au) try { CLIP.au.pause(); } catch (e) { }
-    if (voiceOK() === false) { voiceWarn(); return; }
+    if (voiceOK() === false) { voiceWarn(); if (opts && opts.onEnd) opts.onEnd(false); return; }
     speechSynthesis.cancel();
     const t = opts && opts.g ? Object.assign({ chunk: false, caption: false }, voiceFor({ g: opts.g, rate: rate || 0.85, pitch: opts.pitch })) : ttsVoice(rate || 0.85);
     // 慢速／長輩：在標點處切成短句逐句念，停頓更明顯
     const parts = t.chunk ? String(text).split(/(?<=[、。！？!?，,…\n])/).map(s => s.trim()).filter(Boolean) : [String(text)];
-    parts.forEach(s => {
+    parts.forEach((s, i) => {   // opts.onEnd(true 念完／false 被打斷)
       const u = new SpeechSynthesisUtterance(s);
+      if (opts && opts.onEnd && i === parts.length - 1) { u.onend = () => opts.onEnd(true); u.onerror = () => opts.onEnd(false); }
       u.lang = 'ja-JP'; u.rate = t.rate; u.pitch = t.pitch; u.volume = vol('tts');
       if (t.voice) u.voice = t.voice;
       speechSynthesis.speak(u);
@@ -428,6 +429,8 @@
     if (t.caption) toast(`🔊 ${esc(text)}`, 'tts-cap');
   }
   try { speechSynthesis.addEventListener('voiceschanged', () => document.dispatchEvent(new CustomEvent('voiceschange'))); } catch (e) { }
+
+  function stopSpeak() { CLIP.req++; try { if (CLIP.au) CLIP.au.pause(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } }
 
   function toast(msg, type) {
     let box = document.getElementById('toastBox');
@@ -507,7 +510,7 @@
     S.log = S.log.slice(0, 50);
     const after = levelOf(S.xp);
     save();
-    toast(`✨ +${n} XP ${reason ? '・' + esc(reason) : ''}`, 'xp');
+    // V3.48.0 Lv.、XP 只在「我的」看，作答中不再跳 +XP、升級視窗
     // 升級彈窗等其他彈窗（結果畫面）關掉後才出現，避免兩個主按鈕疊在一起
     const page = CUR, start = Date.now();
     const lvModal = () => {
@@ -518,7 +521,6 @@
       if (document.querySelector('.modal-bg')) return setTimeout(lvModal, 400);
       modal(`<div class="lvup">${mascot('cheer', 88)}</div><h2>升級！Lv.${after}</h2><p>獲得稱號：<b>${esc(titles()[after - 1] || titles()[titles().length - 1])}</b></p>${unlockHTML(after)}`, [{ label: '太棒了！', cls: 'primary' }]);
     };
-    if (after > before) setTimeout(lvModal, 600);
     if (after > before) remindBackup(`升到 Lv.${after} 了`);
     return { gained: n, levelUp: after > before };
   }
@@ -593,7 +595,7 @@
       <h2>${esc(opts.title || (n ? '過關！' : '再試一次'))}</h2>
       <div class="ac-sum">${tot != null ? `<div><b>${opts.correct}／${tot}</b><small>答對</small></div><div><b>${rate}%</b><small>答對率</small></div>` : ''}<div><b>${dueT}</b><small>明天到期</small></div><div><b>🔥${sk}</b><small>連勝天數</small></div></div>
       <div class="ac-stars" role="img" aria-label="${n} 顆星">${[0, 1, 2].map(i => `<span class="ac-star${i < n ? ' on' : ''}" style="--i:${i}" aria-hidden="true">${i < n ? '⭐' : '☆'}</span>`).join('')}</div>
-      ${opts.gained ? `<p class="ac-xp">+${opts.gained} XP</p>` : ''}
+
       ${opts.note ? `<div class="result-note">${opts.note}</div>` : ''}
       ${wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.jp)}</span><small>${esc(w.zh || w.romaji || '')}</small></li>`).join('')}</ul></div>` : ''}
     </div>`;
@@ -641,7 +643,7 @@
   function parseHash() { return CUR || { name: 'home', params: {} }; }
   function entryRoute() {
     if (new URLSearchParams(location.search).has('share')) return 'read';
-    return { '#mind3d': 'mind3d', '#read': 'read', '#songs': 'songs' }[location.hash] || 'home';
+    return { '#mind3d': 'mind3d', '#read': 'read', '#songs': 'songs', '#videos': 'videos' }[location.hash] || 'home';
   }
   function go(name, params, isBack) {
     params = params || {};
@@ -739,6 +741,7 @@
     review: 'M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7',
     // V3.41.0（介面對照 P1④）全站同一套線性圖示（24 格、2px 線、圓端點），取代當圖示用的系統 emoji
     song: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 9l11-2',
+    video: 'M4 5h16v14H4zM10 9v6l5-3z',
     exam: 'M9 4h6v3H9zM9 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H15M8.5 13l2.5 2.5 4.5-5',
     travel: 'M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M8 8v12M16 8v12',
     book: 'M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14',
@@ -776,7 +779,7 @@
   const ico = (n, cls) => NAV_SVG[n] ? `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : '';
   // V3.41.0 吉祥物「富士爪」：Logo 的富士山肉球加上臉；mood＝ok（笑）、ng（加油）、cheer（舉手）、idle
   // V3.44.1（介面對照複測 P1-c）按鈕上的分類 emoji 換成同一套 SVG：只換「按鈕圖示位置」（下面幾個 selector 的第一個圖示），內文、文章插圖、程度與語音的表情不動
-  const EMO_ICO = { '🔤': 'kana', '🧩': 'grammar', '📄': 'read', '🎧': 'listen', '📝': 'exam', '📋': 'paste', '🔗': 'link', '🧳': 'travel', '💼': 'work', '🎵': 'song', '📖': 'book', '🎮': 'games', '🔍': 'lookup' };
+  const EMO_ICO = { '🔤': 'kana', '🧩': 'grammar', '📄': 'read', '🎧': 'listen', '📝': 'exam', '📋': 'paste', '🔗': 'link', '🧳': 'travel', '💼': 'work', '🎵': 'song', '🎬': 'video', '📺': 'video', '📖': 'book', '🎮': 'games', '🔍': 'lookup' };
   const ICO_SEL = '.ch-item > .ic, .rd-act > span:first-child, .ob-goal > span:first-child, .ob-opt[data-goal] > span:first-child';
   function icoize(root) {
     (root || document).querySelectorAll(ICO_SEL).forEach(e => { if (e.querySelector('svg')) return; const k = e.textContent.trim().replace(/\uFE0F/g, ''); if (EMO_ICO[k]) { e.innerHTML = ico(EMO_ICO[k]); e.classList.add('ico-w'); } });
@@ -809,24 +812,19 @@
     if (!cur) { let x = cur0; for (let i = 0; i < 4 && x && routes[x] && !routes[x].nav; i++) x = routes[x].navParent; cur = x && routes[x] && routes[x].nav ? x : 'home'; }
     nav.innerHTML = order.filter(n => routes[n].nav).sort((a, b) => (routes[a].navOrder || 9) - (routes[b].navOrder || 9)).map(n => {
       const r = routes[n];
-      const dn = n === 'me' || n === 'review' ? (window.Learn ? Learn.dueCount() : Tracker.dueCount()) : 0;
-      const badge = dn ? `<span class="badge" aria-label="待複習 ${dn} 個">${dn > 99 ? '99+' : dn}</span>` : '';
-      return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span>${badge}</a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
+      return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span></a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
     }).join('');
     nav.querySelectorAll('a[data-route]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.route); });
     const logo = document.querySelector('#top .logo'); if (logo) logo.onclick = e => { e.preventDefault(); go('home'); };
-    const lv = levelOf(S.xp);
     const pc = document.getElementById('playerChip');
     if (pc) {
-      const lo = LEVELS[lv - 1], hi = LEVELS[lv] || LEVELS[lv - 1] + 1000;
-      const ss = { cloud: ['☁️', '已雲端存檔'], local: ['💾', '存在這台裝置'], none: ['⚠️', '無法存檔：本次進度關閉後會消失'] }[CL.status];
-      const sk = streakInfo();
-      pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" title="${S.xp} XP・連續 ${sk.days} 天"><span class="pc-st${sk.done ? ' on' : ''}">🔥${sk.days}</span><b>Lv.${lv}</b><span class="pc-xp"><i style="width:${Math.max(4, Math.min(100, (S.xp - lo) / (hi - lo) * 100))}%"></i></span></button>
-`;
-      document.getElementById('lvBtn').onclick = () => modal(`<h2>Lv.${lv} ${esc(titles()[lv - 1] || '')}</h2><p class="muted">程度：${esc(LV_NAMES[S.profile.lv])}（在「我的」→ 設定可改）</p><p>${S.xp} XP・下一級還差 <b>${Math.max(0, hi - S.xp)}</b> XP</p><p>🔥 連續 ${sk.days} 天${sk.risk ? '（今天還沒練！練一題就能保住）' : ''}</p>`, [{ label: '關閉', cls: 'primary' }]);
+      // V3.48.0 左上角只有一顆：級數・目的，選一次全站跟著變。Lv.、XP、連續天數只在「我的」
+      const mn = window.Home && Home.modeName ? Home.modeName() : '', now = LV_NAMES[(S.profile || {}).lv] + (mn ? '・' + mn : '');
+      pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(now)}</b><i aria-hidden="true"></i></button>`;
+      document.getElementById('lvBtn').onclick = () => window.Home && Home.pick && Home.pick();
       let bk = document.getElementById('backBtn');
       if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.textContent = '←'; const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
-      bk.hidden = !!(routes[cur0]?.nav && !(cur0 === 'lookup' && /^(gram|keigo)$/.test(parseHash().params?.view)));   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
+      bk.hidden = window.NAV && NAV.isMain ? NAV.isMain(cur0, parseHash().params) : !!routes[cur0]?.nav;   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
     }
   }
   /* ---------------- 外觀：主題色、淺深色、字級 ---------------- */
@@ -937,6 +935,13 @@
       document.head.appendChild(s);
     }));
   }
+  // 筆順：把容器裡的 <div data-stk="字"> 換成動畫（js/stroke.js 用到才載）；收合區塊打開時才載
+  function stroke(root) {
+    const a = root ? [...root.querySelectorAll('[data-stk]:not(.stk-box)')].filter(x => !x.closest('details:not([open])')) : [];
+    if (a.length) loadScript('js/stroke.js').then(() => a.forEach(x => { if (x.isConnected && !x.classList.contains('stk-box')) Stroke.mount(x); })).catch(() => a.forEach(x => { x.innerHTML = '<p class="stk-msg">筆順載入失敗，請連網後重開這一頁</p>'; }));
+  }
+  document.addEventListener('toggle', e => { if (e.target.open) stroke(e.target); }, true);
+  const strokeFold = jp => { const k = [...new Set(String(jp || '').match(/[㐀-鿿々]/g) || [])].join(''); return k ? `<details class="stk-d"><summary>✍️ 漢字筆順</summary><div data-stk="${esc(k)}"></div></details>` : ''; };
   function lazy(defs, srcs) {
     const load = () => srcs.reduce((p, s) => p.then(() => loadScript(s)), Promise.resolve());
     defs.forEach(([name, def]) => register(name, Object.assign({}, def, {
@@ -967,8 +972,8 @@
       const ex = LN().get(item.id), was = !!(ex && LN().inList(item.id) && ex.s !== 'mastered');
       if (was) return false;
       LN().star(item.id, true, { item, src: 'review' });
-      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯或不熟的字會收進「不會清單」，到「我的」→「今日待複習」就能複習', 'ok'), 1500); }
-      if (!silent) toast(`📌 已加入不會清單：${esc(item.jp)}`);
+      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯或不熟的字會收進複習，到「學習 › 練習 › 複習」就能再考', 'ok'), 1500); }
+      if (!silent) toast(`📌 已加入複習：${esc(item.jp)}`);
       return true;
     },
     remove(id) { if (LN()) LN().star(id, false); },
@@ -1000,17 +1005,17 @@
     if (!item || !item.id) return '';
     TB.set(item.id, item);
     const on = Tracker.has(item.id);
-    return `<button type="button" class="track-btn${on ? ' on' : ''}${small ? ' sm' : ''}" data-track="${esc(item.id)}">${on ? '✓ 已在清單' : '＋ 不會清單'}</button>`;
+    return `<button type="button" class="track-btn${on ? ' on' : ''}${small ? ' sm' : ''}" data-track="${esc(item.id)}">${on ? '✓ 在複習中' : '＋ 加入複習'}</button>`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.track-btn[data-track]');
     if (!b) return;
     e.stopPropagation();
     const id = b.dataset.track;
-    if (Tracker.has(id)) { Tracker.remove(id); toast('已從不會清單移除'); }
+    if (Tracker.has(id)) { Tracker.remove(id); toast('已從複習移除'); }
     else if (TB.get(id)) Tracker.add(TB.get(id));
     const on = Tracker.has(id);
-    document.querySelectorAll('.track-btn[data-track]').forEach(x => { if (x.dataset.track === id) { x.classList.toggle('on', on); x.textContent = on ? '✓ 已在清單' : '＋ 不會清單'; } });
+    document.querySelectorAll('.track-btn[data-track]').forEach(x => { if (x.dataset.track === id) { x.classList.toggle('on', on); x.textContent = on ? '✓ 在複習中' : '＋ 加入複習'; } });
   });
 
   // 單字備註（使用者自己寫；存 S.wnote，隨存檔與備份走；查詞句可搜尋備註內容）
@@ -1058,11 +1063,11 @@
     pick(w) {
       const draw = () => {
         const Ls = WLists.lists();
-        return `<h2>📂 加入清單：<span lang="ja">${esc(w.jp)}</span></h2>${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
-          <div class="wl-list">${Ls.length ? Ls.map(L => `<label class="wl-row"><input type="checkbox" data-wl="${esc(L.id)}"${WLists.has(L.id, w) ? ' checked' : ''}> <span>${esc(L.name)}</span><small class="muted">${WLists.items(L.id).length} 個</small></label>`).join('') : '<p class="muted">還沒有清單，先在下面新增一個。</p>'}</div>
-          <div class="wl-new"><input class="rd-in wl-in" maxlength="30" placeholder="新清單名稱（例：拉麵店、N4 動詞）" aria-label="新清單名稱"><button type="button" class="btn sm" data-wlnew>＋ 新增</button></div>`;
+        return `<h2>📂 加入單字本：<span lang="ja">${esc(w.jp)}</span></h2>${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
+          <div class="wl-list">${Ls.length ? Ls.map(L => `<label class="wl-row"><input type="checkbox" data-wl="${esc(L.id)}"${WLists.has(L.id, w) ? ' checked' : ''}> <span>${esc(L.name)}</span><small class="muted">${WLists.items(L.id).length} 個</small></label>`).join('') : '<p class="muted">還沒有單字本，先在下面新增一個。</p>'}</div>
+          <div class="wl-new"><input class="rd-in wl-in" maxlength="30" placeholder="新單字本名稱（例：拉麵店、N4 動詞）" aria-label="新單字本名稱"><button type="button" class="btn sm" data-wlnew>＋ 新增</button></div>`;
       };
-      modal(draw(), [{ label: '完成', cls: 'primary', onClick: () => document.querySelectorAll('[data-wlist="' + nkey(w) + '"]').forEach(x => { const n = WLists.count(w); x.classList.toggle('on', !!n); x.textContent = n ? '📂 清單 ' + n : '📂 加入清單'; }) }]);
+      modal(draw(), [{ label: '完成', cls: 'primary', onClick: () => document.querySelectorAll('[data-wlist="' + nkey(w) + '"]').forEach(x => { const n = WLists.count(w); x.classList.toggle('on', !!n); x.textContent = n ? '📂 清單 ' + n : '📂 加入單字本'; }) }]);
       const box = [...document.querySelectorAll('.modal')].pop();
       const bind = () => {
         box.querySelectorAll('[data-wl]').forEach(c => c.onchange = () => { WLists.toggle(c.dataset.wl, w); });
@@ -1079,7 +1084,7 @@
     const k = nkey(w); NB.set(k, { w, after });
     const has = !!Notes.get(w);
     WB.set(k, w); const ln = WLists.count(w);
-    return `<button type="button" class="track-btn wnote-btn${has ? ' on' : ''}" data-wnote="${esc(k)}">${has ? '📝 我的備註' : '📝 加備註'}</button><button type="button" class="track-btn wlist-btn${ln ? ' on' : ''}" data-wlist="${esc(k)}">${ln ? '📂 清單 ' + ln : '📂 加入清單'}</button>${has ? `<p class="wnote-show">📝 ${esc(Notes.get(w))}</p>` : ''}`;
+    return `<button type="button" class="track-btn wnote-btn${has ? ' on' : ''}" data-wnote="${esc(k)}">${has ? '📝 我的備註' : '📝 加備註'}</button><button type="button" class="track-btn wlist-btn${ln ? ' on' : ''}" data-wlist="${esc(k)}">${ln ? '📂 清單 ' + ln : '📂 加入單字本'}</button>${has ? `<p class="wnote-show">📝 ${esc(Notes.get(w))}</p>` : ''}`;
   }
   document.addEventListener('click', e => {
     const lb = e.target.closest && e.target.closest('[data-wlist]');
@@ -1154,14 +1159,14 @@
     const idbReady = IDB.entries().then(x => {
       if (x == null) return 'fail';   // 讀取失敗：不能當成「沒有文章歌曲」的完整備份
       IDBALL = x; json = json0();
-      const nd = Object.keys(IDBALL).filter(k => /^doc:/.test(k)).length, ns = Object.keys(IDBALL).filter(k => /^song:/.test(k)).length;
-      const el = document.querySelector('#bkIdb'); if (el && (nd || ns)) el.textContent = `檔案與分享備份另含：自己匯入的文章 ${nd} 篇、歌曲 ${ns} 首（備份碼只含進度）`;
+      const nd = Object.keys(IDBALL).filter(k => /^doc:/.test(k)).length, ns = Object.keys(IDBALL).filter(k => /^song:(?!vf?:)/.test(k)).length, nv = Object.keys(IDBALL).filter(k => /^song:vf?:/.test(k)).length;
+      const el = document.querySelector('#bkIdb'); if (el && (nd || ns || nv)) el.textContent = `檔案與分享備份另含：自己匯入的文章 ${nd} 篇、歌曲 ${ns} 首、影片字幕 ${nv} 支（備份碼只含進度）`;
       return true;
     });
     // 讀太久（8 秒）就放行，並明說檔案備份可能沒有文章
     const idbOk = Promise.race([idbReady, new Promise(r => setTimeout(() => r(false), 8000))]).then(ok => { if (ok !== true) { const el = document.querySelector('#bkIdb'); if (el) el.textContent = ok === 'fail' ? '⚠️ 讀取自己匯入的文章／歌曲失敗，檔案備份只含進度（文章歌曲沒有備份到）' : '⚠️ 讀不到自己匯入的文章／歌曲，檔案備份只含進度'; } return ok === true; });
     App.modal(`<h2>💾 備份／還原進度</h2>
-      <p class="muted" style="font-size:.85em;margin:.3em 0">目前：Lv.${App.level}・${st.xp} XP・不會清單 ${Tracker.count()} 個</p>
+      <p class="muted" style="font-size:.85em;margin:.3em 0">目前：Lv.${App.level}・${st.xp} XP・複習中 ${Tracker.count()} 個</p>
       <p class="muted" id="bkIdb" style="font-size:.8em;margin:.2em 0"></p>
       <div class="sec-t" style="margin:10px 0 6px">備份</div>
       <div class="bk-g">
@@ -1254,13 +1259,13 @@
     addXP, completeQuest, reward, showResult, modal, toast,
     speak: speakJP, kataKana, tuneChoices, isGenericReply, playClip, clipReady: () => !!(CLIP.voices && CLIP.voices.length), clipList, setClip, clipCfg, vhash, maleGuide, bi, jzMode, setJz, JA_UI, vGender, voiceOK, voiceHTML, voicePacks, setVoice, ttsVoice, voiceFor, hasGender, MALE_TIP, jaVoices, layer, esc, shuffle, sample, kanaItem, wordItem,
     isCleared: id => !!S.cleared[id], stars: id => S.cleared[id] || 0,
-    back, backTo, replaceEntry, guardBack,
+    back, backTo, replaceEntry, guardBack, stopSpeak,
     resetAll() { LS.del('jpq-today-run'); LS.del(KEY); IDB.del('save'); S = migrate({}); save(); if (CL.ref) cloudPush(); go('home'); },
     get saveStatus() { return CL.status; },
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
     ico, mascot, profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
-    trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, idb: IDB,
+    trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, stroke, strokeFold, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）
     onMigrate(fn) { MIGS.push(fn); let ch = false; try { ch = fn(S); } catch (e) { console.error(e); } if (ch) save(); }

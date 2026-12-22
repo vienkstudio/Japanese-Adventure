@@ -120,17 +120,16 @@
   };
 
   /* ---------------- UI 狀態（換頁保留） ---------------- */
-  const ui = { src: '', q: '', sort: 'new', showMastered: false, every: false, open: false, shown: 10 };
-  // 清單來源：預設＝不會清單（Tracker）；勾「全部學過的」＝統一進度裡所有學過的項目
-  const pool = inclM => ui.every ? Learn.views(e => e.s !== 'new' && (inclM || e.s !== 'mastered')).sort((a, b) => b.added - a.added) : Tracker.list(inclM);
+  // V3.47.0 待複習、不會清單、不會牌組合成一頁；程度全站同一套（Learn.level）
+  const ui = { k: '', lv: '', when: '', src: '', q: '', open: false, shown: 10 };
+  const views = () => Learn.views((e, id) => Learn.level(id) !== 'new');
   const DAY = 864e5;
   const DUE_N = 15;   // 與首頁今日課相同：最多 15 個
   function dueText(t) {
-    if (t.mastered) return '🎓 已掌握';
     const d = (t.due || 0) - Date.now();
-    if (d <= 0) return '<span class="rv-due now">⏰ 今天</span>';
+    if (d <= 0) return '<span class="rv-due now">今天複習</span>';
     const n = Math.ceil(d / DAY);
-    return `<span class="rv-due">📅 ${n <= 1 ? '明天' : n + ' 天後'}</span>`;
+    return `<span class="rv-due">${n <= 1 ? '明天' : n + ' 天後'}複習</span>`;
   }
   function nextDue() {
     const L = App.state.learn || {}, now = Date.now();
@@ -141,20 +140,14 @@
   const isKana = it => String(it.id || '').startsWith('kana:');
   const speakItem = it => App.speak(it.kana || String(it.jp || '').split('・')[0]);
 
-  function filtered() {
-    let arr = pool(ui.showMastered);
-    if (ui.src) arr = arr.filter(t => (t.source || '其他') === ui.src);
-    const q = ui.q.trim().toLowerCase();
-    if (q) {
-      const qr = normRomaji(q);
-      arr = arr.filter(t => [t.jp, t.kana, t.romaji, t.zh, t.hint].some(v => String(v || '').toLowerCase().includes(q)) ||
-        (qr && normRomaji(t.romaji || '').includes(qr)));
-    }
-    arr = arr.slice();
-    if (ui.sort === 'wrong') arr.sort((a, b) => (b.wrong || 0) - (a.wrong || 0) || (a.streak || 0) - (b.streak || 0));
-    else if (ui.sort === 'old') arr.sort((a, b) => (a.seen || 0) - (b.seen || 0) || (a.added || 0) - (b.added || 0));
-    else arr.sort((a, b) => (b.added || 0) - (a.added || 0));
-    return arr;
+  const day0 = n => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - n * DAY; };
+  const wrongAt = t => (Learn.get(t.id) || {}).w || 0;
+  function filtered(k) {
+    const q = ui.q.trim().toLowerCase(), qr = q ? normRomaji(q) : '';
+    return views().filter(t => (!k || Learn.level(t.id) === k) && (!ui.lv || t.lv === ui.lv) && (!ui.src || t.source === ui.src)
+      && (!ui.when || (ui.when === 'y' ? wrongAt(t) >= day0(1) && wrongAt(t) < day0(0) : wrongAt(t) >= day0(6)))
+      && (!q || [t.jp, t.kana, t.romaji, t.zh, t.hint].some(v => String(v || '').toLowerCase().includes(q)) || (qr && normRomaji(t.romaji || '').includes(qr))))
+      .sort((a, b) => wrongAt(b) - wrongAt(a) || (b.added || 0) - (a.added || 0));
   }
 
   /* ---------------- 要複習的 id ---------------- */
@@ -167,122 +160,78 @@
       .sort((a, b) => (L[a].due || 0) - (L[b].due || 0)).slice(0, 10);
     return { ids, early: true };
   }
-  function start(type) {
-    const r = runIds();
-    if (!r.ids.length) return App.go('path');
-    App.go('act', { type, ids: r.ids, title: type === 'choice' ? '複習・選擇題' : '複習', back: { route: 'review', params: {} } });
-  }
+  // 先出選擇題；出不了題的（干擾選項不夠）改用字卡補上
+  const go = (ids, title) => App.go('act', { title, steps: [{ type: 'choice', ids, params: { mode: 'mix' }, title }, { type: 'flashcard', ids, params: { teach: false, leftSince: Date.now() }, title: '這幾個用字卡' }], back: { route: 'review', params: {}, label: '回複習' } });
 
   /* ---------------- 主頁面 ---------------- */
   function render(el) {
-    const st = Learn.stats();
-    if (!st.learning && !st.review && !st.mastered && !Tracker.list(true).length) {
-      el.innerHTML = `<div class="panel rv-empty">
-        <div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
-        <h2>今日待複習 0</h2>
-        <p>在查詞、文章或歌曲中把想記的字加入不會清單，就能在這裡練習。</p>
-        <button type="button" class="btn primary" data-go="path">開始學習</button> <button type="button" class="btn" data-go="cards">選字卡牌組</button>
-      </div>`;
-      el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go));
+    const all = views();
+    if (!all.length) {
+      el.innerHTML = `<div class="panel rv-empty"><div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
+        <h2>還沒有要複習的</h2><p>背過、考過的字會自動排進來。</p>
+        <button type="button" class="btn primary" id="rvLearn">去背單字</button></div>`;
+      el.querySelector('#rvLearn').onclick = () => App.go('kb', { p: 'db', kind: 'word' });
       return;
     }
-    const r = runIds(), n = r.ids.length, nd = r.early ? nextDue() : null;
-    const when = nd ? (() => { const d = new Date(nd.due); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() : '';
-    if (ui.src && !pool(true).some(t => (t.source || '其他') === ui.src)) ui.src = '';
+    const due = Learn.dueCount(), r = runIds(), n = r.ids.length, nd = r.early ? nextDue() : null;
+    const c = { no: 0, mid: 0, ok: 0 }; all.forEach(t => { const k = Learn.level(t.id); if (k in c) c[k]++; });
+    if (!c[ui.k]) ui.k = c.no ? 'no' : c.mid ? 'mid' : 'ok';
+    const d = nd ? new Date(nd.due) : null;
     el.innerHTML = `<div class="rv">
-      <div class="panel">
-        <h2 class="rv-h">📌 複習</h2>
-        <div class="rv-stats"><div class="rv-stat"><b>${st.due}</b>今天到期</div><div class="rv-stat"><b>${Math.max(0, st.total - st.new - st.known)}</b>學習中</div><div class="rv-stat"><b>${st.known}</b>已學會 ✓</div></div>
-        ${r.early ? `<div class="rv-next">🎉 今天到期的都複習完了！${nd ? `下一個：<b class="jp" lang="ja">${esc(nd.jp)}</b>（${when}）` : ''}</div>` : ''}
-        ${n ? `<button type="button" class="btn primary block rv-go" data-run="flashcard">${r.early ? '提前複習' : st.due > n ? '先複習' : '開始複習'} ${n} 個<small>字卡：先想→「記得」或「看答案」→「想起來了／忘了」</small></button>
-        <button type="button" class="btn block rv-alt" data-run="choice">✏️ 改用選擇題複習<small>閱讀、歌曲收的字會用原句填空</small></button>` : `<button type="button" class="btn primary block rv-go" data-go="path">🧭 去學習新的</button>`}
-        <p class="rv-info">${st.due > n ? '一次最多 ' + DUE_N + ' 個，這輪結束後可以繼續。' : '答對後會延長複習間隔，答錯的會再安排。'}</p>
-        <button type="button" class="btn block" data-go="cards">🎴 字卡牌組<small>五十音・日檢・不會清單</small></button>
-      </div>
-      <details class="panel rv-more"${ui.open ? ' open' : ''}><summary class="noprint">⋯ 更多：清單、篩選、匯出入、列印</summary>
-        <div class="rv-printhead"><h2>📌 日語不會清單</h2><div class="muted" id="rvPrintInfo"></div></div>
-        <div class="rv-tools noprint">
-          <input type="search" id="rvQ" placeholder="🔍 搜尋日文／假名／羅馬字／中文" aria-label="搜尋清單">
-          <select id="rvSort" aria-label="排序"><option value="new">最新加入</option><option value="wrong">錯最多</option><option value="old">最久未複習</option></select>
-        </div>
-        <div class="rv-tools noprint">
-          <label><input type="checkbox" id="rvShowM"> 顯示已掌握</label>
-          <label><input type="checkbox" id="rvEvery"> 全部學過的</label>
-        </div>
-        <div class="chips noprint" id="rvChips"></div>
-        <div class="rv-list" id="rvList"></div>
-        <div class="rv-tools noprint">
-          <button type="button" class="btn sm ghost" data-act="clearM">🧹 清除已掌握</button>
-          <button type="button" class="btn sm ghost" data-act="export">📤 匯出</button>
-          <button type="button" class="btn sm ghost" data-act="import">📥 匯入</button>
-          <button type="button" class="btn sm ghost" data-act="print">🖨️ 列印</button>
+      ${n ? `<button type="button" class="btn primary block rv-go" id="rvGo">${r.early ? '提前複習' : '開始複習'} ${n} 題<small>${r.early ? (d ? `今天的做完了，下一次 ${d.getMonth() + 1}/${d.getDate()}` : '今天的做完了') : due > n ? `今天共 ${due} 個，一次 ${n} 個` : '今天要複習'}</small></button>` : ''}
+      <div class="rv-k" role="group" aria-label="熟度">${Learn.LEVELS.slice(0, 3).map(([k, name]) => `<button type="button" data-k="${k}" class="${ui.k === k ? 'on' : ''}" aria-pressed="${ui.k === k}"><b>${c[k]}</b><span class="fam" aria-hidden="true">${'★'.repeat(Learn.FAM_N[k])}${'☆'.repeat(3 - Learn.FAM_N[k])}</span>${name}</button>`).join('')}</div>
+      <div class="card-pickers rv-pick"></div>
+      <button type="button" class="btn block" id="rvThis"></button>
+      <div class="rv-printhead"><h2>📌 日語複習清單</h2><div class="muted" id="rvPrintInfo"></div></div>
+      <div class="rv-list" id="rvList"></div>
+      <details class="rv-more noprint"${ui.open ? ' open' : ''}><summary>搜尋、匯出、列印</summary>
+        <div class="rv-tools"><input type="search" id="rvQ" placeholder="日文／假名／羅馬字／中文" aria-label="搜尋清單"></div>
+        <div class="rv-tools">
+          <button type="button" class="btn sm ghost" data-act="export">匯出</button>
+          <button type="button" class="btn sm ghost" data-act="import">匯入</button>
+          <button type="button" class="btn sm ghost" data-act="print">列印</button>
         </div>
       </details>
-      ${App.voiceHTML ? App.voiceHTML() : ''}
     </div>`;
-    el.querySelectorAll('[data-run]').forEach(b => b.onclick = () => start(b.dataset.run));
-    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go));
-    const det = el.querySelector('.rv-more');
-    det.ontoggle = () => { ui.open = det.open; if (det.open) refresh(el); };
-    const q = el.querySelector('#rvQ'); q.value = ui.q;
-    q.oninput = () => { ui.q = q.value; ui.shown = 10; refresh(el); };
-    const so = el.querySelector('#rvSort'); so.value = ui.sort;
-    so.onchange = () => { ui.sort = so.value; refresh(el); };
-    const sm = el.querySelector('#rvShowM'); sm.checked = ui.showMastered;
-    sm.onchange = () => { ui.showMastered = sm.checked; refresh(el); };
-    const ev = el.querySelector('#rvEvery'); ev.checked = ui.every;
-    ev.onchange = () => { ui.every = ev.checked; ui.src = ''; ui.shown = 10; refresh(el); };
-    el.querySelectorAll('[data-act]').forEach(b => {
+    const q = x => el.querySelector(x);
+    if (q('#rvGo')) q('#rvGo').onclick = () => go(r.ids, '複習');
+    const pick = q('.rv-pick'), lvs = ['N5', 'N4', 'N3', 'N2', 'N1'].filter(l => all.some(t => t.lv === l)), srcs = [...new Set(all.map(t => t.source))].filter(Boolean).slice(0, 30);
+    if (ui.src && !srcs.includes(ui.src)) ui.src = '';
+    const sel = (k, name, list) => `<select data-pick="${k}" aria-label="${name}">${[['', name]].concat(list).map(([v, t]) => `<option value="${esc(v)}"${ui[k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    pick.innerHTML = (lvs.length > 1 ? sel('lv', '全部級數', lvs.map(l => [l, l])) : '') + sel('when', '不限時間', [['y', '昨天答錯'], ['w', '7 天內答錯']]) + (srcs.length > 1 ? sel('src', '全部來源', srcs.map(x => [x, x])) : '');
+    pick.onchange = e => { ui[e.target.dataset.pick] = e.target.value; ui.shown = 10; refresh(el); };
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ui.k = b.dataset.k; ui.shown = 10; el.querySelectorAll('[data-k]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); refresh(el); });
+    q('#rvThis').onclick = () => go(App.shuffle(filtered(ui.k)).slice(0, DUE_N).map(t => t.id), '練「' + Object.fromEntries(Learn.LEVELS)[ui.k] + '」');
+    const det = q('.rv-more'); det.ontoggle = () => { ui.open = det.open; };
+    const inp = q('#rvQ'); inp.value = ui.q; inp.oninput = () => { ui.q = inp.value; ui.shown = 10; refresh(el); };
+    el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
-      if (a === 'export') b.onclick = doExport;
-      else if (a === 'import') b.onclick = () => doImport(el);
-      else if (a === 'print') b.onclick = () => { const s = ui.shown; ui.shown = 1e9; refresh(el); doPrint(() => { ui.shown = s; if (det.isConnected) refresh(el); }); };
-      else if (a === 'clearM') b.onclick = () => {
-        const n = Tracker.list(true).filter(t => t.mastered).length;
-        if (!n) return App.toast('目前沒有已掌握的項目');
-        App.modal(`<h2>清除已掌握？</h2><p>將從不會清單移除 <b>${n}</b> 個已掌握的項目。</p>`,
-          [{ label: '取消' }, { label: '清除', cls: 'primary', onClick: () => { Tracker.clearMastered(); App.toast(`🧹 已清除 ${n} 項`, 'ok'); render(el); } }]);
-      };
+      if (a === 'export') return doExport();
+      if (a === 'import') return doImport(el);
+      const s = ui.shown; ui.shown = 1e9; refresh(el); doPrint(() => { ui.shown = s; if (det.isConnected) refresh(el); });
     });
-    if (ui.open) refresh(el);
+    refresh(el);
   }
 
   function refresh(el) {
-    const chips = el.querySelector('#rvChips'); if (!chips) return;
-    const by = {}, cur = pool(ui.showMastered);
-    cur.forEach(t => { const s = t.source || '其他'; by[s] = (by[s] || 0) + 1; });
-    const srcs = Object.keys(by).sort((a, b) => by[b] - by[a]);
-    chips.innerHTML = srcs.length > 1 ? `<button type="button" class="chip rv-chip ${ui.src ? '' : 'rv-on'}" data-src="">全部 ${cur.length}</button>` +
-      srcs.slice(0, 5).map(s => `<button type="button" class="chip rv-chip ${ui.src === s ? 'rv-on' : ''}" data-src="${esc(s)}">${esc(s)} ${by[s]}</button>`).join('') : '';
-    chips.querySelectorAll('[data-src]').forEach(c => c.onclick = () => { ui.src = ui.src === c.dataset.src ? '' : c.dataset.src; ui.shown = 10; refresh(el); });
-    const list = filtered(), show = list.slice(0, ui.shown);
-    const box = el.querySelector('#rvList');
-    box.innerHTML = list.length ? show.map(itemHTML).join('') + (list.length > show.length ? `<button type="button" class="btn block ghost noprint" data-moreitems="1">再顯示 ${Math.min(10, list.length - show.length)} 個（共 ${list.length}）</button>` : '')
-      : `<p class="rv-info">${ui.every || ui.showMastered ? '沒有符合的項目' : '不會清單是空的（答錯的字會自動加入；勾「全部學過的」可看全部）'}</p>`;
+    const list = filtered(ui.k), show = list.slice(0, ui.shown), box = el.querySelector('#rvList'), b = el.querySelector('#rvThis');
+    if (!box) return;
+    b.hidden = !list.length; b.textContent = `練這 ${Math.min(DUE_N, list.length)} 個`;
+    box.innerHTML = list.length ? show.map(itemHTML).join('') + (list.length > show.length ? `<button type="button" class="btn block ghost noprint" data-moreitems="1">再顯示 ${Math.min(20, list.length - show.length)} 個（共 ${list.length}）</button>` : '') : '<p class="rv-info">這個篩選沒有項目</p>';
     box.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.moreitems) { ui.shown += 10; return refresh(el); }
-      if (b.dataset.say) { const t = Learn.view(b.dataset.say); if (t) speakItem(t); }
-      if (b.dataset.del) {
-        const t = Learn.view(b.dataset.del); if (!t) return;
-        App.modal(`<h2>從不會清單移除？</h2><p class="jp" lang="ja">${esc(t.jp)}</p><p>${esc(t.zh)}</p><p class="muted">學習進度保留，到期仍會出現在複習。</p>`,
-          [{ label: '取消' }, { label: '🗑 移除', cls: 'primary', onClick: () => { Tracker.remove(t.id); App.toast('已移除'); refresh(el); } }]);
-      }
+      const x = e.target.closest('button'); if (!x) return;
+      if (x.dataset.moreitems) { ui.shown += 20; return refresh(el); }
+      if (x.dataset.say) { const t = Learn.view(x.dataset.say); if (t) speakItem(t); }
     };
-    const pi = el.querySelector('#rvPrintInfo');
-    if (pi) pi.textContent = `共 ${list.length} 項${ui.src ? '・來源：' + ui.src : ''}・${new Date().toLocaleDateString()}`;
+    const pi = el.querySelector('#rvPrintInfo'); if (pi) pi.textContent = `共 ${list.length} 項・${new Date().toLocaleDateString()}`;
   }
 
   function itemHTML(t) {
-    const rom = isKana(t) ? '' : romajiOf(t), inL = Learn.inList ? Learn.inList(t.id) : false;
-    return `<div class="rv-item ${t.mastered ? 'rv-done' : ''}">
-      <div class="rv-main">
-        <div><span class="rv-jp jp" lang="ja">${esc(t.jp)}</span>${t.kana && t.kana !== t.jp ? `<span class="rv-sub jp" lang="ja">${esc(t.kana)}</span>` : ''}${rom ? `<span class="rv-sub">${esc(rom)}</span>` : ''}</div>
+    return `<div class="rv-item"><div class="rv-main">
+        <div><span class="rv-jp jp" lang="ja">${esc(t.jp)}</span>${t.kana && t.kana !== t.jp ? `<span class="rv-sub jp" lang="ja">${esc(t.kana)}</span>` : ''}</div>
         <div class="rv-zh">${esc(t.zh)}</div>
-        <div class="rv-meta">${esc(t.source || '其他')}・✅ ${t.right || 0} ❌ ${t.wrong || 0}・${dueText(t)}</div>
-      </div>
-      <div class="rv-ops noprint"><button type="button" class="btn sm ghost" data-say="${esc(t.id)}" aria-label="發音">🔊</button>${inL ? `<button type="button" class="btn sm ghost" data-del="${esc(t.id)}" aria-label="從不會清單移除">🗑</button>` : ''}</div>
-    </div>`;
+        <div class="rv-meta">${t.wrong ? `錯 ${t.wrong} 次・` : ''}${dueText(t)}</div>
+      </div><div class="rv-ops noprint"><button type="button" class="btn sm ghost" data-say="${esc(t.id)}" aria-label="發音">🔊</button></div></div>`;
   }
 
   /* ---------------- 匯出 / 匯入 / 列印 ---------------- */
@@ -323,7 +272,7 @@
     setTimeout(off, 1500);
   }
 
-  App.register('review', { title: '複習', icon: '📌', nav: false, navParent: 'me', render });
+  App.register('review', { title: '複習', icon: '📌', nav: false, navParent: 'path', render });
 
   // 供測試／其他模組使用
   W.ReviewAPI = { normRomaji, romajiMatch, kanaToRomaji, romajiOf, dueIds: () => Learn.due(DUE_N) };

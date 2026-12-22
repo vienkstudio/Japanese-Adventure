@@ -21,6 +21,7 @@ const OK_HOST = [
   /^github\.com$/,   // 本專案 issues 的「回報缺詞」連結：使用者點了才開新分頁，程式不連線、不抓內容（docs/資料來源.md）
   /^lrclib\.net$/,   // 歌詞：使用者指定保留的例外（docs/資料來源.md）
   /^api\.mymemory\.translated\.net$/, /^clients5\.google\.com$/, /^api\.anthropic\.com$/,   // 歌詞整首翻譯：使用者按「整首翻譯」才連線、使用者指定的例外（V3.37.0，docs/資料來源.md）
+  /^kanjivg\.tagaini\.net$/,   // 筆順資料出處連結（CC BY-SA 3.0 要求標示）：使用者點了才開新分頁，程式不連線
   /^www\.w3\.org$/   // XML 命名空間，不是連線
 ];
 const BANNED = /jina\.ai|news\.yahoo|nhk\.or\.jp|news\.web\.nhk|matcha-jp/i;   // YouTube oEmbed（取標題）為使用者指定保留的例外

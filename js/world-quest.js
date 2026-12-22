@@ -96,7 +96,7 @@
     const s = X.S; if (!s) return;
     const ms = missionsOf(s), [n, t, tot] = progress(s);
     const el = X.sheet(`<h3 class="wd-h">🎯 挑戰（選做）<small>完成 ${n}/${t}・⭐ ${tot}</small></h3>
-      <div class="wd-ms">${ms.map((m, i) => { const sx = starsOf(s, m.id); return `<button type="button" class="wd-m${sx ? ' done' : ''}${M && M.def === m ? ' on' : ''}" data-i="${i}"><span class="ic">${m.icon}</span><span class="t"><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span><span class="st">${'★'.repeat(sx)}${'☆'.repeat(3 - sx)}</span></button>`; }).join('')}</div>`);
+      <div class="wd-ms">${ms.map((m, i) => { const sx = starsOf(s, m.id); return `<button type="button" class="wd-m${sx ? ' done' : ''}${M && M.def === m ? ' on' : ''}" data-i="${i}"><span class="ic">${m.icon}</span><span class="t"><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span><span class="st"${sx ? ' aria-label="已完成"' : ''}>${sx ? '✓' : ''}</span></button>`; }).join('')}</div>`);
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => start(ms[+b.dataset.i]));
   };
   function start(def) {

@@ -45,14 +45,31 @@
       .map((a, i) => [a, i]).sort((x, y) => x[0][4] - y[0][4] || x[1] - y[1]).map(x => x[0]).slice(0, 9);
   }
 
+  /* 學習日曆：Learn 記下的每日作答數（App.state.days）；3.47 以前只有連續天數，就照連續天數補標 */
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function calHTML(sk) {
+    const D = App.state.days || {}, now = new Date(), past = new Set();
+    for (let i = sk.done ? 0 : 1; i < sk.days + (sk.done ? 0 : 1); i++) past.add(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)));
+    const on = d => (D[ymd(d)] || 0) > 0 || past.has(ymd(d)), mon = (now.getDay() + 6) % 7, goal = App.state.weekDays || 5;
+    let wk = 0; for (let i = 0; i <= mon; i++) if (on(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i))) wk++;
+    const cells = []; for (let i = mon + 28; i >= mon - 6; i--) cells.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+    return `<div class="my-box"><h2>這週 ${wk}／${goal} 天<label class="my-wk"><span class="sr">每週練習天數</span><select id="my-wk" aria-label="每週練習天數">${[3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === goal ? ' selected' : ''}>目標每週 ${n} 天</option>`).join('')}</select></label></h2>
+      <div class="my-cal" role="img" aria-label="最近五週練習 ${cells.filter(d => d <= now && on(d)).length} 天">${['一', '二', '三', '四', '五', '六', '日'].map(x => `<small>${x}</small>`).join('')}${cells.map(d => `<i class="${d > now ? 'f' : on(d) ? 'on' : ''}${ymd(d) === ymd(now) ? ' t' : ''}">${d.getDate()}</i>`).join('')}</div></div>`;
+  }
+  /* 弱項圖：算法在 Learn.axes（和日檢頁同一套）；考日檢的只看自己的級數，其他人不分級並多看五十音、句子 */
+  function weakHTML(p) {
+    const T = { kana: [0, 0], p: [0, 0] }, L = App.state.learn || {}, lv = p.lv && p.lv !== 'zero' ? p.lv.toUpperCase() : 'N5', exam = (p.goals || [])[0] === 'exam';
+    for (const id in L) { const e = L[id], t = id.slice(0, id.indexOf(':')); if (!T[t] || !e || !e.reps) continue; const k = Learn.level(id); if (k === 'ok') T[t][0]++; if (k === 'ok' || k === 'no') T[t][1]++; }
+    const A = (exam ? [] : [['kana', '五十音'], ['p', '句子']]).filter(([k]) => T[k][1] >= 5).map(([k, n]) => [n, Math.round(T[k][0] / T[k][1] * 100), `記住 ${T[k][0]}・還不會 ${T[k][1] - T[k][0]}`]);
+    A.push(...Learn.axes(exam ? lv : '').filter(a => exam || a[1] != null));
+    return `<div class="my-box"><h2>${exam ? lv + ' ' : ''}弱項圖</h2>${A.some(a => a[1] != null) ? `<div id="my-radar" data-ax="${esc(JSON.stringify(A))}"></div><button type="button" class="btn block" data-go="review">練還不會的</button>` : '<p class="muted">還沒有資料，考過 5 個以上才畫得出來。</p><button type="button" class="btn block" data-go="path">去學習</button>'}</div>`;
+  }
+
   function render(el) {
     const p = App.profile(), sk = App.streakInfo(), lv = App.level || 1, xp = App.state.xp || 0, G = window.Game;
     const C = counts();
     const zero = (p.lv || 'zero') === 'zero';
     const kana = window.Learn && Learn.kanaLearned ? Learn.kanaLearned().length : 0;
-    const due = window.Learn ? Learn.dueCount() : 0;
-    const mine = window.Tracker && Tracker.list ? Tracker.list().length : 0;
-    const deck = zero || p.goals[0] === 'kana' ? 'hira' : p.goals[0] === 'exam' ? 'jlpt' : 'word';
     const today = new Date().toDateString();
     const trained = Object.values(App.state.learn || {}).filter(e => e && e.reps > 0 && e.last && new Date(e.last).toDateString() === today).length;
     const ach = achievements(sk, C, kana, p), got = ach.filter(a => a[2]).length;
@@ -67,21 +84,17 @@
       <div class="my-head"><span class="my-av" aria-hidden="true">${esc(G && G.avatar ? G.avatar() : '🙂')}</span>
         <div><b>日語${zero ? '入門' : ' ' + esc(p.lv.toUpperCase())} · ${sk.days ? '連續 ' + sk.days + ' 天' : '學習紀錄'}</b><small>冒險 Lv.${lv} · ${xp} XP</small></div></div>
 
-      <button type="button" class="my-due${due ? ' hot' : ''}" data-go="review">
-        <span class="i" aria-hidden="true">${App.ico("review")}</span>
-        <span><b>今日待複習 ${due}</b><small>${due ? '這輪複習 ' + Math.min(due, DUE_N) + ' 個' : '查看下次複習，或先選一副字卡'}</small></span><span aria-hidden="true">›</span></button>
+      ${calHTML(sk)}
+      ${weakHTML(p)}
+      <div class="my-box"><h2>單字本<button type="button" class="btn sm ghost" data-a="wl">＋ 新增</button></h2>
+        ${App.WLists.lists().map(l => `<button type="button" class="st-row" data-go="cards" data-deck="ul:${esc(l.id)}"><span>${esc(l.name)}</span><small>${App.WLists.items(l.id).length} 個 ›</small></button>`).join('')}
+        <button type="button" class="st-row" data-go="cards" data-deck="notes"><span>寫過備註的字</span><small>${App.Notes.all().length} 個 ›</small></button></div>
 
-      <div class="my-picks">
-        <button type="button" data-go="cards" data-deck="mine">${App.ico('star')}<span>不會清單<small>${mine ? mine + ' 個待加強' : '還沒有收藏'}</small></span></button>
-        <button type="button" data-go="cards" data-deck="${deck}">${App.ico('cards')}<span>字卡練習<small>選牌組與程度</small></span></button>
-      </div>
-
-      <div class="my-box"><h2>已學會<small>今天練過 ${trained} 個</small></h2>
+      <div class="my-box"><h2>記住了<small>今天練過 ${trained} 個</small></h2>
         <div class="my-tiles${tiles.length === 3 ? ' t3' : ''}">${tiles.join('')}</div>
       </div>
 
-      <details class="my-box"><summary><h2>🏆 連勝與成就<small>${got}／${ach.length}</small></h2></summary>
-        <p class="my-streak">🔥 已連續 <b>${sk.days}</b> 天${sk.done ? '・今天完成 ✓' : sk.risk ? '・今天還沒練，練一題就能保住' : ''}</p>
+      <details class="my-box"><summary><h2>成就<small>${got}／${ach.length}</small></h2></summary>
         ${daily.length ? `<ul class="my-daily">${daily.map(m => { const v = Math.min(m.goal, G.prog(m.id)); return `<li class="${dd.claimed && dd.claimed[m.id] ? 'ok' : ''}"><span aria-hidden="true">${m.icon}</span>${esc(m.name)}<i><b style="width:${v / m.goal * 100}%"></b></i><small>${v}/${m.goal}</small></li>`; }).join('')}</ul>` : ''}
         <div class="my-ach">${ach.map(([i, n, ok]) => `<span class="${ok ? 'ok' : ''}" title="${esc(n)}${ok ? '（已達成）' : ''}"><i aria-hidden="true">${ok ? i : '🔒'}</i>${esc(n)}</span>`).join('')}</div>
       </details>
@@ -92,7 +105,10 @@
       </div>
     </section>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));
+    const rd = el.querySelector('#my-radar'); if (rd) App.loadScript('js/radar.js').then(() => { if (rd.isConnected) rd.innerHTML = Radar.html(JSON.parse(rd.dataset.ax)); }).catch(() => { });
+    el.querySelector('#my-wk').onchange = e => { App.state.weekDays = +e.target.value; App.save(); render(el); };
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      if (b.dataset.a === 'wl') { let v = null; App.modal('<h2>新增單字本</h2><input class="rd-in my-wln" maxlength="30" aria-label="單字本名稱" placeholder="例：旅行要用" style="width:100%">', [{ label: '新增', cls: 'primary', onClick: () => { if (v && App.WLists.add(v.value)) render(el); } }, { label: '取消' }]); v = [...document.querySelectorAll('.my-wln')].pop(); if (v) v.focus(); return; }   // 按鈕會先關窗再執行，輸入框要先抓住
       if (b.dataset.a === 'bk') return App.backup();
     });
   }

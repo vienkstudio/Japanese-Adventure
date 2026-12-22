@@ -11,10 +11,10 @@
   'use strict';
   const esc = App.esc, arr = a => Array.isArray(a) ? a : [];
   const N_Q = 10;
-  const DIFF = { easy: ['🌱', '輕鬆', 20, 0.85], std: ['⭐', '標準', 12, 1], hard: ['🔥', '挑戰', 8, 1.15] };   // [圖示, 名稱, 每題秒數, 語速]
+  const DIFF = { easy: ['🐢', '慢', 20, 0.85], std: ['⏱', '標準', 12, 1], hard: ['⚡', '快', 8, 1.15] };   // V3.48.0 叫「時間」不叫難度；★ 只代表熟度   // [圖示, 名稱, 每題秒數, 語速]
   const GS = () => { const S = App.state; if (!S.games || typeof S.games !== 'object') S.games = {}; if (!S.games.best) S.games.best = {}; return S.games; };
   const resultKey = (g, d, free) => g + ':' + d + (free ? ':practice' : '');
-  const best = (g, d) => GS().best[resultKey(g, d, GS().free)] || 0;
+  const best = (g, d) => GS().best[resultKey(g, d, GS().free !== false)] || 0;
   const mult = streak => streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
   const hira = s => String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
@@ -82,8 +82,6 @@
     { id: 'dict', icon: '✍️', name: '聽寫快手', desc: '聽句子，用假名或羅馬字輸入' }
   ];
   const MORE = [
-    ['🪧', '看板閱讀', '車站、店門口的標示，找到你要的那塊牌子', 'boot-play', { m: 'sign' }],
-    ['🧩', '組句子', '詞塊排成正確句子', 'boot-play', { m: 'build' }],
     ['🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', 'play', {}]
   ];
   let pickD = 'std', pickS = '';
@@ -92,19 +90,19 @@
     const lv = App.profile().lv, chosen = App.state.gameDifficulty?.[lv];
     const suggested = ['zero', 'n5'].includes(lv) ? 'easy' : ['n2', 'n1'].includes(lv) ? 'hard' : 'std';
     pickD = Object.hasOwn(DIFF, chosen) ? chosen : suggested;
-    const gsPrefs = GS(), free = !!gsPrefs.free, quiet = !!gsPrefs.quiet;
+    const gsPrefs = GS(), free = gsPrefs.free !== false, quiet = !!gsPrefs.quiet;
     const pace = free ? '不限時，依答對與連擊計分' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
     const cues = quiet ? '看日文作答' : pickD === 'easy' ? '附字幕和提示' : pickD === 'std' ? '可開啟字幕' : '加快語速';
     el.innerHTML = `<section class="gm">
       <h1 class="gm-h">遊戲挑戰</h1>
-      <div class="gm-diff" role="group" aria-label="難度">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
+      <div class="gm-diff" role="group" aria-label="時間">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
       <details class="gm-prefs"${el.querySelector('.gm-prefs')?.open ? ' open' : ''}>
         <summary><span class="gm-dnote" role="status">${esc(pace)} · ${esc(cues)}</span>玩法設定</summary>
       <div class="gm-options">
         <label><input id="gm-free" type="checkbox"${free ? ' checked' : ''}>不限時練習</label>
         <label><input id="gm-quiet" type="checkbox"${quiet ? ' checked' : ''}>靜音看題</label>
       </div>
-        <p class="muted">每局 3 顆心，連擊加倍。答錯會加入不會清單。</p>
+        <p class="muted">每局 3 顆心，連擊加倍。答錯會加入複習。</p>
       </details>
       ${GAMES.map(g => `<div class="gm-card">
         <div class="gm-ct"><span class="ic" aria-hidden="true">${g.icon}</span><span><b>${esc(g.name)}</b>${g.tag ? `<em>${esc(g.tag)}</em>` : ''}<small>${esc(g.desc)}</small></span></div>
@@ -142,7 +140,7 @@
     const def = GAMES.find(x => x.id === g); if (!def) { App.go('games'); return; }
     const qs = g === 'order' ? orderQs(params.s || '') : g === 'cash' ? cashQs(d) : dictQs();
     if (!qs.length) { el.innerHTML = '<p class="center muted" style="margin:48px 0">題目載入失敗，請回上一頁再試。</p>'; return; }
-    G = { el, g, d, def, qs, i: 0, hearts: 3, streak: 0, maxStreak: 0, score: 0, right: 0, added: 0, sub: d === 'easy', tm: 0, left: 0, answered: false, scene: params.s || '', free: !!params.free, quiet: !!params.quiet };
+    G = { el, g, d, def, qs, i: 0, hearts: 3, streak: 0, maxStreak: 0, score: 0, right: 0, added: 0, sub: d === 'easy', tm: 0, left: 0, answered: false, scene: params.s || '', free: params.free === undefined ? GS().free !== false : !!params.free, quiet: !!params.quiet };
     showQ();
   }
   function hud() {
@@ -224,10 +222,10 @@
     if (pick && q.kind === 'cash') ok = pick.paid === q.price;
     if (pick && q.kind === 'type') ok = typedOK(q, pick.typed || '');
     const sec = Math.max(0, Math.ceil(G.left));
-    if (ok) { G.streak++; G.maxStreak = Math.max(G.maxStreak, G.streak); G.right++; G.score += 10 * mult(G.streak) + sec; }
+    if (ok) { G.streak++; G.maxStreak = Math.max(G.maxStreak, G.streak); G.right++; G.score += 10 * mult(G.streak) + sec; if (window.Learn && q.learn) Learn.right(q.learn.id, { src: 'game' }); }
     else {
       G.streak = 0; if (!unsure) G.hearts--;
-      if (window.Tracker && Tracker.add(q.learn, true)) G.added++;
+      if (window.Learn && q.learn && Learn.record(q.learn.id, 0, { src: 'game', item: q.learn })) G.added++;
     }
     G.el.querySelectorAll('.gm-o,.gm-c,#gm-pay,#gm-ok,#gm-unsure,#gm-clear,#gm-in,#gm-subon').forEach(b => b.disabled = true);
     if (q.kind === 'choice') G.el.querySelectorAll('[data-o]').forEach(b => { const o = q.opts[+b.dataset.o]; if (o.ok) b.classList.add('ok'); else if (o === pick) b.classList.add('ng'); });
@@ -244,7 +242,7 @@
     } else {
       why = `<p class="jp"><b>${esc(q.say)}</b><small>${esc(q.sayKana)}・${esc(q.roma)}</small></p><p>${esc(q.zh)}${q.when ? `<small class="muted">　${esc(q.when)}</small>` : ''}</p>${!ok && pick && pick.typed ? `<p class="muted">你打的：${esc(pick.typed)}</p>` : ''}`;
     }
-    const head = ok ? `✓ 答對！${mult(G.streak) > 1 ? `連擊 ×${mult(G.streak)}` : ''}` : unsure ? '🤔 先看答案（不扣心，已加入不會清單）' : timeout ? '⏰ 時間到，扣 1 顆心' : '✗ 不對，扣 1 顆心';
+    const head = ok ? `✓ 答對！${mult(G.streak) > 1 ? `連擊 ×${mult(G.streak)}` : ''}` : unsure ? '🤔 先看答案（不扣心，已加入複習）' : timeout ? '⏰ 時間到，扣 1 顆心' : '✗ 不對，扣 1 顆心';
     const last = G.hearts <= 0 || G.i >= G.qs.length - 1;
     G.el.querySelector('#gm-fb').innerHTML = `<div class="gm-fb ${ok ? 'ok' : 'ng'}"><p class="gm-fbh">${head}</p>${why}<button type="button" class="btn" id="gm-next">${last ? '看結果' : '下一題 ›'}</button></div>`;
     if (App.sfx) try { App.sfx(ok ? 'ok' : 'ng'); } catch (e) { }
@@ -261,10 +259,10 @@
     App.save();
     G.el.innerHTML = `<section class="gm gm-end">
       <h1>${G.hearts <= 0 ? '💔 心用完了' : '🎉 完成一局'}</h1>
-      <p class="gm-stars" aria-label="${stars} 星">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
+      <p class="gm-stars">${['再試一次', '過關', '很好', '完美'][stars] || ''}</p>
       <p class="gm-big">${G.score} 分${nb ? '<em>新紀錄！</em>' : `<small>最佳 ${prev}</small>`}</p>
-      <ul class="gm-stat"><li>答對 <b>${G.right}／${G.qs.length}</b></li><li>最高連擊 <b>${G.maxStreak}</b></li><li>本局新增不會清單 <b>${G.added}</b> 個</li>${r && r.gained ? `<li>+${r.gained} XP</li>` : ''}</ul>
-      ${G.added ? '<p class="muted">答錯或不確定的題目已加入「我的」裡的不會清單。</p>' : ''}
+      <ul class="gm-stat"><li>答對 <b>${G.right}／${G.qs.length}</b></li><li>最高連擊 <b>${G.maxStreak}</b></li><li>本局新增複習 <b>${G.added}</b> 個</li>${r && r.gained ? `<li>+${r.gained} XP</li>` : ''}</ul>
+      ${G.added ? '<p class="muted">答錯或不確定的題目已加入「練習 › 複習」。</p>' : ''}
       <div class="gm-row"><button type="button" class="btn" id="gm-again">🔁 再玩一局</button><button type="button" class="btn ghost" id="gm-hub">🎮 回遊戲區</button>${G.added ? '<button type="button" class="btn ghost" id="gm-rev">📌 去複習</button>' : ''}</div>
     </section>`;
     const p = { g: G.g, d: G.d, free: G.free, quiet: G.quiet }; if (G.scene) p.s = G.scene;

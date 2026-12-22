@@ -10,7 +10,7 @@
   const esc = App.esc, KEY = 'jpq-offline', MAN = 'offline-manifest.json';
   const PACKS = {
     app: { ic: '🧳', name: '旅遊必備包', desc: '全部功能：旅遊場景與店員對話、旅遊手冊與緊急句、今日練習、五十音、日檢、商務、閱讀、常用詞查詢（不含完整詞典）' },
-    dict: { ic: '📘', name: '完整詞典', desc: '延伸詞典約 26 萬詞：沒下載時，只有查過的字能離線再查' }
+    dict: { ic: '📘', name: '完整詞典', desc: '延伸詞典約 26 萬詞：沒下載時，只有查過的字能離線再查；含漢字筆順' }
   };
   const st = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   const setSt = (k, v) => { const o = st(); if (v) o[k] = v; else delete o[k]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } };

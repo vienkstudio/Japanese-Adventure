@@ -497,10 +497,12 @@
     if (a.some(c => c.e === cand.e && c.form === cand.form)) return;
     a.push(cand);
   }
+  // 省略送假名的寫法：詞條用標準寫法，文章、歌詞裡出現舊寫法也認得
+  const OLD_SP = { 落ちる: '落る', 終わる: '終る', 曲がる: '曲る', 打ち合わせ: '打合せ', 浮かぶ: '浮ぶ', 落ち着く: '落着く', 捕らえる: '捕える' };
   // 一個字典條目 → 登記所有表層形（含活用）
   function addEntry(e, baseCost) {
     if (!BYBASE.has(e.jp)) BYBASE.set(e.jp, e);
-    const surfaces = variants(e.raw || e.jp);
+    const surfaces = variants(e.raw || e.jp); if (OLD_SP[e.jp]) surfaces.push(OLD_SP[e.jp]);
     const kana = e.kana || '';
     surfaces.forEach(sf => {
       const kanji = hasKanji(sf);

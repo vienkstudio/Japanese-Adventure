@@ -202,7 +202,7 @@
             fb.innerHTML = `<span class="t-fb-ok">⭕ ${missed ? '答對了！' : '太棒了，一次就對！'}</span> ${esc(c.feedback || '')}`;
             bubble('me', '🧳 我', c.jp, c.kana, c.romaji, c.zh);
             App.speak(c.kana || c.jp);
-            if (!missed) res.first++;
+            if (!missed) { res.first++; Learn.right(App.wordItem({ jp: c.jp, kana: c.kana, zh: c.zh }, sc.name, 'phrase').id, { src: 'town' }); }
             opts.onStep && opts.onStep(!missed);
             nextBtn();
           } else {
@@ -302,7 +302,7 @@
       pane.querySelectorAll('.choice').forEach(b => b.onclick = () => {
         const o = Q.opts[+b.dataset.k], ok = o === Q.p;
         pane.querySelectorAll('.choice').forEach(x => { x.disabled = true; if (Q.opts[+x.dataset.k] === Q.p) x.classList.add('ok'); });
-        if (ok) { correct++; fb.innerHTML = `<span class="t-fb-ok">⭕ 正確！</span>`; }
+        if (ok) { correct++; Learn.right(it.id, { src: 'town' }); fb.innerHTML = `<span class="t-fb-ok">⭕ 正確！</span>`; }
         else {
           b.classList.add('ng');
           ((w) => Learn.record(w.id, 0, { src: 'town', item: w }))(it);

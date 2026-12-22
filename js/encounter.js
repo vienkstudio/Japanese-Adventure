@@ -61,19 +61,17 @@
       const w = items[i], jp = w.ex?.[0] && Array.isArray(w.ex) ? w.ex[0] : w.jp;
       const gloss = jp === w.jp ? w.zh : w.ex[1] + '　' + w.jp + ' ・ ' + w.zh;
       const reading = [w.kana !== jp && w.kana, w.romaji && w.type !== 'kana' && w.romaji].filter(Boolean).join('　');
-      el.innerHTML = `<section class="enc" aria-label="隨手練習">
-        <div class="enc-head"><h2>${esc(w.source)}</h2>${items.length > 1 ? `<button type="button" data-next>${ico('swap')}換一個</button>` : ''}</div>
-        <div class="enc-line"><p lang="ja" aria-live="polite">${esc(jp)}</p>
+      // V3.48.0 今日一句只有一行：點句子看讀音和中文，旁邊一顆聽
+      el.innerHTML = `<section class="enc enc1" aria-label="今日一句">
+        <div class="enc-line"><button type="button" class="enc-tap" data-reveal aria-expanded="false" aria-controls="enc-meaning"><small>今日一句・點一下看中文</small><span lang="ja">${esc(jp)}</span></button>
           <button type="button" data-listen aria-label="聽日文">${ico('speaker')}</button></div>
-        <div id="enc-meaning" hidden>${reading ? `<small lang="ja">${esc(reading)}</small>` : ''}<p>${esc(gloss)}</p>${w.hint ? `<small>${esc(w.hint)}</small>` : ''}</div>
-        <div class="enc-foot"><button type="button" data-reveal aria-expanded="false" aria-controls="enc-meaning">看解答</button>${App.trackBtn({ ...w, id: Learn.idOf(w, w.type) }, true)}</div>
+        <div id="enc-meaning" hidden>${reading ? `<small lang="ja">${esc(reading)}</small>` : ''}<p>${esc(gloss)}</p>${w.hint ? `<small>${esc(w.hint)}</small>` : ''}<div class="enc-foot">${App.trackBtn({ ...w, id: Learn.idOf(w, w.type) }, true)}</div></div>
       </section>`;
       el.querySelector('[data-listen]').onclick = () => App.speak(w.type === 'kana' ? w.kana : jp);
       el.querySelector('[data-reveal]').onclick = e => {
         const answer = el.querySelector('#enc-meaning');
         answer.hidden = !answer.hidden;
         e.currentTarget.setAttribute('aria-expanded', String(!answer.hidden));
-        e.currentTarget.textContent = answer.hidden ? '看解答' : '收起解答';
       };
       const next = el.querySelector('[data-next]');
       if (next) next.onclick = () => {

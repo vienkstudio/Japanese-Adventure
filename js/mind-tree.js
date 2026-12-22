@@ -24,7 +24,7 @@
   // 一個節點：名稱（點了開辭典頁）＋「n 個後續」可展開（第一次展開才產生子節點，避免整棵樹一次畫出 700 多個）
   function node(id, open) {
     const n = kidsOf(id).length, s = st(id);
-    const row = `<button type="button" class="mt-n${s ? ' ' + s : ''}" data-open="${esc(id)}">${label(id)}${s === 'ok' ? '<em aria-label="已學會">✓</em>' : ''}</button>`;
+    const row = `<button type="button" class="mt-n${s ? ' ' + s : ''}" data-open="${esc(id)}">${label(id)}${s === 'ok' ? '<em aria-label="記住了">✓</em>' : ''}</button>`;
     if (!n) return `<li class="mt-leaf">${row}</li>`;
     return `<li><details data-id="${esc(id)}"${open ? ' open' : ''}><summary><span class="mt-k">${n} 個後續</span>${row}</summary>${open ? `<ul>${kidsOf(id).map(k => node(k)).join('')}</ul>` : ''}</details></li>`;
   }

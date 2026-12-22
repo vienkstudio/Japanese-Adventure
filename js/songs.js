@@ -1,5 +1,6 @@
 // 歌曲跟唱（D 組）：路由 songs（歌曲清單／新增編輯）、song（跟唱頁）
 // 依賴：App、Tracker、JPText（js/jp-text.js）、Reader（js/reader.js：tokensHTML、wordCard）
+// 影片（js/videos.js）也用這裡的播放頁：存檔多一個 cat（anime|drama|life|mine），用字與入口看 WD()
 // 存放 App.idb：'songs:index'＝[{id,title,at,n,src}]、'song:<id>'＝{id,title,src:{type:'yt'|'url'|'file'|'tts', yt, url, name, mime, buf}, lines:[{jp,zh,t}], at}
 // 不進 App.state、不上雲；錄音只在記憶體，離開頁面即丟。本站不內建任何有版權的歌詞，示範曲為自編。
 (function () {
@@ -9,6 +10,12 @@
   const MAXF = 60 * 1024 * 1024;
   const PKEY = 'jpq.song.pref';
   const RATES = [0.5, 0.75, 1];
+
+  // 歌曲與影片共用同一個播放頁，只差用字和回哪裡
+  const isV = s => !!(s && s.cat);
+  const WD = s => isV(s)
+    ? { src: '🎬 影片', line: '字幕', all: '整支', done: '✔ 看完了', vocab: '字幕裡的單字', back: { label: '影片清單', route: 'videos' }, route: 'video', key: 'video:', why: '影片學習', act: '跟著念' }
+    : { src: '🎵 歌曲', line: '歌詞', all: '整首', done: '✔ 練完這首', vocab: '本曲單字', back: { label: '歌曲清單', route: 'songs' }, route: 'song', key: 'song:', why: '歌曲跟唱', act: '跟唱' };
 
   /* ---------------- 自編示範曲（原創，無版權問題） ---------------- */
   const DEMO = {
@@ -28,15 +35,16 @@
   async function songIndex() { const a = await App.idb.get('songs:index'); return Array.isArray(a) ? a : []; }
   async function getSong(id) {
     if (id === 'demo') return JSON.parse(JSON.stringify(DEMO));
-    const s = await App.idb.get('song:' + id);
-    return s && Array.isArray(s.lines) ? s : null;
+    const s = await App.idb.get('song:' + id), v = window.Videos;
+    if (!s || !Array.isArray(s.lines)) return v ? v.builtin(id) : null;   // 內建影片沒貼過字幕時不佔存檔
+    return v && isV(s) ? v.hydrate(s) : s;
   }
   async function putSong(s) {
     if (s.demo) return;
     s.at = Date.now();
     await App.idb.set('song:' + s.id, s);
     const idx = (await songIndex()).filter(x => x.id !== s.id);
-    idx.unshift({ id: s.id, title: s.title, at: s.at, n: s.lines.length, src: s.src.type, timed: s.lines.filter(l => l.t != null).length, warn: !!s.timeWarn, synced: !!s.synced, by: s.cover ? s.cover.by || '' : '', yt: s.src.yt || '' });
+    idx.unshift({ id: s.id, title: s.title, at: s.at, n: s.lines.length, src: s.src.type, timed: s.lines.filter(l => l.t != null).length, warn: !!s.timeWarn, synced: !!s.synced, by: s.cover ? s.cover.by || '' : '', yt: s.src.yt || '', cat: s.cat || '' });
     await App.idb.set('songs:index', idx);
   }
   // 新抓到的歌詞併入舊歌：沒歌詞就整份套用；歌詞相同只補時間（保留手動校時與中文）；不同則保留舊的
@@ -59,7 +67,7 @@
   }
 
   // 最後播放的歌（首頁「繼續上次那首歌」）：App.state.songLast ＝ {id, title, at}
-  function setLast(s) { try { App.state.songLast = { id: s.id, title: String(s.title || '').slice(0, 60), at: Date.now() }; App.save(); } catch (e) { } }
+  function setLast(s) { if (isV(s)) return; try { App.state.songLast = { id: s.id, title: String(s.title || '').slice(0, 60), at: Date.now() }; App.save(); } catch (e) { } }
   function last() { const L = App.state && App.state.songLast; return L && L.id ? { id: L.id, title: L.title || '' } : null; }
   async function delSong(id) {
     if (last() && last().id === id) { delete App.state.songLast; App.save(); }
@@ -149,7 +157,7 @@
     }
     if (ok) try { localStorage.setItem('sg:views', JSON.stringify({ at: Date.now(), v })); } catch (e) { }
     VBUSY = false;
-    if (!el.isConnected) return;
+    if (!el.isConnected || !el.querySelector('#sgRefresh')) return;   // 更新期間換到別頁（#main 是共用的）：不可把歌曲頁畫回來
     if (ok) listView(el, 'hot'); else { if (rb) { rb.disabled = false; rb.textContent = '⟳ 刷新'; } if (manual) App.toast('觀看次數暫時抓不到，稍後再試'); }
   }
   let SG_TAB = 'hot';   // V3.45.0 使用者：上方切「熱門歌｜我的歌曲」兩頁
@@ -158,20 +166,19 @@
     const T = SG_TAB;
     // V3.41.0（介面對照 P1⑦）內容先：第一屏是熱門歌封面牆＋我的歌；匯入收進右上「＋」
     el.innerHTML = `<div class="sg-home">
-      <div class="sg-head sg-head2"><h2 class="rd-h2">🎵 歌曲</h2><button type="button" class="sg-add" id="sgAdd" aria-expanded="false" aria-controls="sgImport" >＋ 匯入歌曲</button></div>
+      ${window.NAV && NAV.media ? NAV.media('songs', `<select class="kb-s m-sel" data-sgt aria-label="類別"><option value="hot"${T === 'hot' ? ' selected' : ''}>熱門歌</option><option value="mine"${T === 'mine' ? ' selected' : ''}>我的歌曲</option></select>`, '<button type="button" class="m-add" id="sgAdd" aria-expanded="false" aria-controls="sgImport" aria-label="加歌曲">＋</button>') : '<button type="button" class="sg-add" id="sgAdd" aria-expanded="false" aria-controls="sgImport">＋ 匯入歌曲</button>'}
       <form id="sgImport" hidden>
         <label class="rd-lbl">歌曲網址<input class="rd-in" type="url" id="sgLink" inputmode="url" placeholder="YouTube、YouTube Music 或音訊檔網址" required></label>
-        <div class="rd-row"><button type="submit" id="sgFetch" class="btn primary">一鍵匯入歌曲</button><button type="button" class="btn" id="sgNew">上傳音檔或貼歌詞</button></div>
+        <div class="rd-row"><button type="submit" id="sgFetch" class="btn primary">加入這首歌</button><button type="button" class="btn" id="sgNew">上傳音檔或貼歌詞</button></div>
         <p class="rd-tip" id="sgImportStatus" role="status" aria-live="polite"></p>
         <div id="sgMatches" role="group" aria-labelledby="sgImportStatus"></div>
       </form>
-      <div class="tabs sg-tabs" role="tablist" aria-label="歌曲"><button type="button" role="tab" data-sgt="hot" class="${T === 'hot' ? 'on' : ''}" aria-selected="${T === 'hot'}">熱門歌</button><button type="button" role="tab" data-sgt="mine" class="${T === 'mine' ? 'on' : ''}" aria-selected="${T === 'mine'}">我的歌曲</button></div>
       <section id="sgMineS" ${T === 'mine' ? '' : 'hidden'}><div class="rd-list" id="sgMine"><p class="muted rd-tip">讀取中…</p></div></section>
       <div class="sg-hotbar" ${T === 'hot' ? '' : 'hidden'}><span class="muted" id="sgViewsAt">${viewsAt()}</span><button type="button" class="btn sm" id="sgRefresh">⟳ 刷新</button></div>
       <div class="sg-wall" ${T === 'hot' ? '' : 'hidden'} role="list" aria-label="熱門歌">${hotOrder().map(k => [HOT[k], k]).map(([[t, a, yt], k], n) => `<button type="button" role="listitem" class="sg-cov" data-hot="${k}"><span class="sg-img"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(yt)}/mqdefault.jpg" onerror="this.remove()"><i aria-hidden="true">${n + 1}</i></span><b lang="ja">${esc(t)}</b><small class="muted" lang="ja">${esc(a)}</small><small class="sg-views" data-v="${esc(yt)}">${fmtViews(VIEWS().v[yt])}</small></button>`).join('')}</div>
     </div>`;
-    { const ab = el.querySelector('#sgAdd'), fm = el.querySelector('#sgImport'); ab.onclick = () => { fm.hidden = !fm.hidden; ab.setAttribute('aria-expanded', String(!fm.hidden)); ab.textContent = fm.hidden ? '＋ 匯入歌曲' : '收起匯入'; if (!fm.hidden) fm.querySelector('#sgLink').focus(); }; }
-    el.querySelectorAll('[data-sgt]').forEach(b => b.onclick = () => listView(el, b.dataset.sgt));
+    { const ab = el.querySelector('#sgAdd'), fm = el.querySelector('#sgImport'); ab.onclick = () => { fm.hidden = !fm.hidden; ab.setAttribute('aria-expanded', String(!fm.hidden)); ab.textContent = fm.hidden ? '＋' : '✕'; ab.setAttribute('aria-label', fm.hidden ? '匯入歌曲' : '收起'); if (!fm.hidden) fm.querySelector('#sgLink').focus(); }; }
+    { const st = el.querySelector('[data-sgt]'); if (st) st.onchange = () => listView(el, st.value); }
     { const rb = el.querySelector('#sgRefresh'); rb.onclick = () => refreshViews(el, true); if (T === 'hot' && Date.now() - (VIEWS().at || 0) > 864e5) refreshViews(el, false); }
     el.querySelector('#sgNew').onclick = () => App.go('songs', { mode: 'new' });
     el.querySelectorAll('[data-hot]').forEach(b => b.onclick = async () => {
@@ -233,7 +240,7 @@
           const meta = { auto: !!data.timed, lrc: data.timed ? { id: data.id, dur: data.dur } : null, cover: data.cover ? { by: data.coverBy || '', orig: data.origTitle || '' } : null };
           if (!existing) { const ns = Object.assign({ id, title: data.title.trim().slice(0, 60) || '網路音訊', src, lines: data.lines }, meta); ns.timeWarn = timeWarn(ns); await putSong(ns); }
           else if (data.lines.length) { if (mergeLyrics(existing, data.lines) && !existing.synced) Object.assign(existing, meta); existing.timeWarn = timeWarn(existing); await putSong(existing); }
-          if (data.cover && data.lines.some(l => l.t != null)) toast('🎤 翻唱版：時間軸來自原曲，可能對不上，建議到「⏱ 對時」重新對時');
+          if (data.cover && data.lines.some(l => l.t != null)) toast('🎤 翻唱版：時間軸來自原曲，可能對不上，建議到「⏱ 調時間」重新調時間');
           if (data.note) toast(esc(data.note));
         }
         if (active()) App.go('song', { id });
@@ -244,16 +251,17 @@
     el.querySelectorAll('[data-song]').forEach(b => b.onclick = () => App.go('song', { id: b.dataset.song }));
     songIndex().then(idx => {
       const box = el.querySelector('#sgMine'); if (!box) return;
+      idx = idx.filter(x => !x.cat);   // 影片在「學習 › 影片」
       if (!idx.length) { box.innerHTML = `<div class="empty-m">${App.mascot ? App.mascot('idle', 56) : ''}<p class="muted rd-tip">還沒有自己的歌：到「熱門歌」點封面，或按右上「＋」貼 YouTube 網址。</p></div>`; return; }
       const cl = App.state.cleared || {};
       // 同一首歌有好幾個版本（原唱＋翻唱）：副標寫出是哪個版本，避免三首一模一樣
       const base = t => norm(String(t || '').replace(/（.*$/, ''));
       const cnt = new Map(); idx.forEach(s => cnt.set(base(s.title), (cnt.get(base(s.title)) || 0) + 1));
-      const tl = s => s.src === 'tts' ? '' : !s.timed ? '・還沒對時' : s.warn ? '・<span class="sg-warnt">⚠️ 時間軸可能不準，建議對時</span>' : '';   // V3.45.0 拿掉「已對時」「對時 n/m」
+      const tl = s => s.src === 'tts' ? '' : !s.timed ? '・還沒調時間' : s.warn ? '・<span class="sg-warnt">⚠️ 時間軸可能不準，建議調時間</span>' : '';   // V3.45.0 拿掉「已對時」「對時 n/m」
       const ver = s => s.by ? `🎤 ${esc(s.by)} 翻唱` : cnt.get(base(s.title)) > 1 ? `同名的另一版・${/^yt:/.test(s.id) ? '影片 ' + esc(s.id.slice(3, 9)) : esc(SRC_NAME[s.src] || '')}` : '';
       box.innerHTML = idx.map(s => `<div class="rd-item rd-mine"><button type="button" class="rd-open" data-song="${esc(s.id)}"><span class="rd-ic" aria-hidden="true">${s.by ? '🎤' : '🎵'}</span><span class="rd-it"><b lang="ja">${esc(s.title)}</b>${ver(s) ? `<small class="sg-ver">${ver(s)}</small>` : ''}<small class="muted">${s.n} 句・${esc(SRC_NAME[s.src] || '')}${tl(s)}</small></span>${cl['song:' + s.id] ? '<span class="rd-done">✔</span>' : ''}</button><button type="button" class="rd-del" data-del="${esc(s.id)}" aria-label="刪除">✕</button></div>`).join('');
       box.querySelectorAll('[data-song]').forEach(b => b.onclick = () => App.go('song', { id: b.dataset.song }));
-      box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => App.modal('<h2>刪除這首歌？</h2><p class="muted">歌詞、對時與音檔都會從這台裝置刪除，無法復原。</p>', [{ label: '取消' }, { label: '刪除', cls: 'primary', onClick: () => delSong(b.dataset.del).then(() => listView(el)) }]));
+      box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => App.modal('<h2>刪除這首歌？</h2><p class="muted">歌詞、時間與音檔都會從這台裝置刪除，無法復原。</p>', [{ label: '取消' }, { label: '刪除', cls: 'primary', onClick: () => delSong(b.dataset.del).then(() => listView(el)) }]));
     });
   }
 
@@ -371,10 +379,11 @@
   /* ---------------- 播放器 ---------------- */
   // 共同介面：kind、timed、time()、play()、pause()、playing()、seek(t)、rate(r)、dur()、destroy()
   function audioPlayer(box, s) {
-    const remote = s.src.type === 'url';
-    const url = remote ? LinkImport.audio(s.src.url)?.href : URL.createObjectURL(new Blob([s.src.buf], { type: s.src.mime || 'audio/mpeg' }));
-    box.innerHTML = `<audio class="sg-audio" controls preload="metadata"></audio><p class="sg-note" hidden>音訊無法播放，來源可能限制外部播放或已失效。</p>`;
-    const a = box.querySelector('audio');
+    const remote = s.src.type === 'url', film = s.src.type === 'vfile';
+    const url = remote ? LinkImport.audio(s.src.url)?.href : URL.createObjectURL(film ? Videos.file(s.id) : new Blob([s.src.buf], { type: s.src.mime || 'audio/mpeg' }));
+    box.innerHTML = film ? '<div class="sg-yt"><video class="sg-film" controls playsinline preload="metadata"></video></div><p class="sg-note" hidden>這個影片檔瀏覽器播不了，請換成 mp4（H.264）或 webm。</p>'
+      : `<audio class="sg-audio" controls preload="metadata"></audio><p class="sg-note" hidden>音訊無法播放，來源可能限制外部播放或已失效。</p>`;
+    const a = box.querySelector('audio,video');
     const error = box.querySelector('.sg-note');
     a.addEventListener('error', () => { error.hidden = false; });
     if (url) a.src = url; else error.hidden = false;
@@ -391,10 +400,10 @@
   // YouTube：用 iframe＋postMessage（不載入外部 API 程式），離線時優雅降級
   function ytPlayer(box, s, onState) {
     const origin = /^https?:/.test(location.protocol) ? location.origin : '';
-    const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.src.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1${origin ? '&origin=' + encodeURIComponent(origin) : ''}`;
+    const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.src.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1${isV(s) ? '&cc_load_policy=1&cc_lang_pref=ja&hl=zh-TW' : ''}${origin ? '&origin=' + encodeURIComponent(origin) : ''}`;
     const off = navigator.onLine === false;
     box.innerHTML = `<div class="sg-yt">${off ? '' : `<iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
-      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? '📴 離線中，影片播不了；歌詞和查詞照常。' : ''}</p>`;
+      <p class="sg-note" ${off ? '' : 'hidden'}>${off ? `📴 離線中，影片播不了；${isV(s) ? '單字' : '歌詞'}和查詞照常。` : ''}</p>`;
     const fr = box.querySelector('iframe'), note = box.querySelector('.sg-note');
     let t0 = 0, at = 0, st = -1, rt = 1, d = 0, linked = false, tries = 0, bad = off;   // bad：這部影片在這裡播不了（U16：▶ 要有反應）
     const post = o => { try { fr && fr.contentWindow && fr.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) { } };
@@ -423,9 +432,11 @@
         bad = true; note.hidden = false;
         // V3.44.1（介面對照複測 P1-a）一行說明＋「換版本」，影片框縮成一列，第一屏留給歌詞
         const q = encodeURIComponent(String(s.title || '').replace(/（.*$/, '') + ' 歌詞');
-        note.innerHTML = `😵 ${ban ? '官方 MV 不給外站播放' : '這部影片暫時播不了'}　<a class="btn sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" title="找歌詞影片或翻唱，複製網址後到「⋯ → ✏️ 編輯歌曲」貼上">換版本 ↗</a> <a class="btn sm ghost" href="https://www.youtube.com/watch?v=${encodeURIComponent(s.src.yt)}" target="_blank" rel="noopener">到 YouTube 聽 ↗</a>`;
+        note.innerHTML = isV(s) ? `😵 ${ban ? '這支影片不給外站播放' : '這支影片暫時播不了'}　<a class="btn sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(s.src.yt)}" target="_blank" rel="noopener">到 YouTube 看 ↗</a>`
+          : `😵 ${ban ? '官方 MV 不給外站播放' : '這部影片暫時播不了'}　<a class="btn sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" title="找歌詞影片或翻唱，複製網址後到「⋯ → ✏️ 編輯歌曲」貼上">換版本 ↗</a> <a class="btn sm ghost" href="https://www.youtube.com/watch?v=${encodeURIComponent(s.src.yt)}" target="_blank" rel="noopener">到 YouTube 聽 ↗</a>`;
         note.classList.add('sg-note1'); const mb = note.closest('.sg-media'); if (mb) mb.classList.add('fail');
       }
+      api.capOnPlay();
       onState && onState();
     };
     window.addEventListener('message', onMsg);
@@ -433,17 +444,27 @@
     const ping = setInterval(() => {
       if (linked || !fr) { clearInterval(ping); return; }
       listen();
-      if (++tries === 16) { bad = true; note.hidden = false; setTimeout(() => onState && onState(), 0); note.textContent = '⚠️ 連不上 YouTube 播放器（可能離線或被封鎖）。可以直接點影片播放，但無法自動高亮與對時。'; }
+      if (++tries === 16) { bad = true; note.hidden = false; setTimeout(() => onState && onState(), 0); note.textContent = '⚠️ 連不上 YouTube 播放器（可能離線或被封鎖）。可以直接點影片播放，但無法自動高亮與調時間。'; }
     }, 500);
     const time = () => st === 1 ? t0 + (performance.now() - at) / 1000 * rt : t0;
-    return {
+    // 影片裡的字幕：播放器開始播以後才認得字幕指令，所以第一次播放時再送一次
+    let cap = null, capSent = false;
+    const sendCap = () => {
+      if (!cap) return;
+      if (cap[0] === 'off') return cmd('unloadModule', ['captions']);
+      cmd('loadModule', ['captions']);
+      cmd('setOption', ['captions', 'track', cap[0] === 'ja' ? { languageCode: 'ja' } : cap[1] ? { languageCode: cap[1] } : { languageCode: 'ja', translationLanguage: { languageCode: 'zh-Hant' } }]);
+    };
+    const api = {
       kind: 'yt', timed: true,
+      caption: (k, zh) => { cap = [k, zh]; sendCap(); }, capOnPlay: () => { if (!capSent && cap && st === 1) { capSent = true; setTimeout(sendCap, 400); } },
       time, dur: () => d, linked: () => linked, bad: () => bad,
       play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), playing: () => st === 1,
       seek: t => { t = Math.max(0, t); cmd('seekTo', [t, true]); t0 = t; at = performance.now(); },
       rate: r => { cmd('setPlaybackRate', [r]); },
       destroy: () => { clearInterval(ping); window.removeEventListener('message', onMsg); cmd('pauseVideo'); }
     };
+    return api;
   }
 
   // 沒有音源：用語音一句一句念
@@ -480,8 +501,9 @@
     render(el, params) { const id = (params || {}).id; if (!id || id === 'demo') { App.go('songs'); return; } songView(el, id); }
   });
 
-  async function songView(el, id) {
-    el.innerHTML = '<p class="center muted rd-load">🎵 準備歌詞中…</p>';
+  async function songView(el, id, params) {
+    const film = /^vf?:/.test(id);
+    el.innerHTML = `<p class="center muted rd-load">${film ? '🎬 準備影片中…' : '🎵 準備歌詞中…'}</p>`;
     const loading = el.firstElementChild;
     let s = await getSong(id);
     if (!loading.isConnected) return;
@@ -492,7 +514,8 @@
       if (!loading.isConnected) return;
       s = await getSong(id);
     }
-    if (!s) { el.innerHTML = '<div class="panel center"><p>找不到這首歌（可能已刪除）。</p><button class="btn primary" type="button">回歌曲清單</button></div>'; el.querySelector('button').onclick = () => App.go('songs'); return; }
+    if (!s) { el.innerHTML = '<div class="panel center"><p>' + (film ? '找不到這支影片' : '找不到這首歌') + '（可能已刪除）。</p><button class="btn primary" type="button">回清單</button></div>'; el.querySelector('button').onclick = () => App.go(film ? 'videos' : 'songs'); return; }
+    const vd = isV(s), W = WD(s);
     setLast(s);
     if (s.lines.length) await JPText.ready(true);   // 歌詞等完整詞庫（N2／N1）載完再畫，第一次畫面就是正確斷詞（評審 v17 P1）
     if (!loading.isConnected) return;
@@ -506,52 +529,54 @@
       if (JPText.needsEnrich(s.lines.map(l=>l.jp).join('\n'))) JPText.enrich(s.lines.map(l=>l.jp).join('\n')).then(redraw);
     });
     const hasRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    el.innerHTML = `<div class="sg-page">
+    el.innerHTML = `<div class="sg-page${vd ? ' vd-page' : ''}">
       <div class="sg-stick"><div class="sg-head"><h2 class="rd-h2" lang="ja">${esc(s.title)}</h2></div><div class="sg-media"></div></div>   <!-- V3.43.3 使用者：歌詞往下捲時影片與標題留在上面 -->
       ${s.license ? `<p class="muted rd-tip sg-lic">歌詞：<a href="${esc(s.url || '')}" target="_blank" rel="noopener">${esc(s.license)}</a>${s.note ? '　' + esc(s.note) : ''}</p>` : ''}
+      ${vd ? '<div class="vd-top"></div>' : ''}
       ${s.cover ? `<p class="sg-sub muted" lang="ja">🎤 翻唱：${esc(s.cover.by || '（未知）')}${s.cover.orig ? `・原曲 ${esc(s.cover.orig)}` : ''}</p>` : ''}
       <p class="rd-warn sg-twarn" role="status" hidden></p>
       <!-- V3.41.0（介面對照 P1⑦）播放頁預設只露 ▶、速度、練完這首、讀音、中文、⋯；其他收進「⋯ 更多」 -->
-      <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="rd-tg sg-tg" role="group" aria-label="顯示">
+      <!-- V3.48.0 讀音、中文、羅馬字收進「顯示 ▾」；循環收成一顆「重複這句」放進 ⋯ -->
+      <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="sg-disp"><button type="button" class="sg-dispb" aria-expanded="false" aria-controls="sgDisp">顯示 ▾</button>
+        <div class="rd-tg sg-tg sg-dispp" id="sgDisp" role="group" aria-label="顯示" hidden>
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
-        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button></div>
+        <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button>
+        <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button></div></div>
         <button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
       <div class="sg-more" hidden>
-      ${s.demo ? '' : '<button type="button" class="btn ghost sm sg-edit">✏️ 編輯歌曲</button>'}
+      ${s.demo ? '' : `<button type="button" class="btn ghost sm sg-edit">${vd ? '📋 換字幕' : '✏️ 編輯歌曲'}</button>`}
       <div class="tabs sg-modes" role="tablist" ${hasLyrics ? '' : 'hidden'}>
-        <button type="button" data-mode="sing" class="on" role="tab">🎤 跟唱</button>
-        ${s.src.type === 'tts' ? '' : '<button type="button" data-mode="mark" role="tab">⏱ 對時</button>'}
+        <button type="button" data-mode="sing" class="on" role="tab">🎤 ${W.act}</button>
+        ${s.src.type === 'tts' ? '' : '<button type="button" data-mode="mark" role="tab">⏱ 調時間</button>'}
       </div>
       <div class="rd-tg sg-tg" role="group" aria-label="顯示" ${hasLyrics ? '' : 'hidden'}>
-        <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
-        <button type="button" data-t="gw" aria-pressed="${!!P.gw}" class="${P.gw ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">文法詞</button>
-        <button type="button" data-t="gs" aria-pressed="${!!P.gs}" class="${P.gs ? 'on' : ''}" title="這句用到的文法句型（點開看文法卡）">語法</button>
+        <button type="button" data-t="gw" aria-pressed="${!!P.gw}" class="${P.gw ? 'on' : ''}" title="助詞、助動詞（の、に、ように、さえ…）下面的灰色小字">助詞</button>
+        <button type="button" data-t="gs" aria-pressed="${!!P.gs}" class="${P.gs ? 'on' : ''}" title="這句用到的文法句型（點開看文法卡）">句型</button>
         <button type="button" data-t="follow" aria-pressed="${P.follow !== false}" class="${P.follow !== false ? 'on' : ''}">自動捲動</button>
       </div>
       <div class="sg-more2"></div>
       </div>
-      ${hasLyrics && !s.demo && window.GrammarUI && s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp)) ? '<div class="sg-trb"><button type="button" class="btn sm sg-trans">🌏 整首翻譯</button></div>' : ''}
+      ${(hasLyrics || vd) && !s.demo && window.GrammarUI && (vd || noZh(s)) ? `<div class="sg-trb" ${noZh(s) ? '' : 'hidden'}><button type="button" class="btn sm sg-trans">🌏 翻成中文</button></div>` : ''}
       <div class="sg-help muted rd-tip"></div><span data-hint="${esc(HELP.sing)}" hidden></span>
       <div class="sg-gsum" ${P.gs ? '' : 'hidden'}></div>
       <div class="sg-lyr rd-doc mine ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.gw ? 'g gw' : ''} ${P.gs ? 'gs' : ''}" lang="ja"></div>
-      ${s.demo || s.src.type === 'tts' || (hasLyrics && s.lines.every(l => l.t != null)) ? '' : `<div class="sg-auto rd-box"><button type="button" class="btn primary sg-find">🔍 自動找${hasLyrics ? '時間軸' : '歌詞與時間軸'}</button><button type="button" class="btn sg-paste">📋 自己貼歌詞</button><div class="rd-row"><label class="rd-lbl">歌名<input class="rd-in sg-q" lang="ja" value="${esc(guessTitle(s).track || '')}"></label><label class="rd-lbl">歌手<input class="rd-in sg-a" lang="ja" value="${esc(guessTitle(s).artist || '')}"></label></div><p class="muted rd-tip sg-fst" role="status"></p></div>`}
+      ${vd || s.demo || s.src.type === 'tts' || (hasLyrics && s.lines.every(l => l.t != null)) ? '' : `<div class="sg-auto rd-box"><button type="button" class="btn primary sg-find">🔍 自動找${hasLyrics ? '時間軸' : '歌詞與時間軸'}</button><button type="button" class="btn sg-paste">📋 自己貼歌詞</button><div class="rd-row"><label class="rd-lbl">歌名<input class="rd-in sg-q" lang="ja" value="${esc(guessTitle(s).track || '')}"></label><label class="rd-lbl">歌手<input class="rd-in sg-a" lang="ja" value="${esc(guessTitle(s).artist || '')}"></label></div><p class="muted rd-tip sg-fst" role="status"></p></div>`}
       <div class="sg-vocab"></div>
       <div class="sg-recs"></div>
       <div class="sg-ctl" role="toolbar" aria-label="播放控制">
         <div class="sg-ctl-row">
           <button type="button" class="sg-b sg-play" aria-label="播放">▶</button>
-          <span class="sg-time" aria-live="off">${s.src.type === 'tts' ? '' : '0:00.0'}</span>
+          <span class="sg-time" aria-live="off">${s.src.type === 'tts' ? '' : vd ? '0:00' : '0:00.0'}</span>
           <button type="button" class="sg-b sg-rate1" aria-label="播放速度（點一下切換）">1×</button>
           <div class="sg-rates" role="group" aria-label="速度" hidden>${RATES.map(r => `<button type="button" data-rate="${r}" class="${r === 1 ? 'on' : ''}">${r}×</button>`).join('')}</div>
-          <button type="button" class="btn primary sg-finish" ${hasLyrics ? '' : 'hidden'}>✔ 練完這首</button>
+          ${vd ? '<button type="button" class="sg-b sg-back5" aria-label="倒退 5 秒">↺5秒</button>' : ''}
+          ${vd && hasLyrics ? '' : `<button type="button" class="btn primary sg-finish" ${hasLyrics || vd ? '' : 'hidden'}>${W.done}</button>`}
         </div>
         <div class="sg-ctl-row sg-row2" ${hasLyrics ? '' : 'hidden'}>
-          <button type="button" class="sg-b" data-ab="A" aria-label="循環起點設在目前這句">A</button>
-          <button type="button" class="sg-b" data-ab="B" aria-label="循環終點設在目前這句">B</button>
-          <button type="button" class="sg-b" data-ab="one" aria-label="單句循環">🔁</button>
-          <button type="button" class="sg-b" data-ab="x" aria-label="取消循環">✕</button>
-          ${hasRec ? '<button type="button" class="sg-b sg-recb" aria-label="錄音跟唱目前這句">🎤</button>' : ''}
-          <span class="sg-offs" role="group" aria-label="整首歌詞時間"><button type="button" class="sg-b" data-off="-0.5" aria-label="歌詞太慢：整首提早 0.5 秒" title="歌詞太慢：整首提早 0.5 秒">⏪</button><button type="button" class="sg-b" data-off="0.5" aria-label="歌詞太快：整首延後 0.5 秒" title="歌詞太快：整首延後 0.5 秒">⏩</button></span>
+          <button type="button" class="btn sm sg-b sg-rep" data-ab="rep" aria-pressed="false">🔁 重複這句</button>
+          ${hasRec ? '<button type="button" class="btn sm sg-b sg-recb" aria-label="錄音跟讀目前這句">🎤 錄音</button>' : ''}
+          ${vd && hasLyrics ? `<button type="button" class="btn sm sg-finish">${W.done}</button>` : ''}
+          <span class="sg-offs" role="group" aria-label="${W.all}${W.line}時間"><button type="button" class="sg-b" data-off="-0.5" aria-label="${W.line}太慢：${W.all}提早 0.5 秒" title="${W.line}太慢：${W.all}提早 0.5 秒">⏪</button><button type="button" class="sg-b" data-off="0.5" aria-label="${W.line}太快：${W.all}延後 0.5 秒" title="${W.line}太快：${W.all}延後 0.5 秒">⏩</button></span>
           <span class="sg-ab muted"></span>
         </div>
         <button type="button" class="btn primary block sg-markb" hidden>👆 第 1 句開始了</button>
@@ -572,21 +597,26 @@
       }
     };
     if (s.src.type === 'yt' && s.src.yt) V.P2 = ytPlayer(media, s, () => syncPlay(V));
-    else if (s.src.type === 'url' || (s.src.type === 'file' && (s.src.buf instanceof ArrayBuffer || ArrayBuffer.isView(s.src.buf)) && s.src.buf.byteLength)) V.P2 = audioPlayer(media, s);   // 舊備份還原的音檔是 {}：當成沒有音源，不出現壞掉的播放器
+    else if (s.src.type === 'url' || (s.src.type === 'vfile' && Videos.file(s.id)) || (s.src.type === 'file' && (s.src.buf instanceof ArrayBuffer || ArrayBuffer.isView(s.src.buf)) && s.src.buf.byteLength)) V.P2 = audioPlayer(media, s);   // 舊備份還原的音檔是 {}：當成沒有音源，不出現壞掉的播放器
     else { V.P2 = ttsPlayer(s, hooks); media.innerHTML = '<p class="sg-note">🎵 這首還沒有音源：按 ✏️ 貼 YouTube（含翻唱）或音檔網址就能跟唱；每句旁的 🔊 可以聽讀音。</p>'; }
-    if (V.P2.kind === 'file') { const a = media.querySelector('audio'); a.addEventListener('play', () => syncPlay(V)); a.addEventListener('pause', () => syncPlay(V)); }
+    if (V.P2.kind === 'file') { const a = media.querySelector('audio,video'); a.addEventListener('play', () => syncPlay(V)); a.addEventListener('pause', () => syncPlay(V)); }
 
     if (V.P2.kind === 'tts') {
-      for (const btn of V.root.querySelectorAll('.sg-play,.sg-time,[data-ab],.sg-offs')) btn.hidden = true;
+      for (const btn of V.root.querySelectorAll('.sg-play,.sg-time,.sg-back5,[data-ab],.sg-offs')) btn.hidden = true;
       const edit = $('.sg-edit');
       if (edit) {
         edit.textContent = '補音源或編輯歌詞';
         $('.sg-ctl-row').prepend(edit);
       }
       media.innerHTML = '<p class="sg-note">純歌詞模式可點詞查意思，或逐句聽讀音。加入音源就能播放跟唱。</p>';
+      if (s.src.type === 'vfile') {   // 影片檔不存在本站：重新整理後再選一次同一個檔案
+        if (edit) { edit.textContent = '📋 換字幕'; $('.sg-more').prepend(edit); }
+        media.innerHTML = `<p class="sg-note sg-note1">影片檔不會存進本站，請再選一次 <b>${esc(s.src.name || '影片檔')}</b> <label class="btn sm vd-file">選影片檔<input type="file" accept="video/*,.mkv"></label></p>`;
+        media.querySelector('input').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; Videos.setFile(s.id, f); cleanup(V); songView(el, s.id, params); };
+      }
     }
     // 綁定
-    if ($('.sg-edit')) $('.sg-edit').onclick = () => App.go('songs', { edit: s.id });
+    if ($('.sg-edit')) $('.sg-edit').onclick = () => { if (!vd) return App.go('songs', { edit: s.id }); const f = $('.vd-sub'); f.hidden = !f.hidden; if (!f.hidden) f.scrollIntoView({ block: 'center' }); };
     if ($('.sg-paste')) $('.sg-paste').onclick = () => App.go('songs', { edit: s.id });
     V.root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
       const k = b.dataset.t, v = !b.classList.contains('on');
@@ -605,19 +635,21 @@
       s.lines = r.lines; V.flg = null;
       await putSong(s);
       toast(`✅ 已翻譯 ${r.lines.filter(l => l.zs === 'mt').length} 句（機翻，可按 ✏️ 修改）`, 'ok');
+      if (vd) { drawLines(V); fitLines(V); return; }   // 影片不重載，接著看
       cleanup(V); songView(el, s.id);
     };
     // 整首歌詞時間位移（MV 片頭和音檔不同時）：每按一次整首 ±0.5 秒，存回這首
     V.root.querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
-      const d = +b.dataset.off; if (!s.lines.some(l => l.t != null)) { toast('這首還沒有時間軸'); return; }
-      s.lines.forEach(l => { if (l.t != null) l.t = Math.max(0, Math.round((l.t + d) * 100) / 100); });
+      const d = +b.dataset.off; if (!s.lines.some(l => l.t != null)) { toast(`${W.line}還沒有時間`); return; }
+      s.lines.forEach(l => { if (l.t != null) l.t = Math.max(0, Math.round((l.t + d) * 100) / 100); if (l.e != null) l.e = Math.round((l.e + d) * 100) / 100; });
       s.off = Math.round(((s.off || 0) + d) * 100) / 100; s.synced = true; s.timeWarn = false; showWarn(V); V.dirty = true; saveSoon(V);
-      V.cur = -2; toast(`歌詞整首${s.off >= 0 ? '延後' : '提早'} ${Math.abs(s.off)} 秒`);
+      V.cur = -2; toast(`${W.line}${W.all}${s.off >= 0 ? '延後' : '提早'} ${Math.abs(s.off)} 秒`);
     });
     // V3.41.0：⋯ 更多（模式、其他顯示切換、A-B 循環、錄音、整首位移、編輯）；速度改單鈕輪流切換
     { const more = $('.sg-more'), mb = $('.sg-moreb'), r2 = $('.sg-row2'); if (r2 && more) more.querySelector('.sg-more2').appendChild(r2);
 
       if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
+      const db = $('.sg-dispb'), dp = $('.sg-dispp'); if (db && dp) db.onclick = () => { dp.hidden = !dp.hidden; db.setAttribute('aria-expanded', String(!dp.hidden)); };
       const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
     $('.sg-play').onclick = () => {
@@ -636,6 +668,7 @@
     if ($('.sg-recb')) $('.sg-recb').onclick = () => toggleRec(V);
     $('.sg-markb').onclick = () => markNow(V);
     $('.sg-finish').onclick = () => finish(V);
+    if ($('.sg-back5')) $('.sg-back5').onclick = () => { V.P2.seek(V.P2.time() - 5); if (!V.P2.playing()) V.P2.play(); };
     $('.sg-lyr').addEventListener('click', e => onLyrClick(V, e));
     $('.sg-gsum').addEventListener('click', e => onLyrClick(V, e));
     if ($('.sg-find')) $('.sg-find').onclick = async () => {
@@ -657,7 +690,7 @@
         if (dur) s.src.dur = dur;
         s.timeWarn = timeWarn(s);
         await putSong(s);
-        App.toast(L.timed ? '✅ 已套用歌詞與逐句時間' : '✅ 已套用歌詞（這版沒有時間軸，可用「⏱ 對時」手動標）', 'ok');
+        App.toast(L.timed ? '✅ 已套用歌詞與逐句時間' : '✅ 已套用歌詞（這版沒有時間軸，可用「⏱ 調時間」手動標）', 'ok');
         cleanup(V); songView(el, s.id);
       } catch (e) { st.textContent = '搜尋失敗，請稍後再試。'; }
       finally { if (b.isConnected) b.disabled = false; }
@@ -667,9 +700,34 @@
     showWarn(V);
 
     if (hasLyrics) setMode(V, 'sing');
-    else $('.sg-help').textContent = '音源已匯入，還沒有歌詞：按下方「🔍 自動找歌詞」或「📋 自己貼歌詞」。';
+    else if (!vd) $('.sg-help').textContent = '音源已匯入，還沒有歌詞：按下方「🔍 自動找歌詞」或「📋 自己貼歌詞」。';
     // 計時：高亮、循環、錄音自動停、離開頁面清理
     V.timer = setInterval(() => tick(V), 150);
+    if (vd) { Videos.mount(V, { sync: syncPlay, lines: setLines }, params || {}); fitLines(V); }
+  }
+  const noZh = s => s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp));
+  // 影片頁：貼上或打進字幕後原地更新，不重載影片
+  async function setLines(V) {
+    const s = V.s;
+    await JPText.ready(true); if (V.dead || !V.root.isConnected) return;   // 沒貼字幕時還沒載詞庫
+    V.cur = -2; V.A = V.B = null; V.auto = []; V.gram = null; V.mode = 'sing';
+    V.tokens = s.lines.map(l => JPText.tokenize(l.jp));
+    setMode(V, 'sing'); drawVocab(V); showWarn(V); fitLines(V); V.tck = false;
+    if (V.P.gs) gramOn(V);
+    if (V.P.z) autoZhAll(V);
+    await Promise.all([JPText.lyricLex ? JPText.lyricLex() : 0, App.loadScript('js/lyric-zh.js').catch(() => { })]);
+    const all = s.lines.map(l => l.jp).join('\n');
+    if (JPText.needsEnrich(all)) await JPText.enrich(all).catch(() => { });
+    if (V.dead || !V.root.isConnected) return;
+    V.tokens = s.lines.map(l => JPText.tokenize(l.jp)); V.auto = []; drawLines(V); drawVocab(V);
+  }
+  // 影片頁沒有字幕時，逐句用的按鈕都收起來
+  function fitLines(V) {
+    const n = V.s.lines.length; if (!isV(V.s)) return;
+    V.root.querySelectorAll('.sg-quick,.sg-modes,.sg-more .sg-tg,.sg-row2').forEach(x => { x.hidden = !n && !x.classList.contains('vd-q'); });
+    V.root.querySelectorAll('.vd-q [data-t]').forEach(x => { x.hidden = !n; });   // 影片：顯示 ▾ 一直在，沒字幕時只剩「畫面字幕」
+    if (!n) V.$('.sg-more').hidden = true;
+    const b = V.$('.sg-trb'), z = V.$('.vd-none'); if (b) b.hidden = !noZh(V.s); if (z) z.hidden = !!n;
   }
 
   function cleanup(V) {
@@ -683,6 +741,7 @@
 
   function lineStart(V, i) { const l = V.s.lines[i]; return l && l.t != null ? l.t : null; }
   function lineEnd(V, i) {
+    if (V.s.lines[i] && V.s.lines[i].e != null) return V.s.lines[i].e + 0.3;   // 字幕檔有寫結束時間
     for (let k = i + 1; k < V.s.lines.length; k++) if (V.s.lines[k].t != null) return V.s.lines[k].t;
     const d = V.P2.dur(); const st = lineStart(V, i);
     return d && d > (st || 0) ? d : (st != null ? st + 8 : null);
@@ -699,10 +758,11 @@
     if (!P2.timed) return;
     if (!V.tck && P2.dur() > 0) checkTiming(V);
     const t = P2.time();
-    const tm = V.$('.sg-time'); if (tm) tm.textContent = fmt(t);
+    const tm = V.$('.sg-time'); if (tm) tm.textContent = isV(V.s) ? fmt(t).replace(/\.\d$/, '') : fmt(t);
     if (V.mode !== 'mark') setCur(V, curFromTime(V, t));
     if (P2.playing() && V.lastT != null && t > V.lastT && t - V.lastT < 2) { V.heard = (V.heard || 0) + (t - V.lastT); if (V.heard >= 3) V.listened = true; }   // 真的有播出聲音（時間有前進）累積 3 秒才算聽過；音源壞掉不算
     V.lastT = t;
+    if (V.onTick) V.onTick(t);
     // A-B 循環
     if (V.A != null && V.B != null && P2.playing()) {
       const a = lineStart(V, V.A), b = lineEnd(V, V.B);
@@ -719,7 +779,7 @@
     if (!s.lines.some(l => l.t != null) || s.demo) { showWarn(V); return; }
     const was = s.src.dur; s.src.dur = d;
     let bad = timeWarn(s);
-    if (bad && s.auto && !s.synced && !s.cover && navigator.onLine !== false) {
+    if (bad && !isV(s) && s.auto && !s.synced && !s.cover && navigator.onLine !== false) {
       const g = guessTitle(s);
       const L = await LinkImport.lyrics(g.track, g.artist, d).catch(() => null);
       if (V.dead) return;
@@ -739,7 +799,7 @@
     const w = V.$('.sg-twarn'), s = V.s; if (!w) return;
     const on = !!s.timeWarn && !s.synced;
     w.hidden = !on;
-    if (on) w.textContent = s.cover ? '🎤 這是翻唱版：時間軸來自原曲，可能對不上。建議按「⏱ 對時」自己對一次。' : '⚠️ 時間軸可能不準（最後一句晚於影片結尾），建議按「⏱ 對時」重新對時。';
+    if (on) w.textContent = isV(s) ? '⚠️ 字幕比影片還長，可能不是同一個版本。差一點點可以在「⋯」用 ⏪ ⏩ 調整。' : s.cover ? '🎤 這是翻唱版：時間軸來自原曲，可能對不上。建議按「⏱ 調時間」自己對一次。' : '⚠️ 時間軸可能不準（最後一句晚於影片結尾），建議按「⏱ 調時間」重新調時間。';
   }
 
   function syncPlay(V) {
@@ -759,19 +819,19 @@
   }
 
   const HELP = {
-    sing: '點句首號碼跳到那一句，點詞看意思；循環、錄音、對時、編輯在右上「⋯」。',
+    sing: '點句首號碼跳到那一句，點詞看意思；循環、錄音、調時間、編輯在右上「⋯」。',
     mark: '先按 ▶ 播放，每一句「開始唱」的瞬間按下方大按鈕。按錯可以用每句旁的 −／＋ 微調 0.2 秒，或點句號從那句重來。'
   };
   function setMode(V, m, ok) {
     if (m === 'mark' && !V.P2.timed) m = 'sing';
     // 已經有完整時間軸（且沒被判定不準）：先確認，避免一按大按鈕就蓋掉
     if (m === 'mark' && !ok && V.mode !== 'mark' && V.s.lines.length && V.s.lines.every(l => l.t != null) && !V.s.timeWarn) {
-      App.modal(`<h2>這首已經對好時了</h2><p class="muted">${V.s.synced ? '你已經自己對過時。' : '這首已有逐句時間軸。'}重新對時會從第 1 句開始覆蓋原本的時間，要繼續嗎？</p>`, [{ label: '不用了' }, { label: '重新對時', cls: 'primary', onClick: () => setMode(V, 'mark', true) }]);
+      App.modal(`<h2>已經對好時了</h2><p class="muted">${V.s.synced ? '你已經自己對過時。' : '已有逐句時間。'}重新調時間會從第 1 句開始覆蓋原本的時間，要繼續嗎？</p>`, [{ label: '不用了' }, { label: '重新調時間', cls: 'primary', onClick: () => setMode(V, 'mark', true) }]);
       return;
     }
     V.mode = m;
     V.root.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
-    V.$('.sg-help').textContent = m === 'sing' ? (V.P2.timed && !V.s.lines.some(l => l.t != null) ? '還沒對時：「⋯ → ⏱ 對時」標記每句開始，才會逐句高亮。' : '') : HELP[m];   // V3.44.1 跟唱說明收進 ⓘ，第一屏留給歌詞
+    V.$('.sg-help').textContent = m === 'sing' ? (V.P2.timed && !V.s.lines.some(l => l.t != null) ? '還沒調時間：「⋯ → ⏱ 調時間」標記每句開始，才會逐句高亮。' : '') : HELP[m];   // V3.44.1 跟唱說明收進 ⓘ，第一屏留給歌詞
     V.$('.sg-markb').hidden = m !== 'mark';
     V.$('.sg-lyr').classList.toggle('marking', m === 'mark');
     if (m === 'mark') { const k = V.s.lines.findIndex(l => l.t == null); V.mark = k < 0 ? 0 : k; }
@@ -817,7 +877,7 @@
     // 查詞時先暫停音樂（歌詞也就不會在背後一直捲），關掉再接著播
     let wasOn = V.P2.playing();
     if (wasOn) V.P2.pause();
-    Reader.wordCard(t, { title: V.s.title, sentence: line.jp, zh: line.zh, source: '🎵 歌曲', onClose: () => { w.classList.remove('sel'); markTracked(V); if (wasOn && !V.dead) { wasOn = false; V.P2.play(); setTimeout(() => syncPlay(V), 60); } } });
+    Reader.wordCard(t, { title: V.s.title, sentence: line.jp, zh: line.zh, source: WD(V.s).src, onClose: () => { w.classList.remove('sel'); markTracked(V); if (wasOn && !V.dead) { wasOn = false; V.P2.play(); setTimeout(() => syncPlay(V), 60); } } });
   }
   // 語法標註（第四層）：整首一次算（副歌同一行只算一次），結果不寫入歌曲資料
   function gramOn(V) {
@@ -832,13 +892,14 @@
   // 整首自動翻譯：Google（失敗改 MyMemory），已有中文（手填或翻過）的句子不送、不覆蓋；離線或失敗時保留站內拼句中文
   function autoZhAll(V) {
     const s = V.s;
+    if (isV(s) && s.lines.length > 150) return;   // 長影片一次送太多句：改成按「整支翻譯」才翻
     if (V.trDone || s.demo || !window.GrammarUI || !GrammarUI.autoTr || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     if (!s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp))) return;
     V.trDone = true;
     GrammarUI.autoTr(s).then(async lines => {
       if (!lines || V.dead) return;
       s.lines = lines; await putSong(s);
-      if (V.root && V.root.isConnected) { drawLines(V); const b = V.$('.sg-trb'); if (b && !s.lines.some(l => !String(l.zh || '').trim() && /[ぁ-んァ-ヶ一-龥]/.test(l.jp))) b.remove(); }
+      if (V.root && V.root.isConnected) { drawLines(V); const b = V.$('.sg-trb'); if (b && !noZh(s)) { if (isV(s)) b.hidden = true; else b.remove(); } }
     }).catch(e => console.warn('autoTr', e));
   }
   // 整句中文（自動）：LyricZh 依例句配對＋上下文拼句；每句只算一次（重新斷詞時清空 V.auto）
@@ -852,15 +913,16 @@
   // 本曲單字（與閱讀共用 Reader.vocabList）
   function drawVocab(V) {
     const box = V.$('.sg-vocab'); if (!box || !V.s.lines.length || !Reader.vocabList) return;
-    const voc = Reader.vocabList(V.tokens, V.s.lines.map(l => l.jp), V.s.title, '🎵 歌曲', 50);
+    const voc = Reader.vocabList(V.tokens, V.s.lines.map(l => l.jp), V.s.title, WD(V.s).src, 50);
     V.vItems = voc.items;
-    box.innerHTML = `<details class="rd-box sg-vdet"><summary>📚 本曲單字 ${voc.list.length} 個（可加入不會清單）</summary>${Reader.vocabHTML(voc, '本曲單字')}</details>`;
+    box.innerHTML = `<details class="rd-box sg-vdet"><summary>📚 ${WD(V.s).vocab} ${voc.list.length} 個</summary>${Reader.vocabHTML(voc, WD(V.s).vocab)}</details>`;
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
+    const sb = box.querySelector('[data-study]'); if (sb) sb.onclick = () => Reader.study(V.vItems, { route: WD(V.s).route, params: { id: V.s.id }, label: isV(V.s) ? '回影片' : '回歌曲' });
     const all = box.querySelector('[data-all="v"]');
     if (all) all.onclick = () => {
       let n = 0; V.vItems.forEach(it => { if (!Tracker.has(it.id) && Tracker.add(it, true)) n++; });
       Reader.syncTrackBtns(V.root); markTracked(V);
-      toast(n ? `📌 已加入 ${n} 筆到不會清單` : '都已在不會清單了', n ? 'ok' : '');
+      toast(n ? `📌 已加入 ${n} 筆到複習` : '都已經在複習裡了', n ? 'ok' : '');
     };
   }
   function markTracked(V) {
@@ -874,7 +936,7 @@
     if (V.mode === 'mark') { V.mark = i; const t = lineStart(V, i - 1); if (P2.timed && t != null) P2.seek(t); drawLines(V); return; }
     if (P2.kind === 'tts') { P2.seekLine(i); if (!P2.playing()) P2.playLine(i); return; }
     const t = lineStart(V, i);
-    if (t == null) { toast('這句還沒對時，先到「⏱ 對時」標記'); return; }
+    if (t == null) { toast('這句還沒調時間，先到「⏱ 調時間」標記'); return; }
     P2.seek(t); P2.play(); setCur(V, i);
   }
 
@@ -888,7 +950,7 @@
   }
   function markNow(V) {
     const P2 = V.P2;
-    if (P2.linked && !P2.linked()) { toast('YouTube 播放器還沒連上，暫時無法對時'); return; }
+    if (P2.linked && !P2.linked()) { toast('YouTube 播放器還沒連上，暫時無法調時間'); return; }
     if (!P2.playing()) { P2.play(); toast('先播放，聽到這句開始再按'); return; }
     if (V.mark >= V.s.lines.length) return;
     const t = Math.max(0, Math.round((P2.time() - 0.1) * 10) / 10);
@@ -897,7 +959,7 @@
     for (let k = V.mark + 1; k < V.s.lines.length; k++) if (V.s.lines[k].t != null && V.s.lines[k].t <= t) V.s.lines[k].t = null;
     V.dirty = true; saveSoon(V);
     V.mark++;
-    if (V.mark >= V.s.lines.length) toast('✅ 對時完成！切到「🎤 跟唱」看逐句高亮', 'ok');
+    if (V.mark >= V.s.lines.length) toast(`✅ 調時間完成！切到「🎤 ${WD(V.s).act}」看逐句高亮`, 'ok');
     drawLines(V); setCur(V, V.mark - 1);
   }
 
@@ -906,13 +968,14 @@
     const c = V.cur >= 0 ? V.cur : 0;
     if (k === 'x') { V.A = V.B = null; }
     else if (k === 'one') { V.A = V.B = c; }
+    else if (k === 'rep') { if (V.A != null) V.A = V.B = null; else V.A = V.B = c; }   // V3.48.0 一顆鈕：重複這句／再按取消
     else if (k === 'A') { V.A = c; if (V.B == null || V.B < c) V.B = c; }
     else if (k === 'B') { V.B = c; if (V.A == null || V.A > c) V.A = c; }
-    if (V.A != null && V.P2.timed && lineStart(V, V.A) == null) { toast('這句還沒對時，先到「⏱ 對時」標記'); V.A = V.B = null; }
+    if (V.A != null && V.P2.timed && lineStart(V, V.A) == null) { toast('這句還沒調時間，先到「⏱ 調時間」標記'); V.A = V.B = null; }
     const lab = V.$('.sg-ab');
     lab.textContent = V.A == null ? '' : (V.A === V.B ? `循環第 ${V.A + 1} 句` : `循環 ${V.A + 1}–${V.B + 1} 句`);
     V.root.querySelectorAll('.sg-line').forEach((r, i) => r.classList.toggle('loop', V.A != null && i >= V.A && i <= V.B));
-    V.root.querySelectorAll('[data-ab]').forEach(b => b.classList.toggle('on', V.A != null && b.dataset.ab !== 'x' && (b.dataset.ab === 'one' ? V.A === V.B : true)));
+    V.root.querySelectorAll('[data-ab]').forEach(b => { b.classList.toggle('on', V.A != null && b.dataset.ab !== 'x' && (b.dataset.ab === 'one' ? V.A === V.B : true)); if (b.dataset.ab === 'rep') b.setAttribute('aria-pressed', String(V.A != null)); });
     if (V.A != null && V.P2.timed) { V.P2.seek(lineStart(V, V.A)); V.P2.play(); }
     else if (V.A != null && V.P2.kind === 'tts') { V.P2.seekLine(V.A); V.P2.play(); }
   }
@@ -943,14 +1006,14 @@
     mr.start();
     const b = V.$('.sg-recb'); if (b) { b.classList.add('rec'); b.textContent = '⏹'; b.setAttribute('aria-label', '停止錄音'); }
     if (V.P2.timed && lineStart(V, i) != null) { V.P2.seek(lineStart(V, i)); V.P2.play(); R.end = lineEnd(V, i) + 0.6; }
-    else { toast(`🎤 錄音中：唱第 ${i + 1} 句，唱完按 ⏹`); setTimeout(() => { if (V.rec === R) stopRec(V); }, 20000); }
+    else { toast(`🎤 錄音中：第 ${i + 1} 句，念完按 ⏹`); setTimeout(() => { if (V.rec === R) stopRec(V); }, 20000); }
   }
   function stopRec(V, discard) {
     const R = V.rec; if (!R) return;
     V.rec = null; R.discard = !!discard;
     try { if (R.mr.state !== 'inactive') R.mr.stop(); else R.stream.getTracks().forEach(t => t.stop()); } catch (e) { R.stream.getTracks().forEach(t => t.stop()); }
     if (!discard && V.P2.timed && R.end != null) V.P2.pause();
-    const b = V.$ && V.$('.sg-recb'); if (b && !discard) { b.classList.remove('rec'); b.textContent = '🎤'; b.setAttribute('aria-label', '錄音跟唱目前這句'); }
+    const b = V.$ && V.$('.sg-recb'); if (b && !discard) { b.classList.remove('rec'); b.textContent = '🎤'; b.setAttribute('aria-label', '錄音跟讀目前這句'); }
   }
   function drawRecs(V) {
     const box = V.$('.sg-recs'); if (!box) return;
@@ -972,6 +1035,7 @@
 
   /* ---------- 練完 ---------- */
   function finish(V) {
+    if (isV(V.s)) return finishV(V);
     if (!V.listened && !V.recs.length && !(V.P2.kind === 'tts' && V.looked)) {
       toast(V.P2.kind === 'tts' ? '點歌詞查一個詞，或錄音跟唱一句。' : '先播放至少 3 秒，或錄音跟唱一句。'); return;
     }
@@ -992,5 +1056,16 @@
     });
   }
 
-  window.Songs = { DEMO, HOT, importHot: importHotX, hotRow, get: getSong, ytId: LinkImport.youtubeID, list: songIndex, last };
+  // 看完影片：有播、查過或背過單字、開口或打過一句，各一顆星
+  function finishV(V) {
+    if (!V.listened && !V.recs.length && !V.typed) { toast('先播放至少 3 秒'); return; }
+    const say = V.recs.length || V.typed, stars = Math.max(1, (V.listened ? 1 : 0) + (V.looked ? 1 : 0) + (say ? 1 : 0)), W = WD(V.s);
+    const r = App.reward(W.key + V.s.id, stars, W.why), tips = [];
+    if (!V.looked) tips.push('點一個單字聽原聲或查意思');
+    if (!say) tips.push(V.s.lines.length ? '用「⋯ → 🎤 錄音」跟讀一句' : '在「字幕」打下一句聽到的話');
+    if (V.P2.playing()) V.P2.pause();
+    App.showResult({ title: '看完了！', stars, gained: r && r.gained, note: `<span class="muted">${tips.length ? `想拿更多星：${tips.join('、')}。` : '聽、查、說都做到了，很棒！'}</span>`, back: W.back, ok: '繼續看' });
+  }
+
+  window.Songs = { view: songView, put: putSong, del: delSong, DEMO, HOT, importHot: importHotX, hotRow, get: getSong, ytId: LinkImport.youtubeID, list: songIndex, last };
 })();

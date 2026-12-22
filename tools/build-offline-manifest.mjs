@@ -1,5 +1,5 @@
 // 離線清單：node tools/build-offline-manifest.mjs（寫入 offline-manifest.json）；加 --check 只檢查是否過期（tools/test-offline.mjs 會跑）
-// 兩個包：app＝全部功能（外殼、程式、樣式、圖示、data/ 內除了 data/dictionary 的全部資料）；dict＝延伸詞典分片 data/dictionary/*
+// 兩個包：app＝全部功能（外殼、程式、樣式、圖示、data/ 內除了 data/dictionary 的全部資料）；dict＝延伸詞典分片 data/dictionary/* 與漢字筆順 data/stroke/k-*
 // 每筆 [路徑, 位元組, 內容雜湊]：雜湊用 sha1（換行統一成 LF），sw.js 更新版本時比對新舊清單，沒變的檔案直接從舊快取複製、變了才重新下載
 // 有改 js／css／data（含 db-export 匯出）後要重跑本工具，否則 test-offline 會失敗
 import fs from 'node:fs';
@@ -27,9 +27,10 @@ function entry(f) {
 }
 export function build() {
   const files = listFiles();
-  const dict = files.filter(f => f.startsWith('data/dictionary/')).map(entry);
+  const isDict = f => f.startsWith('data/dictionary/') || f.startsWith('data/stroke/k-');   // 漢字筆順跟完整詞典一起下載；假名筆順在 app 包
+  const dict = files.filter(isDict).map(entry);
   const app = ['./'].map(f => [f, fs.statSync(path.join(ROOT, 'index.html')).size, entry('index.html')[2]])
-    .concat(ROOT_FILES.map(entry), files.filter(f => !f.startsWith('data/dictionary/')).map(entry));
+    .concat(ROOT_FILES.map(entry), files.filter(f => !isDict(f)).map(entry));
   return { note: '由 tools/build-offline-manifest.mjs 產生，請勿手改', packs: { app, dict } };
 }
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

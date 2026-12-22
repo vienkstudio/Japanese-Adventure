@@ -126,3 +126,9 @@
 /* V3.43.1 練習不再收進小按鈕：標題放大、各場景一列 */
 .pa-xh{font-size:var(--fs-md);color:var(--text);font-weight:800}
 .pa-xbox{background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);margin:0 0 var(--sp-3);padding:0 var(--sp-3)}.pa-xbox>.pa-xs:first-child{border-top:0}
+
+/* V3.47.0 練習：六種練法 */
+.pa-dr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
+.pa-dr button{display:grid;justify-items:start;gap:2px;text-align:left;padding:var(--sp-3);min-height:96px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--text);font:inherit;cursor:pointer}
+.pa-dr svg{width:24px;height:24px;color:var(--pri)}
+.pa-dr small{color:var(--muted)}

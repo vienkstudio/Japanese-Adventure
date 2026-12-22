@@ -3,8 +3,10 @@
    Item id 以內容為鍵：kana:<平假名>、v:<辭書形>、p:<句子正規化>、g:<句型>（其他前綴原樣保留，如 num:、cnt:、cj:）
    單一進度：App.state.learn = { <id>: { s, due, stab, diff, reps, lapses, last, src, star?, fav?, ack?, str?, g?, m? } }
      s：'new'|'learning'|'review'|'mastered'；due：毫秒時間戳（0＝立刻）；stab：穩定度（天）；diff：難度 1–10
-     reps：作答次數；lapses：答錯次數；last：最後作答；src：最後來源；star：使用者加入不會清單
+     reps：作答次數；lapses：答錯次數；last：最後作答；src：最後來源；star：使用者加入複習
      fav：知識庫收藏；ack：移出不會清單時的 lapses；str：連對次數；g：最後一次評分；m：顯示用資料 {jp,kana,romaji,zh,hint,emoji,source,lv}
+     f／w／c：第一次作答、最近一次答錯、最近一次「沒先看答案就答對」的時間；sa：自己加入複習的時間；hand：1＝程度是自己標的
+     pre：加入複習前的 {s,stab,due,str,hand}，移出時還原
    「不會清單」＝ star 或 lapses>ack 的項目（Tracker 是它的檢視）。
    依賴：core.js（App）；選用 KANA、SCENES、MIND、WORLD、BIZ。
    ========================================================= */
@@ -105,7 +107,6 @@
 
   /* ---------------- 排程（FSRS-lite） ---------------- */
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const stOfStab = st => st >= 6 ? 'mastered' : st >= 2 ? 'review' : 'learning';
   const META = ['jp', 'kana', 'romaji', 'zh', 'hint', 'emoji', 'source', 'lv', 'ex', 'exz', 'exw', 'from'];   // ex／exz／exw／from：在閱讀、歌曲裡遇到這個詞的原句、整句中文、原句裡的寫法、出處
   function putMeta(e, it, id) {
     if (!it || typeof it !== 'object') return;
@@ -142,43 +143,69 @@
   function record(id, grade, ctx) {
     ctx = ctx || {};
     id = idOf(id, ctx.type); if (!id) return null;
-    const e = ensure(id, ctx), now = Date.now(), g = clamp(Math.round(+grade || 0), 0, 3);
-    if (!e.reps && !e.f) e.f = now;   // f：第一次作答時間（「學會」要隔天以上還記得）
-    delete e.savedNew;
+    const e = ensure(id, ctx), now = Date.now(), g = clamp(Math.round(+grade || 0), 0, 3), st0 = e.stab || 0;
+    logDay(now);
+    // 舊存檔沒有 c（最近一次真的答對的時間）：當時已算記住的，用最後作答時間補上
+    if (e.c == null) e.c = learnedE(e) ? e.last || now : 0;
+    if (e.s === 'new') { e.f = now; e.c = 0; delete e.w; }   // f：第一次作答時間；自己標回「沒學過」的也重新算
+    else if (!e.reps && !e.f) e.f = now;
+    delete e.savedNew; delete e.pre;
     e.reps++; e.g = g;
     if (g === 0) {
-      e.lapses++; e.str = 0;
-      e.stab = Math.max(0.2, (e.stab || 0) * 0.3);
+      e.lapses++; e.str = 0; e.w = now; delete e.hand;   // w：最近一次答錯的時間（複習篩「昨天答錯」）
+      e.stab = clamp((e.stab || 0) * 0.3, 0.2, 1);   // 答錯後下一次間隔從 1 天重來
       e.diff = clamp((e.diff || 5) + 1.5, 1, 10);
       e.due = ctx.retryAt > now ? ctx.retryAt : 0; e.s = 'learning';   // retryAt：今日課答錯不當下到期，排到明天
     } else {
-      if (!e.stab || e.s === 'new') e.stab = Math.max(e.stab || 0, [0, 0.6, 1, 3][g]);
-      else {
-        const mult = [0, 1.2, 2.5, 3.5][g] * (1 + (5 - (e.diff || 5)) * 0.05);
-        e.stab = Math.max(e.stab + [0, 0.2, 0.5, 1][g], e.stab * mult);
+      // 有效的答對＝答題（不是自評），而且 6 小時內沒看過這個詞的答案；只有它會拉長間隔、算進「記住了」
+      const gone = e.last ? now - e.last : Infinity;
+      if (!ctx.self && gone >= COLD) {
+        const early = e.due > now + 2 * 36e5, mult = [0, 1.2, 2.5, 3.5][g] * (1 + (5 - (e.diff || 5)) * 0.05);
+        if (!st0) e.stab = [0, 0.6, 1, 3][g];
+        else {
+          const full = Math.max(st0 + [0, 0.2, 0.5, 1][g], st0 * mult);
+          e.stab = early ? Math.max(st0, Math.min(full, gone / DAY * mult)) : full;   // 還沒到期就考：只證明記得了這麼多天
+        }
+        if (g >= 2) e.stab = Math.max(1, e.stab);
+        e.c = now;
+        e.due = spread(now + Math.max(0.02, e.stab) * DAY - (e.stab >= 1 ? 36e5 : 0), e.stab, id);
+      } else {
+        e.stab = Math.max(st0, Math.min(1, [0, 0.6, 1, 1][g]));
+        if (!(e.due > now)) e.due = spread(now + DAY - 36e5, 1, id);   // 自評、剛看過答案才答對：最晚隔天再考
       }
       e.diff = clamp((e.diff || 5) - (g - 2) * 0.8, 1, 10);
       e.str = (e.str || 0) + 1;
-      e.due = spread(now + Math.max(0.02, e.stab) * DAY - (e.stab >= 1 ? 36e5 : 0), e.stab, id);
-      e.s = stOfStab(e.stab);
+      const proven = provenE(e);
+      if (proven || !(e.hand && ST_ORDER[e.s] >= 2)) { delete e.hand; e.s = !proven ? 'learning' : e.stab >= 6 ? 'mastered' : 'review'; }
     }
     e.last = now; if (ctx.src) e.src = ctx.src;
     if (!ctx.nosave) App.save();
     emit(id, e, true);
     return e;
   }
+  // 練習日曆：每天作答幾次（只留最近 400 天）
+  function logDay(t) {
+    const d = new Date(t), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const st = S(); if (!st.days || typeof st.days !== 'object') st.days = {};
+    st.days[k] = (st.days[k] || 0) + 1;
+    const ks = Object.keys(st.days); if (ks.length > 400) ks.sort().slice(0, ks.length - 400).forEach(x => delete st.days[x]);
+  }
+  // 遊戲、聽力答對：只更新已經在學的項目，不把聽過的句子全部塞進複習
+  const right = (id, ctx) => get(id) ? record(id, 2, ctx) : null;
   // 手動設定狀態（知識庫三態）：'new'｜'learning'｜'review'｜'mastered'
   function setStatus(id, s, ctx) {
     ctx = ctx || {};
     id = idOf(id, ctx.type); if (!id || !(s in ST_ORDER)) return null;
     if (s === 'new' && !L()[id] && !ctx.item) return null;
     const e = ensure(id, ctx), now = Date.now();
-    delete e.savedNew;
+    delete e.savedNew; delete e.pre; delete e.star; delete e.sa; delete e.hand; e.ack = e.lapses || 0;
     e.s = s;
     if (s === 'new') { e.stab = 0; e.due = 0; e.str = 0; }
-    else if (s === 'learning') { e.stab = Math.min(e.stab || 1, 1.5); e.due = now; }
-    else if (s === 'review') { e.stab = clamp(e.stab || 3, 2, 5.9); e.due = now + e.stab * DAY; e.last = e.last || now; }
-    else { e.stab = Math.max(e.stab || 0, 7); e.due = now + e.stab * DAY; e.last = e.last || now; }
+    else {
+      e.hand = 1; if (!e.f) e.f = now;
+      if (s === 'learning') { e.stab = Math.min(e.stab || 1, 1.5); e.due = now; }
+      else { e.stab = s === 'review' ? clamp(e.stab || 3, 2, 5.9) : Math.max(e.stab || 0, 7); e.due = spread(now + e.stab * DAY, e.stab, id); e.last = e.last || now; }
+    }
     if (ctx.src) e.src = ctx.src;
     if (!ctx.nosave) App.save();
     emit(id, e);
@@ -193,14 +220,20 @@
     const LL = L();
     if (on === false) {
       const e = LL[id]; if (!e) return null;
-      if (e.savedNew && !e.reps && e.s === 'learning') e.s = 'new';
-      delete e.savedNew; delete e.star; e.ack = e.lapses || 0;
+      if (e.pre) { delete e.hand; Object.assign(e, e.pre); }   // 加入後還沒作答：回到加入前的程度
+      else if (e.savedNew && !e.reps && e.s === 'learning') e.s = 'new';
+      delete e.pre; delete e.sa; delete e.savedNew; delete e.star; e.ack = e.lapses || 0;
       App.save(); emit(id, e); return e;
     }
     const e = ensure(id, ctx);
-    if (e.s === 'new' && !e.reps) e.savedNew = 1;
+    // 自己加入複習＝說「還不會」：之後答對才往上走；加入前的程度留在 pre，移出時還原
+    if (!e.star || levelE(e) !== 'no') {
+      if (!e.pre) { e.pre = { s: e.s, stab: e.stab || 0, due: e.due || 0, str: e.str || 0 }; if (e.hand) e.pre.hand = 1; }
+      if (e.s === 'new' && !e.reps) e.savedNew = 1;
+      e.sa = Date.now(); delete e.hand;
+      e.s = 'learning'; e.due = 0; e.str = 0; if (e.stab >= 2) e.stab = 1.5;
+    }
     e.star = 1; delete e.ack; if (!e.add) e.add = Date.now();
-    if (e.s === 'new' || e.s === 'mastered') { e.s = 'learning'; e.due = 0; e.str = 0; if (e.stab >= 2) e.stab = 1.5; }
     if (!ctx.nosave) App.save();
     emit(id, e);
     return e;
@@ -215,10 +248,35 @@
   const isDue = (e, now) => e.s !== 'new' && (e.reps > 0 || e.star || e.lapses) && (e.due || 0) <= now;
   // 今天到期數：首頁、我的、導覽紅點共用這一個
   function dueCount() { const now = Date.now(), LL = L(); let n = 0; for (const id in LL) if (isDue(LL[id], now)) n++; return n; }
-  // 「學會」統一定義：review 以上、間隔（穩定度）≥1 天，且最後一次答對距第一次學 ≥20 小時（＝隔天以上還記得）
-  //   沒有 f（舊存檔、知識庫手動標記）只看狀態
-  const LEARN_GAP = 20 * 36e5;
-  const learnedE = e => !!e && ST_ORDER[e.s] >= 2 && (e.stab || 0) >= 1 && (!e.f || (e.last || 0) - e.f >= LEARN_GAP);
+  // 「記住了」統一定義：答題答對（自評不算），而且距離第一次學、最近一次答錯、自己說不會都 ≥20 小時（＝隔天以上還記得）
+  //   舊存檔沒有 c：照存檔當時的狀態＋最後作答時間
+  const LEARN_GAP = 20 * 36e5, COLD = 6 * 36e5;
+  const provenE = e => {
+    const t = Math.max(e.f || 0, e.w || 0, e.sa || 0);
+    return e.c != null ? e.c > 0 && e.c - t >= LEARN_GAP : ST_ORDER[e.s] >= 2 && (e.stab || 0) >= 1 && (!t || (e.last || 0) - t >= LEARN_GAP);
+  };
+  const learnedE = e => !!e && (e.hand ? ST_ORDER[e.s] >= 2 : provenE(e));
+  // 全站同一套程度：new 沒學過｜no 還不會（最近一次答錯，或自己加入、還沒答對）｜mid 還不熟（答對過，還沒隔天再對）｜ok 記住了（隔天以上再答對，或自己標的）
+  //   答錯後 10 分鐘內重做對的不算（剛看過答案）
+  function levelE(e) {
+    if (!e || (e.s === 'new' && !e.star)) return 'new';
+    if (e.hand) return ST_ORDER[e.s] >= 2 ? 'ok' : 'mid';
+    if (e.w && (e.last || 0) - e.w < 6e5) return 'no';
+    if (e.sa && !(e.g > 0 && (e.last || 0) > e.sa)) return 'no';
+    if (learnedE(e)) return 'ok';
+    return e.reps > 0 && e.g !== 0 ? 'mid' : e.star || e.reps ? 'no' : 'mid';
+  }
+  const level = id => levelE(get(id));
+  // 自己標程度（辭典）：四格與全站同名
+  const setLevel = (id, lv, ctx) => lv === 'no' ? star(id, true, ctx) : setStatus(id, { new: 'new', mid: 'learning', ok: 'review' }[lv], ctx);
+  const LEVELS = [['no', '還不會'], ['mid', '還不熟'], ['ok', '記住了'], ['new', '沒學過']];
+  // V3.48.0 熟度只用星號表示（★ 還不會、★★ 還不熟、★★★ 記住了、空白＝沒學過）；★ 不拿來表示別的東西
+  const FAM_N = { no: 1, mid: 2, ok: 3 };
+  function famHTML(id, lv) {
+    const l = lv || level(id), n = FAM_N[l]; if (!n) return '';
+    const name = LEVELS.find(x => x[0] === l)[1];
+    return `<span class="fam f-${l}" role="img" aria-label="熟度：${name}" title="${name}">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+  }
   function learnedCount(opt) {
     opt = opt || {}; const LL = L(); let n = 0;
     for (const id in LL) { const e = LL[id]; if (opt.type && !id.startsWith(opt.type + ':')) continue; if (opt.lv && !(e.m && e.m.lv === opt.lv)) continue; if (learnedE(e)) n++; }
@@ -281,6 +339,37 @@
       if (learnedE(e)) o.known++;
     }
     return o;
+  }
+
+  /* 弱項圖的軸（「我的」和「日檢」同一套）：[名稱, 0–100 或 null, 說明]
+     單字、文法＝記住了／（記住了＋還不會）；讀解、聽解＝該級最近 60 題答對率。少於 5 個不算（null）。Lv 省略＝不分級 */
+  function axes(Lv) {
+    const LL = L(), T = { v: [0, 0], g: [0, 0] }, ans = (S().chal || {}).ans || {};
+    for (const id in LL) {
+      const t = T[id.slice(0, id.indexOf(':'))], e = LL[id]; if (!t || !e || (Lv && !(e.m && e.m.lv === Lv))) continue;
+      const k = levelE(e); if (k === 'ok') t[0]++; else if (k === 'no') t[1]++;
+    }
+    return [['v', '單字'], ['g', '文法']].map(([k, n]) => { const [a, b] = T[k]; return [n, a + b >= 5 ? Math.round(a / (a + b) * 100) : null, a + b >= 5 ? `記住 ${a}・還不會 ${b}` : '']; })
+      .concat([['reading', '讀解'], ['listen', '聽解']].map(([k, n]) => { const s = (Lv ? [Lv] : LVS).map(l => ans[l + ':' + k] || '').join(''); return [n, s.length >= 5 ? Math.round((s.split('1').length - 1) / s.length * 100) : null, s.length >= 5 ? `最近 ${s.length} 題` : '']; }));
+  }
+
+  /* 背一批（辭典、字卡、歌曲、文章共用）：回傳 act 的 steps＝滑卡＋馬上考同一批
+     順序：還不會 → 沒學過 → 還不熟 → 記住了；30 分鐘內練過的排最後。上一批中途離開、還沒考到的先補完（12 小時內） */
+  const BATCH_Q = '馬上考';
+  function memSteps(key, items, o) {
+    o = o || {};
+    const now = Date.now(), st = S(), M = st.mem && typeof st.mem === 'object' ? st.mem : (st.mem = {}), quiz = o.quiz !== false;
+    const E = id => L()[id] || {}, by = new Map(items.map(x => [idOf(x.id) || x.id, x])), B = M[key], sig = o.sig || '', done = (id, t) => (E(id).last || 0) >= t;
+    const step = (cards, ask) => (cards.length ? [{ type: 'swipe', items: cards, title: '右滑會了，左滑要學' }] : []).concat(quiz && ask.length ? [{ type: 'choice', items: ask, params: Object.assign({ mode: 'mix', retry: true }, o.params), title: BATCH_Q }] : []);
+    // 篩「沒學過」背完會離開清單，所以整批存起來（B.it）；換了範圍（sig）就不接上一批
+    if (quiz && B && B.sig === sig && now - B.at < DAY / 2 && B.n < 3) {
+      const at = id => by.get(id) || (B.it || {})[id], left = B.ids.filter(id => at(id) && !(done(id, B.at) && E(id).src === BATCH_Q));
+      if (left.length) { B.n++; App.save(); return step(left.filter(id => !done(id, B.at)).map(at), left.map(at)); }
+    }
+    const rank = { no: 0, new: 1, mid: 2, ok: 3 };
+    const ids = [...by.keys()].map((id, i) => [rank[level(id)] + (E(id).last && now - E(id).last < 18e5 ? 10 : 0), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, o.n || 6).map(x => x[2]);
+    const pick = ids.map(id => by.get(id)); M[key] = { ids, at: now, n: 1, sig, it: Object.fromEntries(ids.map((id, i) => [id, pick[i]])) };
+    Object.keys(M).sort((a, b) => M[b].at - M[a].at).slice(6).forEach(k => delete M[k]); App.save(); return step(pick, pick);
   }
 
   /* ---------------- 今日課 queue ---------------- */
@@ -372,7 +461,7 @@
     const I = App.idb; SONGS = []; SONG = null;
     const last = S().songLast, SG = window.Songs;
     const getS = id => I ? I.get('song:' + id).catch(() => null) : Promise.resolve(null);
-    const idx = I ? I.get('songs:index').then(a => Array.isArray(a) ? a.map(x => x.id) : []).catch(() => []) : Promise.resolve([]);
+    const idx = I ? I.get('songs:index').then(a => Array.isArray(a) ? a.filter(x => !x.cat).map(x => x.id) : []).catch(() => []) : Promise.resolve([]);
     return idx.then(ids => {
       if (last && last.id) ids = [last.id].concat(ids.filter(x => x !== last.id));
       return Promise.all(ids.slice(0, 4).map(getS));
@@ -503,7 +592,7 @@
      Learn.mindST() 回傳與舊 ST 相同形狀的物件：learned／ing／fav 由 Learn 計算，done／best／toured／recent 存 App.state.mind */
   const mindData = () => { const st = S(); if (!st.mind || typeof st.mind !== 'object') st.mind = {}; const m = st.mind; m.done = m.done || {}; m.recent = Array.isArray(m.recent) ? m.recent : []; m.best = m.best || 0; return m; };
   function flagProxy(kind) {
-    const test = e => !e ? false : kind === 'learned' ? ST_ORDER[e.s] >= 2 : kind === 'ing' ? e.s === 'learning' : !!e.fav;
+    const test = e => !e ? false : kind === 'learned' ? learnedE(e) : kind === 'ing' ? e.s === 'learning' : !!e.fav;
     const keys = () => { const LL = L(), o = []; for (const id in LL) if (test(LL[id])) { const k = kbIdOf(id); if (k) o.push(k); } return o; };
     return new Proxy({}, {
       get(t, k) { if (typeof k !== 'string') return undefined; if (k === 'toJSON') return () => Object.fromEntries(keys().map(x => [x, 1])); const id = idOf(k); return id && test(L()[id]) ? 1 : undefined; },
@@ -691,7 +780,26 @@
     });
     return true;
   }
-  const migrateAll = st => { const a = migrate(st), b = fixMeta(st), c = fixBroken(st); return a || b || c; };
+  // V3.47.0：單字本、備註的字卡以前記在 ul:／note:，併到和辭典同一筆（v:）；兩邊都有就留程度比較差的那筆
+  function fixOldIds(st) {
+    const LL = st && st.learn; if (!LL || typeof LL !== 'object') return false;
+    const old = Object.keys(LL).filter(k => /^(ul|note):/.test(k)), R = { no: 0, mid: 1, ok: 2, new: 3 };
+    old.forEach(k => {
+      const e = LL[k], jp = k.slice(k.indexOf(':') + 1), nk = LL['p:' + normP(jp)] ? 'p:' + normP(jp) : 'v:' + jp0(jp), t = LL[nk]; delete LL[k]; if (!e) return;
+      if (!t) { LL[nk] = e; return; }
+      const keep = R[levelE(e)] < R[levelE(t)] ? e : t, other = keep === e ? t : e;
+      if (other.fav) keep.fav = 1; keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nk] = keep;
+    });
+    return old.length > 0;
+  }
+  // V3.47.0：「下る（さがる）」詞條改成標準寫法「下がる」。舊的 v:下る 是さがる，只搬一次；之後 v:下る 是くだる（其他改寫法的詞走 data/learn-alias.js）
+  function fixSagaru(st) {
+    const LL = st && st.learn; if (!LL || typeof LL !== 'object' || st.fixSp) return false; st.fixSp = 1;
+    if (LL['v:下る']) { if (!LL['v:下がる']) LL['v:下がる'] = LL['v:下る']; delete LL['v:下る']; }
+    if (LL['v:下る|くだる']) { LL['v:下る'] = LL['v:下る|くだる']; delete LL['v:下る|くだる']; }
+    return true;
+  }
+  const migrateAll = st => { const a = migrate(st), b = fixMeta(st), c = fixBroken(st), d = fixOldIds(st), e = fixSagaru(st); return a || b || c || d || e; };
   if (App.onMigrate) App.onMigrate(migrateAll);
   else if (migrateAll(App.state)) App.save();
   // 有索引類舊進度 → 閒置時載詞庫轉換
@@ -722,8 +830,8 @@
 
   window.Learn = {
     idOf, kbIdOf, jp0, normP, lexForm, vid, rowId,
-    record, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
-    due, dueCount, dueTomorrow, freshBudget, DUE_CAP, learnedCount, isLearned: id => learnedE(get(id)), queue, prepare, stats, view, views, kanaLearned,
+    record, right, level, LEVELS, famHTML, FAM_N, setLevel, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
+    due, dueCount, dueTomorrow, freshBudget, DUE_CAP, learnedCount, isLearned: id => learnedE(get(id)), queue, prepare, stats, axes, memSteps, view, views, kanaLearned,
     mindST, kbItem, resolvePending, migrate, migrateAlias, importList,
     ORDER: ST_ORDER
   };

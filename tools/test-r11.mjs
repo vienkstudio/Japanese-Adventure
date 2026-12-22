@@ -21,7 +21,7 @@ ok(/const own = e =>/.test(L) && /!own\(LL\[k\]\)/.test(L), '自填／閱讀／�
 // data-review 3／daily-life R10-02：最近開啟存穩定 ID
 ok(/'vs:' \+ it\.lv \+ ':' \+ Learn\.rowId\(it\.raw\)/.test(K) && /x\.startsWith\('w:'\) \? null/.test(K) && /舊版紀錄無法確認是哪個詞/.test(K), '最近開啟：新紀錄存穩定 ID，舊位置 ID 不猜詞');
 // native-testing C2：找不到的收藏可取消
-ok(/function otherFav/.test(K) && /data-unfav/.test(K) && /Learn\.fav\(x\.dataset\.unfav, false\)/.test(K), '收藏頁：辭典找不到的收藏列出來並可取消');
+ok(/function extras/.test(K) && /data-unfav/.test(K) && /Learn\.fav\(x\.dataset\.unfav, false\)/.test(K), '收藏頁：辭典找不到的收藏列出來並可取消');
 // import-review 1：自填詞義同步到同 ID 的加卡項目
 ok(/if \(App\.trackBtn\) App\.trackBtn\(item\);/.test(R), '自填中文存好後，同一詞的「＋不會清單」指向新中文');
 // import-review 2：三行同步 LRC＋plain=null 不清空
@@ -42,7 +42,7 @@ ok(/if \(App\.trackBtn\) App\.trackBtn\(item\);/.test(R), '自填中文存好後
 // language L5：長音符號羅馬字
 ok(/const demac = /.test(LK) && /norm = s => demac\(/.test(LK) && /pb\.search\(demac\(raw\)\)/.test(LK), '查詢：kōhī、tōkyō 展開成 koohii、toukyou');
 // flow-review／learning-map C5：波浪號
-ok(/\[〜～~\]/.test(MT) && /\[〜～~\]/.test(K), '文法樹與辭典搜尋：〜／～／~ 視為同一個');
+ok(/\[〜～~\]/.test(MT) && /〜~～/.test(LK.match(/const norm = .*/)[0]), '文法樹與辭典搜尋：〜／～／~ 視為同一個');
 // learning-map C4：排序錯題可複習
 ok(/missed\.add\(k\); addWrong\(App\.wordItem\(\{ jp: steps\[k\]\.jp/.test(PR), '到店流程排錯的步驟記進不會清單（同 ID 不重複）');
 // guides T10-03：119 逐位讀法

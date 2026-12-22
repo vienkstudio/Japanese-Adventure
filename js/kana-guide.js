@@ -21,7 +21,7 @@
     gate() { return `<div class="kp-gate panel"><p><b>📌 第一次學五十音：先看講義與訓練表</b></p><p class="muted">講義用圖解和諧音帶你認字，訓練表練筆順與發音，看完再進分行練習。</p><div class="kp-mini"><button type="button" class="btn primary" data-kp="guide">🎓 先看入門講義</button><button type="button" class="btn" data-kp="drill">🎯 50 音訓練表</button></div><button type="button" class="btn ghost sm" data-kp="skip">我已經會了，直接練習</button></div>`; },
     mark(k) { st()[k] = Date.now(); App.save(); },
     // 五十音分頁常駐兩張小卡（選讀：講義、訓練表）
-    mini() { return `<div class="kp-mini"><button type="button" data-kp="guide">🎓 五十音入門（講義）</button><button type="button" data-kp="drill">🎯 50 音訓練表</button></div>`; },
+    mini() { return `<div class="kp-mini"><button type="button" data-kp="guide">🎓 入門講義</button><button type="button" data-kp="drill">🎯 訓練表</button></div>`; },
     bind(el, then, onSkip) {
       el.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => {
         const k = b.dataset.kp;

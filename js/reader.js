@@ -92,7 +92,7 @@
 
   /* ---------------- 閱讀首頁 ---------------- */
   App.register('read', {
-    title: '文章・新聞', icon: '📄', nav: false, navParent: 'lookup',
+    title: '文章・新聞', icon: '📄', nav: false, navParent: 'path',
     render(el, params) {
       params = params || {};
       const sh = readShare();
@@ -115,7 +115,7 @@
     const nc = LinkImport.NEWS_CATS.some(c => c.id === (params.news || newsCat)) ? params.news || newsCat : 'wp';
     const sec = params.sec === 'news' || params.sec === 'art' ? params.sec : readSec || 'art'; readSec = sec;
     el.innerHTML = `<div class="rd-home">
-      ${Reader.sectTabs(sec)}
+      ${window.NAV && NAV.media ? NAV.media('read', `<select class="kb-s m-sel" data-rdsec aria-label="類別">${[['art', '短文'], ['news', '新聞']].map(([k, n]) => `<option value="${k}"${k === sec ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" data-act="paste" aria-label="貼上文章">＋</button>') : Reader.sectTabs(sec)}
       <section class="rd-news"${sec === 'news' ? '' : ' hidden'}>
         <div class="rd-sech"><h3 class="rd-h3" id="rdNewsH">🗞️ 最近的新聞</h3><button type="button" class="btn sm ghost" id="rdNewsRe" aria-label="重新整理">🔄</button></div>
         <div class="tabs rd-tabs rd-ncat" role="tablist">${LinkImport.NEWS_CATS.filter(c => !c.hide).map(c => `<button type="button" data-ncat="${c.id}" class="${c.id === nc ? 'on' : ''}" role="tab" aria-selected="${c.id === nc}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
@@ -129,7 +129,7 @@
             <li>✅ <b>維基百科、維基教科書、維基語錄、維基導遊的任一頁網址</b>：自動擷取正文。</li>
             <li>✍️ <b>其他網站</b>：不自動抓取（新聞、部落格多半受著作權保護）。請自己貼上文字，只存在你的裝置。</li>
           </ul>
-          <p class="muted rd-tip">匯入後一律自動標讀音、羅馬字、中文，文末列出本文單字、片語、文法，都能加入不會清單。</p>
+          <p class="muted rd-tip">匯入後一律自動標讀音、羅馬字、中文，文末列出本文單字、片語、文法，都能加入複習。</p>
         </details>
       </section>
       <div class="rd-artsec"${sec === 'art' ? '' : ' hidden'}>
@@ -138,12 +138,7 @@
         <span class="rd-today-tx"><small>今日短文・${esc(READING.LV_DESC[t.lv])}</small><b>${esc(t.title)}</b><span class="muted">${esc(t.zh)}</span></span>
         <span class="rd-today-go">${st.done[t.id] ? '✔ 已讀' : '開始讀 ➜'}</span>
       </button>
-      <div class="rd-acts">
-        <button type="button" class="rd-act" data-act="paste"><span>📋</span>貼上文章</button>
-        <button type="button" class="rd-act" data-act="url"><span>🔗</span>匯入文章網址</button>
-      </div>
       <h3 class="rd-h3">📚 文章庫</h3>
-      <div class="tabs rd-tabs">${READING.LV.map(l => `<button type="button" data-lv="${l}" class="${l === tab ? 'on' : ''}">${esc(READING.LV_NAME[l])}</button>`).join('')}</div>
       <p class="muted rd-tip">${esc(READING.LV_DESC[tab])}・點文章開始讀，點任何一個詞看意思</p>
       <div class="rd-list">${list.map(a => `<button type="button" class="rd-item" data-go="${a.id}"><span class="rd-ic" aria-hidden="true">${a.icon}</span><span class="rd-it"><b>${esc(a.title)}</b><small class="muted">${esc(a.zh)}</small></span>${doneMark(a.id)}</button>`).join('')}</div>
       ${(window.BIZ_READING || []).length ? `<h3 class="rd-h3">💼 商務</h3><div class="rd-list">${window.BIZ_READING.map(a => `<button type="button" class="rd-item" data-biz="${esc(a.id)}"><span class="rd-ic" aria-hidden="true">${a.icon || '💼'}</span><span class="rd-it"><b>${esc(a.title)}</b><small class="muted">${esc(a.zh)}・${esc(String(a.lv || '').toUpperCase())}</small></span></button>`).join('')}</div>` : ''}
@@ -153,9 +148,9 @@
       </div>
     </div>`;
     bindSect(el, true);
+    const rs = el.querySelector('[data-rdsec]'); if (rs) rs.onchange = () => { readSec = rs.value; App.replaceEntry('read', { sec: rs.value }); homeView(el, { sec: rs.value }); };
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go('read-article', { daily: b.dataset.go }));
     el.querySelectorAll('[data-biz]').forEach(b => b.onclick = () => App.go('biz-read', { id: b.dataset.biz }));
-    el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => homeView(el, { lv: b.dataset.lv, news: nc, sec: 'art' }));
     el.querySelectorAll('[data-ncat]').forEach(b => b.onclick = () => {
       newsCat = b.dataset.ncat;
       el.querySelectorAll('[data-ncat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
@@ -170,10 +165,10 @@
     });
     docIndex().then(idx => {
       const box = el.querySelector('#rdMine'); if (!box) return;
-      if (!idx.length) { box.innerHTML = `<p class="muted rd-tip">還沒有。按上面「📋 貼上文章」把新聞、網誌、歌詞貼進來就能逐詞查。</p>`; return; }
+      if (!idx.length) { box.innerHTML = `<p class="muted rd-tip">還沒有。按上面的 ＋ 把新聞、網誌、歌詞貼進來就能逐詞查。</p>`; return; }
       box.innerHTML = idx.map(d => `<div class="rd-item rd-mine"><button type="button" class="rd-open" data-doc="${esc(d.id)}"><span class="rd-ic" aria-hidden="true">📄</span><span class="rd-it"><b>${esc(d.title)}</b><small class="muted">${d.len} 字・${esc(new Date(d.at).toLocaleDateString())}</small></span>${st.done['doc:' + d.id] ? '<span class="rd-done">✔</span>' : ''}</button><button type="button" class="rd-del" data-del="${esc(d.id)}" aria-label="刪除">✕</button></div>`).join('');
       box.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => App.go('read-article', { doc: b.dataset.doc }));
-      box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => App.modal('<h2>刪除這篇文章？</h2><p class="muted">只會刪掉這台裝置上的全文，不會影響不會清單。</p>', [{ label: '取消' }, { label: '刪除', cls: 'primary', onClick: () => delDoc(b.dataset.del).then(() => homeView(el, { lv: tab })) }]));
+      box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => App.modal('<h2>刪除這篇文章？</h2><p class="muted">只會刪掉這台裝置上的全文，不會影響複習紀錄。</p>', [{ label: '取消' }, { label: '刪除', cls: 'primary', onClick: () => delDoc(b.dataset.del).then(() => homeView(el, { lv: tab })) }]));
     });
   }
 
@@ -234,7 +229,9 @@
       ${sh.url && !sh.text ? '<p class="rd-warn">只收到網址，沒有收到文字。請打開原網頁，選取本文複製後貼上。</p>' : ''}
       <div class="rd-row"><button type="button" class="btn" id="rdClip">📥 從剪貼簿貼上</button><button type="button" class="btn primary" id="rdGo">開始閱讀 ➜</button></div>
       <p class="muted rd-tip">全文只存在這台裝置（最多 ${MAXLEN.toLocaleString()} 字），不會上傳。</p>
+      <button type="button" class="btn ghost sm" id="rdUrl">🔗 改用網址匯入（維基百科、維基文庫…）</button>
     </div>`;
+    el.querySelector('#rdUrl').onclick = () => App.go('read', { mode: 'url' });
     const ta = el.querySelector('#rdX');
     const clip = el.querySelector('#rdClip');
     if (!(navigator.clipboard && navigator.clipboard.readText)) clip.remove();
@@ -378,7 +375,7 @@
     }).catch(() => { });
     if (t.known && !t.frag && JPText.kanji && JPText.hasKanji(t.base || t.s)) JPText.kanji(t).then(P => {
       const box = $('.rd-kj'); if (!box || !P.length) return;
-      box.innerHTML = `<b class="rd-sh">漢字</b>${P[0] && P[0].jukuji ? '<p class="rd-kn muted">整詞特殊讀法（熟字訓），不能逐字拆音讀／訓讀</p>' : ''}<div class="rd-kl">${P.map(p => `<div class="rd-k"><span class="rd-kc" lang="ja">${esc(p.k)}</span><span class="rd-kr" lang="ja">${esc(p.r || '')}${p.t ? `<i class="rd-kt ${p.t === '音' ? 'on' : 'kun'}">${p.t}讀</i>` : ''}</span><small class="rd-kz">${esc(p.zh || '')}</small><small class="rd-ko muted" lang="ja">${p.on ? '音 ' + esc(p.on.replace(/,/g, '、')) : ''}${p.on && p.kun ? '・' : ''}${p.kun ? '訓 ' + esc(p.kun.replace(/,/g, '、')) : ''}</small></div>`).join('')}</div>`;
+      box.innerHTML = `<b class="rd-sh">漢字</b>${P[0] && P[0].jukuji ? '<p class="rd-kn muted">整詞特殊讀法（熟字訓），不能逐字拆音讀／訓讀</p>' : ''}<div class="rd-kl">${P.map(p => `<div class="rd-k"><span class="rd-kc" lang="ja">${esc(p.k)}</span><span class="rd-kr" lang="ja">${esc(p.r || '')}${p.t ? `<i class="rd-kt ${p.t === '音' ? 'on' : 'kun'}">${p.t}讀</i>` : ''}</span><small class="rd-kz">${esc(p.zh || '')}</small><small class="rd-ko muted" lang="ja">${p.on ? '音 ' + esc(p.on.replace(/,/g, '、')) : ''}${p.on && p.kun ? '・' : ''}${p.kun ? '訓 ' + esc(p.kun.replace(/,/g, '、')) : ''}</small></div>`).join('')}</div>${App.strokeFold(P.map(p => p.k).join(''))}`;
       box.hidden = false;
     }).catch(() => { });
     if ($('#rdSayS')) $('#rdSayS').onclick = () => App.speak(ctx.sentence, .85);
@@ -396,7 +393,7 @@
     obs.observe(document.body, { childList: true });
   }
   function syncTrackBtns(root) {
-    (root || document).querySelectorAll('.track-btn[data-track]').forEach(x => { const on = Tracker.has(x.dataset.track); x.classList.toggle('on', on); x.textContent = on ? '✓ 已在清單' : '＋ 不會清單'; });
+    (root || document).querySelectorAll('.track-btn[data-track]').forEach(x => { const on = Tracker.has(x.dataset.track); x.classList.toggle('on', on); x.textContent = on ? '✓ 在複習中' : '＋ 加入複習'; });
   }
 
   /* ---------------- 閱讀器 ---------------- */
@@ -523,7 +520,7 @@
         <div class="rd-meta">${A.lv ? lvBadge(A.lv) : '<span class="chip">我的文章</span>'}<span class="muted">${len} 字</span>${A.url ? `<a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>` : ''}${licOf(A.url)}</div>
         <h1 class="rd-title" lang="ja">${A.icon ? `<span aria-hidden="true">${A.icon}</span> ` : ''}<span class="rd-tt">${tokensHTML(S.titleTk, 't')}</span></h1>
         ${A.zh ? `<div class="rd-zh rd-tzh">${esc(A.zh)}</div>` : ''}
-        <p class="muted rd-tip rd-hint">👆 點任何一個詞：看讀音、中文，加入不會清單</p>
+        <p class="muted rd-tip rd-hint">👆 點任何一個詞：看讀音、中文，加入複習</p>
         <div class="rd-body" lang="ja"></div>
       </div>
       <div class="rd-endbox"></div>
@@ -538,7 +535,7 @@
       b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); doc.classList.toggle(k, v); setPref(k, v);
       if (k === 'z' && v) trAll(el, S);
     });
-    el.querySelector('.rd-all').onclick = () => App.speak(A.paras.map(p => p.jp).join('。'), .85);
+    el.querySelector('.rd-all').onclick = e => readAll(el, S, e.currentTarget);
     el.querySelector('.rd-topdone').onclick = () => finish(S);
     doc.addEventListener('click', e => {
       const w = e.target.closest('.rd-w'); if (!w) return;
@@ -567,6 +564,24 @@
       if (el.isConnected) { drawBody(el, S); if (hint) hint.textContent = old; }
     } catch (e) { console.warn('trAll', e); if (hint) hint.textContent = old; }
     finally { S.trBusy = false; }
+  }
+  // 朗讀全文：一句一句念，念到哪標到哪；再按一次停止，下次從同一句接著念
+  function readAll(el, S, btn) {
+    const paint = q => { el.querySelectorAll('.rd-w.now').forEach(w => w.classList.remove('now')); btn.textContent = q ? '⏹' : '🔊'; btn.setAttribute('aria-label', q ? '停止朗讀' : '朗讀全文'); if (!q) return;
+      let first = null; (S.tokens[q.k] || []).forEach((t, i) => { if (t.i >= q.a && t.i < q.b) { const w = el.querySelector(`.rd-w[data-k="${q.k}:${i}"]`); if (w) { w.classList.add('now'); first = first || w; } } });
+      if (first) { const y = first.getBoundingClientRect(); if (y.top < 90 || y.bottom > innerHeight - 110) first.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } };
+    const run = S.read = (S.read || 0) + 1;
+    if (S.reading) { S.reading = false; paint(null); try { speechSynthesis.cancel(); } catch (e) { } App.stopSpeak && App.stopSpeak(); return; }
+    const Q = [].concat(...S.A.paras.map((p, k) => JPText.sentences(p.jp).map(s => ({ k, a: s.i, b: s.i + s.s.length, t: s.s.trim() }))));
+    let i = S.readAt && S.readAt < Q.length ? S.readAt : 0; S.reading = true;
+    const step = () => {
+      if (S.read !== run || !btn.isConnected) return;
+      const q = Q[i]; S.readAt = i;
+      if (!q) { S.reading = false; S.readAt = 0; return paint(null); }
+      paint(q);
+      App.speak(q.t, .85, { onEnd: ok => { if (S.read !== run) return; if (!ok) { S.reading = false; return paint(null); } i++; setTimeout(step, 250); } });
+    };
+    step();
   }
   function drawBody(el, S) {
     const body = el.querySelector('.rd-body'); if (!body) return;
@@ -598,19 +613,25 @@
       const o = seen.get(k);
       if (o) { o.n++; return; }
       const kana = t.bkana || t.kana || '';
-      seen.set(k, { base, kana, catalogId:t.catalogId, romaji: JPText.romaji(kana), zh: t.zh || '', lv: t.lv || '', n: 1, s: t.s, sent: sentenceOf(texts[r] || '', t.i) });
+      seen.set(k, { base, kana, catalogId:t.catalogId, romaji: JPText.romaji(kana), zh: t.zh || '', lv: t.lv || '', pos: t.pos || '', n: 1, s: t.s, sent: sentenceOf(texts[r] || '', t.i) });
     }));
     // 依使用者程度：N3 以上不列 N5／N4；自己的等級排最前，再來更難的，沒有等級的（未收錄）放最後
     const u = JPText.userLv ? JPText.userLv() : 0;
     const rank = lv => !LVR[lv] ? 30 : JPText.lvRank ? JPText.lvRank(lv, u) : LVR[lv];
     const list = [...seen.values()].filter(v => !JPText.lvKeep || JPText.lvKeep(v.lv, u)).sort((a, b) => rank(a.lv) - rank(b.lv) || b.n - a.n).slice(0, max || 60);
-    const items = list.map(v => { const item = App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'); if(v.catalogId)item.id=v.catalogId; return item; });
+    const items = list.map(v => { const item = App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'); if(v.catalogId)item.id=v.catalogId; if (v.lv) item.lv = v.lv; if (v.pos) item.pos = v.pos; return item; });   // 級數、詞性：背完考的時候選項才會同類
     return { list, items };
+  }
+  // 生字回到複習：先背 6 張（還不會、沒學過的優先）再考同一批，答對答錯都進複習紀錄
+  function study(items, back) {
+    const L = items.filter(x => x.zh && x.zh !== '（自填）').map(x => Object.assign({}, x, { id: Learn.idOf(x.id) || x.id, type: 'vocab' }));
+    if (!L.length) return toast('這裡沒有可以背的單字');
+    App.go('act', { title: '背單字', steps: Learn.memSteps('text', L, { sig: back ? JSON.stringify(back.params || {}) : '', quiz: L.length >= 4, params: { pool: L } }), back });
   }
   function vocabHTML(voc, label) {
     const { list, items } = voc;
     return `<section class="rd-sec">
-        <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? '<button type="button" class="btn sm" data-all="v">全部加入</button>' : ''}</div>
+        <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? `<button type="button" class="btn sm primary" data-study>背 ${Math.min(6, list.length)} 張</button><button type="button" class="btn sm" data-all="v">全部加入</button>` : ''}</div>
         ${list.length ? list.map((v, k) => `<div class="rd-li">
           <div class="rd-lih"><b lang="ja">${JPText.ruby(v.base, v.kana)}</b>${lvBadge(v.lv)}${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
           <div class="rd-lik" lang="ja">${esc(v.kana)}${v.romaji ? ' ・ ' + esc(v.romaji) : ''}</div>
@@ -654,11 +675,12 @@
           ${App.trackBtn(S.gItems[k], true)}</div>`).join('') : '<p class="muted rd-tip">這篇沒有找到可列出的文法。</p>'}
       </section>`;
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
+    const sb = box.querySelector('[data-study]'); if (sb) sb.onclick = () => study(S.vItems, { route: 'read-article', params: S.A.daily ? { daily: S.A.id } : { doc: String(S.A.id).replace(/^doc:/, '') }, label: '回文章' });
     box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => {
       const items = b.dataset.all === 'g' ? S.gItems : b.dataset.all === 'v' ? S.vItems : S.pItems;
       let n = 0; items.forEach(it => { if (!Tracker.has(it.id) && Tracker.add(it, true)) n++; });
       syncTrackBtns(el);
-      toast(n ? `📌 已加入 ${n} 筆到不會清單` : '都已在不會清單了', n ? 'ok' : '');
+      toast(n ? `📌 已加入 ${n} 筆到複習` : '都已經在複習裡了', n ? 'ok' : '');
     });
   }
 
@@ -709,5 +731,5 @@
     } catch (e) { return false; }
   }
 
-  window.Reader = { sectTabs, bindSect, tokensHTML, wordCard, syncTrackBtns, vocabList, vocabHTML, parseFuri, applyFuri, lvBadge, pref, setPref, saveDoc, readShare, todayDone };
+  window.Reader = { sectTabs, bindSect, tokensHTML, wordCard, syncTrackBtns, vocabList, vocabHTML, study, parseFuri, applyFuri, lvBadge, pref, setPref, saveDoc, readShare, todayDone };
 })();

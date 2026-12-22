@@ -54,21 +54,23 @@
   L([r('me', '我的', '👤', { nav: true, navOrder: 5 })], ['js/me.js'], ['css/lookup.css']);
   L([r('offline', '離線準備', '📥', { navParent: 'lookup' })], ['js/offline.js']);
   // 複習、字卡
-  L([r('review', '複習', '📌', { navParent: 'me' })], K.concat(SC, PH, ['js/review.js']));
-  L([r('cards', '字卡', '🎴', { navParent: 'me' })], K.concat(SC, ['data/cards.js'], PH, LO, ['js/practice.js']), ['css/world.css']);
+  L([r('review', '複習', '📌', { navParent: 'path' })], K.concat(SC, PH, ['js/review.js']));
+  L([r('cards', '字卡', '🎴', { navParent: 'path' })], K.concat(SC, ['data/cards.js'], PH, LO, ['js/practice.js']), ['css/world.css']);
   // 手冊、特訓、挑戰
   L([r('phrasebook', '旅遊手冊', '📖', { navParent: 'lookup' })], SC.concat(PH, ['data/world/index.js', 'data/phrasebook-data.js', 'js/phrasebook.js']));
-  L([r('boot', '聽力特訓', '🎧', { navParent: 'path' }), r('boot-play', '聽力特訓', '🎧', { navParent: 'path' })], SC.concat(['data/drills.js', 'js/drill.js']));
+  L([r('boot', '聽力特訓', '🎧', { navParent: 'path' }), r('boot-play', '聽力特訓', '🎧', { navParent: 'path' }), r('drill-run', '練習', '▶', { navParent: 'path', transient: true })], SC.concat(['data/drills.js', 'js/drill.js']));
   L([r('challenge', '日檢挑戰', '🏆', { navParent: 'path' }), r('challenge-play', '日檢挑戰', '🏆', { navParent: 'path' })], ['data/mind/grammar.js', 'js/challenge.js'].concat(GU), ['css/challenge.css'].concat(GUC));
   L([r('glesson', '文法循序課', '📗', { navParent: 'path' })], GU, ['css/lookup.css', 'css/challenge.css'].concat(GUC));
   // 知識庫（kb、kb-page）；tree＝相依樹，mind3d＝互動心智圖（文法先修、動詞變化來源）
   const MIND = ['data/mind/taxonomy.js', 'data/mind/conj.js', 'data/mind/grammar.js'];
-  L([r('kb', '辭典', '📘', { navParent: 'lookup' }), r('kb-page', '辭典', '📘', { navParent: 'lookup' }), r('mind', '辭典', '📘', { navParent: 'lookup', transient: true })], PH.concat(LO, MIND, ['data/mind/grammar-ex.js', 'js/kb.js']), ['css/kb.css']);
-  L([r('tree', '關聯圖', '🌳', { navParent: 'lookup' }), r('mind3d', '3D 心智圖', '🌐', { navParent: 'lookup' })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-space.js', 'js/mind-tree.js'], ['css/kb.css', 'css/mind-space.css']);
+  L([r('kb', '辭典', '📘', { navParent: 'path' }), r('kb-page', '辭典', '📘', { navParent: 'path' }), r('kb-run', '辭典', '📘', { navParent: 'path', transient: true }), r('mind', '辭典', '📘', { navParent: 'path', transient: true })], PH.concat(LO, MIND, ['data/mind/grammar-ex.js', 'data/word-pairs.js', 'js/kb.js']), ['css/kb.css']);
+  L([r('tree', '關聯圖', '🌳', { navParent: 'path' }), r('mind3d', '3D 心智圖', '🌐', { navParent: 'path' })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-space.js', 'js/mind-tree.js'], ['css/kb.css', 'css/mind-space.css']);
   // 閱讀與歌曲（含商務短文 data/reading/biz.js）
-  L([r('read', '文章・新聞', '📄', { navParent: 'lookup' }), r('read-article', '閱讀', '📄', { navParent: 'lookup' }),
-    r('songs', '歌曲跟唱', '🎶', { navParent: 'games' }), r('song', '歌曲', '🎶', { navParent: 'games' })],
-    PH.concat(LO, SC, ['data/reading/daily.js', 'data/reading/biz.js', 'js/jp-text.js', 'js/link-import.js', 'js/reader.js', 'js/songs.js'], GU), ['css/reader.css'].concat(GUC));
+  const RD = PH.concat(LO, SC, ['data/reading/daily.js', 'data/reading/biz.js', 'js/jp-text.js', 'js/link-import.js', 'js/reader.js', 'js/songs.js'], GU);
+  L([r('read', '文章・新聞', '📄', { navParent: 'path' }), r('read-article', '閱讀', '📄', { navParent: 'path' }),
+    r('songs', '歌曲跟唱', '🎶', { navParent: 'path' }), r('song', '歌曲', '🎶', { navParent: 'path' })], RD, ['css/reader.css'].concat(GUC));
+  // 影片學習（動畫、日劇、生活、自己的影片）：播放頁和歌曲共用 js/songs.js
+  L([r('videos', '動畫・日劇・影片', '🎬', { navParent: 'path' }), r('video', '影片', '🎬', { navParent: 'path' })], RD.concat(['data/videos.js', 'js/videos.js']), ['css/reader.css'].concat(GUC));
   // 商務日語（C）：css/biz.css 由 biz.js 自行插入
   L([r('biz', '商務日語', '💼', { navParent: 'path' }), r('biz-unit', '商務日語', '💼', { navParent: 'path' }), r('biz-read', '商務閱讀', '💼', { navParent: 'path' })],
     PH.concat(['data/biz/units-1.js', 'data/biz/units-2.js', 'data/biz/units-3.js', 'data/biz/units-4.js', 'data/reading/biz.js', 'js/biz.js']), ['css/biz.css']);

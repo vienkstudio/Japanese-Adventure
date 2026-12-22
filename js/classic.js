@@ -55,12 +55,13 @@
   }
   function travel(key) {
     const k = String(key).replace(/^tr-/, ''), scs = packScenes(k), out = [];
-    scs.forEach(sc => menuNames(sc).forEach(([ic, n], i) => out.push(item('x:menu:' + sc + ':' + i, ic, n, SC[sc][0] + ' 情境任務・限時', 'menu', { id: sc, m: i }))));
+    scs.forEach(sc => menuNames(sc).forEach(([ic, n], i) => out.push(item('x:menu:' + sc + ':' + i, ic, n, SC[sc][0] + ' 情境任務', 'menu', { id: sc, m: i }))));
     // 店家完整對話已併進場景主流程（「🚶 走進店裡」第 1 步：店員多輪對話），這裡不重複（紅隊 v4）
     const B = BOOT[k] || {};
     arr(B.c).forEach(c => out.push(item('x:clerk:' + c, '🗣️', '聽店員問句', CLERK_N[c] + '：同一句話的不同講法', 'boot-play', { m: 'clerk', f: c })));
     if (B.s) out.push(item('x:sign:' + B.s, '🪧', '看標示', SIGN_N[B.s] + '的標示', 'boot-play', { m: 'sign', f: B.s }));
     if (B.n) out.push(item('x:num:' + B.n, '🔢', '聽數字', '聽' + NUM_N[B.n] + '，打出數字', 'boot-play', { m: 'num', f: B.n }));
+    scs.slice(0, 1).forEach(sc => out.push(item('x:build:' + sc, '🧩', '排句子', SC[sc][1] + '：詞塊排成句子', 'drill-run', { k: 'order', f: sc, s: k })));
     if (B.k) out.push(item('x:cnt', '🧮', '聽量詞', '一個、兩杯、三張…', 'boot-play', { m: 'num', f: 'counter' }));
     return out;
   }
@@ -91,7 +92,8 @@
   const rn = r => String(r || '').replace(/\s*\(.*\)/, '');
   function learned() {
     const s = new Set(window.Learn && Learn.kanaLearned ? Learn.kanaLearned() : []);
-    return h => s.has(h) || !!(window.Learn && Learn.status && Learn.status('kana:' + h) !== 'new');
+    const lv = h => window.Learn && Learn.level ? Learn.level('kana:' + h) : 'new';
+    return h => { const v = lv(h); return v === 'new' ? s.has(h) : v !== 'no'; };   // 最近答錯（還不會）的不打勾
   }
   // 行 → 路線單元 id（js/path.js：kana-k1..k10、kana-k11-1..3、kana-k12-1..3；KanaLesson.units 的切法：濁音每課 10、拗音每課 9）
   function rows() {
@@ -107,7 +109,7 @@
     const seg = (attr, l, cur) => `<div class="kt-seg" role="group">${l.map(([v, n]) => `<button type="button" data-${attr}="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
     const nameOf = r => kt ? r.name.replace(/^[ぁ-ゖ]+/, m => [...m].map(c => (R.by[c] || [])[1] || c).join('')) : r.name;
     const nOn = KD().K.filter(k => on(k[0])).length;
-    return `<div class="kt-h"><h2>🔤 五十音表</h2><small>已學 ${nOn}／46・點字聽發音</small></div>
+    return `<div class="kt-h"><h2>🔤 五十音表</h2><small>已學 ${nOn}／46・點字聽發音、看筆順</small></div>
       ${seg('ksc', [['h', 'ひらがな 平假名'], ['k', 'カタカナ 片假名']], TS.sc)}
       ${seg('kt', [['seion', '清音'], ['daku', '濁音'], ['yoon', '拗音']], TS.t)}
       <div class="kt-g${R.cols === 3 ? ' c3' : ''}">${R.list.map(r => {
@@ -133,6 +135,11 @@
       if (d.ks) {
         const k = rows().by[d.ks]; App.speak(k ? k[0] : d.ks);
         box.querySelectorAll('.kt-c.say').forEach(c => c.classList.remove('say')); b.classList.add('say');
+        // 筆順：開在點的那一行下面；拿掉上一個面板後把捲動補回去，手指下的字才不會跳走
+        const y0 = b.getBoundingClientRect().top, old = box.querySelector('.kt-st'); if (old) old.remove();
+        const g = b.parentNode, all = [...g.children], cols = rows().cols + 1, last = all[Math.min(all.length, (Math.floor(all.indexOf(b) / cols) + 1) * cols) - 1];
+        const st = document.createElement('div'); st.className = 'kt-st'; st.innerHTML = `<div data-stk="${esc(b.querySelector('.g').textContent)}"></div>`; last.after(st);
+        window.scrollBy(0, b.getBoundingClientRect().top - y0); App.stroke(st); st.scrollIntoView({ block: 'nearest' });
       }
     };
     return box;

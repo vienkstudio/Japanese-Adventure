@@ -116,9 +116,8 @@
     const P = R.P; if (P.rec[ref]) return;
     P.rec[ref] = 1;
     if (g >= 2) R.known++;
-    let e = null, via = false;
-    try { if (window.Learn && typeof Learn.record === 'function') { e = Learn.record(ref, g, { src: 'biz', unit: u.id, item: flatItem(u, ref), nosave: true }); via = true; } } catch (er) { }
-    if (e && g >= 2 && e.reps === 1) e.due = Date.now() + ((ref[0] === 'v' ? 1 : 2) + Math.random() * (ref[0] === 'v' ? 1 : 2)) * 864e5 - 36e5;
+    let via = false;
+    try { if (window.Learn && typeof Learn.record === 'function') { Learn.record(ref, g, { src: 'biz', unit: u.id, item: flatItem(u, ref), nosave: true, self: true }); via = true; } } catch (er) { }   // 翻卡自評：和其他字卡一樣，隔天答題才算
     App.save();
     if (g < 2) addWrong(R, u, ref, via);
   }
@@ -155,7 +154,7 @@
       <div class="bz-arts">${arts.map(a => {
         const s = rStars(a.id);
         return `<button type="button" class="bz-art${s ? ' done' : ''}" data-art="${esc(a.id)}"><span class="bz-u-i">${a.icon}</span>
-          <span class="bz-u-tx"><b class="jp">${esc(a.title)}</b><small>${esc(a.zh)}</small><span class="bz-u-meta">${lvB(a.lv.toUpperCase())}<span class="bz-stars">${'⭐'.repeat(s)}${'☆'.repeat(3 - s)}</span></span></span></button>`;
+          <span class="bz-u-tx"><b class="jp">${esc(a.title)}</b><small>${esc(a.zh)}</small><span class="bz-u-meta">${lvB(a.lv.toUpperCase())}<span class="bz-stars">${s ? '✓' : ''}</span></span></span></button>`;
       }).join('')}</div>
     </div>`;
     el.querySelectorAll('[data-art]').forEach(b => b.onclick = () => App.go('biz-read', { id: b.dataset.art }));
@@ -366,7 +365,7 @@
       if (s.tried.length === 1 && !correct) {
         if (s.k === 'm') { const it = mailItem(u, s.i); if (it) recWrong(R, u, it.id, it); }
         else recWrong(R, u, ref);
-      }
+      } else if (s.tried.length === 1) { const it = s.k === 'm' ? mailItem(u, s.i) : null; if (ref || it) Learn.right(ref || it.id, { src: 'biz' }); }   // 答對也記：已在學的才更新
       if (correct) { s.done = true; if (s.k === 'm') R.mail[s.i] = s.d.opts[0]; }
       if (correct) App.speak && s.k === 'd' && App.speak(s.d.choices[k].jp);
       hitFX(R, correct, b);
@@ -379,7 +378,7 @@
       const ans = s.pick.map(i => s.d.parts[i]).join(''), correct = ans === s.d.parts.join('');
       const first = !s.scored;
       score(R, s, correct);
-      if (first && !correct) recWrong(R, u, s.d.ref);
+      if (first && !correct) recWrong(R, u, s.d.ref); else if (first && s.d.ref) Learn.right(s.d.ref, { src: 'biz' });
       if (correct) { s.done = true; App.speak(s.d.parts.join('')); } else { s.bad = true; s.pick = []; }
       hitFX(R, correct, btn || el.querySelector('.bz-ans'));
       draw(true);
@@ -468,7 +467,7 @@
     const r = App.reward('biz:' + u.id, stars, '商務');
     const i = META.findIndex(m => m.id === u.id), nx = META[i + 1];
     const el = document.getElementById('main');
-    if (el && onRoute('biz-unit')) el.innerHTML = `<div class="bz"><div class="card bz-card bz-intro"><div class="bz-intro-i">${u.icon}</div><h2>${esc(u.title)}</h2><p class="bz-stars" aria-label="${stars} 星">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>完成！答對 ${P.ok}／${P.total}${R.best >= 2 ? `・最佳連擊 🔥${R.best}` : ''}</p>
+    if (el && onRoute('biz-unit')) el.innerHTML = `<div class="bz"><div class="card bz-card bz-intro"><div class="bz-intro-i">${u.icon}</div><h2>${esc(u.title)}</h2><p class="bz-stars" aria-hidden="true">✓</p><p>完成！答對 ${P.ok}／${P.total}${R.best >= 2 ? `・最佳連擊 🔥${R.best}` : ''}</p>
       <p><button type="button" class="btn" data-again>🔄 再做一次</button><button type="button" class="btn primary" data-list>回商務</button></p></div></div>`;
     try { const G = window.Game; if (G) { G.sfx(stars >= 2 ? 'win' : 'star'); if (stars >= 2 && G.confetti && !(G.reduced && G.reduced())) G.confetti(70); } } catch (e) { }
     if (el) {
@@ -513,7 +512,7 @@
         <div class="bz-head"><div class="bz-head-t"><span>${A.icon} 商務閱讀</span>${lvB(A.lv.toUpperCase())}</div>${tg}</div>
         <h2 class="jp bz-rt">${esc(A.title)}</h2><p class="muted">${esc(A.zh)}</p>
         ${A.w && A.w.length ? `<details class="bz-gl"${a.kana ? ' open' : ''}><summary>📒 生詞 ${A.w.length} 個</summary><div class="bz-gl-l">${A.w.map(w => `<span class="bz-gw"><b class="jp">${esc(w[0])}</b>${w[1] && w[1] !== w[0] ? `<small class="jp">${esc(w[1])}</small>` : ''}<small>${esc(w[2])}</small></span>`).join('')}</div></details>` : ''}
-        ${R ? `<p class="muted bz-tip">👆 點任何一個詞：看讀音、中文，加入不會清單</p>
+        ${R ? `<p class="muted bz-tip">👆 點任何一個詞：看讀音、中文，加入複習</p>
         <div class="card bz-card bz-paras rd-doc daily${P.y ? ' y' : ''}${P.r ? ' r' : ''}${P.z ? ' z' : ''}" lang="ja">${A.p.map((p, k) => `<div class="bz-para">${spk(p[0])}<div><p class="rd-p bz-pj">${Reader.tokensHTML(S.tk[k], k)}</p><p class="rd-zh bz-zh">${esc(p[1])}</p></div></div>`).join('')}</div>`
         : `<div class="card bz-card bz-paras">${A.p.map(p => `<div class="bz-para">${spk(p[0])}<div><p class="jp bz-pj">${esc(p[0])}</p><p class="bz-zh"${a.zh ? '' : ' hidden'}>${esc(p[1])}</p>${a.zh ? '' : '<button type="button" class="bz-hint" data-hint>中文</button>'}</div></div>`).join('')}</div>`}
         <div class="bz-nav"><button type="button" class="btn primary" data-start>讀完了，作答（${S.qs.length} 題）➜</button></div></div>`;
