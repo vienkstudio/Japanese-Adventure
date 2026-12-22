@@ -7,7 +7,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}\n   �
 
 const c = { console, TextDecoder, Uint8Array, localStorage: { getItem: () => null, setItem() { } }, App: { esc: x => String(x), toast() { }, register() { }, state: {}, wordItem: (w, s) => Object.assign({ source: s }, w) }, JPText: { romaji: x => x }, Learn: { rowId: r => 'v:' + r[0] } };
 c.window = c; vm.createContext(c);
-['data/videos.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c));
+['data/videos.js', 'data/video-words.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c));
 const { Videos: V, VIDEOS } = c;
 
 /* 1) 片單 */
@@ -15,14 +15,18 @@ ok(VIDEOS.length >= 20, '片單太少：' + VIDEOS.length);
 ok(new Set(VIDEOS.map(r => r[0])).size === VIDEOS.length, '影片重複');
 ['anime', 'drama', 'life'].forEach(k => ok(VIDEOS.filter(r => r[1] === k).length >= 5, k + ' 不到 5 支'));
 VIDEOS.forEach(r => {
-  const [id, cat, lv, dur, title, zh, by, cc, words] = r;
+  const [id, cat, lv, dur, title, zh, by, cc, mix] = r, words = c.VIDEO_WORDS[id] || [];
   ok(/^[\w-]{11}$/.test(id) && ['anime', 'drama', 'life'].includes(cat) && /^N[1-5]$/.test(lv) && dur > 60 && title && by, id + ' 欄位不對');
   ok(/[一-鿿]/.test(zh) && !/[ぁ-んァ-ヶ]/.test(zh), id + ' 中文說明：' + zh);
-  ok(words.length >= 8 && words.length <= 20, id + ' 單字數 ' + words.length);
+  ok(words.length >= 40, `${title}：單字太少 ${words.length}`);   // V3.49.0 列出整支影片聽得到的單字片語
   const got = V.words(V.builtin('v:' + id));
   ok(got.length === words.length, `${title}：單字不在站內詞庫：${words.filter(w => !got.some(g => g.it.jp === w[0])).map(w => w.join('|'))}`);
-  ok(words.every((w, i) => w[2] >= 0 && w[2] < dur && (!i || w[2] >= words[i - 1][2])), title + ' 時間要在片長內、由早到晚');
-  ok(words.every(w => w[0].length <= 6), title + ' 只能放單字，不能放台詞');
+  ok(words.every((w, i) => w[2].length && w[2].length <= 3 && w[2].every((t, k) => t >= 0 && t <= dur && (!k || t > w[2][k - 1])) && (!i || w[2][0] >= words[i - 1][2][0])), title + ' 時間要在片長內、由早到晚、最多 3 個');
+  ok(words.every(w => w[0].length <= (w[3] && w[3][0] === '~' ? 12 : 8)), title + ' 只能放單字片語，不能放台詞');
+  ok(new Set(words.map(w => w[0] + '|' + w[1])).size === words.length, title + ' 單字重複');
+  const n = ['N5', 'N4', 'N3', 'N2', 'N1'].map(l => got.filter(g => g.it.lv === l).length);
+  ok(JSON.stringify(n) === JSON.stringify([...mix]) && V.mixOf(mix).lv === lv, `${title}：各級單字數或級數和單字表不一致 ${n}｜${mix}｜${lv}`);
+  ok(got.every(g => g.it.zh && !/[ぁ-んァ-ヶ]/.test(g.it.zh.replace(/（[^）]*）|〜\S*/g, '')) || g.it.lv), title + '：詞庫外的單字中文不對 ' + got.filter(g => !g.it.lv && /[ぁ-んァ-ヶ]/.test(g.it.zh)).map(g => g.it.jp + '=' + g.it.zh));
 });
 ok(V.builtin('v:xxxxxxxxxxx') === null && V.builtin('yt:abc') === null, '不在片單的 id 要回傳 null');
 

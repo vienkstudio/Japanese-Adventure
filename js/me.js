@@ -100,7 +100,7 @@
       </details>
 
       <div class="my-rows">
-        <button type="button" class="st-row" data-go="settings"><span>${App.ico("settings")} 設定</span><small>程度、目的、外觀、語音 ›</small></button>
+        <button type="button" class="st-row" data-go="settings"><span>${App.ico("settings")} 設定</span><small>級數、目的、外觀、語音 ›</small></button>
         <button type="button" class="st-row" data-a="bk"><span>${App.ico("offline")} 備份／還原</span><small>${App.saveStatus === 'cloud' ? '已雲端存檔' : App.saveStatus === 'none' ? '無法存檔，請先匯出' : '存在這台裝置'}</small></button>
       </div>
     </section>`;

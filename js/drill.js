@@ -216,7 +216,7 @@
   /* ---------- 三種模式 ---------- */
   const MODES = {
     shadow: {
-      icon: '🎤', name: '跟讀', desc: '聽一句、照著說，看辨識結果像不像。',
+      icon: '🎤', name: '跟著念', desc: '聽一句、照著說，看手機聽懂了沒。',
       filters: () => [['', '全部']].concat((window.SCENES || []).filter(sc => (sc.phrases || []).length).map(sc => [sc.id, `${sc.icon || ''} ${sc.name}`])),
       build: f => App.shuffle((window.SCENES || []).filter(sc => !f || sc.id === f).flatMap(sc => (sc.phrases || []).map(p => ({ p, sc })))).slice(0, N),
       ask: askShadow

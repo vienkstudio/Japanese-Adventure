@@ -5,14 +5,14 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 
 const c = { console, TextDecoder, Uint8Array, App: { esc: s => String(s), toast() { }, register() { }, wordItem: (o) => Object.assign({}, o), state: {} }, Learn: { rowId: r => r[0] + '|' + (r[1] || r[0]) }, JPText: { romaji: k => k } };
 c.window = c; vm.createContext(c);
-['data/videos.js', ...['n5', 'n4', 'n3', 'n2', 'n1'].map(l => `data/mind/lex-${l}.js`), 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c, { filename: f }));
+['data/videos.js', 'data/video-words.js', ...['n5', 'n4', 'n3', 'n2', 'n1'].map(l => `data/mind/lex-${l}.js`), 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c, { filename: f }));
 const V = c.Videos, ALL = c.VIDEOS;
 
 // 1) 片單格式
 const ids = new Set();
 ok(ALL.length >= 20, `片單只有 ${ALL.length} 支`);
 ALL.forEach(r => {
-  const [yt, cat, lv, dur, title, zh, by, cc, words] = r;
+  const [yt, cat, lv, dur, title, zh, by, cc] = r, words = c.VIDEO_WORDS[yt];
   ok(/^[\w-]{11}$/.test(yt), `${title}：YouTube id 格式 ${yt}`);
   ok(!ids.has(yt), `重複影片 ${yt}`); ids.add(yt);
   ok(['anime', 'drama', 'life'].includes(cat), `${yt}：分類 ${cat}`);
@@ -21,15 +21,15 @@ ALL.forEach(r => {
   ok(title && zh && by, `${yt}：片名、說明、頻道要有`);
   ok(typeof cc === 'string', `${yt}：中文字幕語言碼`);
   ok(Array.isArray(words) && words.length >= 8, `${yt}：單字太少 ${words && words.length}`);
-  words.forEach(([jp, kana, at]) => ok(at >= 0 && at <= dur, `${yt} ${jp}：時間 ${at} 超出影片長度 ${dur}`));
+  words.forEach(([jp, kana, ts]) => ok(ts.every(at => at >= 0 && at <= dur), `${yt} ${jp}：時間 ${ts} 超出影片長度 ${dur}`));
   // 不放台詞：單字欄只能是詞，不能是句子
-  words.forEach(([jp]) => ok(jp.length <= 8 && !/[。、！？]/.test(jp), `${yt}：「${jp}」像台詞，不是單字`));
+  words.forEach(([jp, , , zh]) => ok(jp.length <= (zh && zh[0] === '~' ? 12 : 8) && !/[。、！？]/.test(jp), `${yt}：「${jp}」像台詞，不是單字`));
 });
 ['anime', 'drama', 'life'].forEach(k => ok(ALL.filter(r => r[1] === k).length >= 5, `${k} 少於 5 支`));
 
 // 2) 單字都查得到站內詞庫（讀音相同），查不到的不會出現在單字頁
 let miss = [];
-ALL.forEach(r => { const s = V.builtin('v:' + r[0]), w = V.words(s); r[8].forEach(([jp, kana]) => { if (!w.some(x => x.it.jp === jp)) miss.push(`${r[0]} ${jp}（${kana}）`); }); ok(w.every(x => x.it.zh && x.it.lv), `${r[0]}：單字缺中文或級數`); });
+ALL.forEach(r => { const s = V.builtin('v:' + r[0]), w = V.words(s); s.words.forEach(([jp, kana]) => { if (!w.some(x => x.it.jp === jp)) miss.push(`${r[0]} ${jp}（${kana}）`); }); ok(w.every(x => x.it.zh), `${r[0]}：單字缺中文`); });
 ok(miss.length === 0, `詞庫查不到 ${miss.length} 個：${miss.slice(0, 12).join('、')}`);
 
 // 3) 字幕解析

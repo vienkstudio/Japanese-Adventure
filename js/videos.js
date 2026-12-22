@@ -1,6 +1,6 @@
 // 影片學習（動畫、日劇、生活影片、自己的影片）：路由 videos（片單、加影片）、video（觀看頁）
 // 依賴：App、Learn、JPText、LinkImport、Reader、Songs（播放器、逐句畫面、循環、錄音都在 js/songs.js，和歌曲共用）
-// 片單 data/videos.js 只有片名、時間點和單字；影片與字幕都在 YouTube 官方播放器裡，本站不抓、不收字幕。
+// 片單 data/videos.js 只有片名和各級單字數；聽得到的單字、片語和秒數在 data/video-words.js（觀看頁才讀）。影片與字幕都在 YouTube 官方播放器裡，本站不抓、不收字幕。
 // 使用者自己貼的字幕存 App.idb 'song:v:<YouTube id>'／'song:vf:<編號>'（同歌曲格式，多一個 cat），影片檔本身不存。
 (function () {
   'use strict';
@@ -12,21 +12,22 @@
   const mm = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   /* ---------------- 內建片單 ---------------- */
-  // [YouTube id, 分類, 難度, 秒數, 片名, 中文說明, 頻道, 中文字幕語言碼, [[單字, 讀音, 秒], …]]
+  // [YouTube id, 分類, 級數, 秒數, 片名, 中文說明, 頻道, 中文字幕語言碼, [N5…N1 各幾個單字]]
   const all = () => window.VIDEOS || [];
   const rowOf = id => all().find(r => 'v:' + r[0] === id) || null;
-  const metaOf = r => ({ lv: r[2], zh: r[5], by: r[6], cc: r[7], words: r[8] });
+  const metaOf = r => ({ lv: r[2], zh: r[5], by: r[6], cc: r[7], mix: r[8], words: (window.VIDEO_WORDS || {})[r[0]] || [] });
   function builtin(id) {
     const r = rowOf(id); if (!r) return null;
     return Object.assign({ id, cat: r[1], title: r[4], src: { type: 'yt', yt: r[0], dur: r[3] }, lines: [] }, metaOf(r));
   }
-  // V3.48.0 影片級數由片中單字算：五色條＝各級單字的比例；級數＝涵蓋八成單字要到哪一級
-  function mixOf(ws) {
-    const L = ws.map(([jp, kana]) => lexOf(jp, kana || jp)).filter(Boolean).map(h => h[0]); if (!L.length) return null;
-    const n = LV.map(l => L.filter(x => x === l).length); let acc = 0, at = LV.length - 1;
-    for (let i = 0; i < LV.length; i++) { acc += n[i]; if (acc >= L.length * 0.8) { at = i; break; } }
-    return { lv: LV[at], n, total: L.length };
+  // V3.49.0 影片級數由整支影片的單字算：五色條＝各級單字的比例；級數＝懂三分之二單字要到哪一級
+  function mixOf(n) {
+    const total = (n || []).reduce((a, b) => a + b, 0); if (!total) return null;
+    let acc = 0, at = LV.length - 1;
+    for (let i = 0; i < LV.length; i++) { acc += n[i]; if (acc >= total * 2 / 3) { at = i; break; } }
+    return { lv: LV[at], n, total };
   }
+  const hard = r => { const n = r[8] || [], t = n.reduce((a, b) => a + b, 0) || 1; return n.reduce((a, b, i) => a + b * i, 0) / t; };   // 同一級裡由易到難
   function mixHTML(m, fallback) {
     if (!m) return fallback ? `<span class="lv-b ${fallback.toLowerCase()}">${fallback}</span>` : '';
     return `<span class="lvmix" role="img" aria-label="約 ${m.lv}・${LV.map((l, i) => m.n[i] ? l + ' ' + m.n[i] + ' 個' : '').filter(Boolean).join('、')}"><b class="lv-b ${m.lv.toLowerCase()}">${m.lv}</b><span class="lvmix-bar" aria-hidden="true">${LV.map((l, i) => m.n[i] ? `<i class="${l.toLowerCase()}" style="flex:${m.n[i]}"></i>` : '').join('')}</span></span>`;
@@ -42,12 +43,14 @@
     return LEX.get(jp + '|' + kana) || null;
   }
   const lexReady = () => LV.reduce((p, l) => p.then(() => App.loadScript(`data/mind/lex-${l.toLowerCase()}.js`)), Promise.resolve());   // 影片先出現，單字再補上
+  const wordsReady = s => Promise.all([lexReady(), App.loadScript('data/video-words.js')]).then(() => { const r = rowOf(s.id); if (r) s.words = metaOf(r).words; });
+  // 一列 [單字, 讀音, [秒…], 中文]：有中文＝JLPT 詞庫沒有的詞；中文開頭 ~ ＝片語
   function words(s) {
-    return (s.words || []).map(([jp, kana, at]) => {
-      kana = kana || jp; const h = lexOf(jp, kana); if (!h) return null;
-      const it = App.wordItem({ jp, kana, romaji: JPText.romaji(kana), zh: h[1][2], hint: `出自《${s.title}》${mm(at)}`, from: s.title }, '🎬 影片', 'word');
-      it.id = Learn.rowId(h[1]); it.lv = h[0]; it.pos = h[1][3];
-      return { it, at };
+    return (s.words || []).map(([jp, kana, ts, zh]) => {
+      kana = kana || jp; const h = zh ? null : lexOf(jp, kana), ph = !!zh && zh[0] === '~'; if (!h && !zh) return null;
+      const it = App.wordItem({ jp, kana: kana.replace(/\s*[（(;；～~].*$/, ''), romaji: JPText.romaji(kana), zh: h ? h[1][2] : zh.replace(/^~/, ''), hint: `出自《${s.title}》${mm(ts[0])}`, from: s.title }, ph ? '🧩 片語' : '🎬 影片', ph ? 'phrase' : 'word');
+      if (h) { it.id = Learn.rowId(h[1]); it.lv = h[0]; it.pos = h[1][3]; }
+      return { it, at: ts[0], ts, ph };
     }).filter(Boolean);
   }
 
@@ -159,7 +162,7 @@
   const done = id => !!(App.state.cleared || {})['video:' + id];
   function listView(el, tab) {
     if (CATS.some(c => c[0] === tab)) TAB = tab;
-    const T = TAB, lv = String((App.profile() || {}).lv || '').toUpperCase(), me = lv === 'ZERO' ? 0 : LV.indexOf(lv), far = r => { const d = LV.indexOf(r[2]) - me; return me < 0 ? d : Math.abs(d) * 2 + (d > 0 ? 1 : 0); }, rows = all().filter(r => r[1] === T).sort((a, b) => far(a) - far(b));   // 自己的程度排前面，再由近到遠
+    const T = TAB, lv = String((App.profile() || {}).lv || '').toUpperCase(), me = lv === 'ZERO' ? 0 : LV.indexOf(lv), far = r => { const d = LV.indexOf(r[2]) - me; return me < 0 ? d : Math.abs(d) * 2 + (d > 0 ? 1 : 0); }, rows = all().filter(r => r[1] === T).sort((a, b) => far(a) - far(b) || hard(a) - hard(b));   // 自己的程度排前面，再由近到遠；同一級由易到難
     el.innerHTML = `<div class="sg-home vd-home">
       ${window.NAV && NAV.media ? NAV.media('videos', `<select class="kb-s m-sel" data-vt aria-label="類別">${CATS.map(([k, n]) => `<option value="${k}"${k === T ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm" aria-label="加影片">＋</button>') : '<button type="button" class="sg-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm">＋ 加影片</button>'}
       <form id="vdForm" class="rd-box" hidden>
@@ -167,12 +170,11 @@
         <div class="rd-row"><button type="submit" class="btn primary" id="vdGo">加入這支影片</button><label class="btn vd-file">選電腦或手機裡的影片檔<input type="file" id="vdFile" accept="video/*,.mkv"></label></div>
         <p class="rd-tip muted" id="vdMsg" role="status" aria-live="polite"></p>
       </form>
-      ${T === 'mine' ? '<div class="rd-list" id="vdMine"><p class="muted rd-tip">讀取中…</p></div>' : `<div class="sg-wall vd-wall">${rows.map(r => `<button type="button" class="sg-cov" data-vd="v:${esc(r[0])}"><span class="sg-img">${thumb(r[0])}<i>${mm(r[3])}</i>${done('v:' + r[0]) ? '<em aria-label="看過了">✔</em>' : ''}</span><b lang="ja">${esc(r[4])}</b><span class="vd-zh">${esc(r[5])}</span><small class="muted"><span data-mix="${esc(r[0])}">${mixHTML(null, r[2])}</span> <span lang="ja">${esc(r[6])}</span></small></button>`).join('')}</div>`}
+      ${T === 'mine' ? '<div class="rd-list" id="vdMine"><p class="muted rd-tip">讀取中…</p></div>' : `<div class="sg-wall vd-wall">${rows.map(r => `<button type="button" class="sg-cov" data-vd="v:${esc(r[0])}"><span class="sg-img">${thumb(r[0])}<i>${mm(r[3])}</i>${done('v:' + r[0]) ? '<em aria-label="看過了">✔</em>' : ''}</span><b lang="ja">${esc(r[4])}</b><span class="vd-zh">${esc(r[5])}</span><small class="muted">${mixHTML(mixOf(r[8]), r[2])} <span lang="ja">${esc(r[6])}</span></small></button>`).join('')}</div>`}
     </div>`;
     const $ = q => el.querySelector(q), msg = m => { const p = $('#vdMsg'); if (p) p.textContent = m; };
     $('#vdAdd').onclick = () => { const f = $('#vdForm'), b = $('#vdAdd'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); b.textContent = f.hidden ? '＋' : '✕'; b.setAttribute('aria-label', f.hidden ? '加影片' : '收起'); if (!f.hidden) $('#vdLink').focus(); };
     const vt = el.querySelector('[data-vt]'); if (vt) vt.onchange = () => { App.replaceEntry('videos', { tab: vt.value }); listView(el, vt.value); };
-    if (T !== 'mine') lexReady().then(() => el.querySelectorAll('[data-mix]').forEach(s => { const r = rowOf('v:' + s.dataset.mix); if (r) s.innerHTML = mixHTML(mixOf(r[8] || []), r[2]); })).catch(() => { });
     el.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => App.go('video', { id: b.dataset.vd }));
     $('#vdForm').onsubmit = async e => {
       e.preventDefault();
@@ -207,15 +209,17 @@
   });
   const CC = 'jpq.video.cc';
   const ccGet = () => { try { return localStorage.getItem(CC) || 'ja'; } catch (e) { return 'ja'; } };
+  const store = (k, v) => { try { return v == null ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
   const VTABS = [['word', '單字'], ['sub', '字幕']];
 
   function mount(V, H, params) {
-    const s = V.s, root = V.root, box = root.querySelector('.vd-top'), has = (s.words || []).length, yt = s.src.type === 'yt';
-    box.innerHTML = `<div class="vd-lv" data-vlv></div><div class="vd-now" data-vnow aria-live="polite" hidden></div><div class="vd-bar"><div class="tabs vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
+    const s = V.s, root = V.root, box = root.querySelector('.vd-top'), has = !!rowOf(s.id), yt = s.src.type === 'yt';
+    box.innerHTML = `<div class="vd-lv">${has ? mixHTML(mixOf(s.mix), s.lv) : ''}</div><div class="vd-now" data-vnow aria-live="polite" hidden></div><div class="vd-bar"><div class="tabs vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
       ${yt ? `<select class="vd-cc" aria-label="影片畫面上的字幕">${[['ja', '字幕：日文'], ['zh', '字幕：中文'], ['off', '字幕：不顯示']].map(([k, n]) => `<option value="${k}"${k === ccGet() ? ' selected' : ''}>${n}</option>`).join('')}</select>` : ''}</div>
       <section class="vd-words">${has ? '<p class="muted rd-tip">讀取單字中…</p>' : '<p class="muted rd-tip vd-none">在「字幕」貼上字幕後，這裡會列出單字。</p>'}</section>
       <section class="vd-sub rd-box" ${s.lines.length ? 'hidden' : ''}>${subForm(s, yt)}</section>`;
     const $ = q => box.querySelector(q), $$ = q => [...box.querySelectorAll(q)];
+    { const stick = root.querySelector('.sg-stick'), now = $('[data-vnow]'); if (stick && now) stick.appendChild(now); }   // 即時單字跟影片一起留在上面，像字幕一樣
     // 影片裡的字幕（YouTube 播放器自己的字幕）
     const ccEl = $('.vd-cc');
     // V3.48.0 照參考圖：單字｜字幕 和「顯示 ▾」「⋯」同一列；畫面字幕收進「顯示 ▾」；整支翻譯收進 ⋯
@@ -224,37 +228,53 @@
       const dp = root.querySelector('.sg-dispp');
       if (ccEl && dp) { const l = document.createElement('label'); l.className = 'vd-ccl'; l.textContent = '影片上的字幕 '; l.appendChild(ccEl); dp.appendChild(l); }
       if (trb && more) more.appendChild(trb); }
-    if (has) lexReady().then(() => { const e = root.querySelector('[data-vlv]'), m = mixOf(s.words || []); if (e && m) e.innerHTML = mixHTML(m); }).catch(() => { });   // V3.48.0 畫面字幕也收進「顯示 ▾」
     if (yt && ccEl) { V.P2.caption(ccGet(), s.cc); ccEl.onchange = e => { try { localStorage.setItem(CC, e.target.value); } catch (x) { } V.P2.caption(e.target.value, s.cc); }; }
     // 分頁
     const show = k => { root.classList.toggle('vt-word', k === 'word'); root.classList.toggle('vt-sub', k === 'sub'); $$('[data-vp]').forEach(b => { const on = b.dataset.vp === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); };
     $$('[data-vp]').forEach(b => b.onclick = () => show(b.dataset.vp));
     show(params.tab || (has || s.lines.length ? 'word' : 'sub'));
-    // 單字：▶ 從聽得到的那一秒播
+    // V3.49.0 單字：整支影片聽得到的單字和片語，依出現的時間排；▶ 從聽得到的那一秒播
     const drawWords = () => {
       const W = words(s), sec = $('.vd-words'); if (!root.isConnected || !W.length) { sec.innerHTML = ''; return; }
-      sec.innerHTML = `<div class="rd-sech"><h3>影片裡的單字 <small class="muted">${W.length}</small></h3><button type="button" class="btn sm" data-vstudy>背 ${Math.min(6, W.length)} 個字，背完就考</button></div>
-        ${W.map(w => `<div class="vd-w"><button type="button" class="vd-at" data-at="${w.at}" aria-label="從 ${mm(w.at)} 播放，聽 ${esc(w.it.jp)}">▶ ${mm(w.at)}</button><span class="vd-wt"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b><span>${esc(w.it.zh)}</span></span>${App.trackBtn(w.it, true)}</div>`).join('')}`;
-      $$('[data-at]').forEach(b => b.onclick = () => { V.looked = true; V.P2.seek(+b.dataset.at); V.P2.play(); setTimeout(() => H.sync(V), 60); });
-      $('[data-vstudy]').onclick = () => Reader.study(W.map(w => w.it), { route: 'video', params: { id: s.id }, label: '回影片' });
-      // V3.48.1 即時單字字幕：播到哪，影片下方就顯示這幾秒聽得到的單字（讀音標在漢字上），清單跟著捲
-      const now = root.querySelector('[data-vnow]'), rows = $$('.vd-w'); let last = '';
+      const lv = String((App.profile() || {}).lv || '').toUpperCase(), me = Math.max(0, LV.indexOf(lv)), mine = LV.slice(me, me + 2);   // 和辭典一樣：自己的程度＋往上一級
+      const F = [['all', '全部', () => true], ['mine', mine.join('・'), w => mine.includes(w.it.lv)], ['ph', '片語', w => w.ph]].map(f => [f[0], f[1], W.filter(f[2])]).filter(f => f[2].length);
+      // 和自己程度的距離：片語和自己的程度先，再往上，最後才是已經會的簡單字
+      const near = w => { if (w.ph) return 0; const d = w.it.lv ? LV.indexOf(w.it.lv) - me : 1.5; return d < 0 ? 5 - d : d; };
+      const badge = w => w.ph ? '<span class="vd-k">片語</span>' : w.it.lv ? `<span class="lv-b ${w.it.lv.toLowerCase()}">${w.it.lv}</span>` : '';
+      let k = store('jpq.video.f') || 'all'; if (!F.some(f => f[0] === k)) k = 'all';
+      sec.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-vf aria-label="顯示哪些單字">${F.map(f => `<option value="${f[0]}"${f[0] === k ? ' selected' : ''}>${f[1]} ${f[2].length} 個</option>`).join('')}</select><button type="button" class="btn sm primary" data-vstudy></button></div><div class="vd-list"></div>`;
+      const list = $('.vd-list'); let L = [], rows = [], held = 0;
+      const draw = () => {
+        L = F.find(f => f[0] === k)[2];
+        list.innerHTML = L.map(w => `<div class="vd-w"><button type="button" class="vd-at" data-at="${w.at}" aria-label="從 ${mm(w.at)} 播放，聽 ${esc(w.it.jp)}">▶ ${mm(w.at)}</button><span class="vd-wt"><span class="vd-wl"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b>${badge(w)}${Learn.famHTML(w.it.id)}</span><span>${esc(w.it.zh)}</span></span>${App.trackBtn(w.it, true)}</div>`).join('');
+        rows = [...list.children]; $('[data-vstudy]').textContent = `背 ${Math.min(6, L.length)} 個字，背完就考`;
+      };
+      draw();
+      $('[data-vf]').onchange = e => { k = e.target.value; store('jpq.video.f', k); draw(); };
+      list.onclick = e => { const b = e.target.closest('[data-at]'); if (!b) return; V.looked = true; V.P2.seek(+b.dataset.at); V.P2.play(); setTimeout(() => H.sync(V), 60); };
+      $('[data-vstudy]').onclick = () => Reader.study(L.slice().sort((a, b) => near(a) - near(b)).map(w => w.it), { route: 'video', params: { id: s.id }, label: '回影片' });
+      // 自己在捲清單時先不要跟著影片跳
+      ['wheel', 'touchmove'].forEach(t => list.addEventListener(t, () => { held = Date.now(); }, { passive: true }));
+      // 即時單字：播到哪，影片下方就顯示剛聽到的單字（最多 3 個，自己的程度優先）；沒有新的字就留著上一組，畫面才不會跳
+      const now = root.querySelector('[data-vnow]'); let last = '', lastRow = '';
+      const heard = (w, t) => w.ts.some(a => t >= a && t < a + 5);
       V.onTick = t => {
-        const on = V.P2.playing(), hit = [];
-        rows.forEach((r, k) => { const a = on && t >= W[k].at && t < W[k].at + 8; r.classList.toggle('on', a); if (a) hit.push(k); });
-        const key = hit.join(','); if (key === last) return; last = key;
-        if (now) { now.hidden = !hit.length; now.innerHTML = hit.map(k => `<span class="vd-nw"><b lang="ja">${JPText.ruby(W[k].it.jp, W[k].it.kana)}</b><small>${esc(W[k].it.zh)}</small></span>`).join(''); }
-        const r = rows[hit[hit.length - 1]];
-        if (r && root.classList.contains('vt-word')) { const b = r.getBoundingClientRect(); if (b.top < 120 || b.bottom > innerHeight - 80) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        if (!V.P2.playing()) return;
+        const hit = W.filter(w => heard(w, t)).sort((a, b) => near(a) - near(b) || b.at - a.at).slice(0, 3).sort((a, b) => a.at - b.at), key = hit.map(w => w.it.id).join();
+        if (hit.length && key !== last && now) { last = key; now.hidden = false; now.innerHTML = hit.map(w => `<span class="vd-nw"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b><small>${esc(w.it.zh.split(/[；;，,]/)[0])}</small></span>`).join(''); }
+        const on = []; L.forEach((w, i) => { const a = heard(w, t); if (a) on.push(i); if (rows[i]) rows[i].classList.toggle('on', a); });
+        const rk = on.join(); if (rk === lastRow) return; lastRow = rk;
+        const r = rows[on.find(i => t - L[i].at < 5 && t >= L[i].at)];
+        if (r && root.classList.contains('vt-word') && Date.now() - held > 8000) { const b = r.getBoundingClientRect(), top = root.querySelector('.sg-stick'), y = top ? top.getBoundingClientRect().bottom : 0; if (b.top < y + 8 || b.bottom > innerHeight - 90) scrollBy({ top: b.top - y - 16, behavior: window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth' }); }
       };
     };
-    if (has) lexReady().then(drawWords).catch(() => { const p = $('.vd-words'); if (p) p.innerHTML = '<p class="muted rd-tip">單字讀取失敗，請重新整理。</p>'; });
+    if (has) wordsReady(s).then(drawWords).catch(() => { const p = $('.vd-words'); if (p) p.innerHTML = '<p class="muted rd-tip">單字讀取失敗，請重新整理。</p>'; });
     bindSub(V, H, $);
   }
 
   function subForm(s, yt) {
     return `<h3>貼上字幕，就能一句一句學</h3>
-      <p class="muted rd-tip">每句會有讀音和中文，可以點詞查意思、單句重播、錄音跟讀。字幕只存在這台裝置。</p>
+      <p class="muted rd-tip">每句會有讀音和中文，可以點詞查意思、單句重播、跟著念。字幕只存在這台裝置。</p>
       ${yt ? `<ol class="vd-how"><li>用電腦<a href="https://www.youtube.com/watch?v=${encodeURIComponent(s.src.yt)}" target="_blank" rel="noopener">在 YouTube 打開這支影片 ↗</a></li><li>點開影片說明，拉到最下面按「顯示轉錄稿」</li><li>把轉錄稿全部選起來複製，貼到下面</li></ol>` : ''}
       <label class="rd-lbl">日文字幕<textarea class="rd-in rd-ta" id="vdJ" rows="6" lang="ja" placeholder="0:12\n今日はいい天気ですね"></textarea></label>
       <details class="vd-zhd"><summary>另外貼中文字幕（可不填，沒有的句子會自動翻譯）</summary><textarea class="rd-in rd-ta" id="vdZ" rows="4" aria-label="中文字幕"></textarea><label class="btn sm vd-file">選中文字幕檔<input type="file" id="vdZF" accept=".srt,.vtt,.ass,.ssa,.lrc,.txt"></label></details>

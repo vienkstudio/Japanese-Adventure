@@ -59,7 +59,7 @@
   // 手冊、特訓、挑戰
   L([r('phrasebook', '旅遊手冊', '📖', { navParent: 'lookup' })], SC.concat(PH, ['data/world/index.js', 'data/phrasebook-data.js', 'js/phrasebook.js']));
   L([r('boot', '聽力特訓', '🎧', { navParent: 'path' }), r('boot-play', '聽力特訓', '🎧', { navParent: 'path' }), r('drill-run', '練習', '▶', { navParent: 'path', transient: true })], SC.concat(['data/drills.js', 'js/drill.js']));
-  L([r('challenge', '日檢挑戰', '🏆', { navParent: 'path' }), r('challenge-play', '日檢挑戰', '🏆', { navParent: 'path' })], ['data/mind/grammar.js', 'js/challenge.js'].concat(GU), ['css/challenge.css'].concat(GUC));
+  L([r('challenge', '日檢考題', '🏆', { navParent: 'path' }), r('challenge-play', '日檢考題', '🏆', { navParent: 'path' })], ['data/mind/grammar.js', 'js/challenge.js'].concat(GU), ['css/challenge.css'].concat(GUC));
   L([r('glesson', '文法循序課', '📗', { navParent: 'path' })], GU, ['css/lookup.css', 'css/challenge.css'].concat(GUC));
   // 知識庫（kb、kb-page）；tree＝相依樹，mind3d＝互動心智圖（文法先修、動詞變化來源）
   const MIND = ['data/mind/taxonomy.js', 'data/mind/conj.js', 'data/mind/grammar.js'];

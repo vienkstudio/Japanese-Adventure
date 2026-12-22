@@ -41,7 +41,7 @@
       await Home.needSrc(['data/reading/daily.js']);
       const a = READING.pick(lv, App.today());
       return a.p.map(([jp, zh]) => ({ jp, zh, type: 'phrase', hint: a.zh, lv: level,
-        source: mode === 'read' ? '今日短文' : '短句跟讀' }));
+        source: mode === 'read' ? '今日短文' : '跟著念短句' }));
     }
     await Home.needSrc(['data/travel.js']);
     return TravelData.stops.flatMap(st => st.events[level].map(([, jp, zh, , , kana]) =>

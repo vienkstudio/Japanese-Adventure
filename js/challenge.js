@@ -9,12 +9,12 @@
   const zhOK = L => lvN(L) <= 1;   // N5、N4 題幹可附中文；N3 以上作答前不給中文（解說才有）
   const LV_TIP = { N5: '基本單字・句型', N4: '日常簡單會話', N3: '日常與一般文章', N2: '工作、新聞程度', N1: '論說文、高階表達' };
   const TYPES = [
-    { id: 'vocab', ic: '🔤', name: '單字', desc: '漢字讀音・表記・文脈規定・意思' },
-    { id: 'grammar', ic: '🧩', name: '文法', desc: '文法形式判斷・句子重組 ★' },
-    { id: 'reading', ic: '📄', name: '讀解', desc: '短文讀解・句意理解' },
+    { id: 'vocab', ic: '🔤', name: '單字', desc: '漢字讀音・寫法・填空・意思' },
+    { id: 'grammar', ic: '🧩', name: '文法', desc: '選文法・排句子' },
+    { id: 'reading', ic: '📄', name: '讀解', desc: '讀短文、看懂句子' },
     { id: 'listen', ic: '🎧', name: '聽解', desc: '聽單字・聽句子後選答案' },
-    { id: 'mock', ic: '📝', name: '20 分鐘小卷', desc: '四科 30 題・參考換算分' },
-    { id: 'full', ic: '📚', name: '整套模擬', desc: '四科 90 題，約 1 小時・參考換算分' }
+    { id: 'mock', ic: '📝', name: '20 分鐘模擬考', desc: '四科 30 題・參考分數' },
+    { id: 'full', ic: '📚', name: '整份模擬考', desc: '四科 90 題，約 1 小時・參考分數' }
   ];
   // 首頁「今日任務」用的綜合 10 題（不列在選單）
   const MIX = { id: 'mix', ic: '🎯', name: '綜合', desc: '單字・文法・讀解各幾題' };
@@ -598,9 +598,9 @@
       <button type="button" class="btn primary block ch-main" data-t="mock">${run('mock') ? '繼續模擬考' : '20 分鐘模擬考'}<small>四科 30 題・${sub('mock')}</small></button>
       <div class="ch-4">${TYPES.slice(0, 4).map(t => `<button type="button" data-t="${t.id}"><b>${esc(t.name)}</b><small>${sub(t.id)}</small></button>`).join('')}</div>
       <button type="button" class="btn block" data-t="full">${run('full') ? '繼續整份模擬考' : '整份模擬考'}<small>四科 90 題，約 1 小時・${sub('full')}</small></button>
-      ${any ? `<div class="panel ch-rd"><h2>${L} 弱項圖</h2><div id="ch-radar"></div>${hist.length ? `<h2>考卷成績</h2><ul class="ch-hist">${hist.map(x => `<li><span>${d(x.at)} ${x.t === 'full' ? '整套' : '小卷'}</span><i><b style="width:${Math.round(x.pt / 1.8)}%"></b></i><em>${x.pt}／180</em></li>`).join('')}</ul><p class="muted">參考門檻 ${PASS180[L]}／180</p>` : ''}</div>` : ''}
+      ${any ? `<div class="panel ch-rd"><h2>${L} 弱項圖</h2><div id="ch-radar"></div>${hist.length ? `<h2>模擬考成績</h2><ul class="ch-hist">${hist.map(x => `<li><span>${d(x.at)} ${x.t === 'full' ? '整份' : '20 分鐘'}</span><i><b style="width:${Math.round(x.pt / 1.8)}%"></b></i><em>${x.pt}／180</em></li>`).join('')}</ul><p class="muted">參考門檻 ${PASS180[L]}／180</p>` : ''}</div>` : ''}
       <details class="ch-set"><summary>作答設定、列印</summary>
-        ${opt('ch-timer', c.timed, '單科練習每題限時')}${opt('ch-mtimer', c.mockTimer !== false, '考卷全程計時')}${opt('ch-mmode', c.mockMode !== 'practice', '交卷後才看答案')}
+        ${opt('ch-timer', c.timed, '單科練習每題限時')}${opt('ch-mtimer', c.mockTimer !== false, '模擬考全程計時')}${opt('ch-mmode', c.mockMode !== 'practice', '交卷後才看答案')}
         <button type="button" class="btn block" id="ch-print">列印一份模擬考（可存成 PDF）</button></details>
     </section>`;
     if (any) App.loadScript('js/radar.js').then(() => { const r = el.querySelector('#ch-radar'); if (r) r.innerHTML = Radar.html(ax); }).catch(() => { });
@@ -852,8 +852,8 @@
     }).join('');
     return `<details class="ch-review"><summary>逐題檢討（錯 ${G.qs.length - G.ok} 題）</summary><ol>${rows}</ol></details>`;
   }
-  App.register('challenge', { title: '日檢挑戰', icon: '🏆', nav: false, navParent: 'path', render: renderMenu });
-  App.register('challenge-play', { title: '日檢挑戰', icon: '🏆', nav: false, navParent: 'path', render: renderPlay });
+  App.register('challenge', { title: '日檢考題', icon: '🏆', nav: false, navParent: 'path', render: renderMenu });
+  App.register('challenge-play', { title: '日檢考題', icon: '🏆', nav: false, navParent: 'path', render: renderPlay });
   // 自我檢查：每級每題型產生 n 題，回傳有問題的題目（開發用：Challenge.selfTest(200)）
   function selfTest(n) {
     const out = { total: 0, bad: [], perKind: {} };

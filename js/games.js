@@ -78,7 +78,7 @@
   const SCENES = () => (window.DRILLS && DRILLS.SCENE_NAMES) || {};
   const GAMES = [
     { id: 'order', icon: '🍜', name: '點餐大冒險', desc: '聽店員提問，選出合適的回答' },
-    { id: 'cash', icon: '💴', name: '收銀快打', desc: '聽價格付剛好，挑戰級另加 10% 稅' },
+    { id: 'cash', icon: '💴', name: '收銀快打', desc: '聽價格付剛好，選「快」要加 10% 稅' },
     { id: 'dict', icon: '✍️', name: '聽寫快手', desc: '聽句子，用假名或羅馬字輸入' }
   ];
   const MORE = [
@@ -91,18 +91,18 @@
     const suggested = ['zero', 'n5'].includes(lv) ? 'easy' : ['n2', 'n1'].includes(lv) ? 'hard' : 'std';
     pickD = Object.hasOwn(DIFF, chosen) ? chosen : suggested;
     const gsPrefs = GS(), free = gsPrefs.free !== false, quiet = !!gsPrefs.quiet;
-    const pace = free ? '不限時，依答對與連擊計分' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
-    const cues = quiet ? '看日文作答' : pickD === 'easy' ? '附字幕和提示' : pickD === 'std' ? '可開啟字幕' : '加快語速';
+    const pace = free ? '不限時' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
+    const cues = quiet ? '不出聲，看字作答' : pickD === 'easy' ? '有字幕和提示' : pickD === 'std' ? '可以打開字幕' : '說得比較快';
     el.innerHTML = `<section class="gm">
-      <h1 class="gm-h">遊戲挑戰</h1>
+      <h1 class="gm-h">遊戲</h1>
       <div class="gm-diff" role="group" aria-label="時間">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
       <details class="gm-prefs"${el.querySelector('.gm-prefs')?.open ? ' open' : ''}>
         <summary><span class="gm-dnote" role="status">${esc(pace)} · ${esc(cues)}</span>玩法設定</summary>
       <div class="gm-options">
-        <label><input id="gm-free" type="checkbox"${free ? ' checked' : ''}>不限時練習</label>
-        <label><input id="gm-quiet" type="checkbox"${quiet ? ' checked' : ''}>靜音看題</label>
+        <label><input id="gm-free" type="checkbox"${free ? ' checked' : ''}>不限時間</label>
+        <label><input id="gm-quiet" type="checkbox"${quiet ? ' checked' : ''}>不出聲，看字作答</label>
       </div>
-        <p class="muted">每局 3 顆心，連擊加倍。答錯會加入複習。</p>
+        <p class="muted">一局 3 顆心，連續答對分數加倍。答錯的會放進複習。</p>
       </details>
       ${GAMES.map(g => `<div class="gm-card">
         <div class="gm-ct"><span class="ic" aria-hidden="true">${g.icon}</span><span><b>${esc(g.name)}</b>${g.tag ? `<em>${esc(g.tag)}</em>` : ''}<small>${esc(g.desc)}</small></span></div>
@@ -261,7 +261,7 @@
       <h1>${G.hearts <= 0 ? '💔 心用完了' : '🎉 完成一局'}</h1>
       <p class="gm-stars">${['再試一次', '過關', '很好', '完美'][stars] || ''}</p>
       <p class="gm-big">${G.score} 分${nb ? '<em>新紀錄！</em>' : `<small>最佳 ${prev}</small>`}</p>
-      <ul class="gm-stat"><li>答對 <b>${G.right}／${G.qs.length}</b></li><li>最高連擊 <b>${G.maxStreak}</b></li><li>本局新增複習 <b>${G.added}</b> 個</li>${r && r.gained ? `<li>+${r.gained} XP</li>` : ''}</ul>
+      <ul class="gm-stat"><li>答對 <b>${G.right}／${G.qs.length}</b></li><li>最多連續答對 <b>${G.maxStreak}</b></li><li>放進複習 <b>${G.added}</b> 個</li>${r && r.gained ? `<li>+${r.gained} XP</li>` : ''}</ul>
       ${G.added ? '<p class="muted">答錯或不確定的題目已加入「練習 › 複習」。</p>' : ''}
       <div class="gm-row"><button type="button" class="btn" id="gm-again">🔁 再玩一局</button><button type="button" class="btn ghost" id="gm-hub">🎮 回遊戲區</button>${G.added ? '<button type="button" class="btn ghost" id="gm-rev">📌 去複習</button>' : ''}</div>
     </section>`;

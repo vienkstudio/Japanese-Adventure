@@ -417,10 +417,10 @@
       <div class="ac-sum">
         <div><b>${s.correct}／${s.total}</b><small>答對</small></div>
         <div><b>${s.rate}%</b><small>答對率</small></div>
-        <div><b>${s.due}</b><small>明天到期</small></div>
+        <div><b>${s.due}</b><small>明天要複習</small></div>
         <div><b>🔥${s.streak}</b><small>連勝天數</small></div>
       </div>
-      <p class="sum-why muted">「明天到期」＝明天該複習、免得忘掉的字數（系統會依你記得的程度排時間）。</p>
+      <p class="sum-why muted">「明天要複習」＝再不看就快忘掉的字。越熟的字，隔越久才會再出現。</p>
       ${showStars ? starsHTML(s) : ''}
       ${s.diff && s.diff.length ? `<div class="ac-wrong"><p>📋 委託有 ${s.diff.length} 項和你的選擇不同（日文本身沒錯）</p><ul>${s.diff.map(d => `<li>旅伴想要「${esc(d.want)}」<small>你選了「${esc(d.got)}」</small></li>`).join('')}</ul></div>` : ''}
 

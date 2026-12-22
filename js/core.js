@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.48.1';
+  const APP_VERSION = '3.49.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -606,7 +606,7 @@
     const html = `<div class="result ac-end${n >= 3 ? ' ac-gold' : ''}">
       <p class="ac-big" aria-hidden="true">${n >= 2 || (rate != null && rate >= 70) ? '🎉' : n ? '🙂' : '💪'}</p>
       <h2>${esc(opts.title || (n ? '過關！' : '再試一次'))}</h2>
-      <div class="ac-sum">${tot != null ? `<div><b>${opts.correct}／${tot}</b><small>答對</small></div><div><b>${rate}%</b><small>答對率</small></div>` : ''}<div><b>${dueT}</b><small>明天到期</small></div><div><b>🔥${sk}</b><small>連勝天數</small></div></div>
+      <div class="ac-sum">${tot != null ? `<div><b>${opts.correct}／${tot}</b><small>答對</small></div><div><b>${rate}%</b><small>答對率</small></div>` : ''}<div><b>${dueT}</b><small>明天要複習</small></div><div><b>🔥${sk}</b><small>連勝天數</small></div></div>
       <div class="ac-stars" role="img" aria-label="${n} 顆星">${[0, 1, 2].map(i => `<span class="ac-star${i < n ? ' on' : ''}" style="--i:${i}" aria-hidden="true">${i < n ? '⭐' : '☆'}</span>`).join('')}</div>
 
       ${opts.note ? `<div class="result-note">${opts.note}</div>` : ''}
@@ -863,7 +863,7 @@
     '你要怎麼回？': 'どう答える？', '看整段對話': '会話全体を見る', '怎麼念？': '読み方は？', '這是什麼意思？': 'どういう意味？', '聽懂了！': '聞き取れた！',
     '說得好！': 'いいね！', '走進店裡': '店に入る', '繼續學': '続ける', '回首頁': 'ホームへ', '學習地圖': '学習マップ',
     '旅途中': '旅行中', '外來語': '外来語', '熱門歌': '人気の歌', '相關功能': '関連機能', '語言單位': '文法・表現', '詞族': '関連語', '地名・景點': '地名・観光地',
-    '日檢挑戰': 'JLPTチャレンジ', '文章': '文章', '我的文章與歌曲': 'マイ記事と歌', '跟唱': '一緒に歌う', '對時': 'タイミング合わせ', '讀音': '読み', '羅馬字': 'ローマ字', '中文': '中国語訳',
+    '日檢考題': 'JLPT問題', '文章': '文章', '我的文章與歌曲': 'マイ記事と歌', '跟唱': '一緒に歌う', '對時': 'タイミング合わせ', '讀音': '読み', '羅馬字': 'ローマ字', '中文': '中国語訳',
     '自動捲動': '自動スクロール', '整首翻譯': '全文翻訳', '入門講義': '入門講義', '50 音訓練表': '五十音練習表', '五十音表': '五十音表', '假名測驗': '仮名テスト'
   });
   const JZ_SKIP = '[lang="ja"],input,textarea,select,script,style,code,pre,[data-jzt],.bi-ja,.bi-zh,.jp';

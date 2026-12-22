@@ -663,10 +663,10 @@
       <div class="td-sum">
         <div><b>${sm.learned}</b><small>新學答對</small></div>
         <div><b>${sm.rev}</b><small>複習</small></div>
-        <div><b>${m}</b><small>明天到期</small></div>
+        <div><b>${m}</b><small>明天要複習</small></div>
         <div><b>🔥${sk.days}</b><small>連勝天數</small></div>
       </div>
-      <p class="sum-why muted">新學答對＝今天第一次學、測驗答對的；複習＝之前學過、今天再練的；明天到期＝明天該複習、免得忘掉的數量（系統依你記得的程度排時間）。</p>
+      <p class="sum-why muted">新學答對＝今天第一次學、考對的字；複習＝以前學過、今天再練的字；明天要複習＝再不看就快忘掉的字。</p>
       ${R.xp ? `<p class="xpgain center">+${R.xp} XP</p>` : ''}
       <div class="td-endbtns">
       ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">▶ ${esc(A.label || '開始實戰練習')}${dd.applied ? ' ✓' : ''}</button>` : ''}
@@ -931,13 +931,13 @@
     el.innerHTML = `<section class="st st-index">
       <h1>設定</h1>
       ${targetBox(p)}
-      <div class="st-box st-lv" id="st-lv"><h2>📶 我的程度</h2>
+      <div class="st-box st-lv" id="st-lv"><h2>📶 級數與提示</h2>
         <button type="button" class="st-row" id="st-pick"><span>級數・目的</span><small>${esc(App.LV_NAMES[p.lv] + '・' + modeName())} ›</small></button>
         <p class="st-lbl">提示（讀音、中文、答案提示）</p>${seg('assist', p.assist, [['full', '全部顯示'], ['some', '只給讀音'], ['none', '不要提示']])}
         <p class="st-lbl">介面文字（日文／中文比例）</p>${seg('jz', (App.state.ui || {}).jz || 'zh', [['zh', '只有中文（預設）'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}
-        <p class="st-note">介面語言由你決定。更換級數會調整讀音和中文提示，之後仍可單獨修改。</p>
-        <p class="st-note">改級數只會換內容與提示，進度、星星、XP 都保留。</p>
-        <button type="button" class="btn block" id="st-quiz">🤔 重新做定位測驗</button>
+        <p class="st-note">換級數時，讀音和中文提示會一起調整，之後還能自己改。</p>
+        <p class="st-note">學過的紀錄都會留著。</p>
+        <button type="button" class="btn block" id="st-quiz">🤔 做小測驗，看適合哪一級</button>
       </div>
       <div class="st-box" id="st-look"><h2>🎨 字級・外觀</h2>
         <p class="st-lbl">主題色</p>
@@ -960,7 +960,7 @@
         <button type="button" class="btn block" id="st-rgo">加到手機行事曆</button>
         <p class="st-note">會下載一個行事曆檔，打開後加入，時間到由手機提醒。要取消就到行事曆刪掉「日語練習」。</p>
       </div>
-      <div class="st-box" id="st-danger"><h2>⚠️ 危險區</h2>
+      <div class="st-box" id="st-danger"><h2>⚠️ 清除進度</h2>
         <button type="button" class="btn block st-danger" id="st-clear">🗑️ 清除全部進度</button>
       </div>
       <p class="st-ver">日語冒險・版本 V${esc(App.VERSION || '')}</p>

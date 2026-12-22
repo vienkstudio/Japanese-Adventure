@@ -574,7 +574,7 @@
         </div>
         <div class="sg-ctl-row sg-row2" ${hasLyrics ? '' : 'hidden'}>
           <button type="button" class="btn sm sg-b sg-rep" data-ab="rep" aria-pressed="false">🔁 重複這句</button>
-          ${hasRec ? '<button type="button" class="btn sm sg-b sg-recb" aria-label="錄音跟讀目前這句">🎤 錄音</button>' : ''}
+          ${hasRec ? '<button type="button" class="btn sm sg-b sg-recb" aria-label="錄下自己念這句">🎤 錄音</button>' : ''}
           ${vd && hasLyrics ? `<button type="button" class="btn sm sg-finish">${W.done}</button>` : ''}
           <span class="sg-offs" role="group" aria-label="${W.all}${W.line}時間"><button type="button" class="sg-b" data-off="-0.5" aria-label="${W.line}太慢：${W.all}提早 0.5 秒" title="${W.line}太慢：${W.all}提早 0.5 秒">⏪</button><button type="button" class="sg-b" data-off="0.5" aria-label="${W.line}太快：${W.all}延後 0.5 秒" title="${W.line}太快：${W.all}延後 0.5 秒">⏩</button></span>
           <span class="sg-ab muted"></span>
@@ -1013,7 +1013,7 @@
     V.rec = null; R.discard = !!discard;
     try { if (R.mr.state !== 'inactive') R.mr.stop(); else R.stream.getTracks().forEach(t => t.stop()); } catch (e) { R.stream.getTracks().forEach(t => t.stop()); }
     if (!discard && V.P2.timed && R.end != null) V.P2.pause();
-    const b = V.$ && V.$('.sg-recb'); if (b && !discard) { b.classList.remove('rec'); b.textContent = '🎤'; b.setAttribute('aria-label', '錄音跟讀目前這句'); }
+    const b = V.$ && V.$('.sg-recb'); if (b && !discard) { b.classList.remove('rec'); b.textContent = '🎤'; b.setAttribute('aria-label', '錄下自己念這句'); }
   }
   function drawRecs(V) {
     const box = V.$('.sg-recs'); if (!box) return;
@@ -1062,7 +1062,7 @@
     const say = V.recs.length || V.typed, stars = Math.max(1, (V.listened ? 1 : 0) + (V.looked ? 1 : 0) + (say ? 1 : 0)), W = WD(V.s);
     const r = App.reward(W.key + V.s.id, stars, W.why), tips = [];
     if (!V.looked) tips.push('點一個單字聽原聲或查意思');
-    if (!say) tips.push(V.s.lines.length ? '用「⋯ → 🎤 錄音」跟讀一句' : '在「字幕」打下一句聽到的話');
+    if (!say) tips.push(V.s.lines.length ? '用「⋯ → 🎤 錄音」跟著念一句' : '在「字幕」打下一句聽到的話');
     if (V.P2.playing()) V.P2.pause();
     App.showResult({ title: '看完了！', stars, gained: r && r.gained, note: `<span class="muted">${tips.length ? `想拿更多星：${tips.join('、')}。` : '聽、查、說都做到了，很棒！'}</span>`, back: W.back, ok: '繼續看' });
   }

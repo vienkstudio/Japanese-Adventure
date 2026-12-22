@@ -435,7 +435,7 @@ function stageLine(ids) {
         const ws = B.extra.slice(i * W_PER, i * W_PER + W_PER);
         out.push(row(L.toLowerCase() + '-x' + (i + 1), '📎', examName(L, i, true), '寒暄・語氣・接尾等：' + ws.slice(0, 3).map(x => x.jp).join('・'), ws.map(x => x.id), { sup: true }));
       }
-      out.push(row(L.toLowerCase() + '-mock', '🏁', L + ' 20 分鐘小卷', '分科・參考換算分（非正式成績）', null, { route: 'challenge-play', params: { lv: L, t: 'mock' }, stars: App.stars ? App.stars('chal:' + L + ':mock') : 0, noNext: true }));
+      out.push(row(L.toLowerCase() + '-mock', '🏁', L + ' 20 分鐘模擬考', '四科・參考分數（不是正式成績）', null, { route: 'challenge-play', params: { lv: L, t: 'mock' }, stars: App.stars ? App.stars('chal:' + L + ':mock') : 0, noNext: true }));
       return out;
     }
     if (goal === 'work') {
