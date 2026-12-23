@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   const esc = App.esc;
-  const KANA_N = 46, DUE_N = 15;
+  const KANA_N = 46;
+  const LV_N = { N5: 738, N4: 673, N3: 2131, N2: 1794, N1: 2698 };   // 各級單字總數＝data/mind/lex-*.js 的筆數（tools/test-features.mjs 會核對）
   const stampN = () => Object.keys(((App.state.world || {}).stamps) || {}).length;
 
   // 學會／學習中／已掌握：一律用 Learn.stats（與複習頁同一個函式，數字一致）
@@ -52,9 +53,10 @@
     for (let i = sk.done ? 0 : 1; i < sk.days + (sk.done ? 0 : 1); i++) past.add(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)));
     const on = d => (D[ymd(d)] || 0) > 0 || past.has(ymd(d)), mon = (now.getDay() + 6) % 7, goal = App.state.weekDays || 5;
     let wk = 0; for (let i = 0; i <= mon; i++) if (on(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i))) wk++;
-    const cells = []; for (let i = mon + 28; i >= mon - 6; i--) cells.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
-    return `<div class="my-box"><h2>這週 ${wk}／${goal} 天<label class="my-wk"><span class="sr">每週練習天數</span><select id="my-wk" aria-label="每週練習天數">${[3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === goal ? ' selected' : ''}>目標每週 ${n} 天</option>`).join('')}</select></label></h2>
-      <div class="my-cal" role="img" aria-label="最近五週練習 ${cells.filter(d => d <= now && on(d)).length} 天">${['一', '二', '三', '四', '五', '六', '日'].map(x => `<small>${x}</small>`).join('')}${cells.map(d => `<i class="${d > now ? 'f' : on(d) ? 'on' : ''}${ymd(d) === ymd(now) ? ' t' : ''}">${d.getDate()}</i>`).join('')}</div></div>`;
+    const first = new Date(now.getFullYear(), now.getMonth(), 1), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const cells = Array.from({ length: (first.getDay() + 6) % 7 }, () => null).concat(Array.from({ length: last }, (_, i) => new Date(now.getFullYear(), now.getMonth(), i + 1)));
+    return `<h2 class="sh">這個月<label class="my-wk">這週 ${wk}／<span class="sr">每週練習天數</span><select id="my-wk" aria-label="每週練習天數">${[3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === goal ? ' selected' : ''}>${n} 天</option>`).join('')}</select></label></h2>
+      <div class="my-cal" role="img" aria-label="這個月練習 ${cells.filter(d => d && d <= now && on(d)).length} 天">${['一', '二', '三', '四', '五', '六', '日'].map(x => `<small>${x}</small>`).join('')}${cells.map(d => !d ? '<i class="f"></i>' : `<i class="${d > now ? 'f' : on(d) ? 'on' : ''}${ymd(d) === ymd(now) ? ' t' : ''}">${d.getDate()}</i>`).join('')}</div>`;
   }
   /* 弱項圖：算法在 Learn.axes（和日檢頁同一套）；考日檢的只看自己的級數，其他人不分級並多看五十音、句子 */
   function weakHTML(p) {
@@ -62,7 +64,7 @@
     for (const id in L) { const e = L[id], t = id.slice(0, id.indexOf(':')); if (!T[t] || !e || !e.reps) continue; const k = Learn.level(id); if (k === 'ok') T[t][0]++; if (k === 'ok' || k === 'no') T[t][1]++; }
     const A = (exam ? [] : [['kana', '五十音'], ['p', '句子']]).filter(([k]) => T[k][1] >= 5).map(([k, n]) => [n, Math.round(T[k][0] / T[k][1] * 100), `記住 ${T[k][0]}・還不會 ${T[k][1] - T[k][0]}`]);
     A.push(...Learn.axes(exam ? lv : '').filter(a => exam || a[1] != null));
-    return `<div class="my-box"><h2>${exam ? lv + ' ' : ''}弱項圖</h2>${A.some(a => a[1] != null) ? `<div id="my-radar" data-ax="${esc(JSON.stringify(A))}"></div><button type="button" class="btn block" data-go="review">練還不會的</button>` : '<p class="muted">還沒有資料，考過 5 個以上才畫得出來。</p><button type="button" class="btn block" data-go="path">去學習</button>'}</div>`;
+    return `<h2 class="sh">${exam ? lv + ' ' : ''}哪一項比較弱</h2><div>${A.some(a => a[1] != null) ? `<div id="my-radar" data-ax="${esc(JSON.stringify(A))}"></div><button type="button" class="row" data-go="review">${App.ico('drill')}<span><b>練還不會的</b></span>${App.ico('go', 'wr-go')}</button>` : '<p class="muted">還沒有資料，考過 5 個以上才畫得出來。</p><button type="button" class="btn block" data-go="path">去學習</button>'}</div>`;
   }
 
   function render(el) {
@@ -75,33 +77,29 @@
     const ach = achievements(sk, C, kana, p), got = ach.filter(a => a[2]).length;
     const daily = G && G.DAILY ? G.DAILY : [];
     const dd = G && G.daily ? G.daily() : { claimed: {} };
-    const tile = (n, lbl, sub) => `<div class="my-tile"><b>${n}</b><span>${esc(lbl)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
-    const lrn = b => b.learning ? `學習中 ${b.learning}` : '';
-    // 評審 v18：平假名也用「學會」同一定義（隔天以上還記得），看過的另列，和下方「全部共學會」一致
-    const tiles = (zero ? [tile(C.kana.known + '<small>/' + KANA_N + '</small>', '平假名', kana > C.kana.known ? `看過 ${kana}` : '')] : [])
-      .concat([tile(C.v.known, '單字', lrn(C.v)), tile(C.p.known, '句子', lrn(C.p)), tile(C.g.known, '文法', lrn(C.g))]);
+    const num = (n, lbl) => `<div><b>${n}</b><span>${esc(lbl)}</span></div>`;
+    const row = (ic, t, v, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b></span>${v ? `<em>${v}</em>` : ''}${App.ico('go', 'wr-go')}</button>`;
+    const hist = ((App.state.chal || {}).hist || []), ex = Array.isArray(hist) && hist.length ? Math.round(hist[hist.length - 1].pt / 1.8) + '%' : '—';
+    const lvs = Object.entries(LV_N).map(([l, n]) => { const k = Learn.stats({ lv: l, type: 'v' }).known, p = k ? Math.max(1, Math.min(100, Math.round(k / n * 100))) : 0; return `<div>${Learn.bar(l, '', { pct: p, label: `${l} 記住 ${k}／${n}` })}<b>${l}</b><small>${p}%</small></div>`; }).join('');
     el.innerHTML = `<section class="my">
-      <div class="my-head"><span class="my-av" aria-hidden="true">${esc(G && G.avatar ? G.avatar() : '🙂')}</span>
-        <div><b>日語${zero ? '入門' : ' ' + esc(p.lv.toUpperCase())} · ${sk.days ? '連續 ' + sk.days + ' 天' : '學習紀錄'}</b><small>冒險 Lv.${lv} · ${xp} XP</small></div></div>
-
+      <div class="my-n">${num(sk.days, '連續天數')}${zero ? num(C.kana.known, '記住的假名') : num(C.v.known.toLocaleString('en-US'), '記住的字')}${num(ex, '最近模擬考')}</div>
+      <p class="my-note">記住句子 ${C.p.known} 句、文法 ${C.g.known} 個${zero ? `、單字 ${C.v.known} 個` : ''}，今天練過 ${trained} 個</p>
+      <h2 class="sh">各級單字</h2><div class="lvs">${lvs}</div>
       ${calHTML(sk)}
       ${weakHTML(p)}
-      <div class="my-box"><h2>單字本<button type="button" class="btn sm ghost" data-a="wl">＋ 新增</button></h2>
-        ${App.WLists.lists().map(l => `<button type="button" class="st-row" data-go="cards" data-deck="ul:${esc(l.id)}"><span>${esc(l.name)}</span><small>${App.WLists.items(l.id).length} 個 ›</small></button>`).join('')}
-        <button type="button" class="st-row" data-go="cards" data-deck="notes"><span>寫過備註的字</span><small>${App.Notes.all().length} 個 ›</small></button></div>
+      <h2 class="sh">單字本<button type="button" data-a="wl">新增</button></h2><div class="rows">
+        ${App.WLists.lists().map(l => row('list', esc(l.name), App.WLists.items(l.id).length + ' 個', `data-go="cards" data-deck="ul:${esc(l.id)}"`)).join('')}
+        ${row('paste', '寫過備註的字', App.Notes.all().length + ' 個', 'data-go="cards" data-deck="notes"')}</div>
 
-      <div class="my-box"><h2>記住了<small>今天練過 ${trained} 個</small></h2>
-        <div class="my-tiles${tiles.length === 3 ? ' t3' : ''}">${tiles.join('')}</div>
-      </div>
-
-      <details class="my-box"><summary><h2>成就<small>${got}／${ach.length}</small></h2></summary>
-        ${daily.length ? `<ul class="my-daily">${daily.map(m => { const v = Math.min(m.goal, G.prog(m.id)); return `<li class="${dd.claimed && dd.claimed[m.id] ? 'ok' : ''}"><span aria-hidden="true">${m.icon}</span>${esc(m.name)}<i><b style="width:${v / m.goal * 100}%"></b></i><small>${v}/${m.goal}</small></li>`; }).join('')}</ul>` : ''}
-        <div class="my-ach">${ach.map(([i, n, ok]) => `<span class="${ok ? 'ok' : ''}" title="${esc(n)}${ok ? '（已達成）' : ''}"><i aria-hidden="true">${ok ? i : '🔒'}</i>${esc(n)}</span>`).join('')}</div>
+      <h2 class="sh">其他</h2>
+      <details class="st-group"><summary>${App.ico('trophy')}<b>成就</b><small>${got}／${ach.length}</small></summary>
+        ${daily.length ? `<ul class="my-daily">${daily.map(m => { const v = Math.min(m.goal, G.prog(m.id)); return `<li class="${dd.claimed && dd.claimed[m.id] ? 'ok' : ''}">${esc(m.name)}<i><b style="width:${v / m.goal * 100}%"></b></i><small>${v}/${m.goal}</small></li>`; }).join('')}</ul>` : ''}
+        <ul class="my-ach">${ach.map(([i, n, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? App.ico('ok') : '<i></i>'}<span>${esc(n)}</span>${ok ? '<small>達成</small>' : ''}</li>`).join('')}</ul>
+        <p class="my-note">冒險 Lv.${lv}・${xp} XP</p>
       </details>
-
-      <div class="my-rows">
-        <button type="button" class="st-row" data-go="settings"><span>${App.ico("settings")} 設定</span><small>級數、目的、外觀、語音 ›</small></button>
-        <button type="button" class="st-row" data-a="bk"><span>${App.ico("offline")} 備份／還原</span><small>${App.saveStatus === 'cloud' ? '已雲端存檔' : App.saveStatus === 'none' ? '無法存檔，請先匯出' : '存在這台裝置'}</small></button>
+      <div class="rows">
+        ${row('offline', '備份和還原', App.saveStatus === 'cloud' ? '已雲端存檔' : App.saveStatus === 'none' ? '無法存檔，請先匯出' : '存在這台裝置', 'data-a="bk"')}
+        ${row('settings', '設定', '', 'data-go="settings"')}
       </div>
     </section>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));

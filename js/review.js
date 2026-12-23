@@ -175,14 +175,12 @@
     }
     const due = Learn.dueCount(), r = runIds(), n = r.ids.length, nd = r.early ? nextDue() : null;
     const c = { no: 0, mid: 0, ok: 0 }; all.forEach(t => { const k = Learn.level(t.id); if (k in c) c[k]++; });
-    if (!c[ui.k]) ui.k = c.no ? 'no' : c.mid ? 'mid' : 'ok';
+    if (ui.k && !c[ui.k]) ui.k = '';
     const d = nd ? new Date(nd.due) : null;
     el.innerHTML = `<div class="rv">
-      ${n ? `<button type="button" class="btn primary block rv-go" id="rvGo">${r.early ? '提前複習' : '開始複習'} ${n} 題<small>${r.early ? (d ? `今天的做完了，下一次 ${d.getMonth() + 1}/${d.getDate()}` : '今天的做完了') : due > n ? `今天共 ${due} 個，一次 ${n} 個` : '今天要複習'}</small></button>` : ''}
-      <div class="rv-k" role="group" aria-label="熟度">${Learn.LEVELS.slice(0, 3).map(([k, name]) => `<button type="button" data-k="${k}" class="${ui.k === k ? 'on' : ''}" aria-pressed="${ui.k === k}"><b>${c[k]}</b><span class="fam" aria-hidden="true">${'★'.repeat(Learn.FAM_N[k])}${'☆'.repeat(3 - Learn.FAM_N[k])}</span>${name}</button>`).join('')}</div>
-      <div class="card-pickers rv-pick"></div>
-      <button type="button" class="btn block" id="rvThis"></button>
-      <div class="rv-printhead"><h2>📌 日語複習清單</h2><div class="muted" id="rvPrintInfo"></div></div>
+      <div class="rv-k" role="group" aria-label="熟度">${Learn.LEVELS.slice(0, 3).map(([k, name]) => `<button type="button" data-k="${k}" class="${ui.k === k ? 'on' : ''}" aria-pressed="${ui.k === k}"><b>${c[k]}</b>${name}</button>`).join('')}</div>
+      <div class="rv-pick"></div>
+      <div class="rv-printhead"><h2>日語複習清單</h2><div class="muted" id="rvPrintInfo"></div></div>
       <div class="rv-list" id="rvList"></div>
       <details class="rv-more noprint"${ui.open ? ' open' : ''}><summary>搜尋、匯出、列印</summary>
         <div class="rv-tools"><input type="search" id="rvQ" placeholder="日文／假名／羅馬字／中文" aria-label="搜尋清單"></div>
@@ -192,16 +190,20 @@
           <button type="button" class="btn sm ghost" data-act="print">列印</button>
         </div>
       </details>
+      <p class="rv-info noprint">${r.early ? (d ? `今天的做完了，下一次 ${d.getMonth() + 1}/${d.getDate()}` : '今天的做完了') : due > n ? `今天 ${due} 個，一次 ${n} 個` : ''}</p>
+      <div class="cta noprint"><button type="button" class="btn" id="rvThis"></button>${n ? `<button type="button" class="btn primary" id="rvGo">${r.early ? '提前複習' : '開始複習'} ${n} 個</button>` : ''}</div>
     </div>`;
     const q = x => el.querySelector(x);
     if (q('#rvGo')) q('#rvGo').onclick = () => go(r.ids, '複習');
     const pick = q('.rv-pick'), lvs = ['N5', 'N4', 'N3', 'N2', 'N1'].filter(l => all.some(t => t.lv === l)), srcs = [...new Set(all.map(t => t.source))].filter(Boolean).slice(0, 30);
     if (ui.src && !srcs.includes(ui.src)) ui.src = '';
     const sel = (k, name, list) => `<select data-pick="${k}" aria-label="${name}">${[['', name]].concat(list).map(([v, t]) => `<option value="${esc(v)}"${ui[k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    pick.innerHTML = (lvs.length > 1 ? sel('lv', '全部級數', lvs.map(l => [l, l])) : '') + sel('when', '不限時間', [['y', '昨天答錯'], ['w', '7 天內答錯']]) + (srcs.length > 1 ? sel('src', '全部來源', srcs.map(x => [x, x])) : '');
+    const wh = () => { pick.innerHTML = `<div class="flt" role="group" aria-label="什麼時候答錯">${[['', '全部'], ['y', '昨天答錯'], ['w', '7 天內答錯']].map(([v, t]) => `<button type="button" data-when="${v}"${ui.when === v ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${t}</button>`).join('')}</div>${lvs.length > 1 ? sel('lv', '級數', lvs.map(l => [l, l])) : ''}${srcs.length > 1 ? sel('src', '來源', srcs.map(x => [x, x])) : ''}`; };
+    wh();
     pick.onchange = e => { ui[e.target.dataset.pick] = e.target.value; ui.shown = 10; refresh(el); };
-    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ui.k = b.dataset.k; ui.shown = 10; el.querySelectorAll('[data-k]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); refresh(el); });
-    q('#rvThis').onclick = () => go(App.shuffle(filtered(ui.k)).slice(0, DUE_N).map(t => t.id), '練「' + Object.fromEntries(Learn.LEVELS)[ui.k] + '」');
+    pick.onclick = e => { const b = e.target.closest('[data-when]'); if (!b) return; ui.when = b.dataset.when; ui.shown = 10; wh(); refresh(el); };
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ui.k = ui.k === b.dataset.k ? '' : b.dataset.k; ui.shown = 10; el.querySelectorAll('[data-k]').forEach(x => { const on = x.dataset.k === ui.k; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); refresh(el); });
+    q('#rvThis').onclick = () => go(App.shuffle(filtered(ui.k)).slice(0, DUE_N).map(t => t.id), ui.k ? '練「' + Object.fromEntries(Learn.LEVELS)[ui.k] + '」' : '複習');
     const det = q('.rv-more'); det.ontoggle = () => { ui.open = det.open; };
     const inp = q('#rvQ'); inp.value = ui.q; inp.oninput = () => { ui.q = inp.value; ui.shown = 10; refresh(el); };
     el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -216,7 +218,7 @@
   function refresh(el) {
     const list = filtered(ui.k), show = list.slice(0, ui.shown), box = el.querySelector('#rvList'), b = el.querySelector('#rvThis');
     if (!box) return;
-    b.hidden = !list.length; b.textContent = `練這 ${Math.min(DUE_N, list.length)} 個`;
+    b.hidden = !list.length || !(ui.k || ui.when || ui.lv || ui.src || ui.q); b.textContent = `練這 ${Math.min(DUE_N, list.length)} 個`;
     box.innerHTML = list.length ? show.map(itemHTML).join('') + (list.length > show.length ? `<button type="button" class="btn block ghost noprint" data-moreitems="1">再顯示 ${Math.min(20, list.length - show.length)} 個（共 ${list.length}）</button>` : '') : '<p class="rv-info">這個篩選沒有項目</p>';
     box.onclick = e => {
       const x = e.target.closest('button'); if (!x) return;
@@ -227,11 +229,11 @@
   }
 
   function itemHTML(t) {
-    return `<div class="rv-item"><div class="rv-main">
-        <div><span class="rv-jp jp" lang="ja">${esc(t.jp)}</span>${t.kana && t.kana !== t.jp ? `<span class="rv-sub jp" lang="ja">${esc(t.kana)}</span>` : ''}</div>
-        <div class="rv-zh">${esc(t.zh)}</div>
+    return `<div class="rv-item wr">${Learn.bar(t.lv, t.id)}<div class="rv-main">
+        <div class="rv-jp jp" lang="ja">${App.ruby(t.jp, t.kana)}</div>
+        <div class="rv-zh">${esc(t.zh)}${t.source ? '・' + esc(String(t.source).replace(/^\S+ (?=\S)/, '')) : ''}</div>
         <div class="rv-meta">${t.wrong ? `錯 ${t.wrong} 次・` : ''}${dueText(t)}</div>
-      </div><div class="rv-ops noprint"><button type="button" class="btn sm ghost" data-say="${esc(t.id)}" aria-label="發音">🔊</button></div></div>`;
+      </div><button type="button" class="kb-ib noprint" data-say="${esc(t.id)}" aria-label="發音">${App.ico('speaker')}</button></div>`;
   }
 
   /* ---------------- 匯出 / 匯入 / 列印 ---------------- */

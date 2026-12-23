@@ -382,7 +382,7 @@
               const g = () => { if (gone || closed || !root.isConnected) return; gone = true; go(); };
               if (ok) { const f = host.querySelector('.ac-fb.ok'); if (f && App.mascot && !f.querySelector('.mascot')) f.insertAdjacentHTML('afterbegin', App.mascot('ok', 48)); setTimeout(g, ms || 600); return; }
               const d = document.createElement('div'); d.className = 'ac-act ac-dock';
-              d.innerHTML = '<button type="button" class="btn primary block ac-go">繼續 ▶</button>';
+              d.innerHTML = '<button type="button" class="btn primary block ac-go">繼續</button>';
               { const fb = host.querySelector('.ac-fb.ng'); (fb || host).appendChild(d); if (fb && App.mascot && !fb.querySelector('.mascot')) fb.insertAdjacentHTML('afterbegin', App.mascot('ng', 48)); }   // V3.41.0 練習模板：「繼續」放進底部滑出的回饋條
               const b = d.querySelector('.ac-go'); b.onclick = g;
               try { b.focus({ preventScroll: true }); } catch (e) { }
@@ -412,19 +412,12 @@
     const nx = s.unfinished ? null : opts.next;
     const showStars = !s.unfinished && s.total > 0;
     root.className = 'ac ac-end' + (showStars && s.stars >= 3 ? ' ac-gold' : '');
-    root.innerHTML = `<p class="ac-big" aria-hidden="true">${s.unfinished ? '🏪' : !s.total ? '🙂' : s.rate >= 70 ? '🎉' : '💪'}</p>
-      <h1>${esc(s.unfinished ? `「${s.unfinished}」還沒完成，下次從這裡繼續` : s.total ? (s.rate >= 70 ? '完成了！' : s.rate >= 50 ? '完成！再複習一次會更熟' : `答對 ${s.rate}%，建議再練一次`) : '這一組沒有題目')}</h1>
-      <div class="ac-sum">
-        <div><b>${s.correct}／${s.total}</b><small>答對</small></div>
-        <div><b>${s.rate}%</b><small>答對率</small></div>
-        <div><b>${s.due}</b><small>明天要複習</small></div>
-        <div><b>🔥${s.streak}</b><small>連勝天數</small></div>
-      </div>
-      <p class="sum-why muted">「明天要複習」＝再不看就快忘掉的字。越熟的字，隔越久才會再出現。</p>
-      ${showStars ? starsHTML(s) : ''}
-      ${s.diff && s.diff.length ? `<div class="ac-wrong"><p>📋 委託有 ${s.diff.length} 項和你的選擇不同（日文本身沒錯）</p><ul>${s.diff.map(d => `<li>旅伴想要「${esc(d.want)}」<small>你選了「${esc(d.got)}」</small></li>`).join('')}</ul></div>` : ''}
+    root.innerHTML = `<h1>${esc(s.unfinished ? `「${s.unfinished}」還沒完成，下次從這裡繼續` : s.total ? (s.rate >= 70 ? '完成了！' : s.rate >= 50 ? '完成！再複習一次會更熟' : `答對 ${s.rate}%，建議再練一次`) : '這一組沒有題目')}</h1>
+      ${s.total ? `<div class="sc"><b>${s.rate}<small>%</small></b><span>答對 ${s.correct}／${s.total}</span></div>` : ''}
+      <p class="sum-why">明天要複習 ${s.due} 個・連續 ${s.streak} 天${s.combo >= 2 && s.total ? `・連對 ${s.combo} 題` : ''}</p>
+      ${s.diff && s.diff.length ? `<div class="ac-wrong"><p>委託有 ${s.diff.length} 項和你的選擇不同（日文本身沒錯）</p><ul>${s.diff.map(d => `<li>旅伴想要「${esc(d.want)}」<small>你選了「${esc(d.got)}」</small></li>`).join('')}</ul></div>` : ''}
 
-      ${s.wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${s.wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.type === 'kana' ? (w.kana || w.jp) : w.jp)}</span><small>${esc(w.type === 'kana' ? romaji(w) : w.zh)}</small></li>`).join('')}</ul></div>` : ''}
+      ${s.wrong.length ? `<h2 class="sh">先補這些<small>錯 ${s.wrong.length} 個，已放進複習</small></h2><div class="rows">${s.wrong.slice(0, 6).map(App.wrongRow).join('')}</div>` : ''}
       <div class="ac-btns">
         ${nx && nx.route ? `<button type="button" class="btn primary block" id="acNext">${esc(nx.label || '下一步 ▶')}</button>` : ''}
         <button type="button" class="btn ${nx && nx.route ? '' : 'primary'} block" id="acDone">${esc((opts.back && opts.back.label) || '完成')}</button>
@@ -433,8 +426,7 @@
     root.querySelector('#acDone').onclick = leave;
     if (showStars) endFX(root, s);
   }
-  const starsHTML = s => `<div class="ac-stars" role="img" aria-label="${s.stars || 0} 顆星">${[0, 1, 2].map(i => `<span class="ac-star${i < s.stars ? ' on' : ''}" style="--i:${i}" aria-hidden="true">${i < s.stars ? '⭐' : '☆'}</span>`).join('')}</div>
-      ${s.combo >= 2 && s.total ? `<p class="ac-best">🔥 最佳連擊 <b>${s.combo}</b></p>` : ''}`;
+  const starsHTML = s => s.combo >= 2 && s.total ? `<p class="sum-why">連對 ${s.combo} 題</p>` : '';   // V3.52.0 星星只留在紀錄裡，畫面看百分比
   // 給自己畫結算的頁面（例：今日課 end:false）：在 host 開頭插入星星＋最佳連擊並播放同一套演出；xpEl 給了就做 XP 跳數
   function celebrate(host, s, xpEl) {
     if (!host || !s || !s.total || s.unfinished) return;
@@ -536,8 +528,9 @@
       const kn = it.type === 'kana' ? '' : kanaOf(it), ro = showRo(it) ? romaji(it) : '';
       const ex = o.ex === false ? (it.ex || []).find(e => e.own) || null : o.ex && o.ex.jp ? o.ex : (it.ex || [])[0] || null;
       const hint = it.hint && !(ex && ex.own && it.hint.indexOf(ex.jp) >= 0) ? it.hint : '';
-      body = `${emo}<p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>
-        ${kn ? `<p class="ac-kana jp" lang="ja">${esc(kn)}</p>` : ''}
+      const rb = kn ? App.ruby(jp, it.kana) : esc(jp);
+      body = `${emo}<p class="ac-jp jp${long}" lang="ja">${rb}</p>
+        ${kn && !rb.includes('<ruby') ? `<p class="ac-kana jp" lang="ja">${esc(kn)}</p>` : ''}
         ${ro ? `<p class="ac-ro">${esc(ro)}</p>` : ''}
         <p class="ac-zh">${esc(it.zh)}</p>
         ${loanOf(it)}
@@ -545,7 +538,7 @@
         ${ex ? exHTML(ex, it) : ''}
         ${it.type === 'kana' ? `<div data-stk="${esc(it.jp)}"></div>` : ''}`;
     }
-    return `<div class="ac-card${face === 'back' ? ' flip' : ''}">${o.isNew ? '<p class="ac-new">新的</p>' : ''}${body}${o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>'}${o.src !== false && it.source ? `<p class="ac-src">${esc(it.source)}</p>` : ''}</div>`;
+    return `<div class="ac-card${face === 'back' ? ' flip' : ''}">${it.type !== 'kana' && it.lv ? Learn.bar(it.lv, it.id) : ''}${body}${o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>'}</div>`;
   }
 
   window.Activity = {

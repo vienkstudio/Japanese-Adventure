@@ -32,6 +32,7 @@
       sub: [{ name: '50 音訓練表', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
     T('kana-test', 'kana', '✏️', '假名測驗', '聽音選字、看字選音，10 題', ['小考', '測驗', '假名測驗', '五十音測驗', 'quiz', '戰鬥', '闖關', '假名遊戲', 'battle'], { route: 'kana-quiz' }),
     T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
+    T('games', 'today', '🎮', '遊戲', '點餐、收銀、聽寫、歌曲填空', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games' }),
     T('boot', 'travel', '🎧', '聽力特訓', '店員問句聽解、看板、數字、量詞', ['特訓', '聽力', '聽力特訓', '看板', '數字', '量詞', '聽解', 'listening'], { route: 'boot' }),
     T('chal', 'exam', '🏆', '日檢考題', '單字、文法、讀解、聽解單科練習，20 分鐘或整份模擬考', ['挑戰', '考題', '日檢考題', '日檢挑戰', '小卷', '整套', '模擬考', '診斷測驗', '考古題', '測驗', '讀解', '聽解', '分科', 'mock', 'test'], { route: 'challenge' }),
     T('songs', 'song', '🎶', '歌曲跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', 'song', 'music'], { route: 'songs' }),
@@ -111,63 +112,60 @@
   }
   /* =========================================================
      樹狀導覽（v48）：側邊樹（☰；寬螢幕常駐左側）＋頂列麵包屑＋「繼續上次」
-     SECTIONS＝底部 4 鈕（首頁／學習／查／我的）；學習底下是 5 個目的分頁（GOALS），各含工具（TOOLS）與單元群組（展開時才載入）
+     SECTIONS＝底部 5 鈕（首頁／課程／辭典／練習／影音）＋右上角「我的」；課程、影音底下是分頁（GOALS），各含工具（TOOLS）
      ========================================================= */
-  // 一條分類軸＝底部 4 鈕：首頁／學習（5 個目的分頁）／查／我的。tools 都是 NAV.TOOLS 的 id，每個工具只在一個地方。
-  // V3.48.0 學習只有 4 個分頁：課程（五十音／日檢／旅遊／商務，依左上角的目的）、辭典、練習、影音（影片／歌曲／文章）
+  // V3.52.0 一條分類軸＝底部 5 鈕：首頁／課程（五十音、日檢、旅遊、商務）／辭典／練習（含遊戲）／影音（影片、歌曲、文章），「我的」在右上角。
+  // tools 都是 NAV.TOOLS 的 id，每個工具只在一個地方
   const GOALS = [
     { id: 'kana', grp: 'course', tools: ['kana-guide', 'kana-test'] },
     { id: 'exam', grp: 'course', tools: ['chal'] },
-    { id: 'travel', grp: 'course', tools: [] },
+    { id: 'travel', grp: 'course', tools: ['phrasebook'] },
     { id: 'work', grp: 'course', tools: ['dict~2'] },
-    { id: 'dict', icon: '📘', name: '辭典', route: 'kb', params: { p: 'db', kind: 'word' }, tools: ['cards'] },
-    { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: ['today~0', 'boot'] },
     { id: 'video', grp: 'media', tools: [] },
     { id: 'song', grp: 'media', tools: [] },
     { id: 'fun', grp: 'media', tools: [] }
   ].map(g => Object.assign({}, PLACES.find(x => x.id === g.id), g));
-  const LTABS = [['course', '課程', 'path', {}], ['dict', '辭典', 'kb', { p: 'db', kind: 'word' }], ['drill', '練習', 'path', { tab: 'drill' }], ['media', '影音', 'videos', {}]];
+  // 底列：[id, 圖示, 名稱, 路由, 參數]
+  const BAR = [['home', 'home', '首頁', 'home', {}], ['course', 'path', '課程', 'path', {}], ['dict', 'dict', '辭典', 'kb', { p: 'db', kind: 'word' }], ['drill', 'drill', '練習', 'path', { tab: 'drill' }], ['media', 'video', '影音', 'videos', {}]];
   const MEDIA = [['videos', '影片'], ['songs', '歌曲'], ['read', '文章']];
   // 這一頁屬於哪個學習分頁；不是分頁本身（單元、播放頁、匯入表單…）回空字串
   function learnTab(name, p) {
     p = p || {};
     if (name === 'path') { const t = p.tab || p.goal || ''; return t === 'all' || p.k ? '' : t === 'drill' ? 'drill' : 'course'; }
-    if (name === 'kb') return !p.page && (!p.p || /^(db|fav|recent)$/.test(p.p)) ? 'dict' : '';
+    if (name === 'kb') return !p.page && !p.sc && (!p.p || /^(db|fav|recent)$/.test(p.p)) ? 'dict' : '';
     return name === 'videos' || (name === 'songs' && !p.mode && !p.edit) || (name === 'read' && !p.mode) ? 'media' : '';
   }
-  // 主頁面：不顯示返回鍵，左上角顯示級數・目的
-  const isMain = (name, p) => name === 'lookup' ? !/^(gram|keigo)$/.test((p || {}).view || '') : /^(home|games|me)$/.test(name) || !!learnTab(name, p);
-  const tabsHTML = cur => `<nav class="ltabs" aria-label="學習">${LTABS.map(([k, n]) => `<button type="button" data-ltab="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
+  // 主頁面＝底列五格：不顯示返回鍵，首頁左上角是級數・目的，其他是大標題
+  const isMain = (name, p) => name === 'home' || !!learnTab(name, p);
   // 影音三頁共用：影片｜歌曲｜文章＋一個分類選單＋一顆「加入」
-  const mediaHTML = (cur, sel, add) => `${tabsHTML('media')}<div class="mbar"><div class="mseg" role="group" aria-label="影音">${MEDIA.map(([k, n]) => `<button type="button" data-media="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</div><div class="msub">${sel || ''}${add || ''}</div></div>`;
+  const mediaHTML = (cur, sel, add) => `<div class="mbar"><div class="mseg tabl" role="group" aria-label="影音">${MEDIA.map(([k, n]) => `<button type="button" data-media="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</div><div class="msub">${sel || ''}${add || ''}</div></div>`;
   document.addEventListener('click', e => {
-    const b = e.target && e.target.closest && e.target.closest('[data-ltab],[data-media]'); if (!b) return;
-    if (b.dataset.media) return App.go(b.dataset.media, {});
-    const t = LTABS.find(x => x[0] === b.dataset.ltab);
-    App.go(t[0] === 'media' && MEDIA.some(m => m[0] === st().media) ? st().media : t[2], Object.assign({}, t[3]));
+    const b = e.target && e.target.closest && e.target.closest('[data-media]'); if (b) App.go(b.dataset.media, {});
   });
+  function bar(id) { const t = BAR.find(x => x[0] === id) || BAR[0]; App.go(t[0] === 'media' && MEDIA.some(m => m[0] === st().media) ? st().media : t[3], Object.assign({}, t[4])); }
   const SECTIONS = [
     { id: 'home', icon: '🏠', name: '首頁', route: 'home', tools: [] },
-    { id: 'lookup', icon: '🧰', name: '工具', route: 'lookup', tools: ['phrasebook'] },
-    { id: 'games', icon: '🎮', name: '遊戲', route: 'games', tools: ['play'] },
-    { id: 'learn', icon: '🧭', name: '學習', route: 'path', goals: GOALS },
+    { id: 'course', icon: '🧭', name: '課程', route: 'path', goals: GOALS.filter(g => g.grp === 'course') },
+    { id: 'dict', icon: '📘', name: '辭典', route: 'kb', params: { p: 'db', kind: 'word' }, tools: ['cards'] },
+    { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: ['today~0', 'boot', 'games', 'play'] },
+    { id: 'media', icon: '🎬', name: '影音', route: 'videos', goals: GOALS.filter(g => g.grp === 'media') },
     { id: 'me', icon: '👤', name: '我的', route: 'me', tools: ['settings', 'backup'] }
   ];
-  // 路由 → 位置 {sec（4 鈕之一）, goal（學習分頁）, tool, sub}：麵包屑、側邊樹高亮
+  // 路由 → 位置 {sec（SECTIONS 之一）, goal（課程、影音的分頁）, tool, sub}：底列亮燈、標題、側邊樹高亮
   function locate(name, p) {
     p = p || {};
     const sec = id => SECTIONS.find(x => x.id === id), goal = id => GOALS.find(x => x.id === id);
-    const G = (g, o) => Object.assign({ sec: sec('learn'), goal: goal(g) }, o || {});
+    const G = (g, o) => Object.assign({ sec: SECTIONS.find(x => (x.goals || []).some(y => y.id === g)) || sec(g), goal: goal(g) }, o || {});
     const T = (id, o) => Object.assign({ tool: byId(id) }, o || {});
     if (name === 'home') return { sec: sec('home') };
-    if (name === 'games' || name === 'game') return { sec: sec('games') };
+    if (name === 'games' || name === 'game') return G('drill', T('games'));
     // 練習 act：位置跟著從哪裡來（結束後回去的頁），首頁進來就亮首頁、我的進來就亮我的
-    if (name === 'act') { const b = p.back || {}; return b.route && b.route !== 'act' ? locate(b.route, b.params || {}) : { sec: sec('learn') }; }
+    if (name === 'act') { const b = p.back || {}; return b.route && b.route !== 'act' ? locate(b.route, b.params || {}) : G('drill', { sub: '練習' }); }
     if (name === 'today') return { sec: sec('home'), tool: byId('today') };
     if (name === 'review') return G('drill', { tool: Object.assign({}, byId('today~0'), { name: '複習' }) });
     if (name === 'cards' && /^(ul:|notes$)/.test(p.deck || '')) return { sec: sec('me'), tool: Object.assign({}, byId('cards'), { name: '單字本' }) };   // 單字本的家在「我的」
     if (name === 'cards') return /^(hira|kata|daku|yoon)/.test(p.deck || '') ? G('kana', { tool: byId('cards') }) : G('dict', T('cards'));
-    if (name === 'path') { const tab = p.tab || p.goal; return goal(tab) ? G(tab, { sub: '' }) : { sec: sec('learn') }; }
+    if (name === 'path') { const tab = p.tab || p.goal; if (tab === 'exam' && p.k === 'seq') return G('exam', { sub: '照順序學' }); if (tab === 'drill' && p.k === 'place') return G('drill', { sub: '情境任務' }); return goal(tab) ? G(tab, { sub: '' }) : { sec: sec(tab === 'drill' ? 'drill' : 'course') }; }
     if (name === 'path-unit') {
       const id = String(p.id || '');
       if (/^kana-/.test(id)) return G('kana', { sub: '依行學' });
@@ -175,25 +173,27 @@
       const e = id.match(/^(n[1-5])-/); if (e) return G('exam', { sub: e[1].toUpperCase() });
       if (/^biz/.test(id)) return G('work');
       if (/^fun/.test(id)) return G('fun');
-      return { sec: sec('learn') };
+      return { sec: sec('course') };
     }
     if (name === 'kana-guide') return G('kana', T('kana-guide'));
     if (name === 'kana-drill') return G('kana', { tool: Object.assign({}, byId('kana-guide'), { name: '50 音訓練表', icon: '🎯' }) });   // U22
     if (name === 'kana-quiz') return G('kana', T('kana-test'));
     if (/^(biz|biz-unit)$/.test(name)) return G('work');
     if (name === 'biz-read') return G('work', { sub: '商務文章' });
-    if (/^(songs|song)$/.test(name)) return G('song');   // V3.48.0 歌曲和影片、文章放在「影音」
+    if (/^(songs|song|song-practice)$/.test(name)) return G('song');   // V3.48.0 歌曲和影片、文章放在「影音」
     if (/^(read|read-article)$/.test(name)) return G('fun');
     if (/^(videos|video)$/.test(name)) return G('video');
     if (/^(challenge|challenge-play)$/.test(name)) return G('exam', T('chal'));
-    if (/^(play|event)$/.test(name)) return { sec: sec('games'), tool: byId('play') };
+    if (/^(play|event)$/.test(name)) return G('drill', T('play'));
     if (name === 'menu') return G('travel');
     if (name === 'drill-run') return G('drill');
     if (name === 'kb-run') return G('dict');
     if (/^(boot|boot-play)$/.test(name)) return G('drill', T('boot'));
+    if (name === 'kb' && p.sc) return G('exam', { sub: p.t || '主題' });
     if (/^(kb|kb-page|mind|mind3d|tree)$/.test(name) || (name === 'lookup' && /^(gram|keigo)$/.test(p.view || ''))) return G('dict');
-    if (name === 'phrasebook') return { sec: sec('lookup'), tool: byId('phrasebook') };
-    if (name === 'lookup') return { sec: sec('lookup') };
+    if (name === 'phrasebook') return G('travel', p.cat === 'emer' ? { tool: Object.assign({}, byId('phrasebook'), { name: '緊急求助' }) } : T('phrasebook'));
+    if (name === 'lookup') return G('dict', { sub: '查詞句' });
+    if (name === 'offline') return { sec: sec('me'), sub: '離線下載' };
     if (name === 'settings') return { sec: sec('me'), tool: byId('settings') };
     if (name === 'me') return { sec: sec('me') };
     return null;
@@ -203,8 +203,10 @@
   function crumb(name, p) {
     const L = locate(name, p); if (!L || !L.sec || (L.sec.id === 'home' && !L.tool)) return '';
     const w = where(L), t = L.tool ? L.tool.name : L.sub || '';
-    return w.icon + ' ' + w.name + (t ? ' › ' + t : '');
+    return w.name + (t && t !== w.name ? ' › ' + t : '');
   }
+  // 子頁標題（返回鍵旁）：只寫這一頁的名字，不寫一串路徑
+  function title(name, p) { const L = locate(name, p); return !L ? '' : L.tool ? L.tool.name : L.sub || (where(L) || {}).name || ''; }
 
   /* ---------- 繼續上次：最後一個「真的作答過」的內容頁（只是打開看看不算）：先記成候選，作答（Learn 記錄）或拿到獎勵後才成立 ---------- */
   let PEND = null;
@@ -255,19 +257,14 @@
     const tn = t => nodeBtn({ route: t.route || '', params: t.params, icon: t.icon, name: t.name, tool: t.id }, here && here.tool && (here.tool.id === t.id || here.tool.parent === t.id));
     const tools = list => (list || []).map(byId).filter(Boolean).map(tn).join('');
     // V3.39.0（UI/UX 審查 #1 #2）：名稱本身可點直接前往、右側箭頭才展開；沒有子項的不做成可展開
-    const learnHTML = () => LTABS.map(([k, n, r, p]) => {
-      const kids = GOALS.filter(g => g.grp === k), on = kids.length ? kids.some(g => g.id === hg) : hg === k;
-      if (!kids.length) return nodeBtn({ route: r, params: p, icon: '', name: n }, on);
-      const id = 'learn:' + k, go = `<span class="nv-go" role="link" tabindex="0" data-r="${r}" data-p="${esc(JSON.stringify(p))}"><span aria-hidden="true">${navIcon(r, k === 'course' ? 'learn' : '', '')}</span> ${n}</span>`;
-      return `<details class="nv-g nv-goal" data-g="${id}"${OPEN.has(id) || on ? ' open' : ''}><summary class="${on ? 'on' : ''}">${go}</summary>${kids.map(g => nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id)).join('')}</details>`;
-    }).join('');
-    return `<div class="nv-head"><b>🗂️ 全部內容</b><button type="button" class="nv-x" data-x aria-label="關閉選單">✕</button></div>
+    const goalsHTML = gs => gs.map(g => nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id && !(here && here.tool)) + (g.id === 'travel' ? tools(g.tools) : '')).join('');
+    return `<div class="nv-head"><b>全部內容</b><button type="button" class="nv-x" data-x aria-label="關閉選單">✕</button></div>
       <nav class="nv-tree" aria-label="全部內容">${SECTIONS.map(sec => {
         if (sec.id === 'home') return `<div class="nv-sec">${nodeBtn({ route: 'home', icon: '🏠', name: '首頁' }, hs === 'home')}</div>`;
-        const open = OPEN.has(sec.id) || hs === sec.id || (sec.id === 'learn' && !OPEN.has('learn:closed'));   // 學習預設展開（6 個目的）
-        const inner = (sec.goals ? learnHTML() : tools(sec.tools)) + (sec.id === 'lookup' ? nodeBtn({ route: 'offline', icon: '📥', name: '離線包' }, curName === 'offline') : '');
+        const open = OPEN.has(sec.id) || hs === sec.id;
+        const inner = (sec.goals ? goalsHTML(sec.goals) : tools(sec.tools)) + (sec.id === 'me' ? nodeBtn({ route: 'offline', icon: '📥', name: '離線下載' }, curName === 'offline') : '');
         if (!inner) return `<div class="nv-sec">${nodeBtn({ route: sec.route, icon: sec.icon, name: sec.name }, hs === sec.id)}</div>`;
-        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span class="nv-go" role="link" tabindex="0" data-r="${esc(sec.route)}" data-p="{}"><span aria-hidden="true">${navIcon(sec.route, '', sec.icon)}</span>${esc(sec.name)}</span></summary>
+        return `<details class="nv-sec" data-s="${sec.id}"${open ? ' open' : ''}><summary class="${hs === sec.id ? 'on' : ''}"><span class="nv-go" role="link" tabindex="0" data-r="${esc(sec.route)}" data-p="${esc(JSON.stringify(sec.params || {}))}"><span aria-hidden="true">${navIcon({ course: 'path', media: 'video' }[sec.id] || sec.id, '', sec.icon)}</span>${esc(sec.name)}</span></summary>
           ${inner}</details>`;
       }).join('')}</nav>`;
   }
@@ -284,7 +281,7 @@
     drawer.addEventListener('toggle', e => {
       const d = e.target; if (!d.dataset) return;
       const k = d.dataset.s || d.dataset.g; if (!k) return;
-      if (!painting) { if (d.open) OPEN.add(k); else OPEN.delete(k); if (k === 'learn') { if (d.open) OPEN.delete('learn:closed'); else OPEN.add('learn:closed'); } }
+      if (!painting) { if (d.open) OPEN.add(k); else OPEN.delete(k); }
     }, true);
     drawer.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('.nv-go'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.click(); } });
     drawer.addEventListener('click', e => {
@@ -326,26 +323,25 @@
       mb.onclick = () => document.body.classList.contains('nv-open') && !isWide() ? close() : open();
       top.insertBefore(mb, top.firstChild);
     }
-    // V3.39.0（UI/UX 審查 #4）：頂列固定 🔍 搜尋、🆘 緊急求助，任何頁 1 點
-    if (!document.getElementById('nvSos')) {
+    // V3.52.0 右上角：放大鏡＝查詞句、人像＝我的（主頁面）；緊急求助在 課程 › 旅遊、旅遊手冊和首頁常用
+    if (!document.getElementById('nvMe')) {
       const box = document.createElement('span'); box.className = 'nv-fix';
-      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">' + App.ico('lookup') + '</button><button type="button" id="nvSos" class="icon-btn nv-fb nv-sos" aria-label="緊急求助">' + App.ico('sos') + '<b>SOS</b></button>';
+      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">' + App.ico('lookup') + '</button><button type="button" id="nvMe" class="icon-btn nv-fb" aria-label="我的">' + App.ico('me') + '</button>';
       box.querySelector('#nvFind').onclick = () => App.go('lookup', { focus: 1 });
-      box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
+      box.querySelector('#nvMe').onclick = () => App.go(curName === 'me' ? 'settings' : 'me');
       top.appendChild(box);
     }
-    const fb = document.getElementById('nvFind'); if (fb) fb.hidden = curName === 'lookup';   // 查詞頁本身就有搜尋框，頂列不重複
-    // V3.40.2（介面對照 P0①）：子頁頂列只留「← 標題」＋🆘；🔍、🔥Lv 只在底部分頁的主頁（首頁、工具、遊戲、學習、我的）
-    const sub = !isMain(curName, curP), md = learnTab(curName, curP) === 'media';   // V3.48.0 主頁面左上角＝級數・目的；子頁＝← 標題
+    // 子頁頂列只留「返回＋標題」；放大鏡、人像只在底列五格的主頁面
+    const sub = !isMain(curName, curP), md = learnTab(curName, curP) === 'media';
     if (md && st().media !== curName) { st().media = curName; App.save(); }   // 下次按「影音」回到上次看的那一種
-    document.body.classList.toggle('nv-sub', sub);
+    { const b = document.getElementById('nvMe'), on = curName === 'me'; if (b && b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = App.ico(on ? 'settings' : 'me'); b.setAttribute('aria-label', on ? '設定' : '我的'); } }
+    document.body.classList.toggle('nv-sub', sub); document.body.classList.toggle('nv-home', curName === 'home');
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');
-    if (!cb) { cb = document.createElement('button'); cb.id = 'nvCrumb'; cb.type = 'button'; cb.className = 'nv-crumb'; cb.onclick = () => { const L = locate(curName, curP); if (!L || !L.sec) return; if (L.goal) App.go(L.goal.route || 'path', L.goal.route && L.goal.route !== 'path' ? (L.goal.params || {}) : { tab: L.goal.id }); else App.go(L.sec.route); }; if (logo) logo.after(cb); else top.appendChild(cb); }
-    const c = crumb(curName, curP);
-    const L0 = locate(curName, curP), xl = document.documentElement.dataset.fs === 'xl';
-    cb.textContent = xl && L0 && L0.sec ? where(L0).icon + ' ›' : c; cb.hidden = !c || !sub; cb.setAttribute('aria-label', c ? '目前位置：' + c + '（回上層）' : '');
-    top.classList.toggle('nv-has-crumb', !!c && !cb.hidden);
+    if (!cb) { cb = document.createElement('b'); cb.id = 'nvCrumb'; cb.className = 'nv-crumb'; cb.setAttribute('role', 'heading'); cb.setAttribute('aria-level', '1'); if (logo) logo.after(cb); else top.appendChild(cb); }
+    const L0 = locate(curName, curP), c = sub ? title(curName, curP) : curName === 'home' ? '' : ((L0 && L0.sec) || {}).name || '';
+    cb.textContent = c; cb.hidden = !c;
+    top.classList.toggle('nv-has-crumb', !!c);
   }
   document.addEventListener('routechange', e => {
     const d = e.detail || {}, keep = d.name === 'path' && !(d.params || {}).tab && curName === 'path' && curP.tab;   // 學習頁已用 refresh 回報實際分頁
@@ -367,5 +363,5 @@
     return p.lv === 'zero' ? ['kana'].concat(mid) : mid.concat(['kana']);
   }
   window.NAV = {
-    goalOrder, isMain, learnTab, tabs: tabsHTML, media: mediaHTML, TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
+    goalOrder, isMain, learnTab, BAR, bar, title, media: mediaHTML, TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
 })();

@@ -6,8 +6,8 @@
 ## 載入順序（index.html，2026-11-18 起只同步載入外殼）
 | 順序 | 檔案 | 內容 |
 |---|---|---|
-| 0 | `<head>` inline＋`css/tokens.css` → `css/app.css` | 先讀 localStorage `jpQuest.ui` 設 `data-theme/data-palette/data-fs`（避免閃爍）；其他 CSS 都隨路由載入 |
-| 1 | `js/core.js` → `js/learn.js` → `js/game.js` → `js/home.js` | `App`、`Tracker`；`Learn`；音效／每日；「今天」首頁、今日課、設定、程度選擇、**延遲載入器 `Home.lazy`** |
+| 0 | `<head>` inline＋`css/tokens.css` → `css/app.css` → `css/theme.css` | 先讀 localStorage `jpQuest.ui` 設 `data-theme/data-palette/data-fs`（避免閃爍）；其他 CSS 都隨路由載入 |
+| 1 | `js/core.js` → `js/art.js` → `js/learn.js` → `js/game.js` → `js/home.js` | `App`、`Tracker`；`Learn`；音效／每日；「今天」首頁、今日課、設定、程度選擇、**延遲載入器 `Home.lazy`** |
 | 2 | inline | `Home.lazy(...)` 登記全部其他路由 → `App.start()` → 註冊 `sw.js` |
 
 首次載入（清空存檔）：9 個請求、約 173KB（未壓縮）。**不要再把模組或資料加回同步清單**；新功能一律用 `Home.lazy`。
@@ -34,6 +34,7 @@ Home.needSrc([js…], [css…]) -> Promise / Home.loadCSS(href) -> Promise
 | `kb`（nav 4）、`kb-page`、`mind` | PH、LO、data/mind/{taxonomy,conj,grammar}、data/mind/grammar-ex.js、kb.js | kb.css |
 | `tree`、`mind3d` | data/mind/{conj,grammar}、mind-tree.js、mind-space.js | kb.css、mind-space.css |
 | `read`（nav 3）、`read-article`、`songs`、`song` | PH、LO、SC、data/reading/daily.js、data/reading/biz.js、jp-text、link-import、reader、songs | reader.css |
+| `song-practice` | 同上＋song-practice | reader.css、activity.css |
 | `biz`、`biz-unit`、`biz-read` | PH、data/biz/units-1..4、data/reading/biz.js、biz.js | biz.css（biz.js 也會自行插入） |
 | `menu` | SC、data/cards.js、data/menus.js、PH、LO、town.js、practice.js | world.css |
 
@@ -145,8 +146,8 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 ## 返回鍵
 頂列 `#backBtn` 是全站**唯一**返回鍵（首頁不顯示、不佔位）；各頁內容區不要再放 ← 按鈕。
 
-## 路由一覽（V3.46.0）
-五個主要入口依序為首頁、工具、遊戲、學習、我的。手機使用底部導覽，寬螢幕提供側欄。工具頁和首頁可進入 3D 心智圖。歌曲列在遊戲區和歌曲跟唱首頁，商務會話和閱讀另有職場首頁捷徑。
+## 路由一覽（V3.52.0）
+底部五個入口依序為首頁、課程、辭典、練習、影音；搜尋和「我的」在每個主頁右上角。寬螢幕另有側欄。課程分五十音、日檢、旅遊、商務；影音分影片、歌曲、文章。遊戲和冒險地圖在練習，旅遊手冊和緊急求助在課程的旅遊，離線下載在設定，3D 心智圖在辭典的「顯示」。原本的路由名稱都不變。
 
 | 路由 | 模組 | 說明 |
 |---|---|---|
@@ -181,6 +182,10 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 首次過關依星數 10／15／20，首次三星再 +10；重玩刷新最佳星數只補差額；重玩沒進步給 3 XP（仍算當天有練）。
 
 ## CSS 與主題
+- **外觀層 `css/theme.css`（V3.52.0）**：全站的樣子都寫在這一份，`<link id="themeCss">` 永遠排在最後（延遲載入的 css 會插在它前面）。改外觀先改這裡，不要再回頭改各頁的 css。規則：白底黑字、清單不加外框和陰影、每頁一顆黑色主按鈕（`.cta`）、分頁 `.tabl`、篩選 `.flt`、清單列 `.row`／`.wr`。
+- **級數直線 `Learn.bar(lv, id, {k, pct, label})`**：單字、文法、影片、文章左邊的直線。顏色＝級數，塗滿的高度＝熟度（沒學過 0、還不會 1/3、還不熟 2/3、記住了全滿），`aria-label` 會寫出級數和熟度。清單不再放星等和 N 標籤；直線不拿來做別的用途。
+- **封面 `App.pic(名稱)`（js/art.js）**：自製 SVG 插圖，不用表情符號，也不用別的 APP 的圖。
+- **漢字讀音 `App.ruby(字, 讀音)`**：讀音只標在漢字上面，標不準的長句回傳原文；輸出已做跳脫。
 - 色票、字級、間距全在 `css/tokens.css`：`<html data-theme="light|dark"(未設＝跟隨系統) data-palette="coral|sakura|matcha|ocean|lavender|mono" data-fs="l|xl">`。
 - 變數：`--bg --card --chip --text --muted --line --line2 --pri --pri-d --pri-t --acc --acc-d --acc-t --gold --on-gold --on-pri --on-acc --on-pri-2 --ok --warn --err --ok-t --err-t --warn-t --r --r-s/m/l/pill --shadow --shadow2 --shade --scrim --font --n5..--n1 --nx --on-n`；字級 `--fs-xs/sm/md/lg/xl/2xl`（13/14/16/18/22/28px，隨 data-fs 縮放）；間距 `--sp-1..6`（4/8/12/16/24/32）。
 - 場景插畫：`--sc-sky --sc-ground --sc-water --sc-grass --sc-tree --sc-road --sc-bld…`（分淺深）；看板 `--sg-*`、彩帶 `--fx1..6`（固定色）。

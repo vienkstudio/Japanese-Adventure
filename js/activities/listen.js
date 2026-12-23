@@ -115,8 +115,8 @@
             const ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = q.num ? it.kana : ctx.showKana() ? ctx.kana(it) : '';
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 答對了！' : '✗ 正確答案：' + esc(q.ans)}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp)}</span>${kn && kn !== it.jp ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro && !q.num ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
-            if (ok) fb.innerHTML = '<p>✓ 答對了！</p>';
+            fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + esc(q.ans) + '」'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp)}</span>${kn && kn !== it.jp ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro && !q.num ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
+            if (ok) fb.innerHTML = '<p>答對了</p>';
             ctx.advance(ok, el, () => { k++; show(); });
           });
         };

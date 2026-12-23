@@ -22,7 +22,7 @@ for(const [query,expected] of cases){
  results.push({query,exact_results:full.length,components:parts.rows.map(w=>w.jp),unmatched:parts.unmatched,elapsed_ms:Date.now()-start});
 }
 // 真實查頁的異步搜尋流程與輸出，必須顯示「辨識部分」而非假造整品名翻譯。
-c.App={esc:s=>String(s||'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k])),bi:s=>s,register(){},loadScript:async()=>{}};
+c.Learn={bar:()=>''};c.App={esc:s=>String(s||'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k])),bi:s=>s,register(){},loadScript:async()=>{}};c.App.ruby=c.App.esc;
 const lookup=rd('js/lookup.js').replace('window.Lookup = { search:', 'window.__searchCatalog=searchCatalog;window.__catalogState=()=>CATALOG;window.__catalogHTML=catalogHTML;window.Lookup = { search:');
 vm.runInContext(lookup,c);
 const query=cases[5][0];await new Promise(resolve=>c.__searchCatalog(query,resolve));

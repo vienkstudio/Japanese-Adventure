@@ -22,7 +22,7 @@
     return e || false;
   }
   const seen = id => { try { const e = Learn.get(id); return !!(e && (e.reps || e.s !== 'new')); } catch (e) { return false; } };
-  const btn = (g, emo, t, pri) => `<button type="button" class="btn${pri ? ' primary' : ''}" data-g="${g}"><span aria-hidden="true">${emo}</span>${t}</button>`;
+  const btn = (g, emo, t, pri) => `<button type="button" class="btn${pri ? ' primary' : ''}" data-g="${g}">${t}</button>`;
 
   Activity.register('flashcard', {
     start(el, ctx) {
@@ -57,7 +57,7 @@
           if (p.teachOnly) {
             const last = i === items.length - 1;
             el.innerHTML = `${Activity.card(it, { face: 'back', isNew: !seen(it.id), ex: pickEx(it, ctx) })}
-              <div class="ac-act ac-dock"><button type="button" class="btn primary block" id="acNext">${last ? '看完了，開始小考 ›' : '下一張 ›'}</button></div>`;
+              <div class="ac-act ac-dock"><button type="button" class="btn primary block" id="acNext">${last ? '開始小考' : '下一張'}</button></div>`;
             const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
             el.querySelector('#acNext').onclick = () => { i++; show(); };
             if (autoSay) ctx.say(it);
@@ -73,7 +73,7 @@
           }
           el.innerHTML = `${Activity.card(it, { face: 'front', zhFirst })}
             <div class="ac-act ac-dock">
-              <div class="ac-grade two"><button type="button" class="btn ac-flip"><span aria-hidden="true">👀</span>看答案</button>${btn(2, '😊', '記得', true)}</div>
+              <div class="ac-grade two"><button type="button" class="btn ac-flip">看答案</button>${btn(2, '😊', '記得', true)}</div>
             </div>
             ${p.tog === false ? '' : `<button type="button" class="ac-tog" aria-pressed="${zhFirst}">${zhFirst ? '✓ ' : ''}中文先</button>`}`;
           bind(it);
@@ -107,8 +107,8 @@
           if (!it) return resolve({ results: ctx.results, meta: { n: items.length } });
           ctx.progress(i, items.length);
           let back = false, peek = false, t0 = Date.now(), gone = false, sx = null, dx = 0, moved = false;
-          el.innerHTML = `<div class="ac-sw" tabindex="0" role="group" aria-label="單字卡，點一下翻面，右滑會了，左滑要學"></div>
-            <div class="ac-act ac-dock"><div class="ac-grade two"><button type="button" class="btn" data-sw="0"><span aria-hidden="true">←</span>要學</button><button type="button" class="btn primary" data-sw="1">會了<span aria-hidden="true">→</span></button></div></div>`;
+          el.innerHTML = `<div class="ac-sw" tabindex="0" role="group" aria-label="單字卡，點一下翻面，右滑會了，左滑要學"></div><p class="ac-tip">左滑要學・右滑會了，點一下看意思</p>
+            <div class="ac-act ac-dock"><div class="ac-grade two"><button type="button" class="btn" data-sw="0">要學</button><button type="button" class="btn primary" data-sw="1">會了</button></div></div>`;
           const box = el.querySelector('.ac-sw');
           const face = () => {
             box.innerHTML = Activity.card(it, { face: back ? 'back' : 'front', ex: back ? pickEx(it, ctx) : false });

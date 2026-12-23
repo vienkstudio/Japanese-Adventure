@@ -37,7 +37,7 @@ const App = {
   loadScript: src => { if (/world|loan|challenge|jp-text/.test(src)) return Promise.resolve(); try { load(src); } catch (e) { return Promise.reject(e); } return Promise.resolve(); },
   profile: () => ({ lv: 'n5', goals: ['travel'] }), addXP: (n, r) => { xp.push([n, r]); return { gained: n }; },
   reward: (id, s, r) => { rewards.push([id, s, r]); return { gained: 15 }; }, streakInfo: () => ({ days: 2 }),
-  speak() { }, voiceOK: () => false, voiceHTML: () => '', modal() { }, toast() { }, go() { }, back() { },
+  speak() { }, ruby: s => String(s), wrongRow: w => `<div class="wr">${w.jp}</div>`, voiceOK: () => false, voiceHTML: () => '', modal() { }, toast() { }, go() { }, back() { },
   shuffle: a => a.slice(), today: () => '2026-11-19'
 };
 const ctx = { console, App, document, setTimeout: () => 0, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } } };

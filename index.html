@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fafaf7">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,9 +12,10 @@
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>日語冒險｜闖關學日文</title>
-<script>/* 先套主題，避免閃爍（設定由 App.setTheme 寫入 jpQuest.ui） */try{var u=JSON.parse(localStorage.getItem("jpQuest.ui")||"{}"),h=document.documentElement;if(u.theme==="light"||u.theme==="dark")h.setAttribute("data-theme",u.theme);h.setAttribute("data-palette",u.palette||"coral");if(u.fs&&u.fs!=="m")h.setAttribute("data-fs",u.fs);}catch(e){}</script>
+<script>/* 先套主題，避免閃爍（設定由 App.setTheme 寫入 jpQuest.ui） */try{var u=JSON.parse(localStorage.getItem("jpQuest.ui")||"{}"),h=document.documentElement;if(u.theme==="light"||u.theme==="dark")h.setAttribute("data-theme",u.theme);h.setAttribute("data-palette",u.palette||"mono");if(u.fs&&u.fs!=="m")h.setAttribute("data-fs",u.fs);}catch(e){}</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/theme.css" id="themeCss">
 <!-- 其他 CSS 隨路由載入（Home.lazy 第 3 個參數） -->
 </head>
 <body>
@@ -27,6 +28,7 @@
 
 <!-- 同步載入：只有外殼（核心、學習進度、遊戲化、今天首頁）。其他全部進入路由時才載入 -->
 <script src="js/core.js"></script>
+<script src="js/art.js"></script>
 <script src="js/learn.js"></script>
 <script src="js/game.js"></script>
 <script src="js/home.js"></script>
@@ -69,6 +71,7 @@
   const RD = PH.concat(LO, SC, ['data/reading/daily.js', 'data/reading/biz.js', 'js/jp-text.js', 'js/link-import.js', 'js/reader.js', 'js/songs.js'], GU);
   L([r('read', '文章・新聞', '📄', { navParent: 'path' }), r('read-article', '閱讀', '📄', { navParent: 'path' }),
     r('songs', '歌曲跟唱', '🎶', { navParent: 'path' }), r('song', '歌曲', '🎶', { navParent: 'path' })], RD, ['css/reader.css'].concat(GUC));
+  L([r('song-practice', '練這首', '🎶', { navParent: 'path' })], RD.concat(['js/song-practice.js']), ['css/reader.css', 'css/activity.css'].concat(GUC));   // 歌曲頁「練習」
   // 影片學習（動畫、日劇、生活、自己的影片）：播放頁和歌曲共用 js/songs.js
   L([r('videos', '動畫・日劇・影片', '🎬', { navParent: 'path' }), r('video', '影片', '🎬', { navParent: 'path' })], RD.concat(['data/videos.js', 'js/videos.js']), ['css/reader.css'].concat(GUC));
   // 商務日語（C）：css/biz.css 由 biz.js 自行插入

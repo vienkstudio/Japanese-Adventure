@@ -270,13 +270,17 @@
   // 自己標程度（辭典）：四格與全站同名
   const setLevel = (id, lv, ctx) => lv === 'no' ? star(id, true, ctx) : setStatus(id, { new: 'new', mid: 'learning', ok: 'review' }[lv], ctx);
   const LEVELS = [['no', '還不會'], ['mid', '還不熟'], ['ok', '記住了'], ['new', '沒學過']];
-  // V3.48.0 熟度只用星號表示（★ 還不會、★★ 還不熟、★★★ 記住了、空白＝沒學過）；★ 不拿來表示別的東西
+  // V3.52.0 級數和熟度合成字左邊的一條直線：顏色＝級數（N5 綠、N4 藍、N3 紫、N2 黃、N1 紅、沒有級數灰），塗滿的高度＝熟度（沒學過 0、還不會 1/3、還不熟 2/3、記住了 滿）
   const FAM_N = { no: 1, mid: 2, ok: 3 };
-  function famHTML(id, lv) {
-    const l = lv || level(id), n = FAM_N[l]; if (!n) return '';
-    const name = LEVELS.find(x => x[0] === l)[1];
-    return `<span class="fam f-${l}" role="img" aria-label="熟度：${name}" title="${name}">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+  // o：k＝直接指定熟度；pct＝用百分比塗滿（主題、級數進度）；label＝說明文字
+  function bar(lv, id, o) {
+    o = o || {};
+    const L0 = String(lv || '').toLowerCase(), c = /^n[1-5]$/.test(L0) ? L0 : 'nx', k = o.k || (o.pct == null && id ? level(id) : 'new');
+    const h = o.pct != null ? Math.max(0, Math.min(100, Math.round(o.pct))) : [0, 33, 66, 100][FAM_N[k] || 0];
+    const t = o.label || [c === 'nx' ? '' : c.toUpperCase(), o.pct != null ? '完成 ' + h + '%' : LEVELS.find(x => x[0] === k)[1]].filter(Boolean).join('・');
+    return `<i class="lvbar ${c}" role="img" aria-label="${t}" title="${t}"><i style="height:${h}%"></i></i>`;
   }
+  const barKey = () => `<p class="lvkey" aria-hidden="true">${LEVELS.slice(0, 3).map(([k, n]) => `<span>${bar((App.profile() || {}).lv, '', { k })}${n}</span>`).join('')}</p>`;
   function learnedCount(opt) {
     opt = opt || {}; const LL = L(); let n = 0;
     for (const id in LL) { const e = LL[id]; if (opt.type && !id.startsWith(opt.type + ':')) continue; if (opt.lv && !(e.m && e.m.lv === opt.lv)) continue; if (learnedE(e)) n++; }
@@ -830,7 +834,7 @@
 
   window.Learn = {
     idOf, kbIdOf, jp0, normP, lexForm, vid, rowId,
-    record, right, level, LEVELS, famHTML, FAM_N, setLevel, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
+    record, right, level, LEVELS, bar, barKey, FAM_N, setLevel, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
     due, dueCount, dueTomorrow, freshBudget, DUE_CAP, learnedCount, isLearned: id => learnedE(get(id)), queue, prepare, stats, axes, memSteps, view, views, kanaLearned,
     mindST, kbItem, resolvePending, migrate, migrateAlias, importList,
     ORDER: ST_ORDER

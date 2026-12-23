@@ -22,6 +22,7 @@
     return { y: as !== 'none' && !/^n[12]$/.test(lv), r: lv === 'zero' && as === 'full', z: as === 'full' || lv === 'zero' };
   }
   function setPref(k, v) { const st = ST(); st.pref = Object.assign({}, pref(), { [k]: v }); App.save(); }
+  const k3 = lv => String(lv).toLowerCase() === 'zero' ? '入門' : String(lv).toUpperCase();
   const lvBadge = lv => {
     if (!lv) return '';
     const k = String(lv).toLowerCase();
@@ -133,15 +134,9 @@
         </details>
       </section>
       <div class="rd-artsec"${sec === 'art' ? '' : ' hidden'}>
-      <button type="button" class="rd-today" data-go="${t.id}">
-        <span class="rd-today-ic" aria-hidden="true">${t.icon}</span>
-        <span class="rd-today-tx"><small>今日短文・${esc(READING.LV_DESC[t.lv])}</small><b>${esc(t.title)}</b><span class="muted">${esc(t.zh)}</span></span>
-        <span class="rd-today-go">${st.done[t.id] ? '✔ 已讀' : '開始讀 ➜'}</span>
-      </button>
-      <h3 class="rd-h3">📚 文章庫</h3>
-      <p class="muted rd-tip">${esc(READING.LV_DESC[tab])}・點文章開始讀，點任何一個詞看意思</p>
-      <div class="rd-list">${list.map(a => `<button type="button" class="rd-item" data-go="${a.id}"><span class="rd-ic" aria-hidden="true">${a.icon}</span><span class="rd-it"><b>${esc(a.title)}</b><small class="muted">${esc(a.zh)}</small></span>${doneMark(a.id)}</button>`).join('')}</div>
-      ${(window.BIZ_READING || []).length ? `<h3 class="rd-h3">💼 商務</h3><div class="rd-list">${window.BIZ_READING.map(a => `<button type="button" class="rd-item" data-biz="${esc(a.id)}"><span class="rd-ic" aria-hidden="true">${a.icon || '💼'}</span><span class="rd-it"><b>${esc(a.title)}</b><small class="muted">${esc(a.zh)}・${esc(String(a.lv || '').toUpperCase())}</small></span></button>`).join('')}</div>` : ''}
+      <button type="button" class="mhero" data-go="${t.id}">${App.pic('sea')}<span><small>${st.done[t.id] ? '今日短文・讀過了' : '今日短文'}</small><b lang="ja">${esc(t.title)}</b></span></button>
+      <div class="rd-list">${list.map(a => `<button type="button" class="rd-item" data-go="${a.id}">${Learn.bar(a.lv, '', { pct: st.done[a.id] ? 100 : 0, label: esc(READING.LV_DESC[a.lv] || '') })}<span class="rd-it"><b lang="ja">${esc(a.title)}</b><small class="muted">${esc(a.zh)}</small></span>${doneMark(a.id)}</button>`).join('')}</div>
+      ${(window.BIZ_READING || []).length ? `<h3 class="rd-h3">💼 商務</h3><div class="rd-list">${window.BIZ_READING.map(a => `<button type="button" class="rd-item" data-biz="${esc(a.id)}">${Learn.bar(a.lv, '', { pct: App.stars('biz:r:' + a.id) ? 100 : 0 })}<span class="rd-it"><b lang="ja">${esc(a.title)}</b><small class="muted">${esc(a.zh)}</small></span></button>`).join('')}</div>` : ''}
       <h3 class="rd-h3">🗂️ 我的文章</h3>
       <div class="rd-list" id="rdMine"><p class="muted rd-tip">讀取中…</p></div>
       <p class="muted rd-tip">貼上的文章只存在這台裝置，不會上傳。</p>
@@ -348,19 +343,21 @@
     const sent = ctx.sentence && ctx.sentence.length <= 60 ? App.wordItem({ jp: ctx.sentence, kana: '', zh: ctx.zh || '（整句）', hint: ctx.title ? `出自《${ctx.title}》` : '' }, ctx.source || '📖 閱讀', 'phrase') : null;
     const form = t.form && JPText.FORM_ZH[t.form] ? `・${JPText.FORM_ZH[t.form]}` : '';
     const html = `<div class="rd-card">
-      <div class="rd-big" lang="ja">${JPText.ruby(t.s, t.kana)}</div>
-      <div class="rd-kana" lang="ja">${esc(t.kana || '')}${t.romaji ? ' ・ ' + esc(t.romaji) : ''}</div>
+      <div class="wh">${Learn.bar(t.lv, item.id)}<div class="rd-big" lang="ja">${JPText.ruby(t.s, t.kana)}</div><button type="button" class="rd-say" id="rdSay" aria-label="聽讀音">${App.ico('speaker')}</button></div>
+      ${pref().r && t.romaji ? `<div class="rd-kana">${esc(t.romaji)}</div>` : ''}
       ${base !== t.s ? `<div class="rd-base">原形：<b lang="ja">${esc(base)}</b>${bk && bk !== base ? `（${esc(bk)}）` : ''}${esc(form)}</div>` : ''}
       <div class="rd-mean">${t.frag ? '<span class="muted">這是前一個詞的活用或口語語尾（例：〜ちゃ＝〜ては、〜とく＝〜ておく），不是獨立的單字，請點前一個詞看意思。</span>' : t.zh ? (t.neg ? '<span class="chip">否定</span> ' : '') + esc(String(t.zh).split('｜')[0]) : t.unreg ? `<span class="muted">未收錄：字典還沒有「${esc(t.s)}」這個詞${t.kana ? (t.src ? '，讀音取自原文' : '') : '，讀音未知'}。可在下面自己填中文。</span>` : '<span class="muted">字典沒有這個詞</span>'}</div>
       ${window.Loan && Loan.label(t.s, 1) ? `<div class="rd-loan">${esc(Loan.label(t.s, 1))}</div>` : window.Loan && Loan.isKata(t.s) && t.s.length > 2 && !(window.LOAN[t.s] && LOAN[t.s][0] === 'ja') ? `<div class="rd-loan muted">🌐 外來語（字典尚未收錄原文，讀音：${esc(t.romaji || '')}）</div>` : ''}
-      <div class="chips rd-chips">${t.lv ? lvBadge(t.lv) : ''}${t.pos && JPText.POS_ZH[t.pos] ? `<span class="chip">${esc(JPText.POS_ZH[t.pos])}</span>` : ''}</div>
-      <div class="rd-sen" hidden></div><div class="rd-kj" hidden></div>
-      ${t.frag || t.hon ? '' : refLinks(base)}
       ${t.alts && t.alts.length ? `<div class="rd-alts muted">也可能是：${t.alts.map(a => `${esc(a.jp)}（${esc(String(a.zh).split(/[；;]/)[0])}）`).join('、')}</div>` : ''}
       ${(!t.known && !t.frag) || t.user ? `<div class="rd-user"><input class="rd-in" id="rdUz" placeholder="自己填中文意思" value="${esc(t.user ? t.zh : '')}"><button type="button" class="btn sm" id="rdUs">存</button></div>` : ''}
-      ${ctx.sentence ? `<div class="rd-sent" lang="ja">「${esc(ctx.sentence)}」</div>` : ''}
-      <div class="rd-row rd-card-btns"><button type="button" class="btn sm" id="rdSay">🔊 聽</button>${t.frag || t.hon ? '' : App.trackBtn(item) + (App.noteBtn ? App.noteBtn(item) : '')}</div>
-      ${sent ? `<div class="rd-row rd-card-btns"><span class="muted">整句：</span>${App.trackBtn(sent, true)}<button type="button" class="btn sm" id="rdSayS">🔊 整句</button>${ctx.zh ? '' : App.trLink(ctx.sentence)}</div>` : ''}
+      ${t.frag || t.hon ? '' : `<div class="rd-acts">${App.trackBtn(item)}</div>`}
+      <details class="rd-more"><summary>看說明</summary>
+        ${t.pos && JPText.POS_ZH[t.pos] ? `<p class="muted rd-pos">${esc(JPText.POS_ZH[t.pos])}</p>` : ''}
+        <div class="rd-sen" hidden></div><div class="rd-kj" hidden></div>
+        ${ctx.sentence ? `<b class="rd-sh">這一句</b><div class="rd-sent" lang="ja">${esc(ctx.sentence)}</div>${ctx.zh ? `<p class="rd-sentz">${esc(ctx.zh)}</p>` : ''}` : ''}
+        ${sent ? `<div class="rd-row rd-card-btns"><button type="button" class="btn sm" id="rdSayS">聽整句</button>${App.trackBtn(sent, true)}${ctx.zh ? '' : App.trLink(ctx.sentence)}</div>` : ''}
+        ${t.frag || t.hon ? '' : (App.noteBtn ? `<b class="rd-sh">我的</b><div class="rd-row rd-card-btns">${App.noteBtn(item)}</div>` : '') + refLinks(base)}
+      </details>
     </div>`;
     App.modal(html, [{ label: '關閉', onClick: ctx.onClose }]);
     const bg = document.body.lastElementChild;
@@ -507,19 +504,21 @@
     const len = A.paras.reduce((n, p) => n + p.jp.length, 0);
     el.innerHTML = `<article class="rd-art">
       <div class="rd-bar">
-        <div class="rd-tg" role="group" aria-label="顯示">
+        <span class="rd-meta">${A.lv ? esc(k3(A.lv)) : '我的文章'}・${len} 字</span>
+        <button type="button" class="icon-btn rd-all" aria-label="朗讀全文">${App.ico('speaker')}</button>
+        <div class="sg-disp"><button type="button" class="sg-dispb" aria-expanded="false" aria-controls="rdDisp">顯示</button>
+        <div class="rd-tg sg-dispp" id="rdDisp" role="group" aria-label="顯示" hidden>
           <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
           <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button>
           <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}" aria-label="中文翻譯">中文</button>
           <button type="button" data-t="g" aria-pressed="${P.g !== false}" class="${P.g !== false ? 'on' : ''}" title="助詞、助動詞下面的灰色小字" aria-label="文法詞">文法</button>
-        </div>
-        <button type="button" class="btn ghost rd-all" aria-label="朗讀全文">🔊</button>
+        </div></div>
         <button type="button" class="btn sm primary rd-topdone" aria-label="讀完了">讀完</button>
       </div>
       <div class="rd-doc ${P.y ? 'y' : ''} ${P.r ? 'r' : ''} ${P.z ? 'z' : ''} ${P.g !== false ? 'g' : ''} ${A.daily ? 'daily' : 'mine'}">
-        <div class="rd-meta">${A.lv ? lvBadge(A.lv) : '<span class="chip">我的文章</span>'}<span class="muted">${len} 字</span>${A.url ? `<a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>` : ''}${licOf(A.url)}</div>
-        <h1 class="rd-title" lang="ja">${A.icon ? `<span aria-hidden="true">${A.icon}</span> ` : ''}<span class="rd-tt">${tokensHTML(S.titleTk, 't')}</span></h1>
+        <h1 class="rd-title" lang="ja"><span class="rd-tt">${tokensHTML(S.titleTk, 't')}</span></h1>
         ${A.zh ? `<div class="rd-zh rd-tzh">${esc(A.zh)}</div>` : ''}
+        ${A.url ? `<div class="rd-orig"><a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>${licOf(A.url)}</div>` : ''}
         <p class="muted rd-tip rd-hint">👆 點任何一個詞：看讀音、中文，加入複習</p>
         <div class="rd-body" lang="ja"></div>
       </div>
@@ -536,6 +535,7 @@
       if (k === 'z' && v) trAll(el, S);
     });
     el.querySelector('.rd-all').onclick = e => readAll(el, S, e.currentTarget);
+    { const db = el.querySelector('.sg-dispb'), dp = el.querySelector('.sg-dispp'); db.onclick = () => { dp.hidden = !dp.hidden; db.setAttribute('aria-expanded', String(!dp.hidden)); }; }
     el.querySelector('.rd-topdone').onclick = () => finish(S);
     doc.addEventListener('click', e => {
       const w = e.target.closest('.rd-w'); if (!w) return;
@@ -585,7 +585,7 @@
   }
   function drawBody(el, S) {
     const body = el.querySelector('.rd-body'); if (!body) return;
-    body.innerHTML = S.A.paras.map((p, k) => `<div class="rd-para"><p class="rd-p">${tokensHTML(S.tokens[k], k)}<button type="button" class="rd-say" data-say="${k}" aria-label="朗讀這段">🔊</button></p>${p.zh ? `<p class="rd-zh">${esc(p.zh)}</p>` : ''}</div>`).join('');
+    body.innerHTML = S.A.paras.map((p, k) => `<div class="rd-para"><p class="rd-p">${tokensHTML(S.tokens[k], k)}<button type="button" class="rd-say" data-say="${k}" aria-label="朗讀這段">${App.ico('speaker')}</button></p>${p.zh ? `<p class="rd-zh">${esc(p.zh)}</p>` : ''}</div>`).join('');
     body.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); App.speak(S.A.paras[+b.dataset.say].jp, .85); });
     const tt = el.querySelector('.rd-tt'); if (tt) tt.innerHTML = tokensHTML(S.titleTk, 't');
   }
@@ -601,7 +601,7 @@
   // 本文單字：依等級排序的內容詞（去重），每個可加入不會清單；歌曲也共用
   const VPOS = /^(n|v|i|na|adv|exp|pron|int|conj|pre|unk|suf)$/;
   const LVR = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
-  function vocabList(tokenRows, texts, title, source, max) {
+  function vocabList(tokenRows, texts, title, source, max, all) {   // all：連自己程度以下的字也列（歌曲「單字文法」）
     const seen = new Map();
     tokenRows.forEach((row, r) => (row || []).forEach((t, ti) => {
       if (t.sym || !VPOS.test(t.pos) || t.pos === 'num') return;
@@ -618,7 +618,7 @@
     // 依使用者程度：N3 以上不列 N5／N4；自己的等級排最前，再來更難的，沒有等級的（未收錄）放最後
     const u = JPText.userLv ? JPText.userLv() : 0;
     const rank = lv => !LVR[lv] ? 30 : JPText.lvRank ? JPText.lvRank(lv, u) : LVR[lv];
-    const list = [...seen.values()].filter(v => !JPText.lvKeep || JPText.lvKeep(v.lv, u)).sort((a, b) => rank(a.lv) - rank(b.lv) || b.n - a.n).slice(0, max || 60);
+    const list = [...seen.values()].filter(v => all || !JPText.lvKeep || JPText.lvKeep(v.lv, u)).sort((a, b) => rank(a.lv) - rank(b.lv) || b.n - a.n).slice(0, max || 60);
     const items = list.map(v => { const item = App.wordItem({ jp: v.base, kana: v.kana, romaji: v.romaji, zh: v.zh || '（自填）', hint: title ? `出自《${title}》：${v.sent}` : v.sent, ex: v.sent || '', exw: v.s || '', from: title || '' }, source, 'word'); if(v.catalogId)item.id=v.catalogId; if (v.lv) item.lv = v.lv; if (v.pos) item.pos = v.pos; return item; });   // 級數、詞性：背完考的時候選項才會同類
     return { list, items };
   }
@@ -632,9 +632,9 @@
     const { list, items } = voc;
     return `<section class="rd-sec">
         <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? `<button type="button" class="btn sm primary" data-study>背 ${Math.min(6, list.length)} 張</button><button type="button" class="btn sm" data-all="v">全部加入</button>` : ''}</div>
-        ${list.length ? list.map((v, k) => `<div class="rd-li">
-          <div class="rd-lih"><b lang="ja">${JPText.ruby(v.base, v.kana)}</b>${lvBadge(v.lv)}${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
-          <div class="rd-lik" lang="ja">${esc(v.kana)}${v.romaji ? ' ・ ' + esc(v.romaji) : ''}</div>
+        ${list.length ? list.map((v, k) => `<div class="rd-li">${Learn.bar(v.lv, items[k].id)}
+          <div class="rd-lih"><b lang="ja">${JPText.ruby(v.base, v.kana)}</b>${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
+          ${pref().r && v.romaji ? `<div class="rd-lik">${esc(v.romaji)}</div>` : ''}
           <div>${esc(v.zh || '（字典沒有，加入後可自填）')}</div>
           ${window.Loan && Loan.label(v.base, 1) ? `<div class="rd-loan">${esc(Loan.label(v.base, 1))}</div>` : ''}
           ${App.trackBtn(items[k], true)}</div>`).join('') : '<p class="muted rd-tip">沒有找到可列出的單字。</p>'}
@@ -666,8 +666,8 @@
       </section>
       <section class="rd-sec">
         <div class="rd-sech"><h3>📐 本文文法 <small class="muted">${gram.length}</small></h3>${gram.length ? '<button type="button" class="btn sm" data-all="g">全部加入</button>' : ''}</div>
-        ${gram.length ? gram.map((g, k) => `<div class="rd-li">
-          <div class="rd-lih"><b lang="ja">${esc(g.pat)}</b>${lvBadge(g.lv)}${g.count > 1 ? `<small class="muted">出現 ${g.count} 次</small>` : ''}</div>
+        ${gram.length ? gram.map((g, k) => `<div class="rd-li">${Learn.bar(g.lv, S.gItems[k].id)}
+          <div class="rd-lih"><b lang="ja">${esc(g.pat)}</b>${g.count > 1 ? `<small class="muted">出現 ${g.count} 次</small>` : ''}</div>
           <div>${esc(g.zh)}</div>
           ${g.conn ? `<div class="muted rd-small">接續：${esc(g.conn)}</div>` : ''}
           <div class="rd-src" lang="ja">${mark(g.sent, g.hl[0], g.hl[1])}</div>

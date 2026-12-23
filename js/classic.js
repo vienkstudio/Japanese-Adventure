@@ -106,18 +106,17 @@
   }
   function tableHTML() {
     const R = rows(), on = learned(), kt = TS.sc === 'k';
-    const seg = (attr, l, cur) => `<div class="kt-seg" role="group">${l.map(([v, n]) => `<button type="button" data-${attr}="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
+    const seg = (attr, l, cur, cls) => `<div class="${cls}" role="group">${l.map(([v, n]) => `<button type="button" data-${attr}="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
     const nameOf = r => kt ? r.name.replace(/^[ぁ-ゖ]+/, m => [...m].map(c => (R.by[c] || [])[1] || c).join('')) : r.name;
     const nOn = KD().K.filter(k => on(k[0])).length;
-    return `<div class="kt-h"><h2>🔤 五十音表</h2><small>已學 ${nOn}／46・點字聽發音、看筆順</small></div>
-      ${seg('ksc', [['h', 'ひらがな 平假名'], ['k', 'カタカナ 片假名']], TS.sc)}
-      ${seg('kt', [['seion', '清音'], ['daku', '濁音'], ['yoon', '拗音']], TS.t)}
+    return `<div class="kt-top">${seg('ksc', [['h', '平假名'], ['k', '片假名']], TS.sc, 'tabl')}</div>
+      <div class="kt-h">${seg('kt', [['seion', '清音'], ['daku', '濁音'], ['yoon', '拗音']], TS.t, 'flt')}<small>${nOn}／46</small></div>
       <div class="kt-g${R.cols === 3 ? ' c3' : ''}">${R.list.map(r => {
         const hs = r.cells.filter(Boolean), done = hs.length && hs.every(on);
-        return `<button type="button" class="kt-row${done ? ' done' : ''}" data-unit="${esc(r.unit)}" aria-label="${esc(r.name)}：開始這一行"><span lang="ja">${esc(nameOf(r))}</span><small>${done ? '✓ 學過' : '學 ›'}</small></button>` +
+        return `<button type="button" class="kt-row${done ? ' done' : ''}" data-unit="${esc(r.unit)}" aria-label="${esc(r.name)}：開始這一行"><span lang="ja">${esc(nameOf(r))}</span></button>` +
           r.cells.map(h => { const k = h && R.by[h]; if (!k) return '<span class="kt-c nil" aria-hidden="true"></span>';
             return `<button type="button" class="kt-c${on(h) ? ' on' : ''}" data-ks="${esc(h)}" aria-label="${esc(kt ? k[1] : k[0])} ${esc(rn(k[2]))}"><span class="g" lang="ja">${esc(kt ? k[1] : k[0])}</span><span class="r">${esc(rn(k[2]))}</span></button>`; }).join('');
-      }).join('')}</div>`;
+      }).join('')}</div><p class="kt-note">黑字記住了，灰字還沒學。點一下聽發音、看筆順</p>`;
   }
   function kanaTable(el) {
     if (!el) return;
@@ -152,7 +151,7 @@
     title: '假名測驗', icon: '✏️', nav: false, navParent: 'path',
     render(el) {
       if (!window.KanaLesson || !KanaLesson.quiz) { el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>'; return; }
-      el.innerHTML = '<section class="kq"><h1>✏️ 假名測驗</h1><div id="kqBox"></div></section>';
+      el.innerHTML = '<section class="kq"><h1 class="vh">五十音小考</h1><div id="kqBox"></div></section>';
       KanaLesson.quiz(el.querySelector('#kqBox'));
     }
   });

@@ -34,10 +34,10 @@
   const normP = s => window.Learn && Learn.normP ? Learn.normP(s) : String(s || '');
   // 學會：最後一次作答答對（答錯、小考沒過的不算），或已進入複習／掌握
 const learned = id => { const e = Learn.get(id); return !!e && (e.s === 'review' || e.s === 'mastered' || (e.reps > 0 && e.g > 0)); };
-// V3.48.0 熟度全站同一套（Learn.level）：★ 還不會、★★ 還不熟、★★★ 記住了
+// 熟度全站同一套（Learn.level）：還不會、還不熟、記住了
 function stageLine(ids) {
   const n = { no: 0, mid: 0, ok: 0 }; ids.forEach(id => { const l = Learn.level(id); if (l in n) n[l]++; });
-  return Learn.LEVELS.filter(x => n[x[0]]).map(x => `${'★'.repeat(Learn.FAM_N[x[0]])} ${x[1]} ${n[x[0]]}`).join('・');
+  return Learn.LEVELS.filter(x => n[x[0]]).map(x => `${x[1]} ${n[x[0]]}`).join('・');
 }
   const fresh = id => !learned(id);
   const stored = id => App.stars ? App.stars('path:' + id) : 0;
@@ -498,7 +498,7 @@ function stageLine(ids) {
   /* ---------------- 路線頁 ---------------- */
   const UI = { tab: null, course: null, more: {}, bz: null };
   document.addEventListener('profilechange', () => { UI.tab = null; UI.course = null; UI.bz = null; });
-  // V3.48.0 學習只有 4 個分頁（NAV.tabs）：課程、辭典、練習、影音。「課程」只顯示一條路線，依左上角的目的
+  // V3.52.0 課程四個分頁：五十音、日檢、旅遊、商務，預設依首頁左上角的目的
   const COURSES = [['kana', '五十音', '平假名、片假名、發音'], ['exam', '日檢', 'N5–N1 單字與文法'], ['travel', '旅遊', '店家、車站、飯店的對話'], ['work', '商務', '敬語、電話、Email、開會']];
   const isCourse = t => COURSES.some(c => c[0] === t);
   function goalCourse() {
@@ -513,9 +513,14 @@ function stageLine(ids) {
     if (u.route) return u.complete ? '已完成' : '還沒做';
     return `已學 ${u.done}／${u.total}`;
   }
+  const navRow = (ic, t, d, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b><small>${d}</small></span>${App.ico('go', 'wr-go')}</button>`;
+  const courseTabs = cur => `<nav class="tabl" aria-label="課程">${COURSES.map(([k, n]) => `<button type="button" data-ct="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
+  // 主題、單元、商務課共用的一列：左邊直線＝級數顏色＋完成多少，右邊是數字
+  const wrow = o => `<button type="button" class="wr" ${o.at}>${Learn.bar(o.lv, '', { pct: o.pct || 0 })}<span class="wr-t"><b${o.ja ? ' lang="ja"' : ''}>${esc(o.t)}</b>${o.d ? `<span>${esc(o.d)}</span>` : ''}</span>${o.n ? `<small>${esc(o.n)}</small>` : App.ico('go', 'wr-go')}</button>`;
   function card(u, next) {
-    const pct = u.total ? Math.round(u.done / u.total * 100) : 0, pt = progTxt(u);
-    const prog = pt ? `<span class="pa-n">${esc(pt)}</span>${u.route ? '' : `<span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`}` : '';
+    const pct = u.total ? Math.round(u.done / u.total * 100) : u.complete ? 100 : 0;
+    if (u.lv || u.group) return wrow({ at: `data-u="${esc(u.id)}"`, lv: u.lv, pct, t: u.title, d: next ? '下一個' : '', n: u.total ? u.done + '／' + u.total : u.complete ? '做完了' : '' });
+    const pt = progTxt(u), prog = pt ? `<span class="pa-n">${esc(pt)}</span>${u.route ? '' : `<span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`}` : '';
     return `<button type="button" class="pa-card${next ? ' next' : ''}${u.complete ? ' done' : ''}" data-u="${esc(u.id)}">
       ${next ? '<span class="pa-tag">建議下一個</span>' : ''}
       <span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><span class="pa-t"><b>${esc(u.title)}</b><small>${esc(u.sub || '')}</small>${prog}</span>
@@ -533,18 +538,23 @@ function stageLine(ids) {
     const tab = t0 === 'drill' ? 'drill' : (UI.course && isCourse(UI.course) ? UI.course : goalCourse());
     UI.tab = tab;
     if (window.NAV && NAV.refresh) NAV.refresh('path', Object.assign({}, params, { tab }));   // 麵包屑、側邊樹跟著畫面上的分頁
-    el.innerHTML = `<div class="pa">${window.NAV && NAV.tabs ? NAV.tabs(tab === 'drill' ? 'drill' : 'course') : ''}
+    const seqv = tab === 'exam' && params.k === 'seq';
+    el.innerHTML = `<div class="pa">${tab === 'drill' || seqv ? '' : courseTabs(tab)}
       <div class="pa-body"><p class="center muted pa-load">載入中…</p></div></div>`;
     const body = el.querySelector('.pa-body'), lv = lvNow();
     if (tab === 'drill') return drillPaint(body, lv, params);
-    load(tab, { lv, list: true }).then(() => { if (body.isConnected && UI.tab === tab) paint(body, tab); })
+    el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { UI.course = b.dataset.ct; App.replaceEntry('path', { tab: b.dataset.ct }); App.render(); });
+    load(tab, { lv, list: true }).then(() => tab === 'exam' && !seqv ? App.loadScript('data/mind/taxonomy.js') : 0).then(() => { if (body.isConnected && UI.tab === tab) paint(body, tab, seqv); })
       .catch(() => { if (body.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
     body.addEventListener('click', e => {
-      const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz]'); if (!b) return;
+      const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz],[data-sc],[data-pbc],[data-lvpick]'); if (!b) return;
+      if (b.dataset.sc) return App.go('kb', { p: 'db', kind: 'word', lv, sc: b.dataset.sc, t: b.dataset.t });
+      if (b.dataset.pbc) return App.go('phrasebook', { cat: b.dataset.pbc });
+      if (b.dataset.lvpick !== undefined) return window.Home && Home.pick && Home.pick();
       if (b.dataset.more) { UI.more[b.dataset.more] = (UI.more[b.dataset.more] || 0) + 1; paint(body, UI.tab); return; }
       if (b.dataset.bz) { UI.bz = UI.bz === b.dataset.bz ? '' : b.dataset.bz; paint(body, UI.tab); return; }
       if (b.dataset.go === 'path' && b.dataset.tab) { App.go('path', { tab: b.dataset.tab }); return; }
-      if (b.dataset.go) { App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : {}); return; }
+      if (b.dataset.go) { let p = b.dataset.deck ? { deck: b.dataset.deck } : {}; if (b.dataset.p) try { p = JSON.parse(b.dataset.p); } catch (er) { } App.go(b.dataset.go, p); return; }
       const id = b.dataset.u, u = (body._list || []).find(x => x.id === id);
       if (u && u.route) App.go(u.route, u.params || {}); else App.go('path-unit', { id });
     });
@@ -588,10 +598,13 @@ function stageLine(ids) {
     params = params || {};
     if (params.k === 'place') return placePaint(body, lv, params);
     const due = window.Learn ? Learn.dueCount() : 0, zero = zeroKana() || App.profile().goals?.[0] === 'kana';
-    const L = [['review', '複習', due ? `今天 ${due} 個` : '答錯的、還不熟的', 'review', {}], ['paste', '排句子', '排錯會說原因', 'drill-run', { k: 'order' }], ['listen', '聽力', '店員問句、數字', 'boot', { t: 'listen' }],
-      ['read', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['star', '看圖選字', '看圖想日文', 'drill-run', { k: 'pic' }], ['travel', '情境任務', '選一個地方練', 'path', { tab: 'drill', k: 'place' }]];
-    if (zero) L.splice(1, 0, ['kana', '假名小考', '聽音、看字 10 題', 'kana-quiz', {}]);
-    body.innerHTML = `<div class="pa-dr">${L.map((x, i) => `<button type="button" data-dr="${i}">${App.ico(x[0])}<b>${esc(x[1])}</b><small>${esc(x[2])}</small></button>`).join('')}</div>`;
+    const kana = ['aiu', '五十音小考', '平假名、片假名', 'kana-quiz', {}];
+    const L = [['cards', '字卡', '左右滑，會了或要學', 'cards', {}], ['speaker', '聽力', '店員問句、價錢、時間', 'boot', { t: 'listen' }], ['sort', '排句子', '把詞排成一句', 'drill-run', { k: 'order' }], ['pic', '看圖選字', '圖和字配對', 'drill-run', { k: 'pic' }],
+      ['mic', '跟著念', '念一句，看哪裡沒念清楚', 'drill-run', { k: 'shadow' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '點餐、收銀、聽寫、冒險地圖', 'games', {}]];
+    if (zero) L.unshift(kana); else L.splice(7, 0, kana);
+    body.innerHTML = `<section class="pa-rv"><div><small>該複習的字</small><b>${due}</b></div><button type="button" class="btn primary" data-rv>${due ? '開始' : '看清單'}</button></section>
+      <div class="rows">${L.map((x, i) => `<button type="button" class="row" data-dr="${i}">${App.ico(x[0])}<span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span>${App.ico('go', 'wr-go')}</button>`).join('')}</div>`;
+    body.querySelector('[data-rv]').onclick = e => { e.stopPropagation(); App.go('review', {}); };
     body.querySelectorAll('[data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = L[+b.dataset.dr]; App.go(x[3], Object.assign({}, x[4])); });
   }
   function placePaint(body, lv, params) {
@@ -601,7 +614,7 @@ function stageLine(ids) {
       const P = arr(units('travel', { lv })).map(u => { let l = []; try { l = arr(X.list('travel', u.id)).filter(x => x && typeof x.go === 'function'); } catch (e) { } return [u, l]; }).filter(r => r[1].length);
       if (!P.length) { body.innerHTML = '<p class="center muted pa-load">這裡還沒有內容</p>'; return; }
       const cur = P.find(r => r[0].id === 'tr-' + (params.s || UI.place)) || P[0], l = cur[1]; UI.place = cur[0].id.slice(3);
-      body.innerHTML = `<label class="pa-lv"><span>地點</span><select data-place-sel aria-label="地點">${P.map(([u]) => `<option value="${esc(u.id.slice(3))}"${u === cur[0] ? ' selected' : ''}>${esc((u.icon || '') + ' ' + u.title)}</option>`).join('')}</select></label>
+      body.innerHTML = `<label class="pa-lv"><span>地點</span><select data-place-sel aria-label="地點">${P.map(([u]) => `<option value="${esc(u.id.slice(3))}"${u === cur[0] ? ' selected' : ''}>${esc(u.title)}</option>`).join('')}</select></label>
         <div class="pa-grid">${l.map((x, i) => `<button type="button" class="pa-card pa-xc" data-dx="${i}"><span class="pa-ic" aria-hidden="true">${esc(x.icon || '🎮')}</span><span class="pa-t"><b>${esc(x.label || '')}</b><small>${esc(x.sub || '')}</small></span></button>`).join('')}</div>`;
       body.querySelector('[data-place-sel]').onchange = e => { const q = { tab: 'drill', k: 'place', s: e.target.value }; App.replaceEntry('path', q); placePaint(body, lv, q); };
       body.querySelectorAll('[data-dx]').forEach(b => b.onclick = e => { e.stopPropagation(); try { l[+b.dataset.dx].go(); } catch (er) { } });
@@ -621,10 +634,27 @@ function stageLine(ids) {
     const lo = Math.max(0, k - 2), hi = Math.min(L.length, k + 3);
     const before = L.slice(0, lo), after = L.slice(hi);
     const fold = (arr, off, lab) => arr.length ? `<details class="ep-fold"><summary>${lab}（${arr.length}）</summary><ol class="ep">${arr.map((u, j) => node(u, off + j)).join('')}</ol></details>` : '';
-    return `<div class="ep-head"><b>${esc(lv)} 課程</b><span class="ep-bar" aria-label="完成 ${done}／${L.length}"><i style="width:${Math.round(done / L.length * 100)}%"></i></span><small>${done}／${L.length}</small></div>
-      ${fold(before, 0, '前面的課')}<ol class="ep">${L.slice(lo, hi).map((u, j) => node(u, lo + j)).join('')}</ol>${fold(after, hi, after.some(u => u.gram) ? '後面的課' : '後面的單字課')}`;
+    return `<div class="ep-head"><b>${esc(lv)} 照順序學</b><span class="ep-bar" aria-label="完成 ${done}／${L.length}"><i style="width:${Math.round(done / L.length * 100)}%"></i></span><small>${done}／${L.length}</small></div>
+      ${fold(before, 0, '前面')}<ol class="ep">${L.slice(lo, hi).map((u, j) => node(u, lo + j)).join('')}</ol>${fold(after, hi, '後面')}`;
   }
-  function paint(body, tab) {
+  // 日檢：封面＋照主題學（辭典同一批單字，點進去就能背）＋文法＋照順序＋考題
+  function examHome(lv, lessons, nx) {
+    const M = window.MIND, rows = (M.lex && M.lex[lv]) || [], by = {}; let known = 0;
+    rows.forEach((r, i) => { const ok = Learn.level('w:' + lv + ':' + i) === 'ok'; if (ok) known++; String(r[6] || 'abs').split(',').forEach(s => { const x = by[s] || (by[s] = [0, 0]); x[1]++; if (ok) x[0]++; }); });
+    const G = M.gram.filter(g => g.lv === lv), gk = G.filter(g => Learn.level(g.id) === 'ok').length, dn = lessons.filter(u => u.complete).length, f = n => n.toLocaleString('en-US');
+    const sc = (M.SCENES || []).filter(s => by[s.id]).sort((a, b) => (a.id === 'abs') - (b.id === 'abs')), P = (a, b) => b ? a / b * 100 : 0;
+    return `<div class="cov">${App.pic('toriiR')}<div><b>${esc(lv)}</b><span>${f(known)}／${f(rows.length)} 個字記住了</span></div></div>
+      <h2 class="sh">照主題學<button type="button" data-lvpick>換級數</button></h2><div class="rows">${sc.map(s => wrow({ at: `data-sc="${s.id}" data-t="${esc(s.name)}"`, lv, pct: P(by[s.id][0], by[s.id][1]), t: s.name, n: by[s.id][0] + '／' + by[s.id][1] })).join('')}</div>
+      <h2 class="sh">文法和考題</h2><div class="rows">${wrow({ at: `data-go="kb" data-p='${JSON.stringify({ p: 'db', kind: 'gram', lv })}'`, lv, pct: P(gk, G.length), t: '文法', d: '句型和接法', n: gk + '／' + G.length })}
+        ${wrow({ at: `data-go="path" data-p='{"tab":"exam","k":"seq"}'`, lv, pct: P(dn, lessons.length), t: '照順序學', d: '單字和文法排好順序，一次一小組', n: dn + '／' + lessons.length })}
+        ${wrow({ at: 'data-go="challenge"', lv, pct: 0, t: '日檢考題', d: '小卷、分科、整套' })}</div>`;
+  }
+  // 旅遊：手冊六格（有圖）→ 地點 → 冒險地圖
+  const HB = [['move', 'train', '交通'], ['stay', 'room', '住宿'], ['eat', 'bowl', '餐廳'], ['shop', 'shop', '購物'], ['see', 'torii', '景點'], ['emer', 'city', '緊急求助']];
+  const travelHome = list => `<div class="tiles">${HB.map(([c, p, n]) => `<button type="button" data-pbc="${c}">${App.pic(p)}<b>${n}</b></button>`).join('')}</div>
+      <h2 class="sh">到店裡練習</h2><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}">${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
+      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b><small>大字給店員看</small></span>${App.ico('go', 'wr-go')}</button><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區、進店對話</small></span>${App.ico('go', 'wr-go')}</button></div>`;
+  function paint(body, tab, seqv) {
     const lv = lvNow();
     const list = units(tab, { lv });
     body._list = list;
@@ -632,11 +662,8 @@ function stageLine(ids) {
     const nx = nextOf(list);
     let html = '';
     if (tab === 'exam') {
-      const mock = list[list.length - 1], lessons = list.slice(0, -1), w = windowed(lessons, nx, 'exam' + lv);
-      const doneN = lessons.filter(u => u.complete).length;
-      html = `${examPath(lessons, nx, lv)}
-        <button type="button" class="pa-row" data-go="challenge">${App.ico('trophy')}<span><b>考題</b><small>20 分鐘模擬考・單科練習・整份模擬考</small></span><i aria-hidden="true">›</i></button>
-        <div class="pa-x"></div>`;
+      const lessons = list.slice(0, -1);
+      html = seqv ? examPath(lessons, nx, lv) + '<div class="pa-x"></div>' : examHome(lv, lessons, nx);
     } else if (tab === 'work') {
       const cur = nx ? nx.group : list[0].group, open = UI.bz == null ? cur : UI.bz;
       html = '';
@@ -644,8 +671,8 @@ function stageLine(ids) {
       [...window.BIZ.META].sort((a, b) => Number(b.id === cur) - Number(a.id === cur)).forEach(m => {
         const g = list.filter(u => u.group === m.id); if (!g.length) return;
         const dn = g.filter(u => u.complete).length, isOpen = open === m.id;
-        html += `<button type="button" class="pa-grp${isOpen ? ' on' : ''}" data-bz="${esc(m.id)}" aria-expanded="${isOpen}"><span aria-hidden="true">${esc(m.icon)}</span><b>${esc(m.title)}</b><small>${esc(m.lv)}${lvI(m.lv) >= lvI(lvNow()) && cur === m.id ? '・適合你' : ''}・${dn}／${g.length}</small>${window.BIZ.stars(m.id) ? `<span class="pa-st">${starTxt(window.BIZ.stars(m.id))}</span>` : ''}</button>`;
-        if (isOpen) html += grid(g, nx, true);
+        html += wrow({ at: `data-bz="${esc(m.id)}" aria-expanded="${isOpen}"`, lv: m.lv, pct: dn / g.length * 100, t: m.title, d: lvI(m.lv) >= lvI(lvNow()) && cur === m.id ? '適合你' : '', n: dn + '／' + g.length });
+        if (isOpen) html += `<div class="rows in">${g.map(u => card(u, nx && u.id === nx.id)).join('')}</div>`;
       });
 
     } else if (tab === 'fun') {
@@ -657,23 +684,15 @@ function stageLine(ids) {
     } else {
       const w = windowed(list, nx, tab);
       html = grid(w.shown, nx, tab === 'exam') + w.more;   // 日檢文法、商務單元標題長，兩欄會擠成五六行，改單欄
-      if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——第一屏就是街區地圖；地點清單只有名稱與 ★（不鎖、不排順序）
-        html = `<div class="pa-map" id="paMap"><p class="center muted pa-load">🚃 前往街區…</p></div>
-          <h3 class="pa-xh">📍 地點</h3><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}"><span aria-hidden="true">${esc(u.icon)}</span>${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
-`;   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
+      if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——手冊六格、到店練習、冒險地圖；地點清單只有名稱與 ★（不鎖、不排順序）
+        html = travelHome(list);   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
       }
-      if (tab === 'kana') html = (window.KanaPrep ? KanaPrep.mini() : '') + '<div class="pa-kt"></div><button type="button" class="pa-row" data-go="kana-quiz">' + App.ico('drill') + '<span><b>假名小考</b><small>聽音、看字 10 題</small></span><i aria-hidden="true">›</i></button><button type="button" class="pa-row" data-go="cards" data-deck="hira">' + App.ico('kana') + '<span><b>五十音字卡</b><small>平假名、片假名翻卡</small></span><i aria-hidden="true">›</i></button>';   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
+      if (tab === 'kana') html = '<div class="pa-kt"></div><div class="rows">' + navRow('book', '入門講義', '第一次學先看這個', 'data-go="kana-guide"') + navRow('pen', '訓練表', '照著寫、照著念', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '平假名、片假名翻卡', 'data-go="cards" data-deck="hira"') + '</div>' + (nx ? `<div class="cta"><button type="button" class="btn" data-go="kana-quiz">小考</button><button type="button" class="btn primary" data-u="${esc(nx.id)}">學 ${Math.max(1, (nx.total || 5) - (nx.done || 0)) || 5} 個</button></div>` : '<div class="cta"><button type="button" class="btn primary" data-go="kana-quiz">小考</button></div>');   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練表是選讀，不擋課
     }
-    if (tab === 'work') html += '<button type="button" class="pa-row" data-go="biz">' + App.ico('read') + '<span><b>商務閱讀</b><small>公司公告、Email、報告</small></span><i aria-hidden="true">›</i></button>';
-    html += '<button type="button" class="pa-row" data-go="path" data-tab="all">' + App.ico('learn') + `<span><b>全部課程</b><small>${COURSES.filter(c => c[0] !== tab).map(c => c[1]).join('、')}</small></span><i aria-hidden="true">›</i></button>`;
+    if (tab === 'work') html += '<h2 class="sh">其他</h2><div class="rows">' + navRow('read', '商務閱讀', '公司公告、Email、報告', 'data-go="biz"') + navRow('chat', '敬語', '尊敬、謙讓、丁寧', 'data-go="lookup" data-p=\'{"view":"keigo"}\'') + '</div>';
     body.innerHTML = html;
-    if (tab === 'travel') {
-      const m = body.querySelector('#paMap');
-      const go = () => window.World && World.districtInto ? World.districtInto(m) : null;
-      Promise.resolve(window.World && World.districtInto ? 0 : (window.Home && Home.need ? Home.need('play') : App.loadScript('js/world.js'))).then(go).catch(() => { if (m.isConnected) m.innerHTML = '<button type="button" class="btn block" data-go="play">🗾 打開冒險地圖</button>'; });
-    }
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
-    if (tab === 'exam') extras(body, 'exam', lv.toLowerCase());
+    if (tab === 'exam' && seqv) extras(body, 'exam', lv.toLowerCase());
     if (tab === 'kana') {   // 五十音表：以前這裡沒有呼叫，分頁上只剩講義與測驗
       const kt = body.querySelector('.pa-kt'), X0 = () => { const X = window.PathExtra; if (kt && kt.isConnected && X && X.kanaTable) X.kanaTable(kt); };
       if (window.PathExtra) X0(); else App.loadScript('js/classic.js').then(X0, () => { });
@@ -732,7 +751,7 @@ function stageLine(ids) {
       ${u.kind === 'travel' ? '<div class="pa-x"></div>' : ''}
       ${u.intro ? `<div class="pa-intro">${u.intro}</div>` : ''}
       ${u.more ? `<details class="pa-more-d"><summary>📘 ${esc(u.more.title)}</summary><div class="kn">${u.more.html}</div></details>` : ''}
-      ${u.kind !== 'kana' && u.kind !== 'travel' ? `<details class="pa-more-d"><summary>📋 這裡會學到（${u.items.length}）</summary><ul class="pa-items">${u.items.map(x => `<li class="s-${Learn.status(x.id)}"><span class="pa-jp"><b lang="ja">${esc(x.jp)}</b>${x.kana && x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}</span><span class="pa-zh">${esc(x.zh)}</span>${Learn.famHTML(x.id)}</li>`).join('')}</ul></details>` : ''}
+      ${u.kind !== 'kana' && u.kind !== 'travel' ? `<details class="pa-more-d"><summary>📋 這裡會學到（${u.items.length}）</summary><ul class="pa-items">${u.items.map(x => `<li class="wr">${Learn.bar(x.lv, x.id)}<span class="pa-jp"><b lang="ja">${App.ruby ? App.ruby(x.jp, x.kana) : esc(x.jp)}</b></span><span class="pa-zh">${esc(x.zh)}</span></li>`).join('')}</ul></details>` : ''}
       ${u.kind === 'biz' && !(nxt && nxt.route) ? `<button type="button" class="btn block pa-next" data-biz="${esc(u.biz)}">💬 對話演練＋Email（${esc(bizUnit(u.biz).title)}）›</button>` : ''}
       ${nxt && u.kind !== 'travel' ? `<button type="button" class="btn block pa-next" data-u="${esc(nxt.id)}">下一個：${esc(nxt.title)} ›</button>` : ''}
       ${sibs}

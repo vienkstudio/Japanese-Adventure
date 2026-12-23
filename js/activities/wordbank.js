@@ -164,7 +164,7 @@
           const ansEl = el.querySelector('.ac-wb-ans'), bankEl = el.querySelector('.ac-wb-bank');
           const chip = b => `<span class="jp" lang="ja">${esc(b.t)}</span>${b.r ? `<small class="ac-chip-ro">${esc(b.r)}</small>` : ''}`;
           const draw = () => {
-            ansEl.innerHTML = picked.length ? picked.map((b, k) => `<button type="button" class="ac-chip on" data-a="${k}">${chip(b)}</button>`).join('') : '<span class="ac-ph">（點下面的詞塊）</span>';
+            ansEl.innerHTML = picked.length ? picked.map((b, k) => `<button type="button" class="ac-chip on" data-a="${k}">${chip(b)}</button>`).join('') : '<span class="ac-ph">點下面的詞塊</span>';
             bankEl.innerHTML = bank.map((b, k) => `<button type="button" class="ac-chip" data-b="${k}"${picked.includes(b) ? ' disabled' : ''}>${chip(b)}</button>`).join('');
             ansEl.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { picked.splice(+x.dataset.a, 1); draw(); });
             bankEl.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { const b = bank[+x.dataset.b]; if (!picked.includes(b)) picked.push(b); draw(); if (picked.length === bank.length) check(); });
@@ -181,7 +181,7 @@
             const ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = ctx.showKana() ? ctx.kana(it) : '';
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 排對了！' : '✗ 正確的句子：'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(q.c.join(''))}</span>${kn ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>${ok ? '' : `<ul class="ac-why">${why(q.c, picked.map(b => b.t)).concat(it.hint ? [it.hint] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}`;
+            fb.innerHTML = `<p>${ok ? '答對了' : '正確的句子'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(q.c.join(''))}</span>${kn ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>${ok ? '' : `<ul class="ac-why">${why(q.c, picked.map(b => b.t)).concat(it.hint ? [it.hint] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}`;
             ctx.say(it);
             ctx.advance(ok, el, () => { n++; show(); }, 1200);
           };

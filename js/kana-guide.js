@@ -71,6 +71,33 @@
     paint(); document.addEventListener('themechange', paint);
   }
   const KEYS = new Set();   // 原檔掛在 document 的 keydown：離開頁面後失效
+  // V3.52.0 講義、訓練表的外觀跟全站一樣：白底黑字、細線、黑色藥丸按鈕；內容和操作不變（列印仍用原檔樣式）
+  const LOOK = `@media screen{
+    :host{--red:var(--text);--blue:var(--muted);--ink:var(--text);--soft:var(--chip);--line:var(--line2)}
+    .kg-body{background:none!important;color:var(--text);font-family:inherit;border-radius:0!important}
+    .kg-body .wrap{padding:0!important}
+    .kg-body header.cover{background:var(--chip);color:var(--text);border-radius:20px;padding:26px 20px;text-align:left}
+    .kg-body header.cover h1{font-size:1.6em!important}.kg-body .sun{background:#e2543a;width:84px;height:84px;right:-18px;top:-22px}
+    .kg-body header.cover p{max-width:80%;font-size:1em;color:var(--muted)}
+    .kg-body h1{text-align:left;color:var(--text);font-size:1.5em}.kg-body .sub{text-align:left;color:var(--muted)}
+    .kg-body section,.kg-body .panel,.kg-body nav.toc{background:none!important;border:0;border-radius:0;box-shadow:none;padding:8px 0!important}
+    .kg-body h2{border:0;padding:0;color:var(--text);font-size:1.3em}.kg-body h3{color:var(--text)}
+    .kg-body a{color:var(--text)}
+    .kg-body .tip,.kg-body .key{background:var(--chip);border:0;border-radius:16px;padding:14px 16px;color:var(--text)}
+    .kg-body .tabs,.kg-body .opt{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:18px;scrollbar-width:none;margin-bottom:6px}
+    .kg-body .tabs button,.kg-body .opt button,.kg-body .tabs button.on,.kg-body .opt button.on{flex:none;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--faint);font-weight:500;white-space:nowrap}
+    .kg-body .tabs button.on,.kg-body .opt button.on{color:var(--text);font-weight:700;background:linear-gradient(var(--text),var(--text)) 0 100%/100% 2.5px no-repeat}
+    .kg-body .opt label{flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--muted)}
+    .kg-body .ctrl button,.kg-body .btn{min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--chip);color:var(--text);font-weight:700}
+    .kg-body td,.kg-body th{border-color:var(--line)!important}.kg-body th,.kg-body table.grid th{background:none!important;color:var(--faint);font-weight:500}
+    .kg-body .cell .r,.kg-body .cell .h,.kg-body .cell .k small,.kg-body .card .r,.kg-body .card .kk{color:var(--faint);font-weight:400}
+    .kg-body .cell .k,.kg-body .card .k{font-weight:500}.kg-body .cell:hover{background:var(--chip)}.kg-body .cell.done{background:var(--chip)}
+    .kg-body .card{border:0;border-radius:14px;background:var(--chip);box-shadow:none}.kg-body .card .h{background:none;color:var(--muted);padding:0}.kg-body .card.empty{background:none}
+    .kg-body .script-box{border:0;background:var(--chip);border-radius:16px}
+    .kg-body .flash .f,.kg-body .flash .b{border:0;background:var(--bg);box-shadow:0 6px 28px rgb(0 0 0/.12);color:var(--text)}
+    .kg-body .flash .b .r,.kg-body .flash .b .h{color:var(--text)}
+    .kg-body .choices button{border:1px solid var(--line2);border-radius:16px;background:var(--bg);color:var(--text)}
+  }`;
 
   function render(el, params, name) {
     params = params || {};
@@ -96,6 +123,9 @@
         @media(max-width:420px){.kg-body h1{font-size:1.6em!important}.kg-body section{padding:16px 14px!important}}</style>
         <div class="kg-body">${doc.body.innerHTML}</div>`;
       darkDoc(root, scopeCSS(css), host);
+      { const s = document.createElement('style'); s.textContent = LOOK; root.appendChild(s);
+        // 標題、目錄、按鈕的 emoji 拿掉；字形聯想用的圖保留（那是內容）
+        root.querySelectorAll('header.cover,nav.toc,h1,h2,h3,.sub,.tabs,.opt,.ctrl,.btn').forEach(x => { const w = document.createTreeWalker(x, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode, v = t.nodeValue.replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\u200D\uFE0F\p{Extended_Pictographic}\p{Emoji_Modifier}]*\s?/gu, ''); if (v !== t.nodeValue) t.nodeValue = v; } }); }   // V3.52.0 和全站同一種外觀
       // 原檔互連連結 → App 路由
       root.querySelectorAll('a[href]').forEach(a => {
         const h = decodeURIComponent(a.getAttribute('href') || '');

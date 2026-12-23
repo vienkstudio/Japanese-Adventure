@@ -4,7 +4,7 @@ const rd=f=>fs.readFileSync(path.join(root,f),'utf8');
 const words=fs.readdirSync(path.join(root,'data/dictionary')).filter(f=>/^words-.*json$/.test(f)).flatMap(f=>JSON.parse(rd('data/dictionary/'+f)));
 const mixed=words.find(w=>w[10]?.source==='mixed'),self=words.find(w=>w[10]?.source==='self');
 assert.ok(mixed && self,'來源必須區分混合補充及純自編');
-let modal='';const c={console,window:null,setTimeout,clearTimeout,AbortController,App:{esc:s=>String(s||''),bi:s=>s,trackBtn:()=>'',register:()=>{},modal:s=>{modal=s}}};c.window=c;vm.createContext(c);
+let modal='';const c={console,window:null,setTimeout,clearTimeout,AbortController,Learn:{bar:()=>''},App:{ruby:s=>String(s||''),esc:s=>String(s||''),bi:s=>s,trackBtn:()=>'',register:()=>{},modal:s=>{modal=s}}};c.window=c;vm.createContext(c);
 const code=rd('js/lookup.js').replace('window.Lookup = { search:', 'window.__card = catalogCard; window.__catalogHTML = catalogHTML; window.__catalogSet = x => {CATALOG=x}; window.Lookup = { search:');
 vm.runInContext(code,c);
 const toObj=w=>({jp:w[0],kana:w[1],zh:w[2],lv:w[5],id:w[6],origin:w[10]?.source});

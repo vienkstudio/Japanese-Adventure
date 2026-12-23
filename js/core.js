@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.49.0';
+  const APP_VERSION = '3.52.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -17,7 +17,7 @@
   const LV_DESC = { zero: '從五十音開始，每個字都有讀音和中文', n5: '看得懂假名，想學旅行常用句', n4: '會說簡單的句子，想更自然', n3: '能日常對話，想聽懂店員的各種說法', n2: '能用敬語，想練交涉與正式場合', n1: '幾乎沒問題，想挑戰言外之意' };
   const ASSIST_DEF = { zero: 'full', n5: 'full', n4: 'some', n3: 'some', n2: 'none', n1: 'none' };   // N3 仍給讀音（N2 以上漢字多），中文收在提示
   const OLD2LV = { K0: 'zero', N5: 'n5', N4: 'n4', N3: 'n3', N2: 'n2', N1: 'n1' };
-  const PALETTES = ['coral', 'sakura', 'matcha', 'ocean', 'lavender', 'mono'];
+  const PALETTES = ['mono', 'coral', 'sakura', 'matcha', 'ocean', 'lavender'];
   const UI_KEY = 'jpQuest.ui';
   function normProfile(p) {
     p = p && typeof p === 'object' ? p : {};
@@ -61,9 +61,10 @@
     if (!st.profile || typeof st.profile !== 'object') st.profile = profileFromOld(st); else normProfile(st.profile);
     if (!st.profile.placed && st.xp > 0) st.profile.placed = true;
     syncOld(st);
-    st.ui = Object.assign({ theme: 'system', palette: 'coral', fs: 'm' }, st.ui && typeof st.ui === 'object' ? st.ui : {});
+    st.ui = Object.assign({ theme: 'system', palette: 'mono', fs: 'm' }, st.ui && typeof st.ui === 'object' ? st.ui : {});
     if (!['system', 'light', 'dark'].includes(st.ui.theme)) st.ui.theme = 'system';
-    if (!PALETTES.includes(st.ui.palette)) st.ui.palette = 'coral';
+    if (!PALETTES.includes(st.ui.palette) || (!st.ui.v3 && st.ui.palette === 'coral')) st.ui.palette = 'mono';   // V3.52.0 新預設：原本用舊預設（珊瑚）的換成黑白一次，之後自己選的不動
+    st.ui.v3 = 1;
     if (!['s', 'm', 'l', 'xl'].includes(st.ui.fs)) st.ui.fs = 'm';
     // 交接包（V3.32.0 本機版）的個人備註 App.state.wordNotes {id:{text,jp,kana,zh}} → 併入 S.wnote（jp|kana）；同一字兩邊都有就合併文字，不丟任何一邊
     if (st.wordNotes && typeof st.wordNotes === 'object' && !Array.isArray(st.wordNotes)) {
@@ -205,6 +206,13 @@
     while (b < S.length - a && b < r.length - a && !KJ.test(S[S.length - 1 - b]) && h[S.length - 1 - b] === r[r.length - 1 - b]) b++;
     const mid = S.slice(a, S.length - b), mr = r.slice(a, r.length - b);
     if (!mid || !mr) return esc(S);
+    // V3.52.0 整句：假名當定位點，讀音只放在漢字上面；對不起來的長句不硬標（由呼叫端另列讀音）
+    const run = S.match(/[ぁ-ゖァ-ヺー]+|[\s、。！？!?,.・「」『』（）()〜~…]+|[^ぁ-ゖァ-ヺー\s、。！？!?,.・「」『』（）()〜~…]+/g) || [], isK = x => /[ぁ-ゖァ-ヺー]/.test(x[0]), isP = x => /^[\s、。！？!?,.・「」『』（）()〜~…]/.test(x);
+    if (run.length > 1) {
+      const hit = r.replace(/[\s、。！？!?,.・「」『』（）()〜~…]/g, '').match(new RegExp('^' + run.map(x => isP(x) ? '' : isK(x) ? hira(x) : '(.+?)').join('') + '$'));
+      if (hit) { let k = 0; return run.map(x => isK(x) || isP(x) ? esc(x) : (y => KJ.test(x) ? `<ruby>${esc(x)}<rt>${esc(y)}</rt></ruby>` : esc(x))(hit[++k])).join(''); }
+      if (S.length > 10) return esc(S);
+    }
     const m = mid.match(/^([㐀-鿿々]+)([ぁ-ゟ]+)([㐀-鿿々]+)$/);
     if (m) { const k = mr.indexOf(m[2], 1); if (k > 0 && mr.length - k - m[2].length > 0) return esc(S.slice(0, a)) + `<ruby>${esc(m[1])}<rt>${esc(mr.slice(0, k))}</rt></ruby>${esc(m[2])}<ruby>${esc(m[3])}<rt>${esc(mr.slice(k + m[2].length))}</rt></ruby>` + esc(S.slice(S.length - b)); }
     return esc(S.slice(0, a)) + `<ruby>${esc(mid)}<rt>${esc(mr)}</rt></ruby>` + esc(S.slice(S.length - b));
@@ -598,25 +606,25 @@
    * opts: {title, stars, correct, total, gained, wrong:[trackerItem], retry:fn, next:{label, route, params}, back:{label, route, params}}
    */
   //   和活動框架的結算（Activity endScreen）同一套版面：大表情＋標題＋答對／答對率／明天到期／連勝＋星星＋XP＋要再記的字
+  const wrongRow = w => `<div class="wr">${window.Learn && Learn.bar ? Learn.bar(w.lv, w.id) : ''}<span class="wr-t"><b lang="ja">${w.type === 'kana' ? esc(w.kana || w.jp) : ruby(w.jp, w.kana)}</b><span>${esc(w.type === 'kana' ? w.romaji || w.zh || '' : w.zh || w.romaji || '')}</span></span></div>`;
   function showResult(opts) {
     const wrong = (opts.wrong || []), n = opts.stars || 0, tot = opts.total, rate = tot ? Math.round((opts.correct || 0) / tot * 100) : null;
-    if (!document.querySelector('link[href="css/activity.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/activity.css'; document.head.appendChild(l); }
+    if (!document.querySelector('link[href="css/activity.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/activity.css'; document.head.insertBefore(l, document.getElementById('themeCss')); }
     let dueT = 0; try { dueT = window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0; } catch (e) { }
     const sk = (window.App && App.streakInfo) ? App.streakInfo().days : 0;
     const html = `<div class="result ac-end${n >= 3 ? ' ac-gold' : ''}">
-      <p class="ac-big" aria-hidden="true">${n >= 2 || (rate != null && rate >= 70) ? '🎉' : n ? '🙂' : '💪'}</p>
       <h2>${esc(opts.title || (n ? '過關！' : '再試一次'))}</h2>
-      <div class="ac-sum">${tot != null ? `<div><b>${opts.correct}／${tot}</b><small>答對</small></div><div><b>${rate}%</b><small>答對率</small></div>` : ''}<div><b>${dueT}</b><small>明天要複習</small></div><div><b>🔥${sk}</b><small>連勝天數</small></div></div>
-      <div class="ac-stars" role="img" aria-label="${n} 顆星">${[0, 1, 2].map(i => `<span class="ac-star${i < n ? ' on' : ''}" style="--i:${i}" aria-hidden="true">${i < n ? '⭐' : '☆'}</span>`).join('')}</div>
-
+      ${rate != null ? `<div class="sc"><b>${rate}<small>%</small></b><span>${opts.prev != null ? '上次 ' + opts.prev + '%' : `答對 ${opts.correct}／${tot}`}</span></div>` : ''}
+      <p class="sum-why">明天要複習 ${dueT} 個・連續 ${sk} 天</p>
+      ${opts.top || ''}
       ${opts.note ? `<div class="result-note">${opts.note}</div>` : ''}
-      ${wrong.length ? `<div class="ac-wrong"><p>要再記一下（已排進複習）</p><ul>${wrong.slice(0, 6).map(w => `<li><span class="jp" lang="ja">${esc(w.jp)}</span><small>${esc(w.zh || w.romaji || '')}</small></li>`).join('')}</ul></div>` : ''}
+      ${wrong.length ? `<h3 class="sh">先補這些<small>錯 ${wrong.length} 個，已放進複習</small></h3><div class="rows">${wrong.slice(0, 6).map(wrongRow).join('')}</div>` : ''}
     </div>`;
     const btns = [];
-    if (opts.retry) btns.push({ label: '🔄 再玩一次', onClick: opts.retry });
+    if (opts.retry) btns.push({ label: '再做一次', onClick: opts.retry });
     if (opts.back) btns.push({ label: opts.back.label || '返回', onClick: () => opts.back.route ? go(opts.back.route, opts.back.params) : back() });
     if (opts.next) btns.push({ label: opts.next.label || '下一站 ➜', cls: 'primary', onClick: () => go(opts.next.route, opts.next.params) });
-    if (opts.ok || !btns.length) btns.push({ label: opts.ok || '確定', cls: 'primary' });
+    if (opts.ok || !btns.length) btns.push({ label: opts.ok || '確定', cls: opts.next ? '' : 'primary' });
     return modal(html, btns);
   }
 
@@ -744,7 +752,9 @@
   // 導覽圖示：線條 SVG（stroke=currentColor，跟主題變色）；沒列在這裡的路由用 emoji
   const NAV_SVG = {
     home: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5',
-    path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5 5-2z',
+    path: 'M6.500 19a2 2 0 1 0 0-.01M8.500 19H15a3 3 0 0 0 0-6.500H9a3 3 0 0 1 0-6.500h6.500M17.500 6a2 2 0 1 0 0-.01',
+    back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', go: 'M9 5l7 7-7 7', dots: 'M5.500 12h.01M12 12h.01M18.500 12h.01', caret: 'M6 9l6 6 6-6', heart: 'M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z',
+    mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', doc: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', pic: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5', sort: 'M5 7h5v4H5zM13 7h6v4h-6zM5 14h8v4H5z', sign: 'M12 3v18M6 5h11l3 3-3 3H6z', aiu: 'M5 7h14M10 4c0 9 .5 12-3 15M16 10c-2 6-6 9-9 8s-1-6 4-6 8 2 7 6', list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01',
     lookup: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
     games: 'M6 9h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 15h-4l-1.8 2A3 3 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 14h.01',
     me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5',
@@ -787,15 +797,31 @@
     tree: 'M9 4h6v5H9zM3 15h6v5H3zm12 0h6v5h-6zM6 15v-3h12v3m-6-3V9',
     swap: 'M4 8h16l-4-4m4 12H4l4 4',
     settings: 'M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6m8 4v6',
+    tri: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', stop: 'M7 7h10v10H7z', bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.5 1 1.200 1 2.100h5c0-.9.4-1.600 1-2.100A6 6 0 0 0 12 3z', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', slow: 'M12 5v7l4 3M4.500 9a8 8 0 1 1-.5 3.500', trash: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13',
     practice: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'
   };
   const ico = (n, cls) => NAV_SVG[n] ? `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : '';
   // V3.41.0 吉祥物「富士爪」：Logo 的富士山肉球加上臉；mood＝ok（笑）、ng（加油）、cheer（舉手）、idle
-  // V3.44.1（介面對照複測 P1-c）按鈕上的分類 emoji 換成同一套 SVG：只換「按鈕圖示位置」（下面幾個 selector 的第一個圖示），內文、文章插圖、程度與語音的表情不動
-  const EMO_ICO = { '🔤': 'kana', '🧩': 'grammar', '📄': 'read', '🎧': 'listen', '📝': 'exam', '📋': 'paste', '🔗': 'link', '🧳': 'travel', '💼': 'work', '🎵': 'song', '🎬': 'video', '📺': 'video', '📖': 'book', '🎮': 'games', '🔍': 'lookup' };
-  const ICO_SEL = '.ch-item > .ic, .rd-act > span:first-child, .ob-goal > span:first-child, .ob-opt[data-goal] > span:first-child';
-  function icoize(root) {
-    (root || document).querySelectorAll(ICO_SEL).forEach(e => { if (e.querySelector('svg')) return; const k = e.textContent.trim().replace(/\uFE0F/g, ''); if (EMO_ICO[k]) { e.innerHTML = ico(EMO_ICO[k]); e.classList.add('ico-w'); } });
+  // V3.52.0 介面不用 emoji：單獨當圖示的換成同一套線條圖示（沒有對應的就不顯示），夾在文字裡的拿掉。畫面更新時同一刻處理，不會閃。
+  // 不動的地方：本身就是圖的內容（看圖選字、冒險地圖、遊戲畫面、情境人物，或標了 data-emo 的區塊）
+  const EMO_ICO = { '🔤': 'kana', '🧩': 'grammar', '📄': 'read', '🎧': 'listen', '📝': 'exam', '📋': 'paste', '🔗': 'link', '🧳': 'travel', '💼': 'work', '🎵': 'song', '🎬': 'video', '📺': 'video', '📖': 'book', '🎮': 'games', '🔍': 'lookup', '🔎': 'lookup',
+    '🔊': 'speaker', '🔈': 'speaker', '🔉': 'speaker', '📢': 'speaker', '🔇': 'speaker', '🎤': 'mic', '🎙': 'mic', '🗣': 'mic', '▶': 'tri', '⏸': 'pause', '⏹': 'stop', '🔁': 'review', '🔄': 'review', '⟳': 'review', '♥': 'heart', '♡': 'heart', '❤': 'heart', '📘': 'dict', '📗': 'dict', '📕': 'dict', '📚': 'dict',
+    '⏱': 'clock', '⏰': 'clock', '🕘': 'clock', '🕒': 'clock', '🏆': 'trophy', '🏅': 'trophy', '🗺': 'play', '🗾': 'play', '🚃': 'move', '🚉': 'move', '🍜': 'eat', '🍱': 'eat', '🛍': 'shop', '🛒': 'shop', '🏪': 'shop', '🏨': 'stay', '⛩': 'see', '🆘': 'sos', '💬': 'chat', '🧭': 'path', '👤': 'me', '💾': 'offline', '📥': 'offline',
+    '💡': 'bulb', '✏': 'pen', '✍': 'pen', '🖋': 'pen', '🐢': 'slow', '✕': 'x', '⋯': 'dots', '＋': 'plus', '⭐': 'star', '🔢': 'list', '📰': 'read', '🗞': 'read', '📇': 'cards', '🎴': 'cards', '🎯': 'drill', '🌳': 'tree', '⚙': 'settings', '🪧': 'sign', '🏮': 'sign', '📌': 'plus', '🗑': 'trash', '☎': 'chat', '✉': 'chat' };
+  const EMO_RX = /[\u{1F300}-\u{1FAFF}\u2600-\u2712\u2716\u2728\u2733-\u2764\u2795-\u2797\u2B50\u2B55\u23E9-\u23FA\u231A\u231B\u25B6\u25C0]/u, EMO_ALL = /(?:[\u{1F300}-\u{1FAFF}\u2600-\u2712\u2716\u2728\u2733-\u2764\u2795-\u2797\u2B50\u2B55\u23E9-\u23FA\u231A\u231B\u25B6\u25C0][\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]*)+[ \u3000]?/gu;
+  const EMO_SOLO = /^(?:[♥♡⟳✕⋯＋★☆])$/, EMO_KEEP = '[data-emo],[lang=ja],.ac-pic,.sc-who,svg,script,style,textarea,#main.route-play,#main.route-town,#main.route-event,#main.route-world,#main.route-games-play,.wd,.gm-stage,.stamp';
+  function deco(root) {
+    if (!root || root.nodeType === 3) root = root && root.parentElement; if (!root || root.nodeType !== 1 || !root.isConnected || root.closest(EMO_KEEP)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) { const v = w.currentNode.nodeValue; if (EMO_RX.test(v) || EMO_SOLO.test(v.trim())) L.push(w.currentNode); }
+    L.forEach(t => {
+      const p = t.parentElement; if (!p || p.closest(EMO_KEEP)) return;
+      const s = t.nodeValue.replace(/[\uFE0F]/g, ''), solo = s.trim(), n = p.childNodes.length === 1 || p.matches('button,a,summary,span,i') ? EMO_ICO[solo] : '';
+      if (n && NAV_SVG[n]) { const b = document.createElement('i'); b.className = 'emo-i' + (solo === '♥' ? ' fill' : ''); b.setAttribute('aria-hidden', 'true'); b.innerHTML = ico(n); t.replaceWith(b); return; }
+      if (EMO_SOLO.test(solo)) return;
+      const out = s.replace(/✅/g, '✓').replace(/❌/g, '✕').replace(EMO_ALL, '');
+      if (out === t.nodeValue) return;
+      t.nodeValue = out; if (!p.textContent.trim() && !p.children.length && !p.matches('button,a,td,th,li')) p.classList.add('emo-0');
+    });
   }
   // V3.45.0 使用者：「功能提示在右上角以燈泡顯示即可」——頁面裡的操作說明收起來，頂列出現 💡，點了才看
   const HINT_SEL = '.rd-hint, .sg-help, [data-hint]';
@@ -807,7 +833,7 @@
       b.onclick = () => { const t = [...new Set([...document.querySelectorAll('#main .hint-off')].map(e => (e.dataset.hint || e.textContent || '').trim()).filter(Boolean))]; modal(`<h2>💡 小提示</h2><ul class="hint-list">${t.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, [{ label: '知道了', cls: 'primary' }]); }; }
     b.hidden = !tips.length;
   }
-  let icoT = 0; try { new MutationObserver(() => { clearTimeout(icoT); icoT = setTimeout(() => { icoize(document.getElementById('main')); hintScan(); }, 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
+  let icoT = 0; try { new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => deco(n))); clearTimeout(icoT); icoT = setTimeout(hintScan, 30); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
   function mascot(mood, size) {
     const m = mood || 'idle', z = size || 64;
     const face = m === 'ng' ? '<path d="M25 42l4 2M39 42l-4 2" style="stroke:var(--card);stroke-width:2.4;stroke-linecap:round;fill:none"/><circle cx="27" cy="46" r="2.2" style="fill:var(--card)"/><circle cx="37" cy="46" r="2.2" style="fill:var(--card)"/><path d="M28.5 53c2-1.5 5-1.5 7 0" style="stroke:var(--card);stroke-width:2.2;stroke-linecap:round;fill:none"/>'
@@ -818,16 +844,15 @@
   function renderNav() {
     const nav = document.getElementById('nav');
     if (!nav) return;
-    const cur0 = parseHash().name, r0 = routes[cur0];
-    const SEC_R = { home: 'home', learn: 'path', lookup: 'lookup', games: 'games', me: 'me' };
+    const cur0 = parseHash().name;
     let cur = '';
-    try { const L = window.NAV && NAV.locate(cur0, parseHash().params); if (L && L.sec) cur = SEC_R[L.sec.id] || ''; } catch (e) { }   // 底部亮燈＝麵包屑同一來源（NAV.locate）
-    if (!cur) { let x = cur0; for (let i = 0; i < 4 && x && routes[x] && !routes[x].nav; i++) x = routes[x].navParent; cur = x && routes[x] && routes[x].nav ? x : 'home'; }
-    nav.innerHTML = order.filter(n => routes[n].nav).sort((a, b) => (routes[a].navOrder || 9) - (routes[b].navOrder || 9)).map(n => {
-      const r = routes[n];
-      return `<a href="#${n}" data-route="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni">${NAV_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[n]}"/></svg>` : r.icon || ''}</span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span></a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
+    try { const L = window.NAV && NAV.locate(cur0, parseHash().params); if (L && L.sec) cur = L.sec.id; } catch (e) { }   // 底部亮燈＝麵包屑同一來源（NAV.locate）
+    // V3.52.0 底列五格：首頁／課程／辭典／練習／影音（NAV.BAR）；我的、搜尋在右上角
+    nav.innerHTML = ((window.NAV && NAV.BAR) || []).map(([n, ic, title, route]) => {
+      const r = { title };
+      return `<a href="#${route}" data-bar="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[ic]}"/></svg></span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span></a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
     }).join('');
-    nav.querySelectorAll('a[data-route]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.route); });
+    nav.querySelectorAll('a[data-bar]').forEach(a => a.onclick = e => { e.preventDefault(); NAV.bar(a.dataset.bar); });
     const logo = document.querySelector('#top .logo'); if (logo) logo.onclick = e => { e.preventDefault(); go('home'); };
     const pc = document.getElementById('playerChip');
     if (pc) {
@@ -836,7 +861,7 @@
       pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(now)}</b><i aria-hidden="true"></i></button>`;
       document.getElementById('lvBtn').onclick = () => window.Home && Home.pick && Home.pick();
       let bk = document.getElementById('backBtn');
-      if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.textContent = '←'; const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
+      if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.setAttribute('aria-label', '回上一頁'); bk.innerHTML = ico('back'); const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
       bk.hidden = window.NAV && NAV.isMain ? NAV.isMain(cur0, parseHash().params) : !!routes[cur0]?.nav;   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
     }
   }
@@ -845,7 +870,7 @@
   function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
   function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
   /* ---- 介面日中比例：依程度自動（零基礎～N4 中文、N3 中文＋小字日文、N2／N1 日文為主＋小字中文）；設定可改 S.ui.jz ---- */
-  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '旅遊': '旅行', '旅遊手冊': '旅行ガイド', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
+  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '課程': 'コース', '辭典': '辞書', '練習': '練習', '影音': '動画・歌', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '旅遊': '旅行', '旅遊手冊': '旅行ガイド', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
   // V3.42.0（介面對照 P2⑧）雙語副標（JLPT、ビジネス、今日の練習）預設關閉，所有程度都只顯示中文；想要日文到設定開
   const JZ_DEF = { zero: 'zh', n5: 'zh', n4: 'zh', n3: 'zh', n2: 'zh', n1: 'zh' };
   function jzMode() { const m = S.ui && S.ui.jz; return ['zh', 'mix', 'ja'].includes(m) ? m : JZ_DEF[(S.profile || {}).lv] || 'zh'; }
@@ -895,7 +920,7 @@
     const u = S.ui || {}, h = document.documentElement;
     if (u.motion === 'reduce') h.dataset.motion = 'reduce'; else delete h.dataset.motion;
     if (u.theme === 'light' || u.theme === 'dark') h.dataset.theme = u.theme; else delete h.dataset.theme;
-    h.dataset.palette = u.palette || 'coral';
+    h.dataset.palette = u.palette || 'mono';
     h.dataset.jz = jzMode(); h.dataset.lv = (S.profile || {}).lv || 'zero';
     if (u.fs && u.fs !== 'm') h.dataset.fs = u.fs; else delete h.dataset.fs;
     LS.set(UI_KEY, JSON.stringify({ theme: u.theme, palette: u.palette, fs: u.fs }));
@@ -1265,7 +1290,7 @@
 
   window.App = {
     get state() { return S; },
-    VERSION: APP_VERSION, failHTML, ruby,
+    VERSION: APP_VERSION, failHTML, ruby, wrongRow,
     LEVELS, get TITLES() { return titles(); }, TITLE_SETS, titleKey, levelOf,
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,

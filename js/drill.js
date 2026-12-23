@@ -251,13 +251,13 @@
     const o = OPT(), best = App.state.drill || {}, t = (p || {}).t, list = (HUB[t] || ['clerk', 'num', 'shadow', 'sign']).filter(k => k !== 'shadow' || SR);
     const rates = [[0.7, '慢'], [0.85, '正常'], [1.05, '快']], cur = o.f || (o.f = {});
     el.innerHTML = `<section class="dr">
-      <h1 class="dr-h">${t === 'sign' ? '🪧 看標示' : '🎧 聽力特訓'}</h1>${t !== 'sign' && App.voiceHTML ? App.voiceHTML() : ''}
+      <h1 class="vh">${t === 'sign' ? '看標示' : '聽力特訓'}</h1>${t !== 'sign' && App.voiceHTML ? App.voiceHTML() : ''}
       ${list.map(k => { const M = MODES[k], b = best[k] || 0, fs = M.filters(); return `<div class="dr-card">
-        <h2>${M.icon} ${esc(M.name)}<small>${b ? '✓ 做過' : ''}</small></h2>
-        <p>${esc(M.desc)}</p>
+        ${App.ico({ clerk: 'speaker', num: 'list', shadow: 'mic', sign: 'sign' }[k])}<div><h2>${esc(M.name)}<small>${b ? '做過了' : ''}</small></h2>
+        <p>${esc(M.desc)}</p></div>
         <div class="dr-run"><select data-fs="${k}" aria-label="${esc(M.name)}的範圍">${fs.map(([f, n]) => `<option value="${esc(f)}"${f === (cur[k] || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="btn primary" data-m="${k}">開始</button></div>
       </div>`; }).join('')}
-      ${t === 'sign' ? '' : `<div class="dr-set"><div class="dr-g"><span>提示</span><button type="button" class="dr-tg${o.hint ? ' on' : ''}" id="dr-hint">${o.hint ? '👀 顯示文字' : '🙈 只聽聲音'}</button>
+      ${t === 'sign' ? '' : `<div class="dr-set"><div class="dr-g"><span>提示</span><button type="button" class="dr-tg${o.hint ? ' on' : ''}" id="dr-hint">${o.hint ? '顯示文字' : '只聽聲音'}</button>
         </div><div class="dr-g"><span>語速</span>${rates.map(([r, n]) => `<button type="button" class="dr-tg${o.rate === r ? ' on' : ''}" data-rate="${r}">${n}</button>`).join('')}</div></div>`}
     </section>`;
     const h = el.querySelector('#dr-hint'); if (h) h.onclick = () => { o.hint = !o.hint; App.save(); renderHub(el, p); };

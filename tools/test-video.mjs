@@ -65,7 +65,7 @@ ok(V.decode(enc([0xA7, 0x41, 0xA6, 0x6E])) === '你好', 'Big5');
 {
   const S = rd('js/songs.js'), I = rd('index.html'), PJ = rd('js/path.js');
   ok(/r\('videos'/.test(I) && /r\('video'/.test(I) && I.includes("'data/videos.js', 'js/videos.js'"), 'index.html 要登記影片路由');
-  ok(PJ.includes("video: 'videos'") && rd('js/nav.js').includes("['media', '影音', 'videos', {}]"), '學習分頁「影音」要進影片');   // V3.48.0 學習 4 分頁
+  ok(PJ.includes("video: 'videos'") && rd('js/nav.js').includes("['media', 'video', '影音', 'videos', {}]"), '學習分頁「影音」要進影片');   // V3.52.0 底部「影音」
   ok(/idx = idx\.filter\(x => !x\.cat\)/.test(S), '我的歌曲不能混進影片');
   ok(!/https?:\/\/[^'"`\s]*(timedtext|get_transcript)/.test(S + rd('js/videos.js')), '不能抓 YouTube 字幕');
 }

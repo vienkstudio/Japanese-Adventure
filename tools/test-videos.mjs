@@ -61,7 +61,7 @@ ok(V.decode(new TextEncoder().encode('こんにちは').buffer) === 'こんに�
 // 4) 入口：路由、學習分頁、搜尋、離線清單
 const H = rd('index.html'), N = rd('js/nav.js'), PA = rd('js/path.js'), SRC = rd('docs/資料來源.md');
 ok(/r\('videos'/.test(H) && /r\('video'/.test(H) && H.includes("'data/videos.js', 'js/videos.js'"), 'index.html 登記 videos／video 與檔案');
-ok(PA.includes("video: 'videos'") && N.includes("['media', '影音', 'videos', {}]") && N.includes("['videos', '影片']"), '學習分頁「影音 › 影片」');   // V3.48.0 學習 4 分頁
+ok(PA.includes("video: 'videos'") && N.includes("['media', 'video', '影音', 'videos', {}]") && N.includes("['videos', '影片']"), '學習分頁「影音 › 影片」');   // V3.52.0 底部「影音」
 ['日劇', 'アニメ', '動畫', '字幕'].forEach(w => ok(N.includes(`'${w}'`), '搜尋別名缺 ' + w));
 ok(/youtube/i.test(SRC), 'docs/資料來源.md 要寫影片來源');
 

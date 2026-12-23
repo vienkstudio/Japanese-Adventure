@@ -205,7 +205,7 @@
     const t = App.today(), d = App.state.cardDay && App.state.cardDay.d === t ? App.state.cardDay : { d: t, n: 0 };
     d.n++; App.state.cardDay = d; App.save();
   }
-  const FAM = [['all', '全部'], ...Learn.LEVELS.map(([k, n]) => [k, ({ no: '★ ', mid: '★★ ', ok: '★★★ ' }[k] || '') + n])];
+  const FAM = [['all', '全部'], ...Learn.LEVELS.map(([k, n]) => [k, n])];
   const N_MEM = 6, N_QUIZ = 10;
   const asItem = x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : x.kind === 'phrase' || x.kind === 'sent' || x.kind === 'idiom' || x.kind === 'proverb' ? 'phrase' : /^kana:/.test(x.id) ? 'kana' : /^p:|^phrase:/.test(x.id) ? 'phrase' : /^g:/.test(x.id) ? 'grammar' : 'vocab', source: x.source || '字卡' });
   function cardsView(body) {
@@ -227,12 +227,12 @@
       </div>
       ${list.length ? `<div class="c-go"><button type="button" class="btn primary" id="cRev">背 ${Math.min(N_MEM, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">考 ${Math.min(N_QUIZ, list.length)} 題</button>` : ''}</div>` : ''}
       ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false"><div class="c-in">
-          <div class="c-face"><div class="c-top"><span>${UI.ci + 1} / ${list.length}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
+          <div class="c-face">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${UI.ci + 1} / ${list.length}</span></div>
             ${c.emoji ? `<div style="font-size:2em">${esc(c.emoji)}</div>` : ''}
-            <div class="c-jp jp"><span class="lv-u ${lvCls(c.lv)}">${esc(c.jp)}</span></div></div>
-          <div class="c-face c-back" aria-hidden="true"><div class="c-top"><span>${esc(c.source || '')}</span>${c.kind === 'kana' ? '' : lvBadge(c.lv)}</div>
-            ${c.kana && c.kana !== c.jp ? `<div class="jp" style="font-size:1.4em">${esc(c.kana)}</div>` : ''}
-            <div class="muted">${esc(c.romaji || '')}</div>
+            <div class="c-jp jp" lang="ja">${esc(c.jp)}</div></div>
+          <div class="c-face c-back" aria-hidden="true">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${esc(c.source || '')}</span></div>
+            <div class="c-jp jp" lang="ja">${App.ruby(c.jp, c.kana)}</div>
+            ${c.kind === 'kana' ? `<div class="muted">${esc(c.romaji || '')}</div>` : ''}
             <div style="font-size:1.3em;font-weight:900;margin:4px 0">${esc(c.zh)}</div>
             ${c.hint ? `<div style="font-size:.85em;color:var(--warn)">${esc(c.hint)}</div>` : ''}
             ${c.ex ? `<div class="c-ex"><span class="jp">${esc(c.ex)}</span>${c.exzh ? `<br><small class="muted">${esc(c.exzh)}</small>` : ''}</div>` : ''}

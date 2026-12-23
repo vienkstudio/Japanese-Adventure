@@ -142,6 +142,44 @@
     return /^[\w-]{11}$/.test(id || '') ? id : '';
   }
 
+  // ---------- YouTube／YouTube Music 播放清單 ----------
+  // 清單裡有哪些影片由官方嵌入播放器回報（不用金鑰、不抓網頁）；清單名稱用 oEmbed
+  function playlistID(value) {
+    const url = publicURL(value);
+    if (!url || !['youtu.be', 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.youtube-nocookie.com'].includes(url.hostname)) return '';
+    const id = url.searchParams.get('list') || url.pathname.match(/^\/browse\/VL([^/]+)/)?.[1] || '';
+    return /^[\w-]{2,64}$/.test(id) ? id.replace(/^VL/, '') : '';
+  }
+  const privateList = id => /^(?:WL|LL|LM|HL)$/.test(id);   // 稍後觀看、喜歡的影片、喜歡的歌、觀看紀錄：只有本人看得到
+  function playlistIDs(m) {
+    const p = m && m.info && m.info.playlist;
+    if (!Array.isArray(p)) return null;
+    const ids = [...new Set(p.filter(x => /^[\w-]{11}$/.test(x || '')))];
+    return ids.length ? ids : null;
+  }
+  // 回傳 {id, title, by, ids}；讀不到（私人、已刪除、離線）就丟錯。YouTube 一次最多給 200 首
+  function playlist(id, first) {
+    const start = first || (/^RD[\w-]{11}$/.test(id) ? id.slice(2) : 'videoseries');
+    const name = request('https://www.youtube.com/oembed?' + new URLSearchParams({ url: 'https://www.youtube.com/playlist?list=' + id, format: 'json' }), 'application/json', 5000).catch(() => null);
+    const ids = new Promise((res, rej) => {
+      const fr = document.createElement('iframe');
+      fr.title = 'YouTube'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1; fr.referrerPolicy = 'strict-origin-when-cross-origin';
+      fr.style.cssText = 'position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;border:0';
+      fr.src = `https://www.youtube-nocookie.com/embed/${start}?${new URLSearchParams({ list: id, enablejsapi: 1, origin: location.origin })}`;
+      const end = (fn, v) => { clearInterval(ping); clearTimeout(late); removeEventListener('message', on); fr.remove(); fn(v); };
+      const on = e => {
+        if (e.source !== fr.contentWindow) return;
+        let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+        const got = playlistIDs(m);
+        if (got) end(res, got); else if (m && m.event === 'onError') end(rej, new Error('playlist ' + m.info));
+      };
+      const ping = setInterval(() => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'pl', channel: 'widget' }), '*'); } catch { } }, 400);
+      const late = setTimeout(() => end(rej, new Error('timeout')), 15000);
+      addEventListener('message', on); document.body.appendChild(fr);
+    });
+    return Promise.all([ids, name]).then(([list, m]) => ({ id, title: String(m && m.title || ''), by: String(m && m.author_name || ''), ids: list }));
+  }
+
   // ---------- 影片標題解析（翻唱／歌ってみた／カバー／弾き語り／翻唱…）：純函式，tools/test-cover.mjs 離線測試 ----------
   const COVER = /歌ってみた|歌わせて(?:いただ|頂)きました|歌いました|弾いてみた|弾き語り|叩いてみた|吹いてみた|演奏してみた|替え歌|カバー|カラオケ|翻唱|\bcover(?:s|ed)?\b|\bkaraoke\b|\bsung\s+by\b/i;
   const COVER_RM = /(?:を|で)?(?:本気で|全力で|ガチで)?(?:歌ってみた|歌わせて(?:いただ|頂)きました|歌いました|弾いてみた|弾き語り|叩いてみた|吹いてみた|演奏してみた|替え歌で?|カバー|カラオケ|翻唱|\b(?:acoustic\s+|girls?\s+rock\s+|rock\s+|piano\s+|collaboration\s+)?cover(?:s|ed)?\b\.?|\bkaraoke\b|\bcollaboration\b)/gi;
@@ -167,7 +205,7 @@
   }
   // 回傳 { cover, by, track, artist, hot, cands:[{track, artists[], prior, hot}], pieces }
   function coverParse(title, author, hot) {
-    let s = String(title || '').normalize('NFKC').replace(/[​-‏﻿]/g, '');
+    let s = String(title || '').normalize('NFKC').replace(/[​-‏﻿]/g, '').replace(/第[^「『】\]」』]{1,6}[話回]\s*[「『][^」』]*[」』]/g, '');
     const cover = COVER.test(s);
     let by = '';
     const take = re => { s = s.replace(re, (m, x) => { if (!by && x && trimSym(x)) by = trimSym(x); return ' ¦ '; }); };
@@ -324,6 +362,16 @@
       const seen = new Set();
       choices = (Array.isArray(rows) ? rows : []).filter(r => r && !r.instrumental && hasJapanese(r.syncedLyrics || r.plainLyrics, 8) && !seen.has(key(r.trackName) + key(r.artistName)) && seen.add(key(r.trackName) + key(r.artistName))).slice(0, 3).map(pickRow);
     }
+    // 英文歌名很容易撞名（It's Me、Monster…）：標題和頻道都沒有這個歌手，就讓使用者自己認，不直接套
+    const who = title + ' ' + (meta.author_name || '');
+    if (found && !p.hot && !p.cover && !JP.test(found.track) && !artistIn(found.artist, who)) {
+      choices = [{ id: found.id, track: found.track, artist: found.artist, dur: found.dur, timed: found.timed }]; found = null;
+    }
+    // 反過來：歌名和標題認出的第一順位相同、歌手也寫在標題或頻道裡，就不用問（歌手常有「米津玄師 (Kenshi Yonezu)」好幾種寫法）
+    else if (!found && !p.cover && p.cands.length) {
+      const fit = choices.filter(c => sameSong(c.track, p.cands[0].track) && artistIn(c.artist, who)), c = fit.find(x => x.timed) || fit[0];
+      if (c) found = await lyricsById(c.id).catch(() => null);
+    }
     if (found) Object.assign(result, found);
     if (p.cover) {
       result.cover = true; result.want = found ? found.track : p.track;
@@ -336,6 +384,10 @@
     if (!found && choices.length) { result.choices = choices; result.note = `${p.cover ? '翻唱影片：' : ''}找到幾首可能的原曲，請選一首。`; }
     else if (!found && p.cover) result.note = `翻唱影片：找不到和「${p.track || title}」相符的歌詞，只匯入影片。可以按 ✏️ 編輯，用歌名手動搜尋歌詞。`;
     return result;
+  }
+  function artistIn(artist, text) {
+    const flat = x => String(x || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, ''), t = flat(text);
+    return [artist, ...String(artist || '').split(/[()（）\/,、&]/)].map(flat).some(a => a.length >= 2 && t.includes(a));
   }
   const pickRow = r => ({ id: r.id, track: r.trackName, artist: r.artistName, dur: r.duration ? Math.round(r.duration) : 0, timed: !!r.syncedLyrics });
   // 歌名比對：去掉「-Arrange ver.-」「(TV size)」這類版本標記後，歌名要相同或互相包含
@@ -430,7 +482,8 @@
   }
   // 指定 LRCLIB 版本（熱門精選固定版本，避免挑到長度不符的時間軸）
   async function lyricsById(id) {
-    const r = await request('https://lrclib.net/api/get/' + encodeURIComponent(id), 'application/json', 7000).catch(() => null);
+    const get = () => request('https://lrclib.net/api/get/' + encodeURIComponent(id), 'application/json', 7000);
+    const r = await get().catch(() => new Promise(r => setTimeout(r, 900)).then(get)).catch(() => null);   // 網站忙：重試一次
     return r && r.id != null && hasJapanese(r.syncedLyrics || r.plainLyrics, 8) ? lrcResult(r, 20) : null;
   }
   function lrcResult(r, score) {
@@ -500,5 +553,5 @@
     return items;
   }
 
-  window.LinkImport = { WIKI_NAME, WIKI_LIC, wikiOf, wikiText, OPEN_MSG, NEWS_CATS, NEWS_KEY, newsList, newsDoc, cleanTitle, sameSong, baseTitle, coverParse, coverBy, coverTitle, lyricsRank, NHK, EASY_FEEDS, latestEasy, nhkHome, publicURL, article, latestNHK, audio, youtubeID, youtube, ytMeta, lyrics, lyricsById, parseLRC, songTitle };
+  window.LinkImport = { authorName, artistIn, playlistID, privateList, playlistIDs, playlist, WIKI_NAME, WIKI_LIC, wikiOf, wikiText, OPEN_MSG, NEWS_CATS, NEWS_KEY, newsList, newsDoc, cleanTitle, sameSong, baseTitle, coverParse, coverBy, coverTitle, lyricsRank, NHK, EASY_FEEDS, latestEasy, nhkHome, publicURL, article, latestNHK, audio, youtubeID, youtube, ytMeta, lyrics, lyricsById, parseLRC, songTitle };
 })();

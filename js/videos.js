@@ -29,8 +29,8 @@
   }
   const hard = r => { const n = r[8] || [], t = n.reduce((a, b) => a + b, 0) || 1; return n.reduce((a, b, i) => a + b * i, 0) / t; };   // 同一級裡由易到難
   function mixHTML(m, fallback) {
-    if (!m) return fallback ? `<span class="lv-b ${fallback.toLowerCase()}">${fallback}</span>` : '';
-    return `<span class="lvmix" role="img" aria-label="約 ${m.lv}・${LV.map((l, i) => m.n[i] ? l + ' ' + m.n[i] + ' 個' : '').filter(Boolean).join('、')}"><b class="lv-b ${m.lv.toLowerCase()}">${m.lv}</b><span class="lvmix-bar" aria-hidden="true">${LV.map((l, i) => m.n[i] ? `<i class="${l.toLowerCase()}" style="flex:${m.n[i]}"></i>` : '').join('')}</span></span>`;
+    if (!m) return fallback ? `<span class="lvmix">${Learn.bar(fallback, '', { pct: 100, label: fallback })}<small>${fallback}</small></span>` : '';
+    return `<span class="lvmix" role="img" aria-label="約 ${m.lv}・${LV.map((l, i) => m.n[i] ? l + ' ' + m.n[i] + ' 個' : '').filter(Boolean).join('、')}">${Learn.bar(m.lv, '', { pct: 100, label: m.lv })}<small>大約 ${m.lv}</small><span class="lvmix-bar" aria-hidden="true">${LV.map((l, i) => m.n[i] ? `<i class="${l.toLowerCase()}" style="flex:${m.n[i]}"></i>` : '').join('')}</span></span>`;
   }
   // 存過字幕的內建影片：片單資料以現在的版本為準
   function hydrate(s) { const r = rowOf(s.id); return r ? Object.assign(s, metaOf(r)) : s; }
@@ -170,7 +170,8 @@
         <div class="rd-row"><button type="submit" class="btn primary" id="vdGo">加入這支影片</button><label class="btn vd-file">選電腦或手機裡的影片檔<input type="file" id="vdFile" accept="video/*,.mkv"></label></div>
         <p class="rd-tip muted" id="vdMsg" role="status" aria-live="polite"></p>
       </form>
-      ${T === 'mine' ? '<div class="rd-list" id="vdMine"><p class="muted rd-tip">讀取中…</p></div>' : `<div class="sg-wall vd-wall">${rows.map(r => `<button type="button" class="sg-cov" data-vd="v:${esc(r[0])}"><span class="sg-img">${thumb(r[0])}<i>${mm(r[3])}</i>${done('v:' + r[0]) ? '<em aria-label="看過了">✔</em>' : ''}</span><b lang="ja">${esc(r[4])}</b><span class="vd-zh">${esc(r[5])}</span><small class="muted">${mixHTML(mixOf(r[8]), r[2])} <span lang="ja">${esc(r[6])}</span></small></button>`).join('')}</div>`}
+      ${App.state.videoLast && App.state.videoLast.id ? `<button type="button" class="mhero" data-vd="${esc(App.state.videoLast.id)}">${App.state.videoLast.yt ? thumb(App.state.videoLast.yt) : App.pic('sea')}<span><small>繼續看</small><b lang="ja">${esc(App.state.videoLast.title || '上次的影片')}</b></span></button>` : ''}
+      ${T === 'mine' ? '<div class="rd-list" id="vdMine"><p class="muted rd-tip">讀取中…</p></div>' : `<div class="sg-wall vd-wall">${rows.map(r => `<button type="button" class="sg-cov" data-vd="v:${esc(r[0])}">${(m => Learn.bar(m, '', { pct: done('v:' + r[0]) ? 100 : 0, label: m + (done('v:' + r[0]) ? '・看過了' : '') }))((mixOf(r[8]) || {}).lv || r[2])}<span class="sg-img">${thumb(r[0])}</span><b lang="ja">${esc(r[4])}</b><small class="muted">${esc(r[5])}</small><small class="sg-views">${mm(r[3])}</small></button>`).join('')}</div>`}
     </div>`;
     const $ = q => el.querySelector(q), msg = m => { const p = $('#vdMsg'); if (p) p.textContent = m; };
     $('#vdAdd').onclick = () => { const f = $('#vdForm'), b = $('#vdAdd'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); b.textContent = f.hidden ? '＋' : '✕'; b.setAttribute('aria-label', f.hidden ? '加影片' : '收起'); if (!f.hidden) $('#vdLink').focus(); };
@@ -214,7 +215,7 @@
 
   function mount(V, H, params) {
     const s = V.s, root = V.root, box = root.querySelector('.vd-top'), has = !!rowOf(s.id), yt = s.src.type === 'yt';
-    box.innerHTML = `<div class="vd-lv">${has ? mixHTML(mixOf(s.mix), s.lv) : ''}</div><div class="vd-now" data-vnow aria-live="polite" hidden></div><div class="vd-bar"><div class="tabs vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
+    box.innerHTML = `<div class="vd-lv" hidden>${has ? mixHTML(mixOf(s.mix), s.lv) : ''}</div><div class="vd-now" data-vnow aria-live="polite" hidden></div><div class="vd-bar"><div class="tabl vd-tabs" role="tablist" aria-label="影片內容">${VTABS.map(([k, n]) => `<button type="button" role="tab" data-vp="${k}">${n}</button>`).join('')}</div>
       ${yt ? `<select class="vd-cc" aria-label="影片畫面上的字幕">${[['ja', '字幕：日文'], ['zh', '字幕：中文'], ['off', '字幕：不顯示']].map(([k, n]) => `<option value="${k}"${k === ccGet() ? ' selected' : ''}>${n}</option>`).join('')}</select>` : ''}</div>
       <section class="vd-words">${has ? '<p class="muted rd-tip">讀取單字中…</p>' : '<p class="muted rd-tip vd-none">在「字幕」貼上字幕後，這裡會列出單字。</p>'}</section>
       <section class="vd-sub rd-box" ${s.lines.length ? 'hidden' : ''}>${subForm(s, yt)}</section>`;
@@ -227,30 +228,34 @@
       if (bar && qk) { qk.hidden = false; qk.classList.add('vd-q'); bar.appendChild(qk); if (!s.lines.length) qk.querySelectorAll('[data-t]').forEach(b => { b.hidden = true; }); }
       const dp = root.querySelector('.sg-dispp');
       if (ccEl && dp) { const l = document.createElement('label'); l.className = 'vd-ccl'; l.textContent = '影片上的字幕 '; l.appendChild(ccEl); dp.appendChild(l); }
-      if (trb && more) more.appendChild(trb); }
+      if (trb && more) more.appendChild(trb);
+      if (bar && more) bar.after(more);   // ⋯ 的內容要接在分頁列下面，不能排到整串單字後面
+      const lv = $('.vd-lv'), hd = root.querySelector('.sg-head'), r = rowOf(s.id); if (has && lv && more) { more.prepend(lv); lv.hidden = false; }   // V3.52.0 各級字數收進 ⋯，片名旁只寫級數和長度
+      if (hd && r) hd.insertAdjacentHTML('beforeend', `<small class="sg-hs">${esc([mixOf(r[8]) ? mixOf(r[8]).lv : r[2], mm(r[3])].filter(Boolean).join('・'))}</small>`); }
     if (yt && ccEl) { V.P2.caption(ccGet(), s.cc); ccEl.onchange = e => { try { localStorage.setItem(CC, e.target.value); } catch (x) { } V.P2.caption(e.target.value, s.cc); }; }
     // 分頁
-    const show = k => { root.classList.toggle('vt-word', k === 'word'); root.classList.toggle('vt-sub', k === 'sub'); $$('[data-vp]').forEach(b => { const on = b.dataset.vp === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); };
+    const show = k => { root.classList.toggle('vt-word', k === 'word'); root.classList.toggle('vt-sub', k === 'sub'); $$('[data-vp]').forEach(b => { const on = b.dataset.vp === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); V.held = 0; Songs.tabShown(V); };
     $$('[data-vp]').forEach(b => b.onclick = () => show(b.dataset.vp));
     show(params.tab || (has || s.lines.length ? 'word' : 'sub'));
     // V3.49.0 單字：整支影片聽得到的單字和片語，依出現的時間排；▶ 從聽得到的那一秒播
     const drawWords = () => {
       const W = words(s), sec = $('.vd-words'); if (!root.isConnected || !W.length) { sec.innerHTML = ''; return; }
       const lv = String((App.profile() || {}).lv || '').toUpperCase(), me = Math.max(0, LV.indexOf(lv)), mine = LV.slice(me, me + 2);   // 和辭典一樣：自己的程度＋往上一級
-      const F = [['all', '全部', () => true], ['mine', mine.join('・'), w => mine.includes(w.it.lv)], ['ph', '片語', w => w.ph]].map(f => [f[0], f[1], W.filter(f[2])]).filter(f => f[2].length);
+      const st = w => Learn.level(Learn.idOf(w.it.id) || w.it.id);
+      const F = [['all', '全部', () => true], ['no', '還不會', w => /no|new/.test(st(w))], ['mid', '還不熟', w => st(w) === 'mid'], ['ok', '記住了', w => st(w) === 'ok'], ['mine', mine.join('・'), w => mine.includes(w.it.lv)], ['ph', '片語', w => w.ph]].map(f => [f[0], f[1], W.filter(f[2])]).filter(f => f[2].length);
       // 和自己程度的距離：片語和自己的程度先，再往上，最後才是已經會的簡單字
       const near = w => { if (w.ph) return 0; const d = w.it.lv ? LV.indexOf(w.it.lv) - me : 1.5; return d < 0 ? 5 - d : d; };
-      const badge = w => w.ph ? '<span class="vd-k">片語</span>' : w.it.lv ? `<span class="lv-b ${w.it.lv.toLowerCase()}">${w.it.lv}</span>` : '';
+      const badge = w => w.ph ? '<span class="vd-k">片語</span>' : '';
       let k = store('jpq.video.f') || 'all'; if (!F.some(f => f[0] === k)) k = 'all';
-      sec.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-vf aria-label="顯示哪些單字">${F.map(f => `<option value="${f[0]}"${f[0] === k ? ' selected' : ''}>${f[1]} ${f[2].length} 個</option>`).join('')}</select><button type="button" class="btn sm primary" data-vstudy></button></div><div class="vd-list"></div>`;
+      sec.innerHTML = `<div class="vd-sech"><div class="flt" role="group" aria-label="顯示哪些單字">${F.map(f => `<button type="button" data-vf="${f[0]}" class="${f[0] === k ? 'on' : ''}" aria-pressed="${f[0] === k}">${f[1]}<small>${f[2].length}</small></button>`).join('')}</div><button type="button" class="btn sm primary" data-vstudy></button></div><div class="vd-list"></div>`;
       const list = $('.vd-list'); let L = [], rows = [], held = 0;
       const draw = () => {
         L = F.find(f => f[0] === k)[2];
-        list.innerHTML = L.map(w => `<div class="vd-w"><button type="button" class="vd-at" data-at="${w.at}" aria-label="從 ${mm(w.at)} 播放，聽 ${esc(w.it.jp)}">▶ ${mm(w.at)}</button><span class="vd-wt"><span class="vd-wl"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b>${badge(w)}${Learn.famHTML(w.it.id)}</span><span>${esc(w.it.zh)}</span></span>${App.trackBtn(w.it, true)}</div>`).join('');
-        rows = [...list.children]; $('[data-vstudy]').textContent = `背 ${Math.min(6, L.length)} 個字，背完就考`;
+        list.innerHTML = L.map(w => `<div class="vd-w">${Learn.bar(w.it.lv, w.it.id)}<span class="vd-wt"><span class="vd-wl"><b lang="ja">${JPText.ruby(w.it.jp, w.it.kana)}</b>${badge(w)}</span><span>${esc(w.it.zh)}</span></span><button type="button" class="vd-at" data-at="${w.at}" aria-label="從 ${mm(w.at)} 播放，聽 ${esc(w.it.jp)}">${mm(w.at)}</button>${App.trackBtn(w.it, true)}</div>`).join('');
+        rows = [...list.children]; $('[data-vstudy]').textContent = `背 ${Math.min(6, L.length)} 個`;
       };
       draw();
-      $('[data-vf]').onchange = e => { k = e.target.value; store('jpq.video.f', k); draw(); };
+      $$('[data-vf]').forEach(b => b.onclick = () => { k = b.dataset.vf; store('jpq.video.f', k); $$('[data-vf]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); draw(); });
       list.onclick = e => { const b = e.target.closest('[data-at]'); if (!b) return; V.looked = true; V.P2.seek(+b.dataset.at); V.P2.play(); setTimeout(() => H.sync(V), 60); };
       $('[data-vstudy]').onclick = () => Reader.study(L.slice().sort((a, b) => near(a) - near(b)).map(w => w.it), { route: 'video', params: { id: s.id }, label: '回影片' });
       // 自己在捲清單時先不要跟著影片跳
@@ -265,7 +270,7 @@
         const on = []; L.forEach((w, i) => { const a = heard(w, t); if (a) on.push(i); if (rows[i]) rows[i].classList.toggle('on', a); });
         const rk = on.join(); if (rk === lastRow) return; lastRow = rk;
         const r = rows[on.find(i => t - L[i].at < 5 && t >= L[i].at)];
-        if (r && root.classList.contains('vt-word') && Date.now() - held > 8000) { const b = r.getBoundingClientRect(), top = root.querySelector('.sg-stick'), y = top ? top.getBoundingClientRect().bottom : 0; if (b.top < y + 8 || b.bottom > innerHeight - 90) scrollBy({ top: b.top - y - 16, behavior: window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth' }); }
+        if (r && root.classList.contains('vt-word') && !root.classList.contains('sf-on') && Date.now() - held > 8000) { const b = r.getBoundingClientRect(), top = root.querySelector('.sg-stick'), y = top ? top.getBoundingClientRect().bottom : 0; if (b.top < y + 8 || b.bottom > innerHeight - 90) scrollBy({ top: b.top - y - 16, behavior: window.Game && Game.reduced && Game.reduced() ? 'auto' : 'smooth' }); }
       };
     };
     if (has) wordsReady(s).then(drawWords).catch(() => { const p = $('.vd-words'); if (p) p.innerHTML = '<p class="muted rd-tip">單字讀取失敗，請重新整理。</p>'; });

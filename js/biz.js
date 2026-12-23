@@ -53,7 +53,7 @@
   const prof = () => { try { return App.profile(); } catch (e) { return { lv: 'n3', assist: 'full' }; } };
   const AS = () => { const p = prof(); return { kana: p.assist !== 'none', rom: p.assist === 'full' || p.lv === 'zero', zh: p.assist === 'full' }; };
   const rom = (kana, jp) => { try { return window.Phrase && Phrase.romaji ? (kana ? Phrase.romaji(kana, jp) : Phrase.romaji(jp)) : ''; } catch (e) { return ''; } };
-  const spk = jp => jp ? `<button type="button" class="bz-spk" data-say="${esc(jp)}" aria-label="播放發音">🔊</button>` : '';
+  const spk = jp => jp ? `<button type="button" class="bz-spk" data-say="${esc(jp)}" aria-label="播放發音">${App.ico("speaker")}</button>` : '';
   // 一段日文：jp＋讀音＋羅馬字＋中文；被隱藏的部分收在「💡 提示」
   function txt(o, cls) {
     const a = AS(), k = !!o.kana && o.kana !== o.jp;
@@ -69,7 +69,7 @@
     el.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); App.speak(b.dataset.say); });
     el.querySelectorAll('[data-hint]').forEach(b => b.onclick = e => { e.stopPropagation(); b.parentElement.querySelectorAll('[hidden]').forEach(x => x.hidden = false); b.remove(); });
   }
-  const lvB = lv => `<span class="lv-b ${String(lv).toLowerCase()}">${esc(lv)}</span>`;
+  const lvB = lv => `<span class="lv-b">${esc(lv)}</span>`;
   const POL = { '普通': 0, '丁寧': 1, '尊敬謙讓': 2 };
   const polB = p => `<span class="bz-pol p${POL[p] != null ? POL[p] : 1}">${esc(p)}</span>`;
   const onRoute = name => { const m = document.getElementById('main'); return m && m.className === 'route-' + name; };
@@ -150,11 +150,10 @@
     if (!needData(el, 'biz', {}, renderList)) return;
     const arts = window.BIZ_READING || [];
     el.innerHTML = `<div class="bz">
-      <div class="bz-hero"><div class="bz-hero-t"><span class="bz-hero-i">💼</span><div><h2>商務閱讀</h2><p class="muted">職場短文：公告、Email、會議紀錄</p></div></div></div>
-      <div class="bz-arts">${arts.map(a => {
+      <h2 class="sh">商務閱讀<small>公告、Email、會議紀錄</small></h2>
+      <div class="rows">${arts.map(a => {
         const s = rStars(a.id);
-        return `<button type="button" class="bz-art${s ? ' done' : ''}" data-art="${esc(a.id)}"><span class="bz-u-i">${a.icon}</span>
-          <span class="bz-u-tx"><b class="jp">${esc(a.title)}</b><small>${esc(a.zh)}</small><span class="bz-u-meta">${lvB(a.lv.toUpperCase())}<span class="bz-stars">${s ? '✓' : ''}</span></span></span></button>`;
+        return `<button type="button" class="wr" data-art="${esc(a.id)}">${Learn.bar(a.lv.toUpperCase(), '', { pct: s ? 100 : 0, label: a.lv.toUpperCase() + (s ? '，讀過了' : '') })}<span class="wr-t"><b class="jp" lang="ja">${esc(a.title)}</b><span>${esc(a.zh)}</span></span>${s ? '<small>讀過</small>' : ''}</button>`;
       }).join('')}</div>
     </div>`;
     el.querySelectorAll('[data-art]').forEach(b => b.onclick = () => App.go('biz-read', { id: b.dataset.art }));

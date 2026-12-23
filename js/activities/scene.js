@@ -95,7 +95,7 @@
             ctx.sfx(ok, b); ctx.mark(it(s, s.sc), ok ? 2 : 0); done++;
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 聽懂了！' : '✗ 正確是上面標綠色的那句'}</p>${s.zh ? `<div class="ac-exp"><button type="button" class="sc-hint" aria-label="看中文">💡</button><span class="sc-z" hidden>${esc(s.zh)}</span></div>` : ''}`;
+            fb.innerHTML = `<p>${ok ? '答對了' : '答案是綠色那句'}</p>${s.zh ? `<div class="ac-exp"><button type="button" class="sc-hint" aria-label="看中文">💡</button><span class="sc-z" hidden>${esc(s.zh)}</span></div>` : ''}`;
             bindSay(fb);
             ctx.advance(ok, el, () => (s.auto ? autoReply(s) : respond(s)), 900);
           });
@@ -128,14 +128,14 @@
             const o = opts[+b.dataset.o], fb = el.querySelector('.ac-fb');
             if (!o.correct) {
               miss = true; b.disabled = true; b.classList.add('ng'); ctx.sfx(false, b);
-              fb.className = 'ac-fb ng'; fb.innerHTML = `<p>✗ ${esc(o.feedback || '這樣回不太對，再選一次')}</p>`;
+              fb.className = 'ac-fb ng'; fb.innerHTML = `<p>${esc(o.feedback || '這樣回不太對，再選一次')}</p>`;
               return;
             }
             el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; });
             b.classList.add('ok'); ctx.sfx(true, b);
             ctx.mark(it(o, s.sc), miss ? 0 : 2); done++;
             if (!noVoice) ctx.say(o.kana || o.jp);
-            fb.className = 'ac-fb ok'; fb.innerHTML = `<p>✓ ${esc(o.feedback || '說得好！')}</p>`;
+            fb.className = 'ac-fb ok'; fb.innerHTML = `<p>${esc(o.feedback || '說得好！')}</p>`;
             said.push(line(who(s), ico(s), s) + line('你', '🙋', o, true));
             ctx.advance(false, el, () => { k++; turn(); });
           });

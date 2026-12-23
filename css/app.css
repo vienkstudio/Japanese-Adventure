@@ -1075,7 +1075,7 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
 .mseg button{border:0;background:none;font:inherit;padding:4px 12px;border-radius:999px;min-height:38px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .mseg button.on{background:color-mix(in srgb,var(--pri) 15%,var(--card));color:var(--text);font-weight:700}
 .msub{display:flex;gap:6px;margin-left:auto;align-items:center;min-width:0}
-.msub .m-sel{min-height:44px;width:auto;max-width:100%}
+.msub .m-sel{min-height:44px;width:auto;max-width:100%;min-width:0;flex:0 1 auto;text-overflow:ellipsis}.msub .m-add{flex:none}
 .m-add{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--card);font:inherit;font-size:1.25rem;line-height:1;cursor:pointer;color:var(--text)}
 .m-add[aria-expanded=true]{background:color-mix(in srgb,var(--pri) 12%,var(--card))}
 .pa-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:10px 14px;margin:10px 0 0;min-height:56px;font:inherit;color:var(--text);cursor:pointer}

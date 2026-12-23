@@ -4,10 +4,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let fail = 0, pass = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
 
-// 1) 學習›旅遊分頁：第一屏是街區地圖，地點清單不帶課程字樣
+// 1) 課程›旅遊：手冊六格、到店練習、冒險地圖入口（V3.52.0），地點清單不帶課程字樣
 const P = rd('js/path.js');
 const trav = P.slice(P.indexOf("if (tab === 'travel') {   // 紅隊 v4"), P.indexOf("if (tab === 'kana') html ="));
-ok(/id="paMap"/.test(trav) && /districtInto/.test(P), '旅遊分頁第一屏是街區地圖（#paMap＋World.districtInto）');
+ok(/travelHome\(list\)/.test(trav) && /data-pbc=/.test(P) && /class="pa-spot"/.test(P) && /data-go="play"/.test(P), '旅遊分頁有手冊六格、到店練習、冒險地圖入口');
 ['已學', '建議下一個', '顯示更多', '下一個：'].forEach(w => ok(!trav.includes(w), '旅遊分頁不該有「' + w + '」'));
 ok(/return \[first\];/.test(P), '場景不再拆「單字：」「更多說法：」子課');
 ok(/'🚶 走進店裡'/.test(P), '場景頁主按鈕是「🚶 走進店裡」');

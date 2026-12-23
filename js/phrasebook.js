@@ -58,8 +58,8 @@
   const EMER = (D.EMER || []).map(([jp, kana, zh, use]) => ({ cat: 'emer', jp, kana, zh, use, src: '🆘 緊急' }));
   function telCard() {
     return `<div class="pb-tel" role="group" aria-label="緊急電話">
-      ${TEL.map(([n, i, name, use]) => `<a class="pb-call" href="tel:${n}"><span class="i" aria-hidden="true">${i}</span><b>${n}</b><span class="n">${esc(name)}</span><small>${esc(use)}</small></a>`).join('')}
-      <a class="pb-hot" href="tel:${HOTLINE[0].replace(/-/g, '')}">☎️ ${esc(HOTLINE[0])}<small>${esc(HOTLINE[1])}</small></a>
+      ${TEL.map(([n, i, name, use]) => `<a class="pb-call" href="tel:${n}"><b>${n}</b><span class="n">${esc(name)}</span><small>${esc(use)}</small></a>`).join('')}
+      <a class="pb-hot" href="tel:${HOTLINE[0].replace(/-/g, '')}">${esc(HOTLINE[0])}<small>${esc(HOTLINE[1])}</small></a>
       <p class="pb-tel-tip">點號碼就能撥打。撥通後先說「<span lang="ja">救急です</span>」（叫救護車）或「<span lang="ja">事件です</span>」（找警察），再說地點。</p></div>`;
   }
 
@@ -177,7 +177,7 @@
 .pb-fill input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:var(--fs-lg);padding:10px 14px;border-radius:var(--r-m);border:2px solid var(--pri);background:var(--card);color:var(--text);min-height:48px}
 .pb-full .pb-fsay{margin-top:16px;min-height:48px}
 .pb-full .tip{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));font-size:var(--fs-sm);color:var(--muted)}`;
-    document.head.appendChild(s);
+    document.head.insertBefore(s, document.getElementById('themeCss'));
   })();
 
   const scenes = () => (window.SCENES || []).filter(s => s && s.id);
@@ -232,9 +232,9 @@
   function row(w, srcName) {
     const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : '';
     const it = App.wordItem({ jp: w.jp, kana: kn || w.kana, romaji: romOf(w), zh: w.zh, hint: w.hint }, srcName || w.src || '手冊', 'phrase');
-    return `<div class="pb-row"><button type="button" class="pb-say" data-say="${k}" aria-label="播放">${App.ico ? App.ico('speaker') : '🔊'}</button>
-      <div class="pb-t"><p class="jp" lang="ja">${wrapJP(w.jp)}</p>${kn ? `<p class="k" lang="ja">${esc(kn)}</p>` : ''}${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">🕒 ${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
-      <div class="pb-act"><button type="button" class="pb-show" data-show="${k}" aria-label="放大給店員看">${App.ico ? App.ico('show') : '📢'}</button>${App.trackBtn(it, true)}</div></div>`;
+    const rb = kn ? App.ruby(w.jp, w.kana) : '', up = rb.includes('<ruby');
+    return `<div class="pb-row"><div class="pb-t"><p class="jp" lang="ja">${up ? rb : wrapJP(w.jp)}</p>${kn && !up ? `<p class="k" lang="ja">${esc(kn)}</p>` : ''}${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
+      <div class="pb-act"><button type="button" class="pb-say" data-say="${k}" aria-label="播放">${App.ico('speaker')}</button><button type="button" class="pb-show" data-show="${k}" aria-label="放大給店員看">${App.ico ? App.ico('show') : '📢'}</button>${App.trackBtn(it, true)}</div></div>`;
   }
   const vocab = w => { const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : ''; return `<button type="button" data-say="${k}"><b lang="ja">${esc(w.jp)}</b><small>${esc([kn, rm].filter(Boolean).join('・'))}</small><small>${esc(w.zh)}</small>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}</button>`; };
 
@@ -273,8 +273,8 @@
       const { ph, vo } = search(q);
       const loading = !wDone ? `<p class="pb-load">⏳ 正在載入冒險世界各店的句子…</p>` : '';
       if (!ph.length && !vo.length) return loading || `<p class="pb-empty">找不到「${esc(q)}」，換個關鍵字試試（中文、日文、羅馬字都可以）</p>`;
-      return (ph.length ? `<h2>💬 句子（${ph.length}）</h2>` + ph.slice(0, 60).map(w => row(w)).join('') + (ph.length > 60 ? `<p class="pb-more">只列前 60 句，再多打幾個字縮小範圍</p>` : '') : '') +
-        (vo.length ? `<h2>📚 單字（${vo.length}）</h2><div class="pb-voc">${vo.slice(0, 60).map(vocab).join('')}</div>` : '') + loading;
+      return (ph.length ? `<h2>句子（${ph.length}）</h2>` + ph.slice(0, 60).map(w => row(w)).join('') + (ph.length > 60 ? `<p class="pb-more">只列前 60 句，再多打幾個字縮小範圍</p>` : '') : '') +
+        (vo.length ? `<h2>單字（${vo.length}）</h2><div class="pb-voc">${vo.slice(0, 60).map(vocab).join('')}</div>` : '') + loading;
     }
     const cat = CATS.find(c => c[0] === UI.cat) || CATS[0];
     const must = MUST.concat(SPOTS.filter(w => w.cat !== 'move')).filter(w => cat[0] === 'must' ? w.src === '⭐ 必備' : w.cat === cat[0]);
@@ -282,12 +282,12 @@
     const mustH = must.length ? `<h2>⭐ 必備句</h2>${must.map(w => row(w, '⭐ 必備')).join('')}` : '';
     // 緊急：號碼卡與求救句置頂，必備句放最後
     const seenE = new Set(EMER.map(w => bare(w.jp)));
-    const emerH = cat[0] === 'emer' ? `<h2>🆘 緊急電話</h2>${telCard()}<h2>🆘 求救</h2>${EMER.map(w => row(w, '🆘 緊急')).join('')}` : '';
+    const emerH = cat[0] === 'emer' ? `<h2>緊急電話</h2>${telCard()}<h2>求救</h2>${EMER.map(w => row(w, '🆘 緊急')).join('')}` : '';
     // 緊急：只顯示號碼與求救句；醫療、求助的其他句子收進一列（紅隊 v2 P2：不再開成整本手冊）
     const sceneH = cat[2].map(sceneOf).filter(Boolean).map(sc => `<h2>${esc(sc.icon || '')} ${esc(sc.name)}</h2>
       ${(sc.phrases || []).filter(w => !emerH || !seenE.has(bare(w.jp))).map(w => row(w, sc.name)).join('')}
-      <details><summary>📚 常用單字 ${(sc.vocab || []).length} 個</summary><div class="pb-voc">${(sc.vocab || []).map(vocab).join('')}</div></details>`).join('');
-    if (emerH) return emerH + `<details class="pb-more"><summary>🏥 更多：看病、藥局、求助的句子</summary>${sceneH}</details>`;
+      <details><summary>常用單字 ${(sc.vocab || []).length} 個</summary><div class="pb-voc">${(sc.vocab || []).map(vocab).join('')}</div></details>`).join('');
+    if (emerH) return emerH + `<details class="pb-more"><summary>更多：看病、藥局、求助的句子</summary>${sceneH}</details>`;
     return mustH + spotH + sceneH;
   }
 
@@ -300,10 +300,10 @@
     const size = jp => { const len = String(jp).length, longest = Math.max(1, ...units(jp).map(x => x.length)), vw = Math.min(len <= 4 ? 22 : len <= 8 ? 15 : len <= 14 ? 11 : 8.5, Math.max(5, 82 / longest)); d.style.setProperty('--pbz', `min(${vw.toFixed(1)}vw, ${len <= 4 ? 9 : 6}rem)`); };   // 最長的一個詞也要放得進一行
     size(w.jp);
     d.innerHTML = `<button type="button" class="x" aria-label="關閉">✕</button>
-      ${fill ? `<label class="pb-fill"><span>✏️ 在「〜」填入地名、品名或部位</span><input type="text" lang="ja" placeholder="例：浅草、財布、頭" autocomplete="off"></label>` : ''}
+      ${fill ? `<label class="pb-fill"><span>在「〜」填入地名、品名或部位</span><input type="text" lang="ja" placeholder="例：浅草、財布、頭" autocomplete="off"></label>` : ''}
       <div class="big" lang="ja">${wrapJP(w.jp)}</div>${kn0 ? `<div class="kk" lang="ja">${esc(kn0)}</div>` : ''}${rm0 ? `<div class="rr">${esc(rm0)}</div>` : ''}<div class="zz">${esc(w.zh)}</div>
-      ${fill ? `<button type="button" class="btn pb-fsay">🔊 唸給對方聽</button>` : ''}
-      <div class="tip">${fill ? '按 ✕ 或返回鍵關閉' : '點一下或按返回鍵關閉'}${App.voiceOK && App.voiceOK() === false ? '' : '・🔊 已播放'}</div>`;
+      ${fill ? `<button type="button" class="btn pb-fsay">唸給對方聽</button>` : ''}
+      <div class="tip">${fill ? '按 ✕ 或返回鍵關閉' : '點一下或按返回鍵關閉'}${App.voiceOK && App.voiceOK() === false ? '' : '・已播放'}</div>`;
     const close = App.layer ? App.layer(d) : (document.body.appendChild(d), () => d.remove());
     const inp = d.querySelector('.pb-fill input');
     const sub = (t, v) => String(t || '').replace(/[〜~～]/g, v || '〜');
@@ -341,7 +341,7 @@
     let full = false; try { const s = JSON.parse(localStorage.getItem('jpq-offline') || '{}'); full = !!(s.app && s.app.v === App.VERSION); } catch (e) { }
     hasAll(OFFLINE_BASE).then(base => {
       if (!box.isConnected) return;
-      box.innerHTML = `<span>${full ? '✅ 旅遊必備包已核對，可離線使用' : base ? '✅ 必備句、🆘 緊急句已可離線使用' : '⚠️ 必備句、緊急句還沒存到這台裝置'}</span>${full ? '' : `<button type="button" class="btn sm" id="pb-dl">📥 離線準備${base ? '（各地店家句、全部功能）' : ''}</button>`}`;
+      box.innerHTML = `<span>${full ? '旅遊必備包已核對，可離線使用' : base ? '必備句、緊急句可以離線使用' : '必備句、緊急句還沒存到這台裝置'}</span>${full ? '' : `<button type="button" class="btn sm" id="pb-dl">離線準備${base ? '（各地店家句、全部功能）' : ''}</button>`}`;
       const b = box.querySelector('#pb-dl'); if (b) b.onclick = () => App.go('offline');
     }).catch(() => { });
   }
@@ -353,7 +353,7 @@
     if (params.tab === 'kana') return toKana();
     if (UI.cat === 'kana') UI.cat = 'must';
     el.innerHTML = `<section class="pb">
-      <h1>📖 旅遊會話手冊</h1>
+      <h1 class="vh">旅遊手冊</h1>
       <input class="pb-search" type="search" placeholder="搜尋：多少錢、退稅、儲值、ikura…" value="${esc(UI.q)}" aria-label="搜尋會話">
       <div class="pb-cats" role="group" aria-label="旅途情境">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${CICO(id, n)}</button>`).join('')}</div>
       <div class="pb-off" id="pb-off" role="status"></div>

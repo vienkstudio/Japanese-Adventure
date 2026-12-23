@@ -33,7 +33,7 @@
   --font:"Noto Sans TC","Noto Sans JP","PingFang TC","Hiragino Sans","Microsoft JhengHei",sans-serif;
 
   /* JLPT 分級色（固定） */
-  --n5:#4caf7d;--n4:#4f8fe0;--n3:#9b7be0;--n2:#e6b13e;--n1:#d9473a;--nx:#9a9a9a;
+  --n5:#4fae8b;--n4:#4a90c9;--n3:#7c6fcb;--n2:#e39a2d;--n1:#d5493d;--nx:#a8a49b;
 
   /* 看板插畫色（固定，模擬真實日本看板） */
   --sg-y:#ffd23f;--sg-g:#16a05d;--sg-b:#2a6fdb;--sg-r:#e03131;--sg-k:#2b2b2b;--sg-w:#fff;--sg-o:#ff8a3d;--sg-p:#ff7aa8;--sg-ink:#222;
@@ -57,7 +57,11 @@
 :root[data-palette=matcha],.st-dot[data-pal=matcha]{--pri-l:#4d7a2e;--acc-l:#b0552a;--bg-l:#f7f8f2;--pri-k:#9cc97a;--acc-k:#e59a6f;--bg-k:#141811;--card-k:#1e231a;--chip-k:#293023}
 :root[data-palette=ocean],.st-dot[data-pal=ocean]{--pri-l:#1f62a8;--acc-l:#0d7780;--bg-l:#f5f8fb;--pri-k:#7cb6f0;--acc-k:#5fd0d6;--bg-k:#10151d;--card-k:#1a212c;--chip-k:#252e3b}
 :root[data-palette=lavender],.st-dot[data-pal=lavender]{--pri-l:#7048b8;--acc-l:#b0457a;--bg-l:#f8f6fc;--pri-k:#b9a0ee;--acc-k:#ef9cc3;--bg-k:#17151d;--card-k:#221f2a;--chip-k:#2d2937}
-:root[data-palette=mono],.st-dot[data-pal=mono]{--pri-l:#222;--acc-l:#c62f28;--bg-l:#fff;--pri-k:#eee;--acc-k:#ff7b73;--bg-k:#0c0c0c;--card-k:#1a1a1a;--chip-k:#262626}
+/* 預設（V3.52.0 樣稿 v3）：白底、黑字、黑按鈕；畫面上只有級數直線和圖片有顏色 */
+:root[data-palette=mono],.st-dot[data-pal=mono]{--pri-l:#1d1d1f;--acc-l:#1d1d1f;--bg-l:#fff;--pri-k:#f2f1ee;--acc-k:#f2f1ee;--bg-k:#121214;--card-k:#1b1b1e;--chip-k:#27272b}
+:root[data-palette=mono]:not([data-theme=dark]){--text:#1d1d1f;--muted:#6d6a64;--chip:#f6f4f0;--line:#f0eeea;--line2:#e4e1da}
+@media(prefers-color-scheme:dark){:root[data-palette=mono]:not([data-theme=light]){--text:#f0efec;--muted:#aaa69e;--chip:var(--chip-k);--line:#2b2b30;--line2:#3a3a40}}
+:root[data-palette=mono][data-theme=dark]{--text:#f0efec;--muted:#aaa69e;--line:#2b2b30;--line2:#3a3a40}
 
 /* --- 字級大小 --- */
 :root[data-fs=s]{font-size:90%}

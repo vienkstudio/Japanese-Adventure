@@ -63,9 +63,10 @@
       const reading = [w.kana !== jp && w.kana, w.romaji && w.type !== 'kana' && w.romaji].filter(Boolean).join('　');
       // V3.48.0 今日一句只有一行：點句子看讀音和中文，旁邊一顆聽
       el.innerHTML = `<section class="enc enc1" aria-label="今日一句">
-        <div class="enc-line"><button type="button" class="enc-tap" data-reveal aria-expanded="false" aria-controls="enc-meaning"><small>今日一句・點一下看中文</small><span lang="ja">${esc(jp)}</span></button>
+        <h2 class="sh">今日一句<button type="button" data-reveal aria-expanded="false" aria-controls="enc-meaning">看中文</button></h2>
+        <div class="enc-line"><span class="enc-jp" lang="ja">${jp === w.jp && w.kana && w.type !== 'kana' ? App.ruby(jp, w.kana) : esc(jp)}</span>
           <button type="button" data-listen aria-label="聽日文">${ico('speaker')}</button></div>
-        <div id="enc-meaning" hidden>${reading ? `<small lang="ja">${esc(reading)}</small>` : ''}<p>${esc(gloss)}</p>${w.hint ? `<small>${esc(w.hint)}</small>` : ''}<div class="enc-foot">${App.trackBtn({ ...w, id: Learn.idOf(w, w.type) }, true)}</div></div>
+        <div id="enc-meaning" hidden>${reading && jp !== w.jp ? `<small lang="ja">${esc(reading)}</small>` : ''}<p>${esc(gloss)}</p>${w.hint ? `<small>${esc(w.hint)}</small>` : ''}<div class="enc-foot">${App.trackBtn({ ...w, id: Learn.idOf(w, w.type) }, true)}</div></div>
       </section>`;
       el.querySelector('[data-listen]').onclick = () => App.speak(w.type === 'kana' ? w.kana : jp);
       el.querySelector('[data-reveal]').onclick = e => {

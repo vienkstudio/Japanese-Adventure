@@ -80,25 +80,25 @@
     Q.cur = { k, opts, prompt, labels: opts.map(show), ans: null };
   }
   function quizStage() {
-    if (!Q) return `<div class="kn-qstart"><p>每回 10 題，答錯的字自動加入複習。</p><button type="button" class="btn primary" data-kq="start">▶ 開始</button></div>`;
-    if (Q.done) return `<div class="kn-qstart"><p class="kn-big">${Q.ok >= 9 ? '🏆 太強了！' : Q.ok >= 7 ? '👍 不錯喔！' : '💪 再加油！'}</p><p>成績：${Q.ok} / 10</p>
+    if (!Q) return `<div class="kn-qstart"><p>每回 10 題，答錯的字自動加入複習。</p><button type="button" class="btn primary" data-kq="start">開始</button></div>`;
+    if (Q.done) return `<div class="kn-qstart"><p class="kn-big">${Q.ok >= 9 ? '都記住了' : Q.ok >= 7 ? '差一點就全對' : '再練一輪'}</p><p>成績：${Q.ok} / 10</p>
       ${Q.wrong.length ? `<p class="kn-note">答錯的字，多看幾遍：</p><div class="kn-wrong">${Q.wrong.map(k => `<button type="button" data-ks="${esc(k[0])}" lang="ja">${esc(k[0])} ${esc(k[1])} <small>${esc(k[2])}・${esc(k[3])}</small></button>`).join('')}</div>` : '<p>全對！換下一個範圍挑戰吧！</p>'}
-      <button type="button" class="btn primary" data-kq="start">🔄 再練 10 題</button></div>`;
+      <button type="button" class="btn primary" data-kq="start">再練 10 題</button></div>`;
     const c = Q.cur, k = c.k, a = c.ans;
     const pr = c.prompt === 'listen'
-      ? (noVoice() ? `<div class="kn-qk sm">${esc(rn(k[2]))}</div><p class="kn-note">🔇 找不到日文語音，改看羅馬字選字</p>` : `<button type="button" class="kn-qplay" data-kq="play" aria-label="再聽一次">🔊</button><p class="kn-note">聽發音，選出正確的字</p>`)
+      ? (noVoice() ? `<div class="kn-qk sm">${esc(rn(k[2]))}</div><p class="kn-note">找不到日文語音，改看羅馬字選字</p>` : `<button type="button" class="kn-qplay" data-kq="play" aria-label="再聽一次">🔊</button><p class="kn-note">聽發音，選出正確的字</p>`)
       : `<div class="kn-qk" lang="ja">${esc(c.prompt)}</div>`;
     let fb = '';
     if (a != null) {
-      fb = c.opts[a] === k ? `<p class="kn-fb ok">⭕ 正確！${esc(k[0])}／${esc(k[1])} = ${esc(k[2])}（${esc(k[3])}）</p>`
-        : `<p class="kn-fb ng">❌ 答案是 ${esc(k[0])}／${esc(k[1])} = <b>${esc(k[2])}</b>（諧音「${esc(k[3])}」${isKana(k) ? esc(k[4]) : ''}）${isKana(k) ? `<br><small>${esc(k[5])}</small>` : ''}</p><button type="button" class="btn primary" data-kq="next">${Q.i >= 9 ? '看成績' : '下一題 ➜'}</button>`;
+      fb = c.opts[a] === k ? `<p class="kn-fb ok">答對了　${esc(k[0])}／${esc(k[1])} = ${esc(k[2])}（${esc(k[3])}）</p>`
+        : `<p class="kn-fb ng">答案是 ${esc(k[0])}／${esc(k[1])} = <b>${esc(k[2])}</b>（諧音「${esc(k[3])}」${isKana(k) ? esc(k[4]) : ''}）${isKana(k) ? `<br><small>${esc(k[5])}</small>` : ''}</p><button type="button" class="btn primary" data-kq="next">${Q.i >= 9 ? '看成績' : '下一題 ➜'}</button>`;
     }
-    return `<div class="kn-qbar"><i style="width:${Q.i * 10}%"></i></div><p class="kn-qs">第 ${Q.i + 1} / 10 題　答對 ${Q.ok}</p>${pr}
+    return `<div class="kn-qbar"><i style="width:${Q.i * 10}%"></i></div><p class="kn-qs">${Q.i + 1}／10</p>${pr}
       <div class="kn-qc">${c.labels.map((l, i) => `<button type="button" data-kqa="${i}" lang="ja" class="${a == null ? '' : c.opts[i] === k ? 'ok' : i === a ? 'ng' : ''}"${a != null ? ' disabled' : ''}>${esc(l)}</button>`).join('')}</div>${fb}`;
   }
   function quizTab() {
-    return `<div class="kn-bar">${seg('kqt', [['listen', '🎧 聽音選字'], ['read', '👀 看字選音'], ['hk', '🔁 平↔片']], ST.qt, 'g2')}</div>
-      <div class="kn-bar">${seg('kqp', [['mine', '已學 ' + learnedH().length], ['seion', '清音 46'], ['daku', '濁音 25'], ['yoon', '拗音 27'], ['all', '全部']], ST.qp, 'g5')}</div>
+    return `<div class="kn-bar">${seg('kqt', [['listen', '聽音選字'], ['read', '看字選音'], ['hk', '平假名換片假名']], ST.qt, 'flt')}</div>
+      <div class="kn-bar">${seg('kqp', [['mine', '已學 ' + learnedH().length], ['seion', '清音 46'], ['daku', '濁音 25'], ['yoon', '拗音 27'], ['all', '全部']], ST.qp, 'flt')}</div>
       <div class="kn-stage">${quizStage()}</div>`;
   }
   function qEnd(root) {
@@ -115,7 +115,7 @@
 
   /* ---------- 50 音小考（獨立頁）：文字切換＋題型＋範圍＋舞台 ---------- */
   function draw(root) {
-    root.innerHTML = `<div class="kn-bar kn-scbar"><span class="kn-lb">文字</span>${seg('ksc', [['h', '平假名'], ['k', '片假名'], ['m', '平片混合']], ST.sc)}</div>${quizTab()}`;
+    root.innerHTML = `<div class="kn-bar">${seg('ksc', [['h', '平假名'], ['k', '片假名'], ['m', '平片混合']], ST.sc, 'tabl')}</div>${quizTab()}`;
   }
   function onClick(root, e) {
     const t = e.target.closest('button'); if (!t || !root.contains(t)) return;

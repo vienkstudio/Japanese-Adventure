@@ -204,12 +204,13 @@
     if (q.mode === 'listen') return noVoice ? `<p class="ac-jp jp" lang="ja">${esc(it.kana || it.jp)}</p><p class="ac-note">🔇 沒有日文語音，改看讀音選字</p>` : `<button type="button" class="ac-play" aria-label="再聽一次">🔊</button><p class="ac-note">點喇叭可再聽一次</p>`;
     if (q.mode === 'form') { const f = formable(it); return `<p class="ac-sent jp" lang="ja">${esc(f.s.slice(0, f.k))}<span class="ac-blank">（　　）</span>${esc(f.s.slice(f.k + f.p.length))}</p>${!hz && f.zh ? `<p class="ac-note">${esc(f.zh)}</p>` : ''}`; }
     if (q.mode === 'cloze') { const c = clozeable(it); return `<p class="ac-sent jp" lang="ja">${esc(c.s.slice(0, c.k))}<span class="ac-blank">（　　）</span>${esc(c.s.slice(c.k + c.w.length))}</p>${!hz && c.zh ? `<p class="ac-note">${esc(c.zh)}</p>` : ''}${c.from ? `<p class="ac-note">出自《${esc(c.from)}》${c.w !== it.jp ? '・選項是原形' : ''}</p>` : c.w !== it.jp ? '<p class="ac-note">選項是原形</p>' : ''}`; }
-    const kn = it.type !== 'kana' && it.kana && it.kana !== it.jp && q.mode === 'jp2zh' ? `<p class="ac-kana jp" lang="ja">${esc(App.kataKana ? App.kataKana(it.jp, it.kana) : it.kana)}</p>` : '';
-    return `<p class="ac-jp jp${String(it.jp).length > 10 ? ' long' : ''}" lang="ja">${esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp)}</p>${kn}`;
+    const show = it.type !== 'kana' && it.kana && it.kana !== it.jp && q.mode === 'jp2zh', rb = show ? App.ruby(it.jp, it.kana) : esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp);
+    return `<p class="ac-jp jp${String(it.jp).length > 10 ? ' long' : ''}" lang="ja">${rb}</p>${show && !rb.includes('<ruby') ? `<p class="ac-kana jp" lang="ja">${esc(App.kataKana ? App.kataKana(it.jp, it.kana) : it.kana)}</p>` : ''}`;
   }
   function explainHTML(it, ctx) {
     const esc = ctx.esc, ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = ctx.showKana() ? ctx.kana(it) : '';
-    return `<div class="ac-exp"><span class="jp" lang="ja">${esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp)}</span>${kn && it.type !== 'kana' ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>`;
+    const rb = kn && it.type !== 'kana' ? App.ruby(it.jp, it.kana) : esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp);
+    return `<div class="ac-exp"><span class="jp" lang="ja">${rb}</span>${kn && it.type !== 'kana' && !rb.includes('<ruby') ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>`;
   }
 
   // 答錯：你選的那個其實是什麼
@@ -267,7 +268,7 @@
           if (!ok && retry && !cur.second) qs.push({ q: Object.assign({}, q), second: true });
           const fb = el.querySelector('.ac-fb');
           fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-          fb.innerHTML = `<p>${ok ? '✓ 答對了！' : '✗ 正確答案：' + esc(q.opts[q.ans])}</p>${!ok && q.explain ? `<div class="ac-exp ac-chal-exp">${q.explain}</div>` : ''}`;
+          fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + esc(q.opts[q.ans]) + '」'}</p>${ok ? '' : '<span class="ac-later">已放進複習</span>'}${!ok && q.explain ? `<div class="ac-exp ac-chal-exp">${q.explain}</div>` : ''}`;
           ctx.advance(ok, el, () => { n++; show(); });
         });
       };
@@ -303,8 +304,7 @@
           if (!q) { n++; return show(); }   // 干擾項不足：跳過，不記錄
           const noVoice = q.mode === 'listen' && voiceOK === false;
           const jpOpt = q.mode === 'zh2jp' || q.mode === 'pic' || q.mode === 'listen' || q.mode === 'read' || q.mode === 'form' || q.mode === 'cloze';
-          el.innerHTML = `<div class="ac-card">${stemHTML(it, q, ctx, noVoice)}${q.mode !== 'listen' && q.mode !== 'zh2jp' && q.mode !== 'pic' && q.mode !== 'read' ? '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>' : ''}</div>
-            <p class="ac-ask">${cur.second ? '再一次：' : ''}${ASK[q.mode]}</p>
+          el.innerHTML = `<p class="ac-ask">${cur.second ? '再一次：' : ''}${ASK[q.mode]}</p><div class="ac-card q">${stemHTML(it, q, ctx, noVoice)}${q.mode !== 'listen' && q.mode !== 'zh2jp' && q.mode !== 'pic' && q.mode !== 'read' ? '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>' : ''}</div>
             <div class="ac-opts">${q.opts.map((o, k) => `<button type="button" class="btn block${jpOpt ? ' jp' : ''}" data-o="${k}"${jpOpt ? ' lang="ja"' : ''}>${ctx.esc(o)}</button>`).join('')}</div>
             <div class="ac-fb" aria-live="polite"></div>`;
           const play = el.querySelector('.ac-play'); if (play) play.onclick = () => ctx.say(it);
@@ -321,7 +321,7 @@
             if (!ok && retry && !cur.second) queue.push({ it, i: cur.i, second: true, mode: q.mode });
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '✓ 答對了！' : '✗ 正確答案：' + ctx.esc(q.ans)}</p>${ok ? '' : explainHTML(it, ctx) + pickedHTML(it, q, q.opts[+b.dataset.o], pool, ctx)}`;
+            fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + ctx.esc(q.ans) + '」'}</p>${ok ? '' : '<span class="ac-later">已放進複習</span>' + explainHTML(it, ctx) + pickedHTML(it, q, q.opts[+b.dataset.o], pool, ctx)}`;
             if (q.mode !== 'form' && !ok) ctx.say(it);
             ctx.advance(ok, el, () => { n++; show(); });
           });

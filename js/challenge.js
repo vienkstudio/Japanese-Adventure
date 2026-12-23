@@ -591,17 +591,17 @@
     const L = selLv || (selLv = lvKey());
     const c = rec(), pd = pending(L), hist = (Array.isArray(c.hist) ? c.hist : []).filter(x => x.L === L).slice(-8).reverse();
     const ax = axes(L), any = ax.some(a => a[1] != null), d = t => { const x = new Date(t); return (x.getMonth() + 1) + '/' + x.getDate(); };
-    const run = t => pd.find(x => x.G.t === t), sub = t => { const r = run(t), b = c.best[L + ':' + t]; return r ? `做到 ${r.n}／${r.G.qs.length}` : b != null ? `最佳 ${b}%` : '還沒做'; };
+    const run = t => pd.find(x => x.G.t === t), sub = t => { const r = run(t), b = c.best[L + ':' + t]; return r ? `做到 ${r.n}／${r.G.qs.length}` : b != null ? `${b}%` : ''; };
+    const RI = { vocab: 'dict', grammar: 'list', reading: 'read', listen: 'speaker' }, nav = (ic, t, d, at, v) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span>${v ? `<em>${v}</em>` : App.ico('go', 'wr-go')}</button>`;
     const opt = (id, on, name) => `<label class="ch-chk"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${name}</label>`;
     el.innerHTML = `<section class="ch">
-      <h1 class="ch-h1">${L} 考題${c.pass[L] ? '<small>曾達參考門檻</small>' : ''}</h1>
-      <button type="button" class="btn primary block ch-main" data-t="mock">${run('mock') ? '繼續模擬考' : '20 分鐘模擬考'}<small>四科 30 題・${sub('mock')}</small></button>
-      <div class="ch-4">${TYPES.slice(0, 4).map(t => `<button type="button" data-t="${t.id}"><b>${esc(t.name)}</b><small>${sub(t.id)}</small></button>`).join('')}</div>
-      <button type="button" class="btn block" data-t="full">${run('full') ? '繼續整份模擬考' : '整份模擬考'}<small>四科 90 題，約 1 小時・${sub('full')}</small></button>
-      ${any ? `<div class="panel ch-rd"><h2>${L} 弱項圖</h2><div id="ch-radar"></div>${hist.length ? `<h2>模擬考成績</h2><ul class="ch-hist">${hist.map(x => `<li><span>${d(x.at)} ${x.t === 'full' ? '整份' : '20 分鐘'}</span><i><b style="width:${Math.round(x.pt / 1.8)}%"></b></i><em>${x.pt}／180</em></li>`).join('')}</ul><p class="muted">參考門檻 ${PASS180[L]}／180</p>` : ''}</div>` : ''}
+      <button type="button" class="cov" data-t="mock">${App.pic('cityR')}<div><b>${L} 模擬考</b><span>20 分鐘・30 題${sub('mock') ? '・' + sub('mock') : ''}</span></div></button>
+      <div class="rows">${nav('exam', '小卷', '單字、文法、讀解共 10 題', 'data-t="mix"', sub('mix'))}${TYPES.slice(0, 4).map(t => nav(RI[t.id], esc(SEC[t.id]), '', `data-t="${t.id}"`, sub(t.id))).join('')}${nav('list', '整套', '四科 90 題，約 1 小時', 'data-t="full"', sub('full'))}</div>
+      ${any ? `<div class="ch-rd"><h2 class="sh">哪一科比較弱</h2><div id="ch-radar"></div>${hist.length ? `<h2 class="sh">做過的考卷</h2><ul class="ch-hist">${hist.map(x => `<li><span>${d(x.at)} ${x.t === 'full' ? '整份' : '20 分鐘'}</span><i><b style="width:${Math.round(x.pt / 1.8)}%"></b></i><em>${x.pt}／180</em></li>`).join('')}</ul><p class="muted">參考門檻 ${PASS180[L]}／180</p>` : ''}</div>` : ''}
       <details class="ch-set"><summary>作答設定、列印</summary>
         ${opt('ch-timer', c.timed, '單科練習每題限時')}${opt('ch-mtimer', c.mockTimer !== false, '模擬考全程計時')}${opt('ch-mmode', c.mockMode !== 'practice', '交卷後才看答案')}
         <button type="button" class="btn block" id="ch-print">列印一份模擬考（可存成 PDF）</button></details>
+      <div class="cta"><button type="button" class="btn primary" data-t="mock">${run('mock') ? '繼續模擬考' : '開始 20 分鐘模擬考'}</button></div>
     </section>`;
     if (any) App.loadScript('js/radar.js').then(() => { const r = el.querySelector('#ch-radar'); if (r) r.innerHTML = Radar.html(ax); }).catch(() => { });
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => App.go('challenge-play', { lv: L, t: b.dataset.t }));
@@ -632,7 +632,7 @@
       if (!el.isConnected || G.over) { stopMock(); return; }
       if (!G.deadline) return;
       const left = Math.max(0, Math.round((G.deadline - Date.now()) / 1000)), t = el.querySelector('#ch-mt');
-      if (t) { t.textContent = '⏱ ' + mmss(left); t.classList.toggle('low', left < 60); }
+      if (t) { t.textContent = mmss(left); t.classList.toggle('low', left < 60); }
       if (left <= 0) { stopMock(); stopTimer(); G.timeUp = true; finish(el, G); }
     }, 500);
   }
@@ -701,18 +701,17 @@
     const picked = G.exam ? (G.picks || [])[G.i] : null;
     const secName = isMock(G.t) ? SEC[q.sec] : G.t === 'mix' ? LABEL[q.k] || T.name : T.name;
     el.innerHTML = `<section class="ch ch-play">
-      <div class="ch-top"><span class="pill">${G.L}・${esc(secName)}</span><span class="ch-n">${G.i + 1}／${n}</span>${isMock(G.t) ? `<span class="pill ch-mt" id="ch-mt">${G.deadline ? '⏱ ' + mmss(Math.max(0, Math.round((G.deadline - Date.now()) / 1000))) : '未計時'}</span>` : `<span class="ch-ok">✓ ${G.ok}</span>`}</div>
-      <div class="bar"><div style="width:${G.i / n * 100}%"></div></div>
+      <div class="ch-top"><div class="bar"><div style="width:${G.i / n * 100}%"></div></div><span class="ch-n">${G.i + 1}／${n}</span>${isMock(G.t) ? `<span class="ch-mt" id="ch-mt">${G.deadline ? mmss(Math.max(0, Math.round((G.deadline - Date.now()) / 1000))) : '未計時'}</span>` : ''}</div>
       ${G.timed ? `<div class="ch-time" aria-hidden="true"><i id="ch-tm"></i></div>` : ''}
       <div class="panel ch-card">
-        <p class="ch-lab">${esc(q.label)}</p>
+        <p class="ch-lab">${esc(secName)}・${esc(q.label)}</p>
         <p class="ch-ask">${esc(q.ask)}</p>
-        ${listen ? `<div class="ch-say"><button type="button" class="btn primary" id="ch-say">🔊 再聽一次</button><button type="button" class="btn sm" id="ch-slow">🐢 慢速</button></div>${noVoice ? `<p class="ch-nov muted">🔇 這台裝置沒有日文語音，改看文字：<b class="jp">${esc(q.say)}</b></p>` : ''}` : ''}
+        ${listen ? `<div class="ch-say"><button type="button" class="btn primary" id="ch-say">再聽一次</button><button type="button" class="btn" id="ch-slow">慢一點</button></div>${noVoice ? `<p class="ch-nov muted">🔇 這台裝置沒有日文語音，改看文字：<b class="jp">${esc(q.say)}</b></p>` : ''}` : ''}
         ${q.body || ''}
         <div class="choices${q.col ? ' ch-col' : ''}">${q.opts.map((o, i) => `<button type="button" class="choice${q.col ? ' ch-long' : ''}${/[぀-ヿ㐀-鿿]/.test(o) && !q.col ? ' jp' : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
         <div class="feedback" id="ch-fb" aria-live="polite"></div>
       </div>
-      ${G.exam ? `<div class="ch-mv"><button type="button" class="btn" id="ch-prev"${G.i ? '' : ' disabled'}>‹ 上一題</button><button type="button" class="btn" id="ch-skip">${G.i + 1 >= n ? '交卷' : picked == null ? '跳過 ›' : '下一題 ›'}</button></div>` : ''}
+      ${G.exam ? `<div class="ch-mv"><button type="button" class="btn" id="ch-prev"${G.i ? '' : ' disabled'}>上一題</button><button type="button" class="btn" id="ch-skip">${G.i + 1 >= n ? '交卷' : picked == null ? '跳過' : '下一題'}</button></div>` : ''}
     </section>`;
     const say = r => { if (q.say && voiceState() !== false) App.speak(q.say, r); };
     if (listen) {
@@ -763,12 +762,12 @@
       App.save(); saveRun(G);
       const last = G.i + 1 >= n;
       el.querySelector('#ch-fb').innerHTML = `<div class="ch-exp ${ok ? 'ok' : 'ng'}">
-        <p class="ch-res">${ok ? '⭕ 答對了！' : k < 0 ? '⏰ 時間到' : '❌ 答錯了'}${ok ? '' : `　正解：<b>${esc(q.opts[q.ans])}</b>`}</p>
+        <p class="ch-res">${ok ? '答對了' : `${k < 0 ? '時間到，' : ''}答案是「<span lang="ja">${esc(q.opts[q.ans])}</span>」`}</p>
         <div class="ch-why">${q.explain || ''}</div>
         ${q.say ? `<p class="ch-script muted">聽到的內容：<span class="jp">${esc(q.say)}</span></p>` : ''}
         ${q.item ? `<div class="ch-tb">${App.trackBtn(q.item, true)}</div>` : ''}
       </div>
-      <button type="button" class="btn primary block" id="ch-next">${last ? '看結果' : '下一題 ➜'}</button>`;
+      <button type="button" class="btn primary block" id="ch-next">${last ? '看成績' : '繼續'}</button>`;
       const nx = el.querySelector('#ch-next');
       nx.onclick = () => { if (last) finish(el, G); else { G.i++; saveRun(G); play(el, G); window.scrollTo(0, 0); } };
       try { nx.focus({ preventScroll: true }); } catch (e) { }
@@ -804,7 +803,8 @@
     const sub = Array.isArray(G.textSub) ? G.textSub.length : 0;
     let pct = Math.round(G.ok / n * 100);
     let stars = pct >= 100 ? 3 : pct >= 85 ? 2 : pct >= 70 ? 1 : 0;
-    let note = '', title = '';
+    let note = '', title = '', top = '', ax = null;
+    const pv = (Array.isArray(c.hist) ? c.hist : []).filter(x => x.L === G.L && x.t === G.t).pop(), prev = isMock(G.t) ? pv && Math.round(pv.pt / 1.8) : c.best[key];
     if (isMock(G.t)) {
       // 分科：題數以整份考卷為準（時間到沒作答的算錯），依配分換算成 180 分制
       const P = PTS(G.L), sc = {};
@@ -820,15 +820,17 @@
       title = `${G.L} ${typeOf(G.t).name}：${pass ? '達' : '未達'}參考門檻`;
       (Array.isArray(c.hist) ? c.hist : (c.hist = [])).push({ at: Date.now(), L: G.L, t: G.t, pt: total }); c.hist = c.hist.slice(-60);
       const cond = [G.exam ? '考試模式（交卷後看答案）' : '練習模式（每題看答案）', G.timedMock ? `全程計時 ${Math.round((G.limit || 0) / 60)} 分鐘` : '未計時', sub ? `聽解 ${sub} 題以文字替代完成（裝置沒有日文語音）` : '', G.timeUp ? '時間到自動交卷' : ''].filter(Boolean).join('・');
-      note = `<b>參考換算分 ${total}／180</b>（參考門檻 ${PASS180[G.L]}）<br><small>作答條件：${esc(cond)}</small><br>` +
+      ax = MOCK.filter(([s]) => sc[s].n).map(([s]) => [SEC[s], Math.round(sc[s].ok / sc[s].n * 100), `${sc[s].ok}／${sc[s].n} 題`]);
+      top = '<div class="ch-end-rd"></div>';
+      note = `<details class="ch-review"><summary>換算分數 ${total}／180，參考門檻 ${PASS180[G.L]}</summary><small>作答條件：${esc(cond)}</small><br>` +
         MOCK.map(([s]) => `${esc(SEC[s])} ${sc[s].ok}／${sc[s].n} 題＝${sc[s].pt}／${sc[s].max} 分`).join('<br>') + '<br>' +
         areas.map(x => `${esc(x.name)} ${x.pt}／${x.max}${x.good ? '' : ` <span class="ch-low">未達基準 ${x.base}</span>`}`).join('<br>') +
-        '<br><small class="muted">題目由站內題庫自動產生，分數依 JLPT 配分換算，只供參考，不代表正式考試結果。' + (strict ? '' : '這次不是「考試模式＋全程計時＋語音聽解」，不記入 🎓。') + '</small>';
+        '<br><small class="muted">題目由站內題庫自動產生，分數依 JLPT 配分換算，只供參考，不代表正式考試結果。' + (strict ? '' : '這次不是「考試模式＋全程計時＋語音聽解」，不列入達標紀錄。') + '</small></details>';
     } else {
-      title = stars ? `${G.L} ${typeOf(G.t).name} 過關！` : '再試一次';
-      note = `答對率 ${pct}%${stars ? '' : '（70% 以上得星）'}${sub ? `<br><small>聽解 ${sub} 題以文字替代完成（裝置沒有日文語音）</small>` : ''}`;
+      title = `${G.L} ${typeOf(G.t).name}`;
+      note = sub ? `<small>聽解 ${sub} 題以文字替代完成（裝置沒有日文語音）</small>` : '';
     }
-    if (c.best[key] == null || pct > c.best[key]) { c.best[key] = pct; if (pct) note += '　🏅 新紀錄'; }
+    if (c.best[key] == null || pct > c.best[key]) { c.best[key] = pct; }
     if (isMock(G.t) && G.exam) note += review(G);   // 考試模式：逐題檢討放最後
     if (!App.state.lastDone || typeof App.state.lastDone !== 'object') App.state.lastDone = {};
     App.state.lastDone.chal = App.today();   // 首頁「今日 3 件事」：做完一輪就算（不論得星）
@@ -836,21 +838,24 @@
     const r = App.reward('chal:' + key, stars, G.L + ' 挑戰');
     const nextLv = LVS[LVS.indexOf(G.L) + 1];
     selLv = G.L;   // N5→N4…；N1 沒有下一級
+    const ids = G.wrong.map(w => Learn.idOf(w)).filter(id => id && Learn.view(id));
     App.showResult({
-      title, stars, correct: G.ok, total: n, gained: r.gained, wrong: G.wrong, note,
+      title, stars, correct: G.ok, total: n, gained: r.gained, wrong: G.wrong, note, top, prev,
       retry: () => App.go('challenge-play', { lv: G.L, t: G.t, fresh: 1 }),
-      back: { label: '回日檢測驗', route: 'challenge', params: { lv: G.L } },
-      next: stars && nextLv && !isMock(G.t) && G.t !== 'mix' ? { label: `挑戰 ${nextLv} ➜`, route: 'challenge-play', params: { lv: nextLv, t: G.t } } : null
+      back: { label: '回考題', route: 'challenge', params: { lv: G.L } },
+      next: ids.length ? { label: `練錯的 ${ids.length} 個`, route: 'act', params: { title: '練錯的', steps: [{ type: 'choice', ids, params: { mode: 'mix' } }, { type: 'flashcard', ids, params: { teach: false, leftSince: Date.now() } }], back: { route: 'challenge', params: { lv: G.L }, label: '回考題' } } }
+        : stars && nextLv && !isMock(G.t) && G.t !== 'mix' ? { label: `試試 ${nextLv}`, route: 'challenge-play', params: { lv: nextLv, t: G.t } } : null
     });
+    if (ax && ax.length) App.loadScript('js/radar.js').then(() => { const b = [...document.querySelectorAll('.ch-end-rd')].pop(); if (b) b.innerHTML = Radar.html(ax); }).catch(() => { });
   }
 
   // 考試模式交卷後的逐題檢討
   function review(G) {
     const rows = G.qs.map((q, i) => {
       const k = (G.picks || [])[i], ok = k === q.ans;
-      return `<li class="${ok ? 'ok' : 'ng'}"><b>${i + 1}. ${esc(SEC[q.sec] || '')}</b> ${esc(q.ask)}<br>${ok ? '⭕' : '❌'} 你選：${k == null || k < 0 ? '未作答' : `<span class="jp">${esc(q.opts[k])}</span>`}${ok ? '' : `　正解：<b class="jp">${esc(q.opts[q.ans])}</b>`}${q.say ? `<br><small class="muted">聽到的內容：<span class="jp">${esc(q.say)}</span></small>` : ''}${ok ? '' : `<div class="ch-why">${q.explain || ''}</div>`}</li>`;
+      return `<li class="${ok ? 'ok' : 'ng'}"><b>${i + 1}. ${esc(SEC[q.sec] || '')}</b> ${esc(q.ask)}<br>你選：${k == null || k < 0 ? '未作答' : `<span class="jp">${esc(q.opts[k])}</span>`}${ok ? '' : `　正解：<b class="jp">${esc(q.opts[q.ans])}</b>`}${q.say ? `<br><small class="muted">聽到的內容：<span class="jp">${esc(q.say)}</span></small>` : ''}${ok ? '' : `<div class="ch-why">${q.explain || ''}</div>`}</li>`;
     }).join('');
-    return `<details class="ch-review"><summary>逐題檢討（錯 ${G.qs.length - G.ok} 題）</summary><ol>${rows}</ol></details>`;
+    return `<details class="ch-review"><summary>看解說（錯 ${G.qs.length - G.ok} 題）</summary><ol>${rows}</ol></details>`;
   }
   App.register('challenge', { title: '日檢考題', icon: '🏆', nav: false, navParent: 'path', render: renderMenu });
   App.register('challenge-play', { title: '日檢考題', icon: '🏆', nav: false, navParent: 'path', render: renderPlay });

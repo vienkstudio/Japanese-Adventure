@@ -39,7 +39,7 @@
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
     const rows=CATALOG.all?all:all.slice(0,few?3:12), hid=all.length-rows.length;
     return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi(CATALOG.mode==='parts'?'品名／句子中的詞':'延伸詞典')}<small>更多相關詞</small></h2>${CATALOG.mode==='parts'?`<p class="lk-tip">找不到完整品名或句子。以下是其中可辨識的詞，並非完整品名翻譯。${CATALOG.unmatched?.length?` 尚未辨識：${esc(CATALOG.unmatched.join('、'))}。`:''}${CATALOG.truncated?' 內容較長，僅解析部分。':''}${CATALOG.partial?' 部分詞庫未載入，結果可能不完整。':''}</p>`:''}${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
-      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${lvB(w.lv)}${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
+      ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}">${Learn.bar(w.lv, w.id || '')}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
         `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。商品名或整句中若有已收錄詞，會另列出可辨識的部分。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   // V3.43.2 使用者：搜尋結果點單字不再跳到辭典頁，先在原地開小卡；要看完整說明再進去
@@ -52,18 +52,18 @@
     const actions = [{ label: '聽讀音', keepOpen: true, onClick: () => App.speak(kana || jp) }];
     if (w.id) actions.push({ label: '完整說明 ›', onClick: () => App.go('kb-page', { id: w.id }) });
     actions.push({ label: '關閉' });
-    App.modal(`<h2 lang="ja">${esc(jp)}</h2>${kana && kana !== jp ? `<p lang="ja">${esc(kana)}</p>` : ''}<p>${esc(zh || '')}</p>
-      <div>${lv ? lvB(lv) : ''}${App.trackBtn(item)}${App.noteBtn ? App.noteBtn(item, () => wordCard(w)) : ''}</div>${App.strokeFold(jp)}`, actions);
+    App.modal(`<h2 class="wh">${Learn.bar(lv, id)}<span lang="ja">${App.ruby(jp, kana)}</span></h2><p class="mean">${esc(zh || '')}</p>
+      <div class="wh-act">${App.trackBtn(item)}${App.noteBtn ? App.noteBtn(item, () => wordCard(w)) : ''}</div>${App.strokeFold(jp)}`, actions);
   }
   function catalogCard(w) {
     if(!w)return;
     const source=w.attribution || (w.origin==='self'?'本站自編（AI協助，待審核）':w.origin==='mixed'?'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z；本站自編補充（AI協助，待審核）':'JMdict © EDRDG／Tomoshi 繁體中文 © Y1Z');
     const item={...w,source:'延伸詞典・'+source,hint:source+'・CC BY-SA 4.0'};
     const KD=window.VocabOverlay&&VocabOverlay.KIND&&w.kind?VocabOverlay.KIND[w.kind]:null;
-    App.modal(`<h2 lang="ja">${esc(w.jp)}</h2><p lang="ja">${esc(w.kana)}</p><p>${esc(w.zh)}</p>
+    App.modal(`<h2 class="wh">${Learn.bar(w.lv, w.id || '')}<span lang="ja">${App.ruby(w.jp, w.kana)}</span></h2><p class="mean">${esc(w.zh)}</p>
       ${KD||w.family?`<p class="lk-relation">${KD?`${KD[0]} ${esc(KD[1])}`:''}${KD&&w.family?'・':''}${w.family?esc(w.family)+(w.relation&&w.relation!==w.family?'・'+esc(w.relation):''):''}</p>`:''}
       ${w.exampleJp?`<p class="lk-relation">例句：<span lang="ja">${esc(w.exampleJp)}</span>${w.exampleZh?'<br>'+esc(w.exampleZh):''}</p>`:''}
-      <div>${lvB(w.lv)}${App.trackBtn(item)}${App.noteBtn?App.noteBtn(w,()=>catalogCard(w)):''}</div>
+      <div class="wh-act">${App.trackBtn(item)}${App.noteBtn?App.noteBtn(w,()=>catalogCard(w)):''}</div>
       <p class="muted">來源：${esc(source)}・CC BY-SA 4.0。<a href="data/dictionary/README.md" target="_blank" rel="noopener">來源與授權</a></p>`,
       [{label:'聽讀音',keepOpen:true,onClick:()=>App.speak(w.kana || w.jp)},{label:'關閉'}]);
   }
@@ -334,7 +334,7 @@
     return out;
   }
   function gramRow(g) {
-    return `<details class="lk-g"><summary><b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh || '')}</span>${lvB(g.lv)}${gcat(g.id)}</summary>
+    return `<details class="lk-g"><summary>${Learn.bar(g.lv, g.id || '')}<b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh || '')}</span>${gcat(g.id)}</summary>
       <div class="lk-gd">${g.conn ? `<p><small>接續</small> ${esc(g.conn)}</p>` : ''}${g.ex.slice(0, 2).map(e => `<p class="ex"><span lang="ja">${esc(e[0])}</span><small>${esc(e[1] || '')}</small></p>`).join('')}${g.note ? `<p class="nt">💡 ${esc(g.note)}</p>` : ''}${g.unit ? `<p class="nt">出自商務情境：${esc(g.unit)}</p>` : ''}${g.id ? `<button type="button" class="lk-all" data-kb="${esc(g.id)}">完整說明與例句 ›</button>` : ''}</div></details>`;
   }
   function gramView(view) {
@@ -438,7 +438,7 @@
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
-    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}"><b lang="ja">${esc(w.jp)}</b>${w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span>${lvB(w.lv)}</button>`).join('')}</div>`;
+    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}">${Learn.bar(w.lv, w.id)}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span></button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-extra="${key(x)}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
@@ -448,7 +448,7 @@
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）
     const gm0 = gm.length && ((App.profile().goals || []).includes('exam') || gm.some(g => g.nj === q));
-    const gmH = gm.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}"><b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${lvB(g.lv)}${gcat(g.id)}</button>`).join('')}</div>` : '';
+    const gmH = gm.length ? `<h2 class="lk-h">📗 ${App.bi('文法')}</h2><div class="lk-list">${gm.map(g => `<button type="button" class="lk-w" data-kb="${esc(g.id)}">${Learn.bar(g.lv, g.id)}<b lang="ja">${esc(g.jp)}</b><span class="zh">${esc(g.zh)}</span>${gcat(g.id)}</button>`).join('')}</div>` : '';
     if (gm0) h += gmH;
     if (!phraseFirst) h += phraseH;
     if (!gm0) h += gmH;
@@ -478,7 +478,7 @@
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
     // 隨時能從工具頁接續最近一次確實作答的練習。
     const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
-    el.innerHTML = `<section class="lk"><h1>查日文</h1>
+    el.innerHTML = `<section class="lk"><h1 class="vh">查日文</h1>
       <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>${cont}${TOOLBAR}
       <div id="lk-box"></div></section>`;

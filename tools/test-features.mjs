@@ -25,8 +25,9 @@ for (const s of Object.values(J)) for (const m of s.matchAll(/App\.register\('([
 ['字卡：五十音、情境牌組', J.practice, ["'hira'", "'kata'", "'daku'", "'sent'", "'word'", "'phrase'"]],
 ['字卡：日檢牌組轉到辭典', J.practice, ["req.deck === 'jlpt'"]],
 ['複習：程度三格、昨天答錯、級數、來源、搜尋、匯出匯入列印', J.review, ['data-k=', "'昨天答錯'", "sel('lv'", "sel('src'", 'id="rvQ"', 'data-act="export"', 'data-act="import"', 'data-act="print"']],
-['練習：複習、排句子、聽力、看標示、看圖選字、情境任務', J.path, ["'複習'", "'排句子'", "'聽力'", "'看標示'", "'看圖選字'", "'情境任務'"]],
-['五十音：表、講義、訓練表、小考、字卡', J.path, ['X.kanaTable', 'KanaPrep.mini()', 'data-go="kana-quiz"', 'data-deck="hira"']],
+['練習：複習、字卡、聽力、排句子、看圖選字、跟著念、看標示、情境任務、遊戲', J.path, ['data-rv', "'字卡'", "'排句子'", "'聽力'", "'看標示'", "'看圖選字'", "'跟著念'", "'情境任務'", "'遊戲'"]],
+['五十音：表、講義、訓練表、小考、字卡', J.path, ['X.kanaTable', 'data-go="kana-guide"', 'data-go="kana-drill"', 'data-go="kana-quiz"', 'data-deck="hira"']],
+['旅遊：手冊六格、必備句、到店練習、冒險地圖', J.path, ['data-pbc="must"', 'pa-spot', 'data-go="play"', "'緊急求助'"]],
 ['日檢：課程最下面「考題」→ 小卷、分科、整套（V3.48.0 今天這批＝首頁「開始」）', J.path + J.challenge, ['data-go="challenge"', "id: 'mock'", "id: 'full'", "id: 'listen'"]],
 ['日檢：成績、雷達圖、列印', J.challenge, ['c.hist', 'Radar.html', 'window.print()']],
 ['我的：弱項圖、日曆、每週天數、單字本、備註、成就、設定、備份', J.me, ['weakHTML', 'calHTML', 'my-wk', 'WLists', '"notes"', '成就', 'data-go="settings"', 'data-a="bk"']],
@@ -38,7 +39,7 @@ for (const s of Object.values(J)) for (const m of s.matchAll(/App\.register\('([
 ['首頁捷徑可自訂', J.home, ['data-fav', 'hst().fav']],
 ['筆順：五十音表、假名卡、辭典、文章詞卡、搜尋小卡', J.stroke + J.core + J.classic + J.kb + J.reader + J.lookup, ["data/stroke/", 'function stroke(root)', 'App.stroke(st)', 'more += App.strokeFold(it.jp)', 'App.strokeFold(P.map', 'App.strokeFold(jp)']],
 ['相關詞：相反、自他動詞、意思相近、同漢字、同場景', J.kb, ["rl('相反'", "'對應的他動詞", "'意思相近'", '同漢字', '同場景']],
-['歌曲、文章的生字可直接背＋考', J.songs + J.reader, ['Reader.study(V.vItems', 'study(S.vItems', 'Learn.memSteps']],
+['歌曲、文章的生字可直接背＋考', J.songs + J.reader, ['Reader.study(V.vItems', 'Reader.study(study', 'study(S.vItems', 'Learn.memSteps']],
 ['首次問卷：目的、程度、每天多久、每日計畫', J.home, ["'mode')", 'data-min=', 'ob-plan']],
 ['左右滑卡、看圖題、排句子錯因', A.flash + A.choice + A.wb, ["register('swipe'", "'pic'", 'why(q.c']]
 ].forEach(([n, s, keys]) => keys.forEach(k => ok(s.includes(k), `${n}：找不到 ${k}`)));
@@ -133,6 +134,7 @@ ok(J.drill.includes('Learn.right(') && J.games.includes('Learn.right(') && J['ka
   const HEAD = /^([をへ、んっ]|が(?!ん|く|いこく|ぞう|っ)|に(?!く|ほ|わ|ち|も|ぎ)|は(?!い|じ|な|し|や|こ|た|ず|る|れ|っ|が)|って|る$|も$|か$|か[一-鿿])/;
   for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) {
     const pool = MIND.lex[lv].filter(r => r[0] && r[2]).map(r => { const f = L.lexForm(r); return { id: L.rowId(r), type: 'vocab', jp: f.jp, kana: f.kana || f.jp, zh: String(r[2]), lv, pos: r[3] }; });
+    ok(new RegExp(`LV_N = \\{[^}]*\\b${lv}: ${MIND.lex[lv].length}\\b`).test(J.me), `我的：${lv} 單字總數要等於辭典的 ${MIND.lex[lv].length} 個`);
     let give = [], bad = [];
     pool.forEach((it, i) => { const m = C.pickMode(it, i, 'mix', true), q = C.question(it, m, pool); if (m !== 'read' && Ch.sameForm(it)) give.push(it.jp); if (!q || q.opts.length < 3 || new Set(q.opts).size !== q.opts.length || q.opts[q.ansI] !== q.ans) bad.push(it.jp); });
     ok(!give.length, lv + ' 還有中日同形的送分題：' + give.slice(0, 5)); ok(!bad.length, lv + ' 出不了題或選項重複：' + bad.slice(0, 5));
