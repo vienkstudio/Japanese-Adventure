@@ -643,10 +643,9 @@ body.ob-mode .nv-drawer,body.ob-mode .nv-menu,body.ob-mode .nv-crumb{display:non
 /* V3.39.0 UI/UX 審查：頂列固定 🔍🆘；側欄名稱可點、箭頭展開 */
 .nv-fix{display:flex;gap:6px;margin-left:auto;flex:none}
 .nv-fb{min-width:44px;min-height:44px;font-size:1.15em}
-.nv-sos{background:var(--bad-t,#fde2e2);color:var(--bad,#c62828)}
 .nv-go{display:flex;align-items:center;gap:8px;flex:1;min-height:44px;cursor:pointer;color:inherit}
 .nv-go:hover{text-decoration:underline}
-body.ob-mode .nv-fix{display:none!important}
+body.ob-mode #nvFind,body.ob-mode #nvMe{display:none!important}
 /* V3.39.1 載入骨架畫面 */
 .skel{display:flex;flex-direction:column;gap:12px;padding:24px 4px}
 .skel i{display:block;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:300% 100%;animation:skel 1.2s ease-in-out infinite}
@@ -706,7 +705,6 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 .hm-cat .ic .ico{width:32px;height:32px;color:var(--pri)}
 .lk-t .ico{width:28px;height:28px;color:var(--pri)}
 .nv-fb .ico{width:22px;height:22px}
-#nvSos{display:inline-flex;align-items:center;gap:2px;background:var(--err);color:#fff;border-color:var(--err);padding:0 8px;width:auto;border-radius:var(--r-pill,999px)}#nvSos b{font-size:var(--t-cap);letter-spacing:.02em}#nvSos .ico{width:18px;height:18px}
 .mascot{flex:none;display:inline-block}
 .ac-fb .mascot{float:left;margin:0 var(--s-2) 0 0}
 .empty-m{display:flex;align-items:center;gap:var(--s-2)}
@@ -723,8 +721,7 @@ details.st-note summary::before{content:"▸ "}details.st-note[open] summary::be
 @keyframes mJump{0%{transform:translateY(0)}40%{transform:translateY(-10px)}70%{transform:translateY(0)}85%{transform:translateY(-3px)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.mascot{animation:none!important}}
 :root[data-motion=reduce] .mascot{animation:none!important}
-/* V3.42.0（介面對照 P2⑩）首頁只留一顆最亮的主鈕（開始今日練習）：SOS 改淡紅底紅字，宮格和今天的練習之間留空 */
-#nvSos{background:var(--err-t,#fde2e2);color:var(--err);border:1px solid var(--err)}
+/* V3.42.0（介面對照 P2⑩）首頁只留一顆最亮的主鈕（開始今日練習）；宮格和今天的練習之間留空 */
 .hm-cats{margin-bottom:var(--s-4)}
 /* V3.43.1 首頁 7 格（加辭典、練習）：寬螢幕 4 欄，遊戲占 2 格 */
 @media(min-width:720px){.hm-cats{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-cat.wide{grid-column:span 2}}
@@ -763,7 +760,6 @@ button[hidden],[hidden].journey-tools{display:none!important}
 #top .pc-lv{background:var(--bg);border:1px solid var(--hair)}
 #top .nv-crumb{background:none;color:var(--muted);text-align:left}
 #top .nv-fix{gap:var(--s-2)}
-#top #nvSos{color:var(--pri-d);background:var(--pri-t);border-color:transparent;padding:0 10px;gap:4px}
 #top #nvFind,#top #backBtn,#top .nv-hint{border-color:transparent;background:transparent}
 #top #nvFind:hover,#top #backBtn:hover,#top .nv-hint:hover{background:var(--chip)}
 #nav{box-shadow:none}
@@ -785,7 +781,7 @@ button[hidden],[hidden].journey-tools{display:none!important}
 }
 @media(max-width:1023px){#top .in{gap:6px}#top .logo .lg{width:30px;height:30px}#top .pc-lv{gap:5px;padding:0 10px}#nav a{min-width:0}}
 @media(max-width:440px){#top .pc-xp{display:none}#top .nv-fix{gap:2px}}
-@media(max-width:359px){#top .pc-lv{padding:0 6px}#top .pc-st{display:none}#top #nvSos .ico{display:none}#top .logo{min-width:32px}}
+@media(max-width:359px){#top .pc-lv{padding:0 6px}#top .pc-st{display:none}#top .logo{min-width:32px}}
 @media(min-width:390px) and (max-width:768px){body:not(.nv-sub) #top .logo .t{display:inline;font-size:var(--t-body)}body:has(.nv-hint:not([hidden])) #top .logo .t,[data-fs=l] #top .logo .t,[data-fs=xl] #top .logo .t{display:none!important}}
 /* 首次設定：選目的與選程度在同一畫面，不用先走完測驗。 */
 body.ob-mode:has(.welcome) #top{display:none}

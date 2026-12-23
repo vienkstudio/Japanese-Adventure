@@ -92,5 +92,40 @@ ok(N.search('Lemon').top.length === 0, '「Lemon」不該有置頂功能（歌�
   ok(!!N.byId('travel~2') && N.byId('travel~2').params.id === 'tr-ramen', 'byId 找得到分頁的子入口（travel~2）');
   { const r = N.search('居酒屋'); ok((r.top[0] || {}).params && r.top[0].params.id === 'tr-izakaya', '搜「居酒屋」直接到居酒屋包'); }
 }
+// 7) 緊急求助：每一頁的右上角都有，點一下就到（使用者 12-23 決定；改版時不能再拿掉）
+{
+  class El {
+    constructor(id) { this.id = id || ''; this.kids = []; this.dataset = {}; this.hidden = false; this.attrs = {}; this.set = new Set(); this.classList = { toggle: (c, on) => on ? this.set.add(c) : this.set.delete(c), contains: c => this.set.has(c), add: c => this.set.add(c), remove: c => this.set.delete(c) }; }
+    set innerHTML(h) { this._h = h; this.kids = [...String(h).matchAll(/<button[^>]*\bid="([^"]+)"[^>]*>/g)].map(m => { const e = new El(m[1]); e.tag = m[0]; return e; }); }
+    get innerHTML() { return this._h || ''; }
+    get firstChild() { return this.kids[0] || null; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    appendChild(c) { this.kids.push(c); return c; }
+    insertBefore(c) { this.kids.unshift(c); return c; }
+    after() { }
+    find(id) { for (const k of this.kids) { if (k.id === id) return k; const x = k.find(id); if (x) return x; } return null; }
+    querySelector(q) { return q[0] === '#' ? this.find(q.slice(1)) : null; }
+  }
+  const top = new El('in'), body = new El('body'), on = {}, went = [];
+  const doc = { body, documentElement: { dataset: {} }, createElement: () => new El(), addEventListener: (n, f) => { on[n] = f; }, getElementById: id => top.find(id), querySelector: q => q === '#top .in' ? top : null };
+  const c2 = { console, setTimeout: () => 0, clearTimeout() { }, document: doc, matchMedia: () => ({ matches: false, addEventListener() { } }), App: Object.assign({}, App, { ico: n => `<svg data-i="${n}"></svg>`, go: (r, p) => went.push([r, p]), routeTitle: () => '' }) };
+  c2.window = c2; vm.createContext(c2);
+  vm.runInContext(rd('js/classic.js'), c2, { filename: 'classic.js' }); vm.runInContext(rd('js/nav.js'), c2, { filename: 'nav.js' });
+  const miss = [];
+  for (const r of routes) { on.routechange({ detail: { name: r, params: {} } }); const b = top.find('nvSos'); if (!b || b.hidden) miss.push(r); }
+  ok(!miss.length, '這些頁的右上沒有緊急求助：' + miss.join('、'));
+  const b = top.find('nvSos'), box = top.kids.find(k => k.kids.includes(b));
+  ok(b && box.kids[box.kids.length - 1] === b, '緊急求助要在最右邊（每頁同一個位置）');
+  ok(b && /aria-label="緊急求助"/.test(b.tag) && /data-i="sos"/.test(box.innerHTML) && !/🆘/.test(box.innerHTML), '緊急求助用線條圖示，報讀唸得出名稱');
+  if (b) b.onclick();
+  ok(went.length === 1 && went[0][0] === 'phrasebook' && went[0][1].cat === 'emer', '點一下要直接到緊急求助：' + JSON.stringify(went));
+  ok(/params\.fresh\) \{[^\n]*App\.replaceEntry\('challenge-play', \{ lv: L, t \}\)/.test(rd('js/challenge.js')), '「再考一次」的考卷做到一半去看緊急求助，返回後要接著做，不能重開一份');
+  // 樣式不能把它藏起來（只有列印和第一次使用的畫面收起整條頂列；後者頁內另有緊急求助）
+  const css = fs.readdirSync(path.join(ROOT, 'css')).filter(f => f.endsWith('.css')).map(f => rd('css/' + f)).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media print\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
+  const hide = [...css.matchAll(/([^{}]+)\{[^{}]*(?:display:none|visibility:hidden)[^{}]*\}/g)].flatMap(m => m[1].split(',')).map(x => x.trim()).filter(x => /(#nvSos|\.nv-sos|\.nv-fix|#top|#top \.in|\.nv-fb|\.icon-btn)$/.test(x));
+  ok(hide.every(x => x === 'body.ob-mode:has(.welcome) #top'), '有樣式把緊急求助藏起來：' + hide.join('；'));
+  ok(/data-ob-help="emergency"/.test(rd('js/home.js')), '第一次使用的畫面也要有緊急求助');
+}
+
 console.log(fail ? `✗ test-nav：${pass} 通過，${fail} 失敗` : `✓ test-nav：${pass} 通過，0 失敗（搜尋 ${Q.length} 條）`);
 process.exit(fail ? 1 : 0);

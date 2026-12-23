@@ -653,7 +653,7 @@
     stopTimer(); stopMock();
     const L = LVS.includes(params && params.lv) ? params.lv : lvKey();
     const t = typeOf(params && params.t) ? params.t : 'vocab';
-    if (params && params.fresh) { flushExam(runOf(t, L)); dropRun(t, L); }
+    if (params && params.fresh) { flushExam(runOf(t, L)); dropRun(t, L); if (App.replaceEntry) App.replaceEntry('challenge-play', { lv: L, t }); }   // 只在按下「再考一次」時重開；做到一半離開再回來要接著做
     const R = runOf(t, L);
     if (R && R.t === t && R.i < R.qs.length) {
       const G = LAST[kOf(t, L)] = R; if (!G.exam && G.answered === G.i) G.i++;   // 上次已作答、還沒按下一題

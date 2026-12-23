@@ -14,18 +14,18 @@ const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('✗ ' + msg)
 /* ---- 簡易 DOM ---- */
 class El {
   constructor(tag) { this.tagName = tag || 'div'; this.kids = {}; this._html = ''; this.style = {}; this.dataset = {}; this.attrs = {}; this.className = ''; this.textContent = ''; this.disabled = false; this.isConnected = true; this.nodeType = 1; this.classList = { add() { }, remove() { }, toggle() { }, contains() { return false; } }; }
-  set innerHTML(h) { this._html = String(h); this.kids = {}; }
+  set innerHTML(h) { this._html = String(h); this.kids = {}; (this.ch || []).forEach(c => { c.isConnected = false; }); this.ch = []; }
   get innerHTML() { return this._html; }
   get firstElementChild() { return this.kids.__first || (this.kids.__first = new El()); }
   querySelector(s) { return this.kids[s] || (this.kids[s] = new El()); }
   querySelectorAll() { return []; }
   setAttribute(k, v) { this.attrs[k] = v; }
-  appendChild(c) { return c; }
+  appendChild(c) { (this.ch = this.ch || []).push(c); c.isConnected = true; return c; }
   remove() { }
   focus() { }
 }
 const document = {
-  createElement: t => new El(t), head: new El('head'), body: new El('body'),
+  createElement: t => new El(t), createComment: () => new El('#comment'), head: new El('head'), body: new El('body'),
   getElementById: () => new El(), querySelector: () => null, querySelectorAll: () => [],
   dispatchEvent() { }, addEventListener() { }
 };
@@ -189,6 +189,34 @@ ok(its.length === 3 && its.every(x => x.id && x.jp && x.type), 'ids 解析成 it
   // 沒有原句的一般詞：不出填空
   const plain = N5.find(x => !(x.ex || []).some(e => e.own));
   ok(!C.clozeable(plain) && C.pickMode(plain, 0, 'mix') !== 'cloze', '沒有原句的詞不出填空');
+}
+
+/* ---- 等樣式檔時換頁：不能把練習畫到別頁（V3.53.1） ---- */
+{
+  const wait = () => new Promise(r => setImmediate(r));
+  let open; ctx.Home = { loadCSS: () => new Promise(r => { const o = open; open = () => { if (o) o(); r(); }; }) };
+  const release = async () => { const o = open; open = null; o(); await wait(); };
+  const steps = [{ type: 'fake', items }], xp0 = xp.length, rw0 = rewards.length, learn0 = JSON.stringify(state.learn);
+  for (const [name, start] of [['session', m => Activity.session(m, steps, { title: '今日練習', reward: 'x' })], ['run', m => Activity.run(m, { type: 'fake', items, title: '今日練習', reward: 'x' })]]) {
+    const main = new El('main'); main.innerHTML = '';
+    let sm = 'pending'; start(main).then(r => { sm = r; }, e => { sm = e; });
+    main.innerHTML = '便利商店';   // 換頁：#main 還在，內容換掉
+    await release();
+    ok(main.innerHTML === '便利商店', name + '：等樣式檔時換頁，別頁的內容不能被蓋掉');
+    ok(sm && sm.quit === true && sm.title === '今日練習' && sm.total === 0 && !sm.done && Array.isArray(sm.diff) && Array.isArray(sm.meta), name + '：換頁後回傳中途離開的結果：' + JSON.stringify(sm));
+  }
+  ok(xp.length === xp0 && rewards.length === rw0 && JSON.stringify(state.learn) === learn0, '換頁取消的練習不給 XP、不給星、不動學習紀錄');
+  // 換走又回到今日練習：只有後面那次開始
+  const main = new El('main'); main.innerHTML = '';
+  let a = 'pending', b = 'pending';
+  Activity.session(main, steps, { title: '第一次' }).then(r => { a = r; });
+  main.innerHTML = '便利商店'; main.innerHTML = '';
+  Activity.session(main, steps, { title: '第二次' }).then(r => { b = r; });
+  await release();
+  ok(a && a.quit === true && a.title === '第一次', '換走再回來：第一次以中途離開結束');
+  ok(b === 'pending' || (b && !b.quit), '換走再回來：第二次照常進行');
+  ok(/class="ac\b/.test(main.innerHTML), '換走再回來：畫面是今日練習');
+  delete ctx.Home;
 }
 
 console.log(`${fail ? '✗' : '✓'} test-activity：${pass} 通過，${fail} 失敗`);

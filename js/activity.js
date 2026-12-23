@@ -454,13 +454,20 @@
     };
     requestAnimationFrame(step);
   }
+  // 等樣式檔時使用者可能已換頁：#main 還在、內容換掉了，所以放一個記號，等完看記號還在不在。
+  // 不在＝回傳「中途離開」的結果，不畫到別頁，也不記錄、不給 XP
+  function begin(el, steps, opts) {
+    const mark = document.createComment('activity'); el.appendChild(mark);
+    return needCSS().then(() => mark.isConnected ? runSteps(el, steps, opts)
+      : Object.assign(summarize([], {}), { title: opts.title || (steps && steps[0] && steps[0].title) || '練習', quit: true, meta: [], diff: [], due: dueTomorrow(), xp: 0, unfinished: '', combo: 0, streak: (App.streakInfo ? App.streakInfo() : { days: 0 }).days || 0 }));
+  }
   function run(el, opts) {
     opts = opts || {};
-    return needCSS().then(() => runSteps(el, [{ type: opts.type, items: opts.items, ids: opts.ids, params: opts.params, title: opts.title }], opts));
+    return begin(el, [{ type: opts.type, items: opts.items, ids: opts.ids, params: opts.params, title: opts.title }], opts);
   }
   function session(el, steps, opts) {
     if (!(el && el.nodeType === 1)) { opts = steps; steps = el; el = document.getElementById('main'); }
-    return needCSS().then(() => runSteps(el, steps, opts || {}));
+    return begin(el, steps, opts || {});
   }
 
   /* ---------------- shop：交給冒險引擎（G4 World.shopSim） ---------------- */
