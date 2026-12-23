@@ -435,7 +435,7 @@ D.CLERK.forEach((c, i) => {
   const cv = ins('conversations', { code: 'drill:clerk:' + i, kind: 'clerk_ask', context_zh: c.zh, scene_id: c.s ? cat('travel_scene', c.s, (D.SCENE_NAMES || {})[c.s]) : null, source_id: SRC.self });
   let first = null;
   c.v.forEach((v, k) => { drillCount.variants++; const l = ins('conversation_lines', { conversation_id: cv, ord: 0, speaker: '店員', sentence_id: sent({ jp: v[0], reading: v[1], zh: c.zh, raw_id: rid }), variant_of: first }); if (!first) first = l; });
-  if (c.a) ins('conversation_lines', { conversation_id: cv, ord: 1, speaker: '你', sentence_id: sent({ jp: c.a[0], zh: c.a[1], raw_id: rid }) });
+  if (c.a) ins('conversation_lines', { conversation_id: cv, ord: 1, speaker: '你', sentence_id: sent({ jp: c.a[0], reading: c.a[2], zh: c.a[1], raw_id: rid }) });
   item(drillCid, 'conversation', cv, 'clerk', c.g ? { g: c.g } : null, i);
 });
 content({ code: 'drill:signs', kind: 'drill_set', title: '看板閱讀', goal: 'travel', payload: { SIGN_CATS: D.SIGN_CATS, SIGNS: D.SIGNS } });

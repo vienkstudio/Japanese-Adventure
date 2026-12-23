@@ -6,7 +6,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#fafaf7",
-  "theme_color": "#ff6b5b",
+  "theme_color": "#ffffff",
   "lang": "zh-Hant",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

@@ -325,8 +325,6 @@
   function japan(el) {
     const here = (st().at || {}).r, A = window.WorldArt;
     el.innerHTML = `<div class="jp-map"><svg viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-        <defs><pattern id="jp-wave" width="8" height="5" patternUnits="userSpaceOnUse"><path d="M0 3 Q2 1 4 3 T8 3" class="wave"/></pattern></defs>
-        <rect width="100" height="100" fill="url(#jp-wave)"/>
         <rect x="21" y="78" width="22" height="21" rx="2" class="inset"/>
         ${LAND.map(d => `<path class="land" d="${d}"/>`).join('')}
         <path class="rail" d="M26 95.4 L38.4 63.7 L39.9 61.9 L61.9 58.1 L71.2 16.8"/>
@@ -335,18 +333,20 @@
       ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small>${A ? A.seal() : '🗺️'}${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => App.go('play', { r: b.dataset.r }));
   }
+  // 畫面上的店名、街區名不放表情符號（原資料留著，印章帳的圖示要用）
+  const plain = s => String(s || '').split('・').map(x => x.replace(/^[^\p{L}\p{N}（「]+/u, '')).join('・');
   function mapPage(el) {
     const n = next(), at = st().at || {}, rec = World.REC[lv()] || World.REC.zero;
     const saved = at.r && at.d && W.regions.some(r => r.id === at.r && r.order.includes(at.d));
     const walk = saved ? at : n.params.r ? n.params : rec;
     const region = W.regions.find(r => r.id === walk.r);
     const area = (saved ? at.label : n.params.r ? n.sub : rec.sub) || '';
-    const street = String(area).split('・')[0].trim() || region?.name || '街區';
+    const street = plain(area).split('・')[0].trim() || region?.name || '街區';
     const shop = n.params.s ? n.params : rec;
     const action = !n.params.s ? '再訪店家' : n.label === '開始冒險' ? '進店實戰' : n.label;
     el.innerHTML = `<section class="jp-page">
-      <h2 class="jp-t">冒險地圖</h2>
-      <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<span>${esc(action)}<small>${esc(n.params.s ? n.sub || '' : rec.sub)}</small></span></button>
+      <h2 class="vh">冒險地圖</h2>
+      <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<span>${esc(action)}<small>${esc(plain(n.params.s ? n.sub : rec.sub))}</small></span></button>
       <div class="jp-grid">
         <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}走進街區</span><small>${esc(street)}・點路面移動</small></button>
         <button type="button" class="jp-tile" id="jp-gs"><span>${App.ico('travel')}旅程印章帳</span><small>已走訪 ${stampCount()}／${allShops().length} 間店</small></button>

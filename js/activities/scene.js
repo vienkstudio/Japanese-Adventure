@@ -43,11 +43,9 @@
         const steps = steps0.map(s => { const t = App.tuneChoices ? App.tuneChoices(s, replyPool) : { opts: arr(s.choices), goal: '', auto: null }; return Object.assign({}, s, { choices: t.opts, goal: t.goal, auto: t.auto }); });
         const it = (x, src) => ctx.item({ jp: x.jp, kana: x.kana, zh: x.zh, romaji: x.romaji, source: src }, 'phrase');
         const AS = ctx.assist(), aid = AS.kana, ro = AS.ro;   // aid 只管假名，中文一律藏在 💡（D8）   // 零基礎、全提示：另加羅馬字
-        const kataK = x => App.kataKana ? App.kataKana(x.jp, x.kana) : x.kana;
-        const bare = t => String(t || '').replace(/[。、？！?!\s　]/g, '');
         const roOf = x => x.romaji || (ctx.romaji ? ctx.romaji({ jp: x.jp, kana: x.kana || x.jp, type: 'phrase' }) : '');
         const line = (who, ic, x, me, hide) => `<div class="sc-l${me ? ' me' : ''}"><span class="sc-who" aria-hidden="true">${esc(ic)}</span><div class="sc-b"><small>${esc(who)}</small>
-          ${hide === true ? '<b class="sc-hid">（先聽，看不到字）</b>' : `<b class="jp" lang="ja">${esc(x.jp)}</b>${aid && x.kana && bare(x.kana) !== bare(x.jp) && bare(kataK(x)) !== bare(x.jp) ? `<i class="jp" lang="ja">${esc(kataK(x))}</i>` : ''}${ro && roOf(x) ? `<i class="sc-ro">${esc(roOf(x))}</i>` : ''}${hide !== 'zh' && x.zh ? `<button type="button" class="sc-hint" aria-label="看中文" title="看中文">💡</button><span class="sc-z" hidden>${esc(x.zh)}</span>` : ''}`}</div>
+          ${hide === true ? '<b class="sc-hid">（先聽，看不到字）</b>' : `<b class="jp" lang="ja">${App.ruby(x.jp, aid && x.kana)}</b>${ro && roOf(x) ? `<i class="sc-ro">${esc(roOf(x))}</i>` : ''}${hide !== 'zh' && x.zh ? `<button type="button" class="sc-hint" aria-label="看中文" title="看中文">💡</button><span class="sc-z" hidden>${esc(x.zh)}</span>` : ''}`}</div>
           <button type="button" class="sc-say" data-say="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button></div>`;
         // V3.38.0 D8 全日文：中文預設隱藏，按 💡 才顯示
         const bindSay = host => { host.querySelectorAll('[data-say]').forEach(b => b.onclick = () => ctx.say(b.dataset.say)); host.querySelectorAll('.sc-hint').forEach(b => b.onclick = () => { const z = b.nextElementSibling; if (z) { z.hidden = !z.hidden; b.setAttribute('aria-pressed', !z.hidden); } }); };

@@ -673,7 +673,7 @@
           <div class="sg-rates" role="group" aria-label="速度" hidden>${RATES.map(r => `<button type="button" data-rate="${r}" class="${r === 1 ? 'on' : ''}">${r}×</button>`).join('')}</div>
           ${vd ? '<button type="button" class="sg-b sg-back5" aria-label="倒退 5 秒">↺5秒</button>' : ''}
           ${!vd && hasLyrics && !s.demo ? '<button type="button" class="btn sg-prac">練習</button>' : ''}
-          ${vd && hasLyrics ? '' : `<button type="button" class="btn primary sg-finish" ${hasLyrics || vd ? '' : 'hidden'}>${W.done}</button>`}
+          ${vd && hasLyrics ? '' : `<button type="button" class="btn sg-finish" ${hasLyrics || vd ? '' : 'hidden'}>${W.done}</button>`}
         </div>
         <div class="sg-ctl-row sg-row2" ${hasLyrics ? '' : 'hidden'}>
           <button type="button" class="btn sm sg-b sg-rep" data-ab="rep" aria-pressed="false">🔁 重複這句</button>

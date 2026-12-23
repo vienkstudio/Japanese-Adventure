@@ -271,17 +271,16 @@
   const key = w => { KEYS.push(w); return KEYS.length - 1; };
   const PB = () => window.Phrasebook || null;
   const romOf = w => { const pb = PB(); return pb && pb.showRom && pb.showRom() && pb.romOf ? pb.romOf(w) : ''; };
-  const kanaOf = w => { const pb = PB(); return pb && pb.kanaOf ? pb.kanaOf(w) : ''; };
   function phRow(w) {
-    const k = key(w), kn = kanaOf(w), rm = romOf(w);
+    const k = key(w), rm = romOf(w);
     return `<button type="button" class="lk-ph" data-big="${k}" aria-label="${esc(w.zh)}：放大給店員看">
-      <span class="t"><b lang="ja">${esc(w.jp)}</b>${kn ? `<small lang="ja">${esc(kn)}</small>` : ''}${rm ? `<small class="rm">${esc(rm)}</small>` : ''}<span class="zh">${esc(w.zh)}</span></span><span class="go" aria-hidden="true">📢</span></button>`;
+      <span class="t"><b lang="ja">${App.ruby(w.jp, w.kana)}</b>${rm ? `<small class="rm">${esc(rm)}</small>` : ''}<span class="zh">${esc(w.zh)}</span></span><span class="go" aria-hidden="true">📢</span></button>`;
   }
   // 地名列：點一下全螢幕大字（給司機、站員看）；景點附一句現場用得到的話
   function plRow(p) {
     const k = key({ jp: p.jp, kana: p.kana, zh: p.zh }), rm = romOf({ jp: p.jp, kana: p.kana });
     return `<button type="button" class="lk-ph lk-pl" data-big="${k}" aria-label="${esc(p.zh)}：放大給對方看">
-      <span class="t"><b lang="ja">${esc(p.icon)} ${esc(p.jp)}</b>${p.kana && p.kana !== p.jp ? `<small lang="ja">${esc(p.kana)}</small>` : ''}${rm ? `<small class="rm">${esc(rm)}</small>` : ''}<span class="zh">${esc(p.zh)}<small> ・${esc(p.sub)}</small></span></span><span class="go" aria-hidden="true">📢</span></button>` +
+      <span class="t"><b lang="ja">${esc(p.icon)} ${App.ruby(p.jp, p.kana)}</b>${rm ? `<small class="rm">${esc(rm)}</small>` : ''}<span class="zh">${esc(p.zh)}<small> ・${esc(p.sub)}</small></span></span><span class="go" aria-hidden="true">📢</span></button>` +
       (p.say ? phRow({ jp: p.say.jp, kana: p.say.kana || '', zh: p.say.zh || '' }) : '');
   }
   const zhLong = t => String(t || '').length > 12;   // V3.36.3：長中文釋義另起一行，不擠在讀音旁邊
@@ -416,7 +415,7 @@
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
     const units = rows.filter(w => w.kind && !['word', 'phrase'].includes(w.kind) && w.score <= 10).slice(0, 6);
     const fam = rows.filter(w => w.kind === 'word').slice(0, 10);
-    const row = w => `<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${esc(w.jp)}</b>${w.kana && w.kana !== w.jp ? `<small lang="ja">${esc(w.kana)}</small>` : ''}<span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${K[w.kind] && w.kind !== 'word' ? `<span class="chip lk-kind">${K[w.kind][0]} ${esc(K[w.kind][1])}</span>` : ''}${w.family && w.kind === 'word' ? `<small class="lk-relation">${esc(w.family)}${w.relation && w.relation !== w.family ? '・' + esc(w.relation) : ''}</small>` : ''}${w.exampleJp && w.kind !== 'word' ? `<small class="lk-relation" lang="ja">例：${esc(w.exampleJp)}${w.exampleZh ? `（${esc(w.exampleZh)}）` : ''}</small>` : ''}${App.Notes && App.Notes.get(w) ? '<small class="lk-own-note">📝 有備註</small>' : ''}${w.origin === 'self' ? '<span class="chip lk-work" title="本站自編（AI 協助），尚未經人工審校">⚠ 自編・未審</span>' : ''}</button>`;
+    const row = w => `<button type="button" class="lk-w" data-catalog="${key(w)}"><b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${K[w.kind] && w.kind !== 'word' ? `<span class="chip lk-kind">${K[w.kind][0]} ${esc(K[w.kind][1])}</span>` : ''}${w.family && w.kind === 'word' ? `<small class="lk-relation">${esc(w.family)}${w.relation && w.relation !== w.family ? '・' + esc(w.relation) : ''}</small>` : ''}${w.exampleJp && w.kind !== 'word' ? `<small class="lk-relation" lang="ja">例：${esc(w.exampleJp)}${w.exampleZh ? `（${esc(w.exampleZh)}）` : ''}</small>` : ''}${App.Notes && App.Notes.get(w) ? '<small class="lk-own-note">📝 有備註</small>' : ''}${w.origin === 'self' ? '<span class="chip lk-work" title="本站自編（AI 協助），尚未經人工審校">⚠ 自編・未審</span>' : ''}</button>`;
     return {
       units: units.length ? `<h2 class="lk-h">🧩 語言單位<small>文法・助詞・敬語等（例句只當示範）</small></h2><div class="lk-list">${units.map(row).join('')}</div>` : '',
       fam: fam.length ? `<h2 class="lk-h">🧺 詞族<small>同一類的詞一起看</small></h2><div class="lk-list">${fam.map(row).join('')}</div>` : ''
@@ -439,9 +438,9 @@
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
     if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}">${Learn.bar(w.lv, w.id)}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span></button>`).join('')}</div>`;
-    if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-extra="${key(x)}"><b lang="ja">${esc(x.jp)}</b>${x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}<span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
+    if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-extra="${key(x)}"><b lang="ja">${App.ruby(x.jp, x.kana)}</b><span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
-    if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${esc(n.jp)}</b>${n.kana && n.kana !== n.jp ? `<small lang="ja">${esc(n.kana)}</small>` : ''}<span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
+    if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${App.ruby(n.jp, n.kana)}</b><span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
     const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
     const covered = ex0.some(x => norm(x.jp) === q) || ws.some(w => w.via || w.nj === q || w.nk === qh) || findGram(q, qa, 5).some(g => norm(g.jp).replace(/[〜~～]/g, '') === q) || gsr.some(x => norm(x.jp || x.name || '').replace(/[〜~～]/g, '') === q);
     h += catalogHTML(raw, !!h, ws, covered) + (ovH ? ovH.fam : '');   // V3.36.3：詞族緊接在詞典之後（不再落在頁尾）   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）

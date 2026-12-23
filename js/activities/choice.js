@@ -205,19 +205,19 @@
     if (q.mode === 'form') { const f = formable(it); return `<p class="ac-sent jp" lang="ja">${esc(f.s.slice(0, f.k))}<span class="ac-blank">（　　）</span>${esc(f.s.slice(f.k + f.p.length))}</p>${!hz && f.zh ? `<p class="ac-note">${esc(f.zh)}</p>` : ''}`; }
     if (q.mode === 'cloze') { const c = clozeable(it); return `<p class="ac-sent jp" lang="ja">${esc(c.s.slice(0, c.k))}<span class="ac-blank">（　　）</span>${esc(c.s.slice(c.k + c.w.length))}</p>${!hz && c.zh ? `<p class="ac-note">${esc(c.zh)}</p>` : ''}${c.from ? `<p class="ac-note">出自《${esc(c.from)}》${c.w !== it.jp ? '・選項是原形' : ''}</p>` : c.w !== it.jp ? '<p class="ac-note">選項是原形</p>' : ''}`; }
     const show = it.type !== 'kana' && it.kana && it.kana !== it.jp && q.mode === 'jp2zh', rb = show ? App.ruby(it.jp, it.kana) : esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp);
-    return `<p class="ac-jp jp${String(it.jp).length > 10 ? ' long' : ''}" lang="ja">${rb}</p>${show && !rb.includes('<ruby') ? `<p class="ac-kana jp" lang="ja">${esc(App.kataKana ? App.kataKana(it.jp, it.kana) : it.kana)}</p>` : ''}`;
+    return `<p class="ac-jp jp${String(it.jp).length > 10 ? ' long' : ''}" lang="ja">${rb}</p>`;
   }
   function explainHTML(it, ctx) {
     const esc = ctx.esc, ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = ctx.showKana() ? ctx.kana(it) : '';
     const rb = kn && it.type !== 'kana' ? App.ruby(it.jp, it.kana) : esc(it.type === 'kana' ? (it.kana || it.jp) : it.jp);
-    return `<div class="ac-exp"><span class="jp" lang="ja">${rb}</span>${kn && it.type !== 'kana' && !rb.includes('<ruby') ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>`;
+    return `<div class="ac-exp"><span class="jp" lang="ja">${rb}</span>${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>`;
   }
 
   // 答錯：你選的那個其實是什麼
   function pickedHTML(it, q, t, pool, ctx) {
     if (q.mode === 'kana' || q.mode === 'pic') return '';
     const o = q.mode === 'read' ? pool.find(c => c && c.kana === t && c.jp !== c.kana && c.id !== it.id) : pool.find(c => c && c.id !== it.id && ansOf(c, q.mode) === t); if (!o || !o.zh) return '';
-    return `<p class="ac-note">你選的是 <span class="jp" lang="ja">${ctx.esc(o.jp)}</span>${o.kana && o.kana !== o.jp ? `（<span class="jp" lang="ja">${ctx.esc(o.kana)}</span>）` : ''}＝${ctx.esc(o.zh)}</p>`;
+    return `<p class="ac-note">你選的是 <span class="jp" lang="ja">${App.ruby(o.jp, o.kana)}</span>＝${ctx.esc(o.zh)}</p>`;
   }
 
   /* ---- 日檢題型：交給 Challenge.makeQuestions(lv, kind|[kinds], n, {ids})（params.kind 或 params.quiz 時） ---- */

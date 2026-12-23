@@ -134,7 +134,6 @@
 .kb-tx{flex:1;min-width:0;display:flex;flex-direction:column;padding:4px 2px;line-height:1.35}
 .kb-l1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .kb-jp{font-size:1.08rem}
-.kb-kana{font-size:max(13px,.85rem);color:var(--muted)}
 .kb-zh{font-size:.88rem;color:var(--text);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb-core{font-size:.7rem;font-weight:800;color:var(--acc-d);border:1px solid var(--acc);border-radius:999px;padding:0 6px}
 .kb-more{display:block;width:100%;min-height:44px;border:1px dashed var(--line2);background:none;border-radius:10px;margin:6px 0 10px;cursor:pointer;color:var(--muted)!important;font-weight:700}
@@ -148,6 +147,16 @@
 .kb-tb td{border-top:1px solid var(--line);padding:2px 10px;vertical-align:middle}
 .kb-tb tbody tr{cursor:pointer}
 .kb-tb tbody tr:hover{background:var(--chip)}
+.kb-tj{display:flex;align-items:center;gap:10px}.kb-tj .lvbar{height:32px}.kb-tj b{min-width:0;font-weight:600;line-height:1.7}
+/* 手機：表格排進畫面寬度，不左右滑；級數看左邊直線，場景在清單分組或詞頁看 */
+@media(max-width:768px){
+  .kb-tw{overflow:visible}
+  .kb-tb{min-width:0;table-layout:fixed}
+  .kb-tb .kb-wide{display:none}
+  .kb-tb .kb-ts{width:72px}.kb-tb .kb-tf{width:48px;padding:0;text-align:center}
+  .kb-tb td{padding:6px 4px;overflow-wrap:anywhere}.kb-tb .kb-th-b{padding:0 4px}
+  .kb-tb td .kb-ib{padding:0;min-width:44px}
+}
 .kb-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0}
 
 /* 項目頁 */
@@ -165,7 +174,6 @@
 .kb-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0}
 .kb-dl dt{color:var(--muted);font-size:.85rem;font-weight:700}
 .kb-dl dd{margin:0}
-.kb-dl dd.kb-kana{font-size:max(13px,1.05rem);color:var(--text)}
 .kb-ex{background:var(--chip);border-radius:12px;padding:8px 12px;margin:8px 0}
 .kb-exj{font-size:1.05rem;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .kb-note{background:var(--acc-t);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:.92rem}
@@ -190,6 +198,7 @@
 .kb-ft th{text-align:left;font-weight:600;color:var(--muted);padding:2px 8px 2px 0;white-space:nowrap;font-size:.85rem}
 .kb-ft td{padding:2px 0;border-top:1px solid var(--line)}
 .kb-ft td .kb-ib{vertical-align:middle}
+@media(max-width:768px){.kb-ft th{white-space:normal}.kb-ft th .kb-lnk{white-space:normal;text-align:left}.kb-ft td{overflow-wrap:anywhere}}
 .kb-iact{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;align-items:center}
 .kb.full .kb-item{max-width:760px}
 .kb-next-pre{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:.82rem;color:var(--muted)}
@@ -258,4 +267,4 @@
 .kb-row>.kb-k.fam{margin-left:auto;font-size:1rem;padding-right:4px}
 /* V3.48.1 讀音只標在漢字上方 */
 .kb-row .kb-jp{line-height:1.9}
-.kb-row .kb-jp rt{font-size:.5em;color:var(--muted);font-weight:400}
+.kb-row .kb-jp rt{color:var(--muted)}

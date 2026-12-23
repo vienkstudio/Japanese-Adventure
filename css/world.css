@@ -320,7 +320,6 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .jp-reg .ic{font-size:1.6em}.jp-reg .t{flex:1;min-width:0;display:flex;flex-direction:column}
 .jp-reg .t>small{color:var(--muted);font-size:var(--fs-xs,.78em);line-height:1.35}
 .jp-reg em{font-style:normal;font-weight:800;color:var(--acc-d);white-space:nowrap}
-.jp-map .wave{fill:none;stroke:var(--sc-water2);stroke-width:.4}
 .jp-map .me-b,.wd-me .me-b{fill:var(--pri)}
 @media (max-width:480px){
   .wd-big button{min-height:76px}

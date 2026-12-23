@@ -229,9 +229,9 @@
       ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false"><div class="c-in">
           <div class="c-face">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${UI.ci + 1} / ${list.length}</span></div>
             ${c.emoji ? `<div style="font-size:2em">${esc(c.emoji)}</div>` : ''}
-            <div class="c-jp jp" lang="ja">${esc(c.jp)}</div></div>
+            <div class="c-jp jp${String(c.jp).length > 8 ? ' long' : ''}" lang="ja">${esc(c.jp)}</div></div>
           <div class="c-face c-back" aria-hidden="true">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${esc(c.source || '')}</span></div>
-            <div class="c-jp jp" lang="ja">${App.ruby(c.jp, c.kana)}</div>
+            <div class="c-jp jp${String(c.jp).length > 8 ? ' long' : ''}" lang="ja">${App.ruby(c.jp, c.kana)}</div>
             ${c.kind === 'kana' ? `<div class="muted">${esc(c.romaji || '')}</div>` : ''}
             <div style="font-size:1.3em;font-weight:900;margin:4px 0">${esc(c.zh)}</div>
             ${c.hint ? `<div style="font-size:.85em;color:var(--warn)">${esc(c.hint)}</div>` : ''}
@@ -415,7 +415,6 @@
 
   const FRIENDS = [['🧑', '阿哲'], ['👩', '小美'], ['👴', '阿公'], ['👧', '妹妹'], ['🧔', '大雄'], ['👩‍🦰', '小琪'], ['👵', '阿嬤'], ['🧑‍🦱', '阿凱']];
   const GOPT = { relax: false, zh: false };
-  const hasKanji = s => /[一-鿿]/.test(s || '');
   const QRT = t => t === 'order' || t === 'ticket' || t === 'request';
   const GUIDE = {
     qr: ['👀 看旅伴的點單：上面是<b>菜單上的日文品名 ×數量</b>', '👆 在菜單找到品項，用 <b>＋／−</b> 調數量，確認底部購物車後按「注文する」', '🗣️ 再選（或說）出正確的日文，最後聽懂店員的回答'],
@@ -520,7 +519,7 @@
     const npc = (host, line, blur) => {
       line = voiced(line);
       const b = document.createElement('div'); b.className = 'bubble npc';
-      b.innerHTML = `<div class="who">${esc(m.npc.emoji)} ${esc(m.npc.who)}</div><div class="j jp" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(line.jp)}</span><button class="speak">🔊</button></div>${line.kana && line.kana !== line.jp ? `<div class="t-aid jp">${esc(line.kana)}</div>` : ''}${line.zh && !blur ? `<div class="t-aid">🀄 ${esc(line.zh)}</div>` : ''}${line.note ? `<div class="t-aid">🗣️ ${esc(line.note)}</div>` : ''}${App.trackBtn && !blur ? `<div class="t-aid">${App.trackBtn(App.wordItem({ jp: line.jp, kana: line.kana, zh: line.zh || '' }, sc.name, 'phrase'), true)}</div>` : ''}`;
+      b.innerHTML = `<div class="who">${esc(m.npc.emoji)} ${esc(m.npc.who)}</div><div class="j jp" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span lang="ja">${App.ruby(line.jp, line.kana)}</span><button class="speak">🔊</button></div>${line.zh && !blur ? `<div class="t-aid">🀄 ${esc(line.zh)}</div>` : ''}${line.note ? `<div class="t-aid">🗣️ ${esc(line.note)}</div>` : ''}${App.trackBtn && !blur ? `<div class="t-aid">${App.trackBtn(App.wordItem({ jp: line.jp, kana: line.kana, zh: line.zh || '' }, sc.name, 'phrase'), true)}</div>` : ''}`;
       b.querySelector('.speak').onclick = () => clerkSay(line);
       if (blur) b.querySelectorAll('.j span,.t-aid').forEach(x => x.style.filter = 'blur(7px)');
       host.appendChild(b); clerkSay(line); return b;
@@ -567,7 +566,7 @@
         menu.innerHTML = `<div class="m-head">${esc(m.board)}</div>
           ${m.tabs ? `<div class="m-tabs">${m.tabs.map(t => `<button data-t="${esc(t)}" class="${t === tab ? 'on' : ''}">${esc(t)}${m.items.some((it, i) => it.cat === t && qty[i]) ? ' •' : ''}</button>`).join('')}</div>` : ''}
           <div class="m-rows">${list.map(({ it, i }) => `<div class="m-row${qty[i] ? ' sel' : ''}">
-            <div class="m-nm">${m.type === 'request' && it.emoji ? `<span class="m-e">${esc(it.emoji)}</span>` : ''}<b class="jp">${esc(it.jp)}</b>${hasKanji(it.jp) ? `<small class="jp t-aid">${esc(it.kana)}</small>` : ''}<small class="z">${esc(it.zh)}</small></div>
+            <div class="m-nm">${m.type === 'request' && it.emoji ? `<span class="m-e">${esc(it.emoji)}</span>` : ''}<b class="jp" lang="ja">${App.ruby(it.jp, it.kana)}</b><small class="z">${esc(it.zh)}</small></div>
             ${it.price ? `<div class="m-pr">${it.tx ? `${yen(it.tx)}<small>（税込${yen(it.price)}）</small>` : yen(it.price)}${(it.min || 1) > 1 ? '<small>二本から</small>' : m.items.some(x => x.min > 1) ? '<small>一本OK</small>' : ''}</div>` : ''}
             <div class="m-q"><button data-d="-1" data-i="${i}" aria-label="減少">−</button><span>${qty[i] || 0}</span><button data-d="1" data-i="${i}" aria-label="增加">＋</button></div></div>`).join('')}</div>`;
         menu.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; drawMenu(); });
@@ -618,7 +617,7 @@
       let pick = null, tries = 0;
       pane.innerHTML = friendBox(`「${esc(verb)} <b>${esc(task[0].it.zh)}</b>！」`)
         + `<div class="chat" id="mChat"></div><div class="m-board"><h3>${esc(m.board)}</h3><div class="m-items">${m.items.map((it, i) => `<button class="m-it" data-i="${i}">
-          <div class="e">${esc(it.emoji || '')}</div><div class="j jp">${esc(it.jp)}</div>${it.kana !== it.jp ? `<div class="k jp">${esc(it.kana)}</div>` : ''}<div class="z">${esc(it.zh)}</div></button>`).join('')}</div></div>
+          <div class="e">${esc(it.emoji || '')}</div><div class="j jp" lang="ja">${App.ruby(it.jp, it.kana)}</div><div class="z">${esc(it.zh)}</div></button>`).join('')}</div></div>
         <div class="feedback" id="mFb"></div><button class="btn primary block" id="mOk">✅ 就是這個！</button>`;
       npc(pane.querySelector('#mChat'), m.greet);
       pane.querySelectorAll('.m-it').forEach(b => b.onclick = () => {
@@ -655,7 +654,7 @@
       let missed = false, done = false;
       cs.forEach(c => {
         const b = document.createElement('button'); b.className = 'choice';
-        b.innerHTML = `<span class="jp">${esc(c.jp)}</span>${c.kana && c.kana !== c.jp ? `<span class="t-aid jp" style="display:block">${esc(c.kana)}</span>` : ''}`;
+        b.innerHTML = `<span class="jp" lang="ja">${App.ruby(c.jp, c.kana)}</span>`;
         c._btn = b;
         b.onclick = () => {
           if (done || b.disabled) return;
@@ -738,7 +737,7 @@
         if (ok) { gain(b, 120); addRight(App.wordItem({ jp: line.jp, kana: line.kana, zh: zhR || right, hint: '聽力：' + m.name }, sc.name, 'phrase')); const tb = Math.round(Math.max(0, S.pat) * (GOPT.relax ? 0 : 4)); if (tb) { S.score += tb; hud(); App.toast(`⏱️ 速度獎勵 +${tb}`, 'xp'); } fb.innerHTML = ''; react('謝啦！', true); }
         else { b.classList.add('ng'); addWrong(App.wordItem({ jp: line.jp, kana: line.kana, zh: zhR || right, hint: '聽力：' + m.name }, sc.name, 'phrase')); over = miss(b); react('嗯…好像不是這樣？'); fb.innerHTML = `<span class="t-fb-ng">店員說的是：${esc(right)}</span>`; }
         if (over) return;
-        fb.innerHTML += `<div class="jp muted">${esc(line.jp)}${line.kana && line.kana !== line.jp ? `（${esc(line.kana)}）` : ''}</div>`;
+        fb.innerHTML += `<div class="jp muted" lang="ja">${App.ruby(line.jp, line.kana)}</div>`;
         nextBtn(fb);
       });
     }
@@ -783,7 +782,7 @@
       let bal = 0, tix = [], tries = 0;
       pane.innerHTML = friendBox(`「幫我買」<ul class="m-list">${task.map(t => `<li><b class="jp">${esc(t.it.jp)}</b> ×1<span class="z">（${esc(t.it.zh)}）</span></li>`).join('')}</ul>`)
         + `<div class="k-mac" id="kMac"><div class="k-top">券売機</div><div class="k-disp">投入金額 <b id="kBal">¥0</b></div>
-          <div class="k-btns">${m.items.map((it, i) => `<button class="k-b${it.cat === 'main' ? ' main' : ''}" data-i="${i}"><span class="jp">${esc(it.jp)}</span><small class="jp t-aid">${hasKanji(it.jp) ? esc(it.kana) : ''}</small><small class="z">${esc(it.zh)}</small><b>${yen(it.price)}</b></button>`).join('')}</div>
+          <div class="k-btns">${m.items.map((it, i) => `<button class="k-b${it.cat === 'main' ? ' main' : ''}" data-i="${i}"><span class="jp" lang="ja">${App.ruby(it.jp, it.kana)}</span><small class="z">${esc(it.zh)}</small><b>${yen(it.price)}</b></button>`).join('')}</div>
           <div class="k-money"><button data-y="1000">💴 ¥1000</button><button data-y="500">¥500 硬幣</button><button data-y="100">¥100 硬幣</button></div>
           <div class="k-tix" id="kTix"></div><button class="btn primary block" id="kRet">💰 おつり（找零・結束購買）</button></div>
         <div class="chat" id="mChat"></div><div class="feedback" id="mFb"></div>`;
@@ -889,7 +888,7 @@
     function stepsRound() {
       const steps = CULT.steps, order = App.shuffle(steps.map((x, i) => i)), fb = () => pane.querySelector('#mFb');
       let k = 0, wrong = 0; const missed = new Set();
-      pane.innerHTML = `${friendBox('<b>到店流程</b>：照順序點一遍，從進門到離開。')}<div class="m-steps" id="mSteps">${order.map(i => `<button type="button" class="choice m-step" data-s="${i}"><span class="jp" lang="ja">${esc(steps[i].jp)}</span><span class="t-aid">${esc(steps[i].kana)}・${esc(steps[i].zh)}</span></button>`).join('')}</div><ol class="m-done" id="mDone"></ol><div id="mFb"></div>`;
+      pane.innerHTML = `${friendBox('<b>到店流程</b>：照順序點一遍，從進門到離開。')}<div class="m-steps" id="mSteps">${order.map(i => `<button type="button" class="choice m-step" data-s="${i}"><span class="jp" lang="ja">${App.ruby(steps[i].jp, steps[i].kana)}</span><span class="t-aid">${esc(steps[i].zh)}</span></button>`).join('')}</div><ol class="m-done" id="mDone"></ol><div id="mFb"></div>`;
       pane.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
         const i = +b.dataset.s;
         if (i !== k) {
@@ -907,14 +906,14 @@
     /* ---- 當地習俗：情境（中文目標）→ 選日文的做法或說法 → 中文說明 ---- */
     function customRound() {
       const c = App.sample(CULT.customs, 1)[0], opts = App.shuffle(c.opts);
-      pane.innerHTML = `${friendBox(`<b>這時候該怎麼做？</b><br>${esc(c.q)}`)}<div class="choices">${opts.map((o, i) => `<button type="button" class="choice" data-c="${i}"><span class="jp" lang="ja">${esc(o.jp)}</span><span class="t-aid">${esc(o.kana)}・${esc(o.zh)}</span></button>`).join('')}</div><div id="mFb"></div>`;
+      pane.innerHTML = `${friendBox(`<b>這時候該怎麼做？</b><br>${esc(c.q)}`)}<div class="choices">${opts.map((o, i) => `<button type="button" class="choice" data-c="${i}"><span class="jp" lang="ja">${App.ruby(o.jp, o.kana)}</span><span class="t-aid">${esc(o.zh)}</span></button>`).join('')}</div><div id="mFb"></div>`;
       pane.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
         const o = opts[+b.dataset.c], fb = pane.querySelector('#mFb');
         pane.querySelectorAll('[data-c]').forEach(x => { x.disabled = true; if (opts[+x.dataset.c].ok) x.classList.add('ok'); });
         const right = opts.find(x => x.ok), rIt = App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase');
         if (o.ok) { gain(b, 120); addRight(rIt); react('原來如此！', true); }
         else { b.classList.add('ng'); addWrong(rIt); if (miss(b)) return; react('咦，好像不是這樣？'); }
-        fb.innerHTML = `<p class="${o.ok ? 't-fb-ok' : 't-fb-ng'}">${esc(right.fb || o.fb || '')}</p><p class="jp muted">${esc(right.jp)}（${esc(right.kana)}）${App.trackBtn ? App.trackBtn(App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase'), true) : ''}</p>`;
+        fb.innerHTML = `<p class="${o.ok ? 't-fb-ok' : 't-fb-ng'}">${esc(right.fb || o.fb || '')}</p><p class="jp muted" lang="ja">${App.ruby(right.jp, right.kana)} ${App.trackBtn ? App.trackBtn(App.wordItem({ jp: right.jp, kana: right.kana, zh: right.zh }, sc.name, 'phrase'), true) : ''}</p>`;
         nextBtn(fb);
       });
     }

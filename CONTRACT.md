@@ -185,7 +185,8 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - **外觀層 `css/theme.css`（V3.52.0）**：全站的樣子都寫在這一份，`<link id="themeCss">` 永遠排在最後（延遲載入的 css 會插在它前面）。改外觀先改這裡，不要再回頭改各頁的 css。規則：白底黑字、清單不加外框和陰影、每頁一顆黑色主按鈕（`.cta`）、分頁 `.tabl`、篩選 `.flt`、清單列 `.row`／`.wr`。
 - **級數直線 `Learn.bar(lv, id, {k, pct, label})`**：單字、文法、影片、文章左邊的直線。顏色＝級數，塗滿的高度＝熟度（沒學過 0、還不會 1/3、還不熟 2/3、記住了全滿），`aria-label` 會寫出級數和熟度。清單不再放星等和 N 標籤；直線不拿來做別的用途。
 - **封面 `App.pic(名稱)`（js/art.js）**：自製 SVG 插圖，不用表情符號，也不用別的 APP 的圖。
-- **漢字讀音 `App.ruby(字, 讀音)`**：讀音只標在漢字上面，標不準的長句回傳原文；輸出已做跳脫。
+- **漢字讀音 `App.ruby(字, 讀音, 換行點)`**：讀音一律標在字的上方，任何頁面都不要再另外列一行、一欄或放進括號（題目本身就是在考讀音的除外）。只標漢字、數字、英文字母；標不準的長句只顯示原文；輸出已做跳脫。要先藏起讀音，在外層加 `.no-rt` 或 `.t-noaid`。`App.showRoma()`：羅馬字只給零基礎或開「全部提示」的人看。由 `tools/test-ruby.mjs` 檢查。
+- **辭典不左右滑（V3.52.1）**：`kb`、`kb-page`、`lookup`、`cards`、`phrasebook` 五頁的分類、篩選、表格都要排進手機寬度或換行，不准用 `overflow-x:auto`。
 - 色票、字級、間距全在 `css/tokens.css`：`<html data-theme="light|dark"(未設＝跟隨系統) data-palette="coral|sakura|matcha|ocean|lavender|mono" data-fs="l|xl">`。
 - 變數：`--bg --card --chip --text --muted --line --line2 --pri --pri-d --pri-t --acc --acc-d --acc-t --gold --on-gold --on-pri --on-acc --on-pri-2 --ok --warn --err --ok-t --err-t --warn-t --r --r-s/m/l/pill --shadow --shadow2 --shade --scrim --font --n5..--n1 --nx --on-n`；字級 `--fs-xs/sm/md/lg/xl/2xl`（13/14/16/18/22/28px，隨 data-fs 縮放）；間距 `--sp-1..6`（4/8/12/16/24/32）。
 - 場景插畫：`--sc-sky --sc-ground --sc-water --sc-grass --sc-tree --sc-road --sc-bld…`（分淺深）；看板 `--sg-*`、彩帶 `--fx1..6`（固定色）。

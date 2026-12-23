@@ -705,7 +705,7 @@ function stageLine(ids) {
     const p = packOf(u.pack), S = p ? packSubs(p) : null;
     const all = u.items.concat(S ? S.P : []), voc = S ? S.V : [];
     if (!all.length && !voc.length) return '';
-    const li = x => `<li><button type="button" class="pa-say" data-ks="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button><span class="pa-jp"><b lang="ja">${esc(x.jp)}</b>${x.kana && x.kana !== x.jp ? `<small lang="ja">${esc(x.kana)}</small>` : ''}</span><span class="pa-zh">${esc(x.zh)}</span>${App.trackBtn ? App.trackBtn(x, true) : ''}</li>`;
+    const li = x => `<li><button type="button" class="pa-say" data-ks="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button><span class="pa-jp"><b lang="ja">${App.ruby(x.jp, x.kana)}</b></span><span class="pa-zh">${esc(x.zh)}</span>${App.trackBtn ? App.trackBtn(x, true) : ''}</li>`;
     return `<details class="pa-more-d pa-tips"><summary>💡 這裡會用到的話（${all.length} 句・${voc.length} 個字）</summary>
       <ul class="pa-items">${all.map(li).join('')}</ul>${voc.length ? `<h4 class="pa-xh">🔤 單字</h4><ul class="pa-items">${voc.map(li).join('')}</ul>` : ''}</details>`;
   }

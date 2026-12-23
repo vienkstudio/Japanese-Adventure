@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.52.0';
+  const APP_VERSION = '3.53.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -197,25 +197,75 @@
 
   /* ---------------- 工具 ---------------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // V3.48.1 讀音只標在漢字上方（前後的送假名不標）；對不上就整個詞上方標讀音
-  const KJ = /[㐀-鿿々〆ヶ]/, hira = s => String(s).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
-  function ruby(S, R) {
-    S = String(S || ''); if (!R || !KJ.test(S)) return esc(S);
-    const r = hira(R), h = hira(S); let a = 0, b = 0;
-    while (a < S.length && a < r.length && !KJ.test(S[a]) && h[a] === r[a]) a++;
-    while (b < S.length - a && b < r.length - a && !KJ.test(S[S.length - 1 - b]) && h[S.length - 1 - b] === r[r.length - 1 - b]) b++;
-    const mid = S.slice(a, S.length - b), mr = r.slice(a, r.length - b);
-    if (!mid || !mr) return esc(S);
-    // V3.52.0 整句：假名當定位點，讀音只放在漢字上面；對不起來的長句不硬標（由呼叫端另列讀音）
-    const run = S.match(/[ぁ-ゖァ-ヺー]+|[\s、。！？!?,.・「」『』（）()〜~…]+|[^ぁ-ゖァ-ヺー\s、。！？!?,.・「」『』（）()〜~…]+/g) || [], isK = x => /[ぁ-ゖァ-ヺー]/.test(x[0]), isP = x => /^[\s、。！？!?,.・「」『』（）()〜~…]/.test(x);
-    if (run.length > 1) {
-      const hit = r.replace(/[\s、。！？!?,.・「」『』（）()〜~…]/g, '').match(new RegExp('^' + run.map(x => isP(x) ? '' : isK(x) ? hira(x) : '(.+?)').join('') + '$'));
-      if (hit) { let k = 0; return run.map(x => isK(x) || isP(x) ? esc(x) : (y => KJ.test(x) ? `<ruby>${esc(x)}<rt>${esc(y)}</rt></ruby>` : esc(x))(hit[++k])).join(''); }
-      if (S.length > 10) return esc(S);
+  /* 讀音一律標在字的上方，不另外列一行（V3.52.1）
+     - 只標漢字、數字和英文字母（ICカード 的 IC）；平假名、片假名、標點不標
+     - rubySegs：拆成 [[文字, 讀音或空字串], …]。以句子裡的假名當定位點，把讀音分給各段漢字
+     - 對不起來的長句改用斷詞（JPText 已載入時），仍不行就只顯示原文
+     - cuts：可換行的詞組陣列（大字、手冊用），換行點落在讀音段中間時略過 */
+  const RB_K = 'ぁ-ゖァ-ヴヷ-ヺー', RB_P = '\\s、。！？!?,.・「」『』（）()〜～~…：:／/';
+  const RB_NEED = /[㐀-鿿々〆ヶヵ0-9０-９A-Za-zＡ-Ｚａ-ｚ]/, RB_RUN = new RegExp(`[${RB_K}]+|(?:[0-9０-９]+(?:[,.，．][0-9０-９]+)*|[^${RB_K}${RB_P}])+|[${RB_P}]+`, 'g');
+  const RB_ISK = new RegExp(`^[${RB_K}]`), RB_ISP = new RegExp(`^[${RB_P}]`), RB_PG = new RegExp(`[${RB_P}]`, 'g');
+  const RB_KNOWN = { 部屋: 'へや', 日本語: 'にほんご', 日本: 'にほん' };   // 讀音特別短、後面又接同音助詞的詞：直接指定
+  const hira = s => String(s).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  // 一段文字配一段讀音：兩邊相同的頭尾（3番／3ばん 的 3）不標
+  function rubyPair(t, y) {
+    let a = 0, b = 0; const h = hira(t);
+    while (a < t.length - 1 && a < y.length - 1 && h[a] === y[a]) a++;
+    while (b < t.length - a - 1 && b < y.length - a - 1 && h[t.length - 1 - b] === y[y.length - 1 - b]) b++;
+    const m = t.slice(a, t.length - b), r = y.slice(a, y.length - b);
+    return [[t.slice(0, a), ''], [m, RB_NEED.test(m) && r !== hira(m) ? r : ''], [t.slice(t.length - b), '']].filter(x => x[0]);
+  }
+  function rubySegs(S, R) {
+    S = String(S || ''); if (!R || !RB_NEED.test(S) || /[㐀-鿿]/.test(R)) return [[S, '']];   // 讀音裡有漢字＝拿到的是中文，不是讀音：不標
+    const lit = x => RB_ISK.test(x) || RB_ISP.test(x), run = S.match(RB_RUN) || [];
+    const full = hira(/[（(]/.test(S) ? R : String(R).replace(/[（(][^）)]*[）)]/g, '')).replace(/([0-9０-９])[,，](?=[0-9０-９])/g, '$1').replace(/\s/g, ''), r = full.replace(RB_PG, '');
+    // 所有切法裡選每個漢字讀音長度最平均的一種（昨日の朝＝きのう／あさ，不是 き／うのあさ）；讀音不會用 ん、っ、小字開頭
+    const fit = (txt, rn) => {
+      const memo = new Map(), isP = c => c && RB_ISP.test(c);
+      const at = (i, p) => {
+        const id = i * 512 + p; if (memo.has(id)) return memo.get(id);
+        let best = null; const x = rn[i];
+        if (i === rn.length) { while (isP(txt[p])) p++; best = p >= txt.length ? { c: 0 } : null; }
+        else if (RB_ISK.test(x)) { const h = hira(x); if (txt.startsWith(h, p)) { const n = at(i + 1, p + h.length); best = n && { c: n.c, y: '', n }; } }
+        else if (RB_ISP.test(x)) { let e = p; while (isP(txt[e])) e++; const n = at(i + 1, e); best = n && { c: n.c, y: txt.slice(p, e), n }; }
+        else if (!/[んっーゃゅょぁぃぅぇぉ]/.test(txt[p] || 'っ')) for (let L = 1; L <= x.length * 6 + 4 && p + L <= txt.length && !isP(txt[p + L - 1]); L++) {
+          const n = at(i + 1, p + L), c = n && n.c + (/[0-9０-９]/.test(x) ? .5 : RB_KNOWN[x] === txt.slice(p, p + L) ? 0 : (L / x.length - 1.9) ** 2 * x.length); if (n && (!best || c < best.c)) best = { c, y: txt.slice(p, p + L), n };
+        }
+        memo.set(id, best); return best;
+      };
+      let m = at(0, 0); if (!m) return null;
+      const got = rn.map(() => { const y = m.y; m = m.n; return y; });
+      // 漢字、漢字 而讀音沒寫標點：切在哪裡不確定，不猜，併成一段標
+      const i = rn.findIndex((x, j) => j && rn[j + 1] && RB_ISP.test(x) && !got[j] && !lit(rn[j - 1]) && !lit(rn[j + 1]));
+      if (i > 0) return fit(txt.replace(RB_PG, ''), [...rn.slice(0, i - 1), rn[i - 1] + rn[i] + rn[i + 1], ...rn.slice(i + 2)]);
+      return rn.flatMap((x, j) => lit(x) ? [[x, '']] : rubyPair(x, got[j]));
+    };
+    const hit = fit(full, run) || fit(r, run);
+    if (hit) return hit;
+    if (S.length > 10) {
+      try { if (window.JPText && JPText.tokenize) { const o = JPText.tokenize(S).flatMap(t => t.kana && !/[㐀-鿿]/.test(t.kana) ? rubySegs(t.s, t.kana) : [[t.s, '']]); if (o.map(x => x[0]).join('') === S) return o; } } catch (e) { }
+      return [[S, '']];
     }
-    const m = mid.match(/^([㐀-鿿々]+)([ぁ-ゟ]+)([㐀-鿿々]+)$/);
-    if (m) { const k = mr.indexOf(m[2], 1); if (k > 0 && mr.length - k - m[2].length > 0) return esc(S.slice(0, a)) + `<ruby>${esc(m[1])}<rt>${esc(mr.slice(0, k))}</rt></ruby>${esc(m[2])}<ruby>${esc(m[3])}<rt>${esc(mr.slice(k + m[2].length))}</rt></ruby>` + esc(S.slice(S.length - b)); }
-    return esc(S.slice(0, a)) + `<ruby>${esc(mid)}<rt>${esc(mr)}</rt></ruby>` + esc(S.slice(S.length - b));
+    // 讀音有連濁等變化（醤油タレ＝しょうゆだれ）：頭尾相同的假名不標，中間整段標
+    const h = hira(S); let a = 0, b = 0;
+    while (a < S.length && (RB_ISP.test(S[a]) || h[a] === r[a] && !RB_NEED.test(S[a]))) a++;
+    let e = S.length; while (e > a && RB_ISP.test(S[e - 1])) e--;
+    const lead = (S.slice(0, a).match(RB_PG) || []).length, ra = a - lead;
+    while (b < e - a && b < r.length - ra && h[e - 1 - b] === r[r.length - 1 - b] && !RB_NEED.test(S[e - 1 - b])) b++;
+    const mid = S.slice(a, e - b), mr = r.slice(ra, r.length - b);
+    return mid && mr ? [[S.slice(0, a), ''], [mid, mr], [S.slice(e - b), '']].filter(x => x[0]) : [[S, '']];
+  }
+  // 羅馬字只給零基礎或開「全部提示」的人看；其他人只看漢字上方的讀音
+  const showRoma = () => { try { const p = profile(); return p.lv === 'zero' || p.assist === 'full'; } catch (e) { return true; } };
+  function ruby(S, R, cuts) {
+    const at = new Set(); if (cuts) { let n = 0; cuts.forEach(x => { if (n) at.add(n); n += x.length; }); }
+    let i = 0;
+    return rubySegs(S, R).map(([t, y]) => {
+      let h = at.has(i) ? '<wbr>' : '';
+      if (y) { i += t.length; return h + `<ruby>${esc(t)}<rt>${esc(y)}</rt></ruby>`; }
+      for (let k = 0; k < t.length; k++) h += (k && at.has(i + k) ? '<wbr>' : '') + esc(t[k]);
+      i += t.length; return h;
+    }).join('');
   }
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const sample = (a, n) => shuffle(a).slice(0, n);
@@ -1079,7 +1129,7 @@
     search(q) { const x = nnorm(q); if (!x) return []; return this.all().filter(n => [n.t, n.jp, n.kana, n.zh].some(v => nnorm(v).includes(x))); },
     edit(w, after) {
       const cur = this.get(w);
-      modal(`<h2>📝 備註：<span lang="ja">${esc(w.jp)}</span></h2>${w.kana && w.kana !== w.jp ? `<p lang="ja">${esc(w.kana)}</p>` : ''}${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
+      modal(`<h2>📝 備註：<span lang="ja">${ruby(w.jp, w.kana)}</span></h2>${w.zh ? `<p class="muted">${esc(String(w.zh).slice(0, 80))}</p>` : ''}
         <textarea class="wnote-ta" rows="4" maxlength="2000" placeholder="寫下你的記法、例句、在哪裡看到……（查詞句可搜尋）" aria-label="備註內容" style="width:100%;font:inherit">${esc(cur)}</textarea>`,
         [{ label: '儲存', cls: 'primary', onClick: () => { Notes.set(w, ta.value); toast(ta.value.trim() ? '📝 已存備註' : '已刪除備註', 'ok'); after && after(); } },
          ...(cur ? [{ label: '刪除備註', onClick: () => { Notes.set(w, ''); toast('已刪除備註'); after && after(); } }] : []),
@@ -1290,7 +1340,7 @@
 
   window.App = {
     get state() { return S; },
-    VERSION: APP_VERSION, failHTML, ruby, wrongRow,
+    VERSION: APP_VERSION, failHTML, ruby, rubySegs, showRoma, wrongRow,
     LEVELS, get TITLES() { return titles(); }, TITLE_SETS, titleKey, levelOf,
     get level() { return levelOf(S.xp); },
     save, onChange, register, go, start, render,

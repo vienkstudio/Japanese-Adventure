@@ -102,7 +102,7 @@
     }
     return out;
   }
-  const wrapJP = jp => units(jp).map(esc).join('<wbr>');
+  const wrapJP = (jp, kana) => App.ruby(jp, kana, units(jp));   // 讀音標在漢字上方，只在詞界換行
   const bare = s => String(s || '').replace(/[、。！？!?\s「」]/g, '');
   const kanaOf = w => { const k = kataKana(w.jp, w.kana); return k && bare(k) !== bare(w.jp) ? k : ''; };
   // 羅馬字：資料裡有人工校對的 romaji 就優先用（分好詞）；沒有才用 Phrase.romaji 自動產生
@@ -230,13 +230,12 @@
   let KEYS = [];
   const key = w => { KEYS.push(w); return KEYS.length - 1; };
   function row(w, srcName) {
-    const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : '';
+    const k = key(w), rm = showRom() ? romOf(w) : '', kn = kanaOf(w);
     const it = App.wordItem({ jp: w.jp, kana: kn || w.kana, romaji: romOf(w), zh: w.zh, hint: w.hint }, srcName || w.src || '手冊', 'phrase');
-    const rb = kn ? App.ruby(w.jp, w.kana) : '', up = rb.includes('<ruby');
-    return `<div class="pb-row"><div class="pb-t"><p class="jp" lang="ja">${up ? rb : wrapJP(w.jp)}</p>${kn && !up ? `<p class="k" lang="ja">${esc(kn)}</p>` : ''}${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
+    return `<div class="pb-row"><div class="pb-t"><p class="jp" lang="ja">${wrapJP(w.jp, w.kana)}</p>${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
       <div class="pb-act"><button type="button" class="pb-say" data-say="${k}" aria-label="播放">${App.ico('speaker')}</button><button type="button" class="pb-show" data-show="${k}" aria-label="放大給店員看">${App.ico ? App.ico('show') : '📢'}</button>${App.trackBtn(it, true)}</div></div>`;
   }
-  const vocab = w => { const k = key(w), kn = kanaOf(w), rm = showRom() ? romOf(w) : ''; return `<button type="button" data-say="${k}"><b lang="ja">${esc(w.jp)}</b><small>${esc([kn, rm].filter(Boolean).join('・'))}</small><small>${esc(w.zh)}</small>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}</button>`; };
+  const vocab = w => { const k = key(w), rm = showRom() ? romOf(w) : ''; return `<button type="button" data-say="${k}"><b lang="ja">${App.ruby(w.jp, w.kana)}</b>${rm ? `<small>${esc(rm)}</small>` : ''}<small>${esc(w.zh)}</small>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}</button>`; };
 
   function search(q) {
     const T = terms(q);
@@ -295,13 +294,13 @@
     const d = document.createElement('div');
     d.className = 'pb-full';
     const fill = /[〜~～]/.test(w.jp);
-    const kn0 = kanaOf(w), rm0 = showRom() ? romOf(w) : '';
+    const rm0 = showRom() ? romOf(w) : '';
     // 字數少就放到最大：依字數算字級（手機橫寬約可放 6～7 字一行）
     const size = jp => { const len = String(jp).length, longest = Math.max(1, ...units(jp).map(x => x.length)), vw = Math.min(len <= 4 ? 22 : len <= 8 ? 15 : len <= 14 ? 11 : 8.5, Math.max(5, 82 / longest)); d.style.setProperty('--pbz', `min(${vw.toFixed(1)}vw, ${len <= 4 ? 9 : 6}rem)`); };   // 最長的一個詞也要放得進一行
     size(w.jp);
     d.innerHTML = `<button type="button" class="x" aria-label="關閉">✕</button>
       ${fill ? `<label class="pb-fill"><span>在「〜」填入地名、品名或部位</span><input type="text" lang="ja" placeholder="例：浅草、財布、頭" autocomplete="off"></label>` : ''}
-      <div class="big" lang="ja">${wrapJP(w.jp)}</div>${kn0 ? `<div class="kk" lang="ja">${esc(kn0)}</div>` : ''}${rm0 ? `<div class="rr">${esc(rm0)}</div>` : ''}<div class="zz">${esc(w.zh)}</div>
+      <div class="big" lang="ja">${wrapJP(w.jp, w.kana)}</div>${rm0 ? `<div class="rr">${esc(rm0)}</div>` : ''}<div class="zz">${esc(w.zh)}</div>
       ${fill ? `<button type="button" class="btn pb-fsay">唸給對方聽</button>` : ''}
       <div class="tip">${fill ? '按 ✕ 或返回鍵關閉' : '點一下或按返回鍵關閉'}${App.voiceOK && App.voiceOK() === false ? '' : '・已播放'}</div>`;
     const close = App.layer ? App.layer(d) : (document.body.appendChild(d), () => d.remove());
@@ -314,8 +313,7 @@
       inp.oninput = () => {
         const v = inp.value.trim(), jp = sub(w.jp, v);
         size(jp);
-        d.querySelector('.big').innerHTML = wrapJP(jp);
-        const kk = d.querySelector('.kk'); if (kk) kk.textContent = sub(kn0, v);
+        d.querySelector('.big').innerHTML = wrapJP(jp, sub(w.kana, v));
         // 填入假名才算得出羅馬字；有漢字時那一段保留「~」
         const rr = d.querySelector('.rr');
         if (rr) rr.textContent = v && /^[぀-ヿー]+$/.test(v) && window.Phrase && Phrase.conv ? rm0.replace(/~/g, Phrase.conv(v)) : rm0;

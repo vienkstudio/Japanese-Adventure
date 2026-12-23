@@ -20,9 +20,10 @@ const App = {
   state, esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
   register: (n, d) => { routes[n] = d; }, save() { }, onChange() { }, onMigrate() { },
   loadScript: src => { try { if (fs.existsSync(path.join(ROOT, src))) load(src); } catch (e) { return Promise.reject(e); } return Promise.resolve(); },
-  profile: () => ({ lv: 'n3', goals: ['exam'] }), stars: () => 0, shuffle: a => a.slice(), today: () => '2026-11-21', reward: () => ({ gained: 0 })
+  ruby: (jp, kana) => String(jp) + (kana && kana !== jp ? '（' + kana + '）' : ''), profile: () => ({ lv: 'n3', goals: ['exam'] }), stars: () => 0, shuffle: a => a.slice(), today: () => '2026-11-21', reward: () => ({ gained: 0 })
 };
-const ctx = { console, App, setTimeout: (f) => { f(); return 0; }, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, document: { addEventListener() { }, dispatchEvent() { } }, CustomEvent: class { } };
+const genErr = [];   // 出題程式出錯時只印警告、少出一題：這裡收起來，有就算沒過
+const ctx = { console: { ...console, warn: (...a) => { if (a[0] === 'challenge gen' && genErr.length < 20) genErr.push([a[1], String(a[2] && a[2].message || a[2])]); else if (a[0] !== 'challenge gen') console.warn(...a); } }, App, setTimeout: (f) => { f(); return 0; }, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, document: { addEventListener() { }, dispatchEvent() { } }, CustomEvent: class { } };
 ctx.window = ctx; vm.createContext(ctx);
 ['js/learn.js', 'data/mind/conj.js', 'data/mind/grammar.js', 'data/mind/grammar-ex.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'data/reading/daily.js', 'js/jp-text.js', 'js/challenge.js', 'js/path.js'].forEach(load);
 const { Path, Challenge, MIND } = ctx;
@@ -71,6 +72,7 @@ for (const L of LV) {
 }
 const show = (name, a) => { console.log((a.length ? '✗ ' : '✓ ') + name + '：' + a.length); if (a.length && (V || a.length <= 20)) a.slice(0, V ? 1e9 : 20).forEach(x => console.log('   ', x.join(' ｜ '))); };
 console.log(`單元 ${units} 個，題目 ${total} 題`);
+show('出題程式出錯', genErr);
 show('挖空落在詞中間', mid);
 show('語意題中文同形送分', same);
 show('有文法的單元小考沒考文法', noGram);
@@ -81,4 +83,4 @@ const KOK = x => !/^[っゃゅょーん]|っ$/.test(x) && !/っ(?![かきくけ�
 for (const L of ['N5', 'N4', 'N3', 'N2', 'N1']) for (const r of (MIND.lex[L] || [])) { const k = String(r[1] || ''); if (!/^[ぁ-ゖー]{2,}$/.test(k)) continue; for (const m of Challenge.mutate(k)) if (!KOK(m) || (/[ぢづ]/.test(m) && !/[ぢづ]/.test(k))) fakeKana.push([L, r[0], k, m]); }
 show('讀音干擾項是假字', fakeKana);
 show('文脈規定中文洩答案', leak);
-process.exit(mid.length || same.length || noGram.length || prob.length || fakeKana.length || leak.length ? 1 : 0);
+process.exit(genErr.length || mid.length || same.length || noGram.length || prob.length || fakeKana.length || leak.length ? 1 : 0);

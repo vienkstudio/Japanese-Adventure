@@ -156,9 +156,8 @@
       const b = document.createElement('div');
       b.className = 'bubble ' + cls;
       b.innerHTML = `<div class="who">${esc(who)}</div>
-        <div class="j jp"><span>${esc(jp)}</span><button class="speak" title="播放">🔊</button></div>
-        ${kana && kana !== jp ? `<div class="t-aid jp">${esc(kana)}</div>` : ''}
-        ${romaji ? `<div class="t-aid">${esc(romaji)}</div>` : ''}
+        <div class="j jp"><span lang="ja">${App.ruby(jp, kana)}</span><button class="speak" title="播放">🔊</button></div>
+        ${romaji && App.showRoma() ? `<div class="t-aid">${esc(romaji)}</div>` : ''}
         ${zh ? `<div class="t-aid">🀄 ${esc(zh)}</div>` : ''}`;
       b.querySelector('.speak').onclick = e => { e.stopPropagation(); App.speak(kana || jp); };
       if (cls === 'npc') b.onclick = () => b.classList.add('rev');
@@ -192,7 +191,7 @@
       App.shuffle(cs).forEach(c => {
         const btn = document.createElement('button');
         btn.className = 'choice';
-        btn.innerHTML = `<span class="jp">${esc(c.jp)}</span>${c.kana && c.kana !== c.jp ? `<span class="t-aid jp">${esc(c.kana)}</span>` : ''}${c.zh && !tn.goal ? `<span class="t-aid">${esc(c.zh)}</span>` : ''}`;
+        btn.innerHTML = `<span class="jp" lang="ja">${App.ruby(c.jp, c.kana)}</span>${c.zh && !tn.goal ? `<span class="t-aid">${esc(c.zh)}</span>` : ''}`;
         btn.onclick = () => {
           if (finished || btn.disabled) return;
           if (isOK(c)) {
@@ -286,7 +285,7 @@
       const it = App.wordItem(w, Q.p.s, Q.p.kind);
       const lv = lvOf(w.jp, Q.p.kind);
       const prompt = Q.type === 'j2z'
-        ? `<div class="muted">這是什麼意思？ ${lvBadge(lv)}</div><div class="q-mid jp"><span class="lv-u ${lvCls(lv)}">${esc(w.jp)}</span></div>${w.kana && w.kana !== w.jp ? `<div class="jp muted">${esc(w.kana)}</div>` : ''}`
+        ? `<div class="muted">這是什麼意思？ ${lvBadge(lv)}</div><div class="q-mid jp"><span class="lv-u ${lvCls(lv)}" lang="ja">${App.ruby(w.jp, w.kana)}</span></div>`
         : Q.type === 'z2j'
           ? `<div class="muted">日文怎麼說？ ${lvBadge(lv)}</div><div class="q-mid">${esc(w.emoji || '')} ${esc(w.zh)}</div>`
           : `<div class="muted">聽聽看，選出聽到的${Q.p.kind === 'phrase' ? '句子' : '字'} ${lvBadge(lv)}</div><div class="q-big"><button class="btn primary" id="tPlay" style="font-size:.5em">🔊 再聽一次</button></div>`;
@@ -309,7 +308,7 @@
           if (!wrong.some(x => x.id === it.id)) wrong.push(it);
           fb.innerHTML = `<span class="t-fb-ng">❌ 答錯了</span>`;
         }
-        fb.innerHTML += ` <span class="jp lv-u ${lvCls(lv)}">${esc(w.jp)}</span>${w.kana && w.kana !== w.jp ? `（${esc(w.kana)}）` : ''} ${esc(w.romaji || '')} ＝ ${esc(w.zh)}
+        fb.innerHTML += ` <span class="jp lv-u ${lvCls(lv)}" lang="ja">${App.ruby(w.jp, w.kana)}</span>${w.romaji && App.showRoma() ? ' ' + esc(w.romaji) : ''} ＝ ${esc(w.zh)}
           ${w.hint ? `<div class="muted">${esc(w.hint)}</div>` : ''}<div>${App.trackBtn(it)}${App.noteBtn ? App.noteBtn(it) : ''}</div>`;
         bindTrack(fb, { [it.id]: it });
         if (Q.type !== 'listen') say();

@@ -345,9 +345,9 @@
     const html = `<div class="rd-card">
       <div class="wh">${Learn.bar(t.lv, item.id)}<div class="rd-big" lang="ja">${JPText.ruby(t.s, t.kana)}</div><button type="button" class="rd-say" id="rdSay" aria-label="聽讀音">${App.ico('speaker')}</button></div>
       ${pref().r && t.romaji ? `<div class="rd-kana">${esc(t.romaji)}</div>` : ''}
-      ${base !== t.s ? `<div class="rd-base">原形：<b lang="ja">${esc(base)}</b>${bk && bk !== base ? `（${esc(bk)}）` : ''}${esc(form)}</div>` : ''}
+      ${base !== t.s ? `<div class="rd-base">原形：<b lang="ja">${JPText.ruby(base, bk)}</b>${esc(form)}</div>` : ''}
       <div class="rd-mean">${t.frag ? '<span class="muted">這是前一個詞的活用或口語語尾（例：〜ちゃ＝〜ては、〜とく＝〜ておく），不是獨立的單字，請點前一個詞看意思。</span>' : t.zh ? (t.neg ? '<span class="chip">否定</span> ' : '') + esc(String(t.zh).split('｜')[0]) : t.unreg ? `<span class="muted">未收錄：字典還沒有「${esc(t.s)}」這個詞${t.kana ? (t.src ? '，讀音取自原文' : '') : '，讀音未知'}。可在下面自己填中文。</span>` : '<span class="muted">字典沒有這個詞</span>'}</div>
-      ${window.Loan && Loan.label(t.s, 1) ? `<div class="rd-loan">${esc(Loan.label(t.s, 1))}</div>` : window.Loan && Loan.isKata(t.s) && t.s.length > 2 && !(window.LOAN[t.s] && LOAN[t.s][0] === 'ja') ? `<div class="rd-loan muted">🌐 外來語（字典尚未收錄原文，讀音：${esc(t.romaji || '')}）</div>` : ''}
+      ${window.Loan && Loan.label(t.s, 1) ? `<div class="rd-loan">${esc(Loan.label(t.s, 1))}</div>` : window.Loan && Loan.isKata(t.s) && t.s.length > 2 && !(window.LOAN[t.s] && LOAN[t.s][0] === 'ja') ? `<div class="rd-loan muted">🌐 外來語（字典尚未收錄原文）</div>` : ''}
       ${t.alts && t.alts.length ? `<div class="rd-alts muted">也可能是：${t.alts.map(a => `${esc(a.jp)}（${esc(String(a.zh).split(/[；;]/)[0])}）`).join('、')}</div>` : ''}
       ${(!t.known && !t.frag) || t.user ? `<div class="rd-user"><input class="rd-in" id="rdUz" placeholder="自己填中文意思" value="${esc(t.user ? t.zh : '')}"><button type="button" class="btn sm" id="rdUs">存</button></div>` : ''}
       ${t.frag || t.hon ? '' : `<div class="rd-acts">${App.trackBtn(item)}</div>`}
@@ -367,7 +367,7 @@
     // 多義（data/reading/senses.js）與漢字音讀／訓讀（data/reading/kanji.js）：點開詞卡才載，載完補上
     if (t.known && !t.frag && JPText.senses) JPText.senses(t).then(G => {
       const box = $('.rd-sen'); if (!box || !G.length || G.reduce((a, g) => a + g.list.length, 0) < 2) return;
-      box.innerHTML = `<b class="rd-sh">意思</b>` + G.map(g => `${G.length > 1 && g.kana ? `<div class="rd-sk" lang="ja">${esc(g.kana)}</div>` : ''}<ol class="rd-sl">${g.list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`).join('');
+      box.innerHTML = `<b class="rd-sh">意思</b>` + G.map(g => `${G.length > 1 && g.kana ? `<div class="rd-sk" lang="ja">${JPText.ruby(base, g.kana)}</div>` : ''}<ol class="rd-sl">${g.list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`).join('');
       box.hidden = false;
     }).catch(() => { });
     if (t.known && !t.frag && JPText.kanji && JPText.hasKanji(t.base || t.s)) JPText.kanji(t).then(P => {
@@ -658,8 +658,8 @@
       <section class="rd-sec">
         <div class="rd-sech"><h3>🧩 本文片語 <small class="muted">${phr.length}</small></h3>${phr.length ? '<button type="button" class="btn sm" data-all="p">全部加入</button>' : ''}</div>
         ${phr.length ? phr.map((p, k) => `<div class="rd-li">
-          <div class="rd-lih"><b lang="ja">${esc(p.jp)}</b><button type="button" class="rd-say" data-sp="${esc(p.jp)}" aria-label="朗讀">🔊</button></div>
-          <div class="rd-lik" lang="ja">${esc(p.kana || '')}${p.romaji ? ' ・ ' + esc(p.romaji) : ''}</div>
+          <div class="rd-lih"><b lang="ja">${App.ruby(p.jp, p.kana)}</b><button type="button" class="rd-say" data-sp="${esc(p.jp)}" aria-label="朗讀">🔊</button></div>
+          ${p.romaji && pref().r ? `<div class="rd-lik">${esc(p.romaji)}</div>` : ''}
           <div>${esc(p.zh)} <span class="chip">${esc(p.src)}</span></div>
           ${p.sent ? `<div class="rd-src" lang="ja">${p.sent.indexOf(p.key) >= 0 ? mark(p.sent, p.sent.indexOf(p.key), p.sent.indexOf(p.key) + p.key.length) : esc(p.sent)}</div>` : ''}
           ${App.trackBtn(S.pItems[k], true)}</div>`).join('') : '<p class="muted rd-tip">這篇沒有找到常用片語。</p>'}

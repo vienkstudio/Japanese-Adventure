@@ -54,12 +54,11 @@
   const AS = () => { const p = prof(); return { kana: p.assist !== 'none', rom: p.assist === 'full' || p.lv === 'zero', zh: p.assist === 'full' }; };
   const rom = (kana, jp) => { try { return window.Phrase && Phrase.romaji ? (kana ? Phrase.romaji(kana, jp) : Phrase.romaji(jp)) : ''; } catch (e) { return ''; } };
   const spk = jp => jp ? `<button type="button" class="bz-spk" data-say="${esc(jp)}" aria-label="播放發音">${App.ico("speaker")}</button>` : '';
-  // 一段日文：jp＋讀音＋羅馬字＋中文；被隱藏的部分收在「💡 提示」
+  // 一段日文：讀音標在漢字上方，下面接羅馬字、中文；被隱藏的部分收在「💡 提示」（.no-rt＝先不顯示讀音）
   function txt(o, cls) {
     const a = AS(), k = !!o.kana && o.kana !== o.jp;
     const r = a.rom && o.kana ? rom(o.kana, o.jp) : '';
-    let h = `<div class="bz-t ${cls || ''}"><div class="bz-jp jp">${esc(o.jp)}</div>`;
-    if (k) h += `<div class="bz-kana jp"${a.kana ? '' : ' hidden'}>${esc(o.kana)}</div>`;
+    let h = `<div class="bz-t ${cls || ''}"><div class="bz-jp jp${a.kana ? '' : ' no-rt'}" lang="ja">${App.ruby(o.jp, o.kana)}</div>`;
     if (r) h += `<div class="bz-rom">${esc(r)}</div>`;
     if (o.zh) h += `<div class="bz-zh"${a.zh ? '' : ' hidden'}>${esc(o.zh)}</div>`;
     if ((k && !a.kana) || (o.zh && !a.zh)) h += `<button type="button" class="bz-hint" data-hint>💡 提示</button>`;
@@ -67,7 +66,7 @@
   }
   function bindCommon(el) {
     el.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); App.speak(b.dataset.say); });
-    el.querySelectorAll('[data-hint]').forEach(b => b.onclick = e => { e.stopPropagation(); b.parentElement.querySelectorAll('[hidden]').forEach(x => x.hidden = false); b.remove(); });
+    el.querySelectorAll('[data-hint]').forEach(b => b.onclick = e => { e.stopPropagation(); b.parentElement.querySelectorAll('[hidden]').forEach(x => x.hidden = false); b.parentElement.querySelectorAll('.no-rt').forEach(x => x.classList.remove('no-rt')); b.remove(); });
   }
   const lvB = lv => `<span class="lv-b">${esc(lv)}</span>`;
   const POL = { '普通': 0, '丁寧': 1, '尊敬謙讓': 2 };
@@ -417,7 +416,7 @@
   // 選項內不能放按鈕（button 不可巢狀）：讀音依 assist；中文只在選過或答對後顯示
   function optTxt(c, open) {
     const a = AS(), k = !!c.kana && c.kana !== c.jp, r = a.rom && c.kana ? rom(c.kana, c.jp) : '';
-    return `<div class="bz-t"><div class="bz-jp jp">${esc(c.jp)}</div>${k && (a.kana || open) ? `<div class="bz-kana jp">${esc(c.kana)}</div>` : ''}${r ? `<div class="bz-rom">${esc(r)}</div>` : ''}${open && c.zh ? `<div class="bz-zh">${esc(c.zh)}</div>` : ''}</div>`;
+    return `<div class="bz-t"><div class="bz-jp jp" lang="ja">${App.ruby(c.jp, k && (a.kana || open) ? c.kana : '')}</div>${r ? `<div class="bz-rom">${esc(r)}</div>` : ''}${open && c.zh ? `<div class="bz-zh">${esc(c.zh)}</div>` : ''}</div>`;
   }
   function dlgHTML(u, s) {
     const d = s.d, me = d.speaker === '你';
@@ -510,7 +509,7 @@
       el.innerHTML = `<div class="bz bz-read">
         <div class="bz-head"><div class="bz-head-t"><span>${A.icon} 商務閱讀</span>${lvB(A.lv.toUpperCase())}</div>${tg}</div>
         <h2 class="jp bz-rt">${esc(A.title)}</h2><p class="muted">${esc(A.zh)}</p>
-        ${A.w && A.w.length ? `<details class="bz-gl"${a.kana ? ' open' : ''}><summary>📒 生詞 ${A.w.length} 個</summary><div class="bz-gl-l">${A.w.map(w => `<span class="bz-gw"><b class="jp">${esc(w[0])}</b>${w[1] && w[1] !== w[0] ? `<small class="jp">${esc(w[1])}</small>` : ''}<small>${esc(w[2])}</small></span>`).join('')}</div></details>` : ''}
+        ${A.w && A.w.length ? `<details class="bz-gl"${a.kana ? ' open' : ''}><summary>📒 生詞 ${A.w.length} 個</summary><div class="bz-gl-l">${A.w.map(w => `<span class="bz-gw"><b class="jp" lang="ja">${App.ruby(w[0], w[1])}</b><small>${esc(w[2])}</small></span>`).join('')}</div></details>` : ''}
         ${R ? `<p class="muted bz-tip">👆 點任何一個詞：看讀音、中文，加入複習</p>
         <div class="card bz-card bz-paras rd-doc daily${P.y ? ' y' : ''}${P.r ? ' r' : ''}${P.z ? ' z' : ''}" lang="ja">${A.p.map((p, k) => `<div class="bz-para">${spk(p[0])}<div><p class="rd-p bz-pj">${Reader.tokensHTML(S.tk[k], k)}</p><p class="rd-zh bz-zh">${esc(p[1])}</p></div></div>`).join('')}</div>`
         : `<div class="card bz-card bz-paras">${A.p.map(p => `<div class="bz-para">${spk(p[0])}<div><p class="jp bz-pj">${esc(p[0])}</p><p class="bz-zh"${a.zh ? '' : ' hidden'}>${esc(p[1])}</p>${a.zh ? '' : '<button type="button" class="bz-hint" data-hint>中文</button>'}</div></div>`).join('')}</div>`}

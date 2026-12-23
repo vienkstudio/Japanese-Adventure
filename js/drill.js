@@ -197,7 +197,7 @@
   function askShadow(body, q, report) {
     const p = q.p; let done = false, tries = 0, best = 0;
     body.innerHTML = `<div class="dr-npc"><span class="dr-tag">${esc(q.sc.icon || '')} ${esc(q.sc.name)}</span><button type="button" class="dr-play" aria-label="再聽一次">🔊</button>
-        <div class="dr-say"><p class="jp dr-jp" lang="ja">${esc(p.jp)}</p><p class="dr-kana" lang="ja">${esc(p.kana || '')}</p><p class="dr-kana">${esc(p.zh)}</p></div></div>
+        <div class="dr-say"><p class="jp dr-jp" lang="ja">${App.ruby(p.jp, p.kana)}</p><p class="dr-kana">${esc(p.zh)}</p></div></div>
       <button type="button" class="dr-next" id="dr-mic">🎤 按下後照著說</button><p class="dr-ask" id="dr-heard" aria-live="polite">錄音由瀏覽器的語音服務辨識，不存檔。</p>`;
     const mic = body.querySelector('#dr-mic'), out = body.querySelector('#dr-heard'), hear = () => speak(p.kana || p.jp);
     body.querySelector('.dr-play').onclick = hear; setTimeout(() => { if (body.isConnected) hear(); }, 250);
@@ -216,27 +216,27 @@
   /* ---------- 三種模式 ---------- */
   const MODES = {
     shadow: {
-      icon: '🎤', name: '跟著念', desc: '聽一句、照著說，看手機聽懂了沒。',
+      icon: '🎤', name: '跟著念', desc: '聽一句，照著說一句',
       filters: () => [['', '全部']].concat((window.SCENES || []).filter(sc => (sc.phrases || []).length).map(sc => [sc.id, `${sc.icon || ''} ${sc.name}`])),
       build: f => App.shuffle((window.SCENES || []).filter(sc => !f || sc.id === f).flatMap(sc => (sc.phrases || []).map(p => ({ p, sc })))).slice(0, N),
       ask: askShadow
     },
     clerk: {
-      icon: '🗣️', name: '店員問句聽解', desc: '同一件事店員有 3～5 種講法，先聽懂他在問什麼，再選怎麼回。',
+      icon: '🗣️', name: '店員問句聽解', desc: '聽懂店員問什麼，選出怎麼回',
       filters: () => [['', '全部']].concat(Object.keys(D.SCENE_NAMES).map(k => [k, D.SCENE_NAMES[k]])),
       size: () => `${D.CLERK.length} 種問題・${D.CLERK.reduce((a, x) => a + x.v.length, 0)} 種說法`,
       build: f => queue(D.CLERK.filter(x => !f || x.s === f), N),
       ask: askClerk
     },
     sign: {
-      icon: '🪧', name: '看板閱讀', desc: '車站、廁所、店門口、菜單上的標示：找到你要的那塊牌子。',
+      icon: '🪧', name: '看板閱讀', desc: '找到你要的那塊牌子',
       filters: () => [['', '全部']].concat(Object.keys(D.SIGN_CATS).map(k => [k, D.SIGN_CATS[k]])),
       size: () => `${D.SIGNS.length} 個標示`,
       build: f => queue(D.SIGNS.filter(x => !f || x[5] === f), N),
       ask: askSign
     },
     num: {
-      icon: '🔢', name: '數字快打', desc: '聽價格、時間、日期、樓層、月台、車廂、人數，打出數字；再加上量詞。',
+      icon: '🔢', name: '數字快打', desc: '聽價格、時間、人數，打出數字',
       filters: () => [['', '全部']].concat(Object.keys(NUM).map(k => [k, NUM[k].lb])),
       size: () => `${Object.keys(NUM).length} 類・${Object.keys(D.COUNTERS).length} 個量詞`,
       build: f => Array.from({ length: N }, () => f || pick(Object.keys(NUM))),
@@ -250,13 +250,12 @@
   function renderHub(el, p) {
     const o = OPT(), best = App.state.drill || {}, t = (p || {}).t, list = (HUB[t] || ['clerk', 'num', 'shadow', 'sign']).filter(k => k !== 'shadow' || SR);
     const rates = [[0.7, '慢'], [0.85, '正常'], [1.05, '快']], cur = o.f || (o.f = {});
-    el.innerHTML = `<section class="dr">
+    el.innerHTML = `<section class="dr hub">
       <h1 class="vh">${t === 'sign' ? '看標示' : '聽力特訓'}</h1>${t !== 'sign' && App.voiceHTML ? App.voiceHTML() : ''}
-      ${list.map(k => { const M = MODES[k], b = best[k] || 0, fs = M.filters(); return `<div class="dr-card">
-        ${App.ico({ clerk: 'speaker', num: 'list', shadow: 'mic', sign: 'sign' }[k])}<div><h2>${esc(M.name)}<small>${b ? '做過了' : ''}</small></h2>
-        <p>${esc(M.desc)}</p></div>
-        <div class="dr-run"><select data-fs="${k}" aria-label="${esc(M.name)}的範圍">${fs.map(([f, n]) => `<option value="${esc(f)}"${f === (cur[k] || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="btn primary" data-m="${k}">開始</button></div>
-      </div>`; }).join('')}
+      <div class="rows">${list.map(k => { const M = MODES[k]; return `<div class="row dr-row">
+        <button type="button" class="dr-go" data-m="${k}">${App.ico({ clerk: 'speaker', num: 'list', shadow: 'mic', sign: 'sign' }[k])}<span><b>${esc(M.name)}${best[k] ? '<em>做過了</em>' : ''}</b><small>${esc(M.desc)}</small></span></button>
+        <select class="m-sel" data-fs="${k}" aria-label="${esc(M.name)}的範圍">${M.filters().map(([f, n]) => `<option value="${esc(f)}"${f === (cur[k] || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      </div>`; }).join('')}</div>
       ${t === 'sign' ? '' : `<div class="dr-set"><div class="dr-g"><span>提示</span><button type="button" class="dr-tg${o.hint ? ' on' : ''}" id="dr-hint">${o.hint ? '顯示文字' : '只聽聲音'}</button>
         </div><div class="dr-g"><span>語速</span>${rates.map(([r, n]) => `<button type="button" class="dr-tg${o.rate === r ? ' on' : ''}" data-rate="${r}">${n}</button>`).join('')}</div></div>`}
     </section>`;
@@ -350,7 +349,7 @@
     const v = pick(it.v), hint = hintOn();
     const same = D.CLERK.filter(x => x.s === it.s && x !== it);
     const zhOpts = App.shuffle([it.zh].concat(distinct(same, 3, x => x.zh, it.zh).map(x => x.zh)));
-    const txt = `<p class="jp dr-jp" lang="ja">${esc(v[0])}</p><p class="dr-kana" lang="ja">${esc(v[1])}</p>`;
+    const txt = `<p class="jp dr-jp" lang="ja">${App.ruby(v[0], v[1])}</p>`;
     body.innerHTML = `<div class="dr-npc"><span class="dr-tag">${esc(D.SCENE_NAMES[it.s] || '')}・店員</span>
         <button type="button" class="dr-play" aria-label="再聽一次">🔊</button>
         <div class="dr-say">${hint ? txt : '<button type="button" class="dr-reveal">👀 看文字</button>'}</div></div>
@@ -378,14 +377,14 @@
       const s2 = body.querySelector('#dr-s2');
       s2.innerHTML = `<div class="dr-fb ${got1 ? 'ok' : 'ng'}"><p><b>${got1 ? '✅ 聽懂了' : '❌ 他是在問'}：${esc(it.zh)}</b></p>
           <p class="dr-kana">同一個意思，店員也可能這樣說（點一下聽）：</p>
-          ${App.trackBtn(item)}<ul class="dr-alt">${alts.map((x, i) => `<li><button type="button" data-a="${i}" lang="ja">🔈 ${esc(x[0])} <small>${esc(x[1])}</small></button></li>`).join('')}</ul></div>
+          ${App.trackBtn(item)}<ul class="dr-alt">${alts.map((x, i) => `<li><button type="button" data-a="${i}" lang="ja">🔈 ${App.ruby(x[0], x[1])}</button></li>`).join('')}</ul></div>
         <p class="dr-ask">你要怎麼回？</p>
         <div class="choices" id="dr-c2">${reps.map((r, i) => `<button type="button" class="choice jp" lang="ja" data-i="${i}">${esc(r[0])}</button>`).join('')}</div>`;
       s2.querySelectorAll('[data-a]').forEach(b => b.onclick = () => speak(alts[+b.dataset.a][0]));
       const c2 = s2.querySelectorAll('#dr-c2 .choice');
       c2.forEach(b => b.onclick = () => {
         const ok = reps[+b.dataset.i] === it.a;
-        c2.forEach(x => { x.disabled = true; const r = reps[+x.dataset.i]; x.innerHTML = `${esc(r[0])}<small>${esc(r[1])}</small>`; if (r === it.a) x.classList.add('ok'); });
+        c2.forEach(x => { x.disabled = true; const r = reps[+x.dataset.i]; x.innerHTML = App.ruby(r[0], r[2]) + `<small>${esc(r[1])}</small>`; if (r === it.a) x.classList.add('ok'); });
         if (!ok) b.classList.add('ng');
         speak(it.a[0]);
         report(got1 + (ok ? 1 : 0), 2, item);
@@ -394,7 +393,7 @@
   }
 
   /* ---------- 看板：找牌子／看牌子選意思 ---------- */
-  const plate = (s, kana) => `<span class="dr-sign dr-s-${s[3]}"><b lang="ja">${esc(s[0])}</b>${kana ? `<small lang="ja">${esc(s[1])}</small>` : ''}</span>`;
+  const plate = (s, kana) => `<span class="dr-sign dr-s-${s[3]}"><b lang="ja">${App.ruby(s[0], kana ? s[1] : '')}</b></span>`;
   function askSign(body, s, report) {
     const hint = hintOn();
     const pool = D.SIGNS.filter(x => x !== s && x[2] !== s[2] && x[4] !== s[4]);
@@ -418,12 +417,18 @@
       if (!ok) b.classList.add('ng');
       if (findMode) body.querySelectorAll('.dr-sopt').forEach((x, i) => { x.innerHTML = plate(opts[i], true) + `<div class="dr-kana" style="margin-top:4px">${esc(opts[i][2])}</div>`; });
       speak(s[1]);
-      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：<span lang="ja">${esc(s[0])}</span>（${esc(s[1])}）＝${esc(s[2])}</b></p>${App.trackBtn(item)}</div>`;
+      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：<span lang="ja">${App.ruby(s[0], s[1])}</span>＝${esc(s[2])}</b></p>${App.trackBtn(item)}</div>`;
       report(ok ? 1 : 0, 1, item);
     });
   }
 
   /* ---------- 數字：聽了打數字／選時間日期／選量詞 ---------- */
+  // 句子裡只有數字（含單位）有讀音：標在數字和單位上方
+  function numRuby(q) {
+    const i = q.line.indexOf(q.mask); if (i < 0) return esc(q.line);
+    const u = (q.line.slice(i + q.mask.length).match(/^(円|階|番線|号車|名様)/) || [''])[0], n = i + q.mask.length + u.length;
+    return esc(q.line.slice(0, i)) + App.ruby(q.line.slice(i, n), q.kana) + esc(q.line.slice(n));
+  }
   function askNum(body, type, report) {
     const T = NUM[type] || NUM.price;
     if (T.counter) return askCounter(body, report);
@@ -442,8 +447,8 @@
     let done = false;
     function judge(ok, btn) {
       if (done) return; done = true;
-      body.querySelector('.dr-say').innerHTML = `<p class="jp dr-jp" lang="ja">${esc(q.line)}</p>`;
-      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：${esc(q.show)}</b></p><p class="dr-kana" lang="ja">${esc(q.kana)}</p>${App.trackBtn(item)}</div>`;
+      body.querySelector('.dr-say').innerHTML = `<p class="jp dr-jp" lang="ja">${numRuby(q)}</p>`;
+      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：${esc(q.show)}</b></p>${App.trackBtn(item)}</div>`;
       report(ok ? 1 : 0, 1, item);
     }
     if (T.choice) {
@@ -513,7 +518,7 @@
     body.innerHTML = `<div class="dr-npc"><span class="dr-tag">🧮 量詞</span>
         <p class="dr-need">🧾 ${esc(it[1])} × ${n}</p><p class="dr-kana" lang="ja">${esc(it[0])}を……</p></div>
       <p class="dr-ask">數量要怎麼說？</p>
-      <div class="choices">${cs.map((c, i) => { const f = form(c); return `<button type="button" class="choice jp" lang="ja" data-i="${i}">${esc(f[0])}<small>${esc(f[1])}</small></button>`; }).join('')}</div>
+      <div class="choices">${cs.map((c, i) => { const f = form(c); return `<button type="button" class="choice jp" lang="ja" data-i="${i}">${App.ruby(f[0], f[1])}</button>`; }).join('')}</div>
       <div id="dr-fb"></div>`;
     const item = { id: 'cnt:' + it[0] + ':' + n, jp: `${it[0]} ${ans[0]}`, kana: ans[1], zh: `${it[1]} × ${n}（${it[4]}）`, source: '量詞' };
     const bs = body.querySelectorAll('.choice');
@@ -522,7 +527,7 @@
       bs.forEach(x => { x.disabled = true; if (cs[+x.dataset.i] === it[2]) x.classList.add('ok'); });
       if (!ok) b.classList.add('ng');
       speak(`${it[0]}、${ans[1]}`);
-      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：<span lang="ja">${esc(it[0])} ${esc(ans[0])}（${esc(ans[1])}）</span></b></p><p>${esc(it[4])}</p>${App.trackBtn(item)}</div>`;
+      body.querySelector('#dr-fb').innerHTML = `<div class="dr-fb ${ok ? 'ok' : 'ng'}"><p><b>${ok ? '✅ 對了' : '❌ 正確是'}：<span lang="ja">${esc(it[0])} ${App.ruby(ans[0], ans[1])}</span></b></p><p>${esc(it[4])}</p>${App.trackBtn(item)}</div>`;
       report(ok ? 1 : 0, 1, item);
     });
   }

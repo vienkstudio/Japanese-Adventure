@@ -795,8 +795,8 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
 .welcome{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:560px;margin:auto;padding:0}
 .welcome button,.journey-home button,.ob-exit{font-family:inherit;cursor:pointer;color:inherit}
 .welcome-view,.journey{position:relative;isolation:isolate;overflow:hidden;background:var(--card);border-radius:var(--r-l)}
-.welcome-view{min-height:clamp(124px,20svh,196px);display:flex;align-items:flex-start;background:#d3e5dd url('../icons/fuji-rail.svg') no-repeat right 40% /cover;color:#173936}
-.welcome-view:after,.journey-art:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.welcome-view{min-height:clamp(124px,20svh,196px);display:flex;align-items:flex-start;background:#d3e5dd;color:#173936}
+.welcome-view:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
 .welcome-view:after{background:linear-gradient(100deg,#f7f5e5 0%,rgb(247 245 229/.94) 23%,rgb(247 245 229/.52) 41%,transparent 62%)}
 .welcome-view>div{padding:clamp(16px,4vw,28px)}
 .welcome-view h1{margin:0;font-size:var(--t-big);letter-spacing:.055em;line-height:1.3;font-weight:900;display:flex;align-items:center;gap:8px}
@@ -848,8 +848,6 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
 .journey-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;grid-auto-flow:row;align-items:start}
 .journey-layout>*{grid-column:1/-1;min-width:0}
 .journey{background:var(--card);border:1px solid var(--hair);min-height:252px;display:flex;align-items:center;box-shadow:var(--lift);border-radius:22px}
-.journey-art{position:absolute;inset:0 0 0 auto;width:74%;background:url('../icons/fuji-rail.svg') no-repeat 66% center/cover;z-index:-1}
-.journey-art:after{background:linear-gradient(90deg,var(--card) 0%,color-mix(in srgb,var(--card) 96%,transparent) 10%,transparent 54%)}
 .journey-copy{padding:clamp(24px,3vw,36px);width:54%;min-width:0;overflow-wrap:anywhere}
 .journey-label{display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--acc-d);font-size:var(--t-cap);font-weight:750}
 .journey-label span{font-weight:550;color:var(--muted);border-left:1px solid var(--line2);margin-left:4px;padding-left:10px}
@@ -898,8 +896,6 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
   .journey-copy h2{margin:8px 0 6px;font-size:clamp(var(--t-h),6.1vw,var(--t-big))}
   .journey-copy p{font-size:var(--t-cap);max-width:15em;text-wrap:pretty}
   .journey-home button.journey-start{padding:11px 16px;margin-top:16px;gap:10px}
-  .journey-art{width:100%;background-position:32% center}
-  .journey-art:after{background:linear-gradient(90deg,var(--card) 1%,color-mix(in srgb,var(--card) 97%,transparent) 35%,color-mix(in srgb,var(--card) 80%,transparent) 52%,transparent 82%)}
   .journey-tools{gap:7px}
   .journey-tools button{flex-direction:column;gap:7px;padding:12px 3px;min-height:80px;font-size:var(--t-cap)}
   #hm-library .journey-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -915,7 +911,6 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
 @media(max-width:680px){
   :is([data-fs=l],[data-fs=xl]) .journey-tools,:is([data-fs=l],[data-fs=xl]) #hm-library .journey-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
   :is([data-fs=l],[data-fs=xl]) .journey-copy{width:100%;padding:18px}
-  :is([data-fs=l],[data-fs=xl]) .journey-art{opacity:.34;background-position:65% center}
 }
 @media(hover:hover){.journey-tools button:hover,.journey-link:hover,.journey-top button:hover{background:var(--acc-t);border-color:var(--acc)}}
 /* 短練習與收藏 */

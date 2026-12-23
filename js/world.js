@@ -63,9 +63,8 @@
   function tx(o, full) {
     if (!o) return '';
     const k = o.kana && o.kana !== o.jp;
-    let h = `<b class="jp" lang="ja">${esc(o.jp)}</b>`;
     const sk = full || showKana(), sz = full || showZh();
-    if (k && sk) h += `<i class="wd-k" lang="ja">${esc(o.kana)}</i>`;
+    let h = `<b class="jp" lang="ja">${App.ruby(o.jp, k && sk ? o.kana : '')}</b>`;   // 讀音標在漢字上方
     if (zero()) { const r = romaOf(o); if (r) h += `<i class="wd-r">${esc(r)}</i>`; }
     if (o.zh && sz) h += `<i class="wd-z">${esc(o.zh)}</i>`;
     if (sz && window.Loan) { const og = Loan.textHTML(o.jp, 'wd-og'); if (og) h += og; }
@@ -75,8 +74,9 @@
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.wd-peek'); if (!b) return;
     e.stopPropagation();
-    const jp = b.dataset.jp, wrap = document.createElement('span'); wrap.className = 'wd-peeked';
-    wrap.innerHTML = (b.dataset.k ? `<i class="wd-k" lang="ja">${esc(b.dataset.k)}</i>` : '') + (b.dataset.r ? `<i class="wd-r">${esc(b.dataset.r)}</i>` : '') + (b.dataset.z ? `<i class="wd-z">${esc(b.dataset.z)}</i>` : '') + (b.dataset.n ? `<i class="wd-an">🗣️ ${esc(b.dataset.n)}</i>` : '') + (jp ? '<span class="wd-words"></span>' : '');
+    const jp = b.dataset.jp, big = b.parentElement.querySelector('b.jp'), wrap = document.createElement('span'); wrap.className = 'wd-peeked';
+    if (b.dataset.k && big) big.innerHTML = App.ruby(big.textContent, b.dataset.k);
+    wrap.innerHTML = (b.dataset.r ? `<i class="wd-r">${esc(b.dataset.r)}</i>` : '') + (b.dataset.z ? `<i class="wd-z">${esc(b.dataset.z)}</i>` : '') + (b.dataset.n ? `<i class="wd-an">🗣️ ${esc(b.dataset.n)}</i>` : '') + (jp ? '<span class="wd-words"></span>' : '');
     b.replaceWith(wrap);
     if (jp) words(wrap.querySelector('.wd-words'), { jp, kana: b.dataset.k, zh: b.dataset.z });
   });
@@ -483,7 +483,7 @@
       let toks = [];
       try { toks = (JPText.tokenize(line.jp) || []).filter(t => !t.sym && t.zh && (/[一-鿿ァ-ヶ]/.test(t.s) || (t.s.length >= 2 && (t.base || t.s) === t.s))); } catch (e) { toks = []; }   // 純平假名只收辭書形完全相同的（方言詞常被誤切，寧缺勿錯）
       const seen = new Set(), list = toks.filter(t => { const k = t.base || t.s; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
-      host.innerHTML = `<span class="wd-wl">${whole}${list.map(t => `<span class="wd-w"><b lang="ja">${esc(t.base || t.s)}</b><small>${esc(String(t.zh).split(/[；;，,]/)[0])}</small>${App.trackBtn ? App.trackBtn(item({ jp: t.base || t.s, kana: t.kana || '', zh: String(t.zh).split(/[；;]/)[0] }, S ? S.name : '實戰模擬', 'vocab'), true) : ''}</span>`).join('')}</span>`;
+      host.innerHTML = `<span class="wd-wl">${whole}${list.map(t => `<span class="wd-w"><b lang="ja">${App.ruby(t.base || t.s, t.bkana || t.kana)}</b><small>${esc(String(t.zh).split(/[；;，,]/)[0])}</small>${App.trackBtn ? App.trackBtn(item({ jp: t.base || t.s, kana: t.kana || '', zh: String(t.zh).split(/[；;]/)[0] }, S ? S.name : '實戰模擬', 'vocab'), true) : ''}</span>`).join('')}</span>`;
     });
   }
   /* ---------------- 店員表情 ---------------- */
@@ -564,7 +564,7 @@
     let tiles = [], seq = [], miss = 0, hl = 0;   // hl：提示層級（0 未用、1 給第一個詞、2 看參考答案）
     const tileH = (t, i, where) => {
       const z0 = zero(), r = z0 ? romaOf(t) : '';
-      return `<button type="button" class="wd-tile" data-${where}="${i}"><b class="jp" lang="ja">${esc(t.jp)}</b>${(showKana() || z0) && t.kana && t.kana !== t.jp ? `<i lang="ja">${esc(t.kana)}</i>` : ''}${r ? `<i class="wd-r">${esc(r)}</i>` : ''}${z0 && t.zh ? `<i class="wd-tz">${esc(t.zh)}</i>` : ''}</button>`;
+      return `<button type="button" class="wd-tile" data-${where}="${i}"><b class="jp" lang="ja">${App.ruby(t.jp, showKana() || z0 ? t.kana : '')}</b>${r ? `<i class="wd-r">${esc(r)}</i>` : ''}${z0 && t.zh ? `<i class="wd-tz">${esc(t.zh)}</i>` : ''}</button>`;
     };
     return step(`<div class="wd-build">
         <p class="wd-goal">🗣️ ${esc(opt.title || '用日文說')}：<b class="wd-zhg"></b></p>
@@ -826,7 +826,7 @@
     const big = [p, ['💬', '問' + askWho(), '自己組句子開口問', () => clerkSheet(counters()[0])]].filter(Boolean);
     const qq = q ? Phrase.make('where', { x: q.it || q.x }, { style: st().style, lv: lv() }) : null;
     const el = sheet(`${bubble(npc, line)}
-      ${qq ? `<button type="button" class="wd-quick" id="wd-quick"><span>⚡</span><span><small>馬上說一句${z0 ? `：${esc(qq.zh)}` : ''}</small><b lang="ja">${esc(qq.jp)}</b>${z0 ? `<i class="wd-k" lang="ja">${esc(qq.kana)}</i><i class="wd-r">${esc(romaOf(qq))}</i>` : ''}</span></button>` : ''}
+      ${qq ? `<button type="button" class="wd-quick" id="wd-quick"><span>⚡</span><span><small>馬上說一句${z0 ? `：${esc(qq.zh)}` : ''}</small><b lang="ja">${App.ruby(qq.jp, showKana() || z0 ? qq.kana : '')}</b>${z0 ? `<i class="wd-r">${esc(romaOf(qq))}</i>` : ''}</span></button>` : ''}
       <div class="wd-big">${big.map((b, i) => `<button type="button" data-b="${i}"><span>${b[0]}</span><b>${esc(b[1])}</b><small>${esc(b[2])}</small></button>`).join('')}</div>
       ${Q.goals(S)}
       <div class="wd-acts wd-leave"><button type="button" class="btn" id="wd-leave">🚪 離開</button></div>`, { home: 1 });
@@ -851,7 +851,7 @@
     const eat = S.kind === 'eat' && z.type === 'menu';
     const el = sheet(`${tabs && tabs.length > 1 ? `<div class="wd-tabs">${tabs.map(k => `<button type="button" data-tab="${esc(k)}" class="${k === key ? 'on' : ''}">${esc(zone(k).icon)} <span lang="ja">${esc(zone(k).jp)}</span></button>`).join('')}</div>` : ''}
       <div class="wd-zh"><span class="wd-zi">${esc(z.icon || '')}</span>${tx(z)}<button type="button" class="wd-spk" id="wd-zs" aria-label="聽">🔊</button></div>
-      <div class="wd-items">${list.map((it, i) => `<button type="button" class="wd-it${it.soldOut ? ' sold' : ''}" data-i="${i}"><span class="e">${esc(it.emoji)}</span><b class="jp" lang="ja">${esc(it.jp)}</b>${showKana() && it.kana !== it.jp ? `<i lang="ja">${esc(it.kana)}</i>` : ''}${zero() && romaOf(it) ? `<i class="wd-r">${esc(romaOf(it))}</i>` : ''}${SIM ? "" : `<i class="z">${esc(it.zh)}</i>`}<span class="p">${it.soldOut ? '<s>' + yen(it.price) + '</s> <b lang="ja">売り切れ</b>' : it.price ? yen(it.price) : '無料'}</span><em hidden></em></button>`).join('')}</div>
+      <div class="wd-items">${list.map((it, i) => `<button type="button" class="wd-it${it.soldOut ? ' sold' : ''}" data-i="${i}"><span class="e">${esc(it.emoji)}</span><b class="jp" lang="ja">${App.ruby(it.jp, showKana() ? it.kana : '')}</b>${zero() && romaOf(it) ? `<i class="wd-r">${esc(romaOf(it))}</i>` : ''}${SIM ? "" : `<i class="z">${esc(it.zh)}</i>`}<span class="p">${it.soldOut ? '<s>' + yen(it.price) + '</s> <b lang="ja">売り切れ</b>' : it.price ? yen(it.price) : '無料'}</span><em hidden></em></button>`).join('')}</div>
       <div class="wd-foot"><div class="wd-sel" hidden></div>
       <div class="wd-acts wd-order"><span id="wd-on"></span>${eat ? `<button type="button" class="btn primary" id="wd-call">🙋 すみません！<small>叫店員點餐</small></button>` : z.type === 'shelf' ? `<button type="button" class="btn primary" id="wd-pay">🧾 去結帳</button>` : ''}</div></div>`);
     el.querySelector('#wd-zs').onclick = () => App.speak(z.jp);
@@ -872,7 +872,7 @@
         App.speak(line.jp); return;
       }
       box.innerHTML = `<div class="wd-sel-t"><span class="e">${esc(it.emoji)}</span><div>${tx(it, !SIM)}</div>${SIM ? '' : App.trackBtn(item(it, S.name), true)}</div>
-        <div class="wd-sel-a"><button type="button" class="wd-qb" data-q="-1" aria-label="減少">−</button><span class="wd-qn"><b lang="ja">${esc(cnt.jp)}</b><i lang="ja">${esc(cnt.kana)}</i>${zero() ? `<i class="wd-r">${esc(roma(cnt.kana, cnt.jp))}</i>` : ''}</span><button type="button" class="wd-qb" data-q="1" aria-label="增加">＋</button>
+        <div class="wd-sel-a"><button type="button" class="wd-qb" data-q="-1" aria-label="減少">−</button><span class="wd-qn"><b lang="ja">${App.ruby(cnt.jp, cnt.kana)}</b>${zero() ? `<i class="wd-r">${esc(roma(cnt.kana, cnt.jp))}</i>` : ''}</span><button type="button" class="wd-qb" data-q="1" aria-label="增加">＋</button>
         <button type="button" class="btn primary" id="wd-add">${KIND_BTN[z.type] || '選這個'}</button></div>`;
       box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { if (+b.dataset.q > 0 && n >= (it.max || 5)) return App.toast(lim(it)); n = Math.max(1, Math.min(it.max || 5, n + +b.dataset.q)); show(); App.speak(Phrase.count(it.c, n).kana); });
       box.querySelector('#wd-add').onclick = () => {
@@ -1496,7 +1496,7 @@
   const gateSheet = flow(async () => {
     const R = regionOf(D.region), ds = R.order.map(id => W.districts[id]).filter(Boolean);
     const el = sheet(`<h3 class="wd-h">🚉 要去哪裡？<small lang="ja">どこへ行きますか</small></h3>
-      <div class="wd-pick wd-list">${ds.map(d => `<button type="button" data-d="${esc(d.id)}" ${d.id === D.id ? 'disabled' : ''}><span class="e">${esc(d.icon)}</span><span class="wd-tx"><b>${esc(d.name)}</b><i class="wd-k" lang="ja">${esc(d.jp)}（${esc(d.kana)}）</i><i class="wd-z">${d.id === D.id ? '目前所在地' : esc(d.desc)}</i></span></button>`).join('')}
+      <div class="wd-pick wd-list">${ds.map(d => `<button type="button" data-d="${esc(d.id)}" ${d.id === D.id ? 'disabled' : ''}><span class="e">${esc(d.icon)}</span><span class="wd-tx"><b>${esc(d.name)}</b><i class="wd-k" lang="ja">${App.ruby(d.jp, d.kana)}</i><i class="wd-z">${d.id === D.id ? '目前所在地' : esc(d.desc)}</i></span></button>`).join('')}
       <button type="button" data-d=""><span class="e">🗾</span><span class="wd-tx"><b>選地區</b><i class="wd-z">回冒險地圖換一個地區（全部開放）</i></span></button></div>`);
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { if (b.dataset.d) App.go('play', { r: D.region, d: b.dataset.d }); else App.go('play', { map: 1 }); });
   });

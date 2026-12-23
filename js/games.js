@@ -155,9 +155,9 @@
     let body = '';
     if (q.kind === 'choice') {
       body = `<p class="gm-who">${q.g === 'm' ? '🧑‍🍳' : '👩‍💼'} 店員說：</p>
-        ${subOn && !text ? `<p class="gm-sub jp">${esc(q.say)}<small>${esc(q.sayKana)}</small></p>` : ''}
+        ${subOn && !text ? `<p class="gm-sub jp" lang="ja">${App.ruby(q.say, q.sayKana)}</p>` : ''}
         ${G.d === 'easy' ? `<p class="muted">提示：店員在問「${esc(q.zh)}」</p>` : ''}
-        <div class="gm-opts">${q.opts.map((o, k) => `<button type="button" class="gm-o" data-o="${k}"><b class="jp">${esc(o.a[0])}</b><small>${esc(o.a[1])}</small></button>`).join('')}</div>`;
+        <div class="gm-opts">${q.opts.map((o, k) => `<button type="button" class="gm-o" data-o="${k}"><b class="jp" lang="ja">${App.ruby(o.a[0], o.a[2])}</b><small>${esc(o.a[1])}</small></button>`).join('')}</div>`;
     } else if (q.kind === 'cash') {
       body = `<p class="gm-who">🧑‍💼 店員：</p>${subOn && !text ? `<p class="gm-sub jp">${esc(q.sayKana)}</p>` : ''}<p class="muted">${esc(q.zh)}</p>
         <p class="gm-tray">付出：<b id="gm-paid">¥0</b></p>
@@ -227,15 +227,15 @@
     // 回饋：一定給原因
     let why = '';
     if (q.kind === 'choice') {
-      why = `<p>店員問的是：<b>${esc(q.zh)}</b></p><p class="jp">${esc(q.say)}<small>${esc(q.sayKana)}</small></p>`;
+      why = `<p>店員問的是：<b>${esc(q.zh)}</b></p><p class="jp" lang="ja">${App.ruby(q.say, q.sayKana)}</p>`;
       if (!ok && pick && pick.of) why += `<p>你選的「<span class="jp">${esc(pick.a[0])}</span>」是用來回答「${esc(pick.of)}」，這裡對不上。</p>`;
-      why += `<p>✅ 正確：<b class="jp">${esc(q.ans[0])}</b>（${esc(q.ans[1])}）</p>`;
-      if (q.alts.length) why += `<details><summary>店員也可能這樣說（${q.alts.length} 種）</summary><ul>${q.alts.map(v => `<li class="jp">${esc(v[0])}<small>${esc(v[1])}</small></li>`).join('')}</ul></details>`;
+      why += `<p>✅ 正確：<b class="jp" lang="ja">${App.ruby(q.ans[0], q.ans[2])}</b>（${esc(q.ans[1])}）</p>`;
+      if (q.alts.length) why += `<details><summary>店員也可能這樣說（${q.alts.length} 種）</summary><ul>${q.alts.map(v => `<li class="jp" lang="ja">${App.ruby(v[0], v[1])}</li>`).join('')}</ul></details>`;
     } else if (q.kind === 'cash') {
       const notes = SOUND_NOTE.filter(([re]) => re.test(numKana(q.base || q.price))).map(x => x[1]);
       why = `<p class="jp">${esc(q.say)}</p><p>${q.base ? `未稅 ¥${q.base.toLocaleString('en-US')} × 1.1 = ` : '＝'}<b>¥${q.price.toLocaleString('en-US')}</b>${!ok && pick ? `；你付了 ¥${pick.paid.toLocaleString('en-US')}` : ''}</p>${!ok && notes.length ? `<p class="muted">容易聽錯：${esc(notes.slice(0, 2).join('；'))}</p>` : ''}`;
     } else {
-      why = `<p class="jp"><b>${esc(q.say)}</b><small>${esc(q.sayKana)}・${esc(q.roma)}</small></p><p>${esc(q.zh)}${q.when ? `<small class="muted">　${esc(q.when)}</small>` : ''}</p>${!ok && pick && pick.typed ? `<p class="muted">你打的：${esc(pick.typed)}</p>` : ''}`;
+      why = `<p class="jp" lang="ja"><b>${App.ruby(q.say, q.sayKana)}</b><small>${esc(q.roma)}</small></p><p>${esc(q.zh)}${q.when ? `<small class="muted">　${esc(q.when)}</small>` : ''}</p>${!ok && pick && pick.typed ? `<p class="muted">你打的：${esc(pick.typed)}</p>` : ''}`;
     }
     const head = ok ? `✓ 答對！${mult(G.streak) > 1 ? `連擊 ×${mult(G.streak)}` : ''}` : unsure ? '🤔 先看答案（不扣心，已加入複習）' : timeout ? '⏰ 時間到，扣 1 顆心' : '✗ 不對，扣 1 顆心';
     const last = G.hearts <= 0 || G.i >= G.qs.length - 1;

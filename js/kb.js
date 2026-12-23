@@ -135,7 +135,7 @@
     const RI = recentIds(), rIdx = id => { const i = RI.indexOf(id); return i < 0 ? 999 : i; };
     const k = {
       ord: x => (LVI[x.lv] || 0) * 1e5 + x.ord,
-      kana: x => x.kana || x.jp, jp: x => x.jp, zh: x => x.zh,
+      kana: x => String(x.kana || x.jp).replace(/^[〜～~]/, ''), jp: x => x.jp, zh: x => x.zh,
       lv: x => (LVI[x.lv] || 0) * 1e5 + x.ord, st: x => -stOf(x.id) * 1e5 + x.ord,
       recent: x => rIdx(x.id) * 1e5 + x.ord,
       grp: x => x.kind === 'gram' ? x.cat : (SCc[x.sc[0]] ? SCc[x.sc[0]].name : '')
@@ -368,7 +368,7 @@
     if (only !== 'fav') return row + (legacy ? `<p class="muted kb-note">另有 ${legacy} 筆舊版紀錄無法確認是哪個詞，先不顯示（進度與收藏不受影響）。</p>` : '');
     // 辭典找不到的收藏（詞已刪、換寫法、句子等）：用卡片上存的資料列出來，可以只取消收藏（R10 native-testing C2）
     const o = Learn.views(e => e.fav).filter(v => !Learn.kbIdOf(v.id));
-    return row + (o.length ? `<h2 class="kb-h2">其他收藏 <small class="muted">${o.length}</small></h2><div class="kb-list">${o.slice(0, 60).map(v => `<div class="kb-row kb-orph"><span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp">${esc(v.jp || v.id.replace(/^[a-z]+:/, ''))}</b>${v.kana && v.kana !== v.jp ? `<span class="kb-kana jp">${esc(v.kana)}</span>` : ''}</span>
+    return row + (o.length ? `<h2 class="kb-h2">其他收藏 <small class="muted">${o.length}</small></h2><div class="kb-list">${o.slice(0, 60).map(v => `<div class="kb-row kb-orph"><span class="kb-tx"><span class="kb-l1"><b class="kb-jp jp" lang="ja">${App.ruby(v.jp || v.id.replace(/^[a-z]+:/, ''), v.kana)}</b></span>
       <span class="kb-zh">${esc(v.zh || '（辭典裡找不到這一項）')}</span></span><button type="button" class="btn sm" data-unfav="${esc(v.id)}" aria-label="取消收藏">♥ 取消收藏</button></div>`).join('')}</div>` : '');
   }
   // 熟度直接點；級數、場景、詞類、顯示方式收在「篩選」面板，有篩就列出條件
@@ -437,9 +437,9 @@
   function tableHTML(list, kind) {
     const pages = Math.ceil(list.length / PER); if (PAGE >= pages) PAGE = pages - 1;
     const rows = list.slice(PAGE * PER, PAGE * PER + PER), v = VS(kind);
-    const th = (k, n) => `<th><button type="button" class="kb-th-b${v.sort === k ? ' on' : ''}" data-sortby="${k}">${n}${v.sort === k ? ' ▴' : ''}</button></th>`;
-    return `<div class="kb-tw"><table class="kb-tb"><thead><tr>${th('jp', '日文')}${kind === 'word' ? th('kana', '讀音') : ''}${th('zh', '中文')}${th('lv', '等級')}${th('grp', kind === 'gram' ? '類別' : '場景')}${th('st', '狀態')}<th>收藏</th></tr></thead><tbody>
-      ${rows.map(it => `<tr data-open="${esc(it.id)}"><td class="jp"><b>${esc(it.jp)}</b></td>${kind === 'word' ? `<td class="jp kb-kana">${esc(it.kana)}</td>` : ''}<td>${esc(it.zh)}</td><td>${lvB(it.lv)}</td><td>${esc(subOf(it))}</td><td>${stB(it.id)}</td><td>${favB(it.id)}</td></tr>`).join('')}
+    const th = (k, n, c) => `<th${c ? ` class="${c}"` : ''}><button type="button" class="kb-th-b${v.sort === k ? ' on' : ''}" data-sortby="${k}">${n}${v.sort === k ? ' ▴' : ''}</button></th>`;
+    return `<div class="kb-tw"><table class="kb-tb"><thead><tr>${th(kind === 'word' ? 'kana' : 'jp', '日文')}${th('zh', '中文')}${th('lv', '等級', 'kb-wide')}${th('grp', kind === 'gram' ? '類別' : '場景', 'kb-wide')}${th('st', '狀態', 'kb-ts')}<th class="kb-tf">收藏</th></tr></thead><tbody>
+      ${rows.map(it => `<tr data-open="${esc(it.id)}"><td class="jp"><span class="kb-tj">${Learn.bar(it.lv, it.id, { k: lvlOf(it) })}<b lang="ja">${App.ruby(it.jp, it.kana)}</b></span></td><td>${esc(it.zh)}</td><td class="kb-wide">${lvB(it.lv)}</td><td class="kb-wide">${esc(subOf(it))}</td><td>${stB(it.id)}</td><td>${favB(it.id)}</td></tr>`).join('')}
       </tbody></table></div>
       ${pages > 1 ? `<div class="kb-pager"><button type="button" class="kb-qc" data-page="${PAGE - 1}"${PAGE ? '' : ' disabled'}>‹ 上一頁</button><span>${PAGE + 1} / ${pages}</span><button type="button" class="kb-qc" data-page="${PAGE + 1}"${PAGE < pages - 1 ? '' : ' disabled'}>下一頁 ›</button></div>` : ''}`;
   }
@@ -461,7 +461,7 @@
     let props = '', main = '', more = '';
     if (it.kind === 'word') {
       props += `<span class="kb-pp">${it.lv}</span>${it.sc.filter(x => SCc[x]).map(x => `<span class="kb-pp">${esc(SCc[x].name)}</span>`).join('')}<span class="kb-pp">${esc(M.POS[it.pos] || '')}${it.grp ? '・' + esc(M.GRP[it.grp] || '') : ''}</span>${it.core ? '<span class="kb-pp core">核心常用</span>' : ''}`;
-      const ro = romaji(it.kana);
+      const ro = App.showRoma && App.showRoma() ? romaji(it.kana) : '';
       const og = window.Loan ? Loan.get(it.jp) : null;
       main = `<dl class="kb-dl">${ro ? `<dt>羅馬字</dt><dd>${esc(ro)}</dd>` : ''}${og && og.src ? `<dt>語源</dt><dd>${esc(og.name)}：<b lang="en">${esc(og.src)}</b>${og.note ? `<small class="muted">（${esc(og.note)}）</small>` : ''}</dd>` : ''}${it.raw !== it.jp ? `<dt>寫法</dt><dd class="jp">${esc(it.raw)}</dd>` : ''}</dl>`;
       // 例句先挑基本用法：文法級數低（N5 起）、句子短的優先，不拿高級句型的例句當第一句

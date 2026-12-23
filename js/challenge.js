@@ -315,7 +315,7 @@
   const wordItem = (w, L) => ({ id: 'word:' + w.jp, jp: w.jp, kana: w.kana !== w.jp ? w.kana : '', romaji: '', zh: w.zh, hint: '', source: '🏆 挑戰 ' + L });
   const gramItem = x => ({ id: x.g.id, jp: x.g.pat, kana: '', romaji: '', zh: x.g.zh, hint: (x.ex[0] ? '例：' + x.ex[0] + '（' + (x.ex[1] || '') + '）' : '') + (x.g.conn ? '｜接續：' + x.g.conn : ''), source: '📐 文法' });
   const sentItem = (jp, zh, L) => ({ id: 'phrase:' + jp, jp, kana: '', romaji: '', zh, hint: '', source: '🏆 挑戰 ' + L });
-  const wordExplain = w => `<b class="jp">${esc(w.jp)}</b>${w.kana !== w.jp ? `（<span class="jp">${esc(w.kana)}</span>）` : ''}＝${esc(w.zh)}`;
+  const wordExplain = w => `<b class="jp" lang="ja">${App.ruby(w.jp, w.kana)}</b>＝${esc(w.zh)}`;
   const gramExplain = x => `<b class="jp">${esc(x.g.pat)}</b>＝${esc(x.g.zh)}${x.g.conn ? `<br><span class="muted">接續：${esc(x.g.conn)}</span>` : ''}${x.ex[0] ? `<br><span class="jp">${esc(x.ex[0])}</span><br><span class="muted">${esc(x.ex[1] || '')}</span>` : ''}${x.g.note ? `<br><span class="muted">💡 ${esc(x.g.note)}</span>` : ''}`;
   function build(q, ans, dis) {
     if (dis.length < 2) return null;
@@ -413,7 +413,7 @@
       const dis = pick(posPools(w, cand), 3, (x, o) => !o.some(y => zhClash(y.zh, x.zh))).map(x => x.zh);
       // 評審 v18：N2／N1 不附讀音；假名詞（あいまい）的中文若寫出漢字寫法（曖昧；模糊），把那一段拿掉免得送分
       const showKana = w.kana !== w.jp && !/^N[12]$/.test(B.L);
-      return build({ k: 'mean', key: 'w' + w.i, ask: '意思是哪一個？', body: `<div class="ch-big jp">${esc(w.jp)}</div>${showKana ? `<p class="muted center jp">${esc(w.kana)}</p>` : ''}`, explain: wordExplain(w), item: wordItem(w, B.L), mk: ['w', w.i] }, zhNoSpell(w), dis);
+      return build({ k: 'mean', key: 'w' + w.i, ask: '意思是哪一個？', body: `<div class="ch-big jp" lang="ja">${App.ruby(w.jp, showKana ? w.kana : '')}</div>`, explain: wordExplain(w), item: wordItem(w, B.L), mk: ['w', w.i] }, zhNoSpell(w), dis);
     },
     // 文法形式判斷：（　　）裡放哪個句型
     form(B, used) {
@@ -595,8 +595,8 @@
     const RI = { vocab: 'dict', grammar: 'list', reading: 'read', listen: 'speaker' }, nav = (ic, t, d, at, v) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span>${v ? `<em>${v}</em>` : App.ico('go', 'wr-go')}</button>`;
     const opt = (id, on, name) => `<label class="ch-chk"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${name}</label>`;
     el.innerHTML = `<section class="ch">
-      <button type="button" class="cov" data-t="mock">${App.pic('cityR')}<div><b>${L} 模擬考</b><span>20 分鐘・30 題${sub('mock') ? '・' + sub('mock') : ''}</span></div></button>
-      <div class="rows">${nav('exam', '小卷', '單字、文法、讀解共 10 題', 'data-t="mix"', sub('mix'))}${TYPES.slice(0, 4).map(t => nav(RI[t.id], esc(SEC[t.id]), '', `data-t="${t.id}"`, sub(t.id))).join('')}${nav('list', '整套', '四科 90 題，約 1 小時', 'data-t="full"', sub('full'))}</div>
+      <div class="cov">${App.pic('cityR')}<div><b>${L} 模擬考</b><span>20 分鐘・30 題${sub('mock') ? '・' + sub('mock') : ''}</span></div></div>
+      <div class="rows">${nav('exam', '小卷', '單字、文法、讀解共 10 題', 'data-t="mix"', sub('mix'))}${TYPES.slice(0, 4).map(t => nav(RI[t.id], esc(SEC[t.id]), '', `data-t="${t.id}"`, sub(t.id))).join('')}${nav('book', '整套', '四科 90 題，約 1 小時', 'data-t="full"', sub('full'))}</div>
       ${any ? `<div class="ch-rd"><h2 class="sh">哪一科比較弱</h2><div id="ch-radar"></div>${hist.length ? `<h2 class="sh">做過的考卷</h2><ul class="ch-hist">${hist.map(x => `<li><span>${d(x.at)} ${x.t === 'full' ? '整份' : '20 分鐘'}</span><i><b style="width:${Math.round(x.pt / 1.8)}%"></b></i><em>${x.pt}／180</em></li>`).join('')}</ul><p class="muted">參考門檻 ${PASS180[L]}／180</p>` : ''}</div>` : ''}
       <details class="ch-set"><summary>作答設定、列印</summary>
         ${opt('ch-timer', c.timed, '單科練習每題限時')}${opt('ch-mtimer', c.mockTimer !== false, '模擬考全程計時')}${opt('ch-mmode', c.mockMode !== 'practice', '交卷後才看答案')}

@@ -213,7 +213,7 @@
   });
 
   // 自訂區塊保留舊的 lay3 順序。未自訂時依照目的及實際待辦顯示。
-  const BLK_NAME = { today: '主要任務', watch: '繼續看', rv: '該複習的字', cont: '上次練習', quick: '旅途急用', scenes: '場景進度', song: '繼續跟唱', roll: '隨機練習', three: '工具與遊戲', all: '全部課程', sample: '今日一句' };
+  const BLK_NAME = { today: '主要任務', watch: '繼續看、主題單字', rv: '該複習的字', cont: '上次練習', quick: '旅途急用', scenes: '場景進度', song: '繼續跟唱', roll: '隨機練習', three: '工具與遊戲', all: '全部課程', sample: '今日一句' };
   const ALL_B = Object.keys(BLK_NAME);
   const defaultHidden = ['rv', 'cont', 'quick', 'scenes', 'song', 'roll', 'three', 'all'];
   // 3.45 以前的排列不含「今日一句」，保留原資料，讓使用者切回。
@@ -321,9 +321,11 @@
     if (r?.title && (r.daily || r.doc)) L.push([r.at || 0, '文章', r.title, 'read-article', r.daily ? { daily: r.daily, resume: true } : { doc: r.doc, resume: true }, '', 'city']);
     return L.sort((a, b) => b[0] - a[0]).slice(0, 2);
   }
+  // 還沒看過影音：放三個主題，點了到辭典背（代號、名稱同 data/mind/taxonomy.js 的 M.SCENES；首頁不為此多載資料）
+  const THEMES = [['food', '飲食料理', 'bowl'], ['shop', '購物金錢', 'shop'], ['trans', '交通移動', 'train']];
   function hero(task, profile, mode) {
     const pg = task.progress, target = goalInfo(profile);
-    return `<section class="journey" aria-labelledby="hm-task">
+    return `<section class="journey${ART[mode] === 'fuji' ? ' clear' : ''}" aria-labelledby="hm-task">
       ${App.pic(ART[mode])}
       <div class="journey-copy">
         <small class="journey-label">${task.minutes ? `今天・約 ${task.minutes} 分鐘` : esc(task.desc)}</small>
@@ -354,7 +356,7 @@
     const rec = recent();
     const blocks = {
       today: hero(task, p, mode),
-      watch: rec.length ? `<h2 class="sh">繼續看<button type="button" id="hm-all">全部</button></h2><div class="tiles">${rec.map((x, i) => `<button type="button" data-rec="${i}">${x[5] ? `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(x[5])}/mqdefault.jpg">` : App.pic(x[6])}<b lang="ja">${esc(x[2] || x[1])}</b><small>${x[1]}</small></button>`).join('')}</div>` : '',
+      watch: rec.length ? `<h2 class="sh">繼續看<button type="button" id="hm-all">全部</button></h2><div class="tiles">${rec.map((x, i) => `<button type="button" data-rec="${i}">${x[5] ? `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(x[5])}/mqdefault.jpg">` : App.pic(x[6])}<b lang="ja">${esc(x[2] || x[1])}</b><small>${x[1]}</small></button>`).join('')}</div>` : `<h2 class="sh">照主題背單字</h2><div class="tiles t3">${THEMES.map(([id, n, pic]) => `<button type="button" data-theme-sc="${id}">${App.pic(pic)}<b>${n}</b></button>`).join('')}</div>`,
       rv: due || !auto ? tile('rv', 'review', due ? `待複習 ${due} 個` : '複習', due ? `這輪先練 ${Math.min(15, due)} 個` : '現在沒有要複習的字') : '',
       cont: previous ? tile('cont', 'clock', '上次練習', c.title) : '',
       quick: `<div class="journey-tools">${['trip', 'find', 'transport', 'eat'].map(id => actionButton(id)).join('')}</div>${offBtn()}`,
@@ -396,6 +398,7 @@
     on('#hm-main', task.act);
     on('#hm-all', () => window.NAV ? NAV.bar('media') : App.go('songs'));
     el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { const x = rec[+b.dataset.rec]; App.go(x[3], x[4]); });
+    el.querySelectorAll('[data-theme-sc]').forEach(b => b.onclick = () => { const x = THEMES.find(t => t[0] === b.dataset.themeSc), lv = /^n[1-5]$/.test(p.lv) ? p.lv.toUpperCase() : 'N5'; App.go('kb', { p: 'db', kind: 'word', lv, sc: x[0], t: x[1] }); });
     el.querySelectorAll('[data-rec] img').forEach(i => i.onerror = () => { i.outerHTML = App.pic('sea'); });
     on('#hm-goalbar', () => App.go('settings', { focus: 'daily' }));
     on('#hm-cont', () => App.go(c.name, c.params || {}));

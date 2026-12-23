@@ -181,7 +181,7 @@
             const ro = ctx.showRo(it) ? ctx.romaji(it) : '', kn = ctx.showKana() ? ctx.kana(it) : '';
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '答對了' : '正確的句子'}</p><div class="ac-exp"><span class="jp" lang="ja">${esc(q.c.join(''))}</span>${kn ? `<small class="jp" lang="ja">${esc(kn)}</small>` : ''}${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>${ok ? '' : `<ul class="ac-why">${why(q.c, picked.map(b => b.t)).concat(it.hint ? [it.hint] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}`;
+            fb.innerHTML = `<p>${ok ? '答對了' : '正確的句子'}</p><div class="ac-exp"><span class="jp" lang="ja">${App.ruby(q.c.join(''), kn && it.kana)}</span>${ro ? `<small>${esc(ro)}</small>` : ''}<span>${esc(it.zh)}</span></div>${ok ? '' : `<ul class="ac-why">${why(q.c, picked.map(b => b.t)).concat(it.hint ? [it.hint] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}`;
             ctx.say(it);
             ctx.advance(ok, el, () => { n++; show(); }, 1200);
           };

@@ -123,7 +123,7 @@ ok(J.drill.includes('Learn.right(') && J.games.includes('Learn.right(') && J['ka
   for (const k of ['anti', 'vt']) { const L = P[k].split('|').map(s => s.split(',')); ok(L.every(p => p.length === 2 && p[0] && p[1] && p[0] !== p[1]), k + ' 格式錯'); const n = L.filter(p => p.some(x => lex.has(x))).length; ok(n / L.length >= .9, `${k} 只有 ${n}／${L.length} 組在辭典`); } }
 // ---- 4. 全題庫掃描：送分題、選項重複、★ 位置、詞塊切壞、歌曲文章的干擾項 ----
 {
-  const App = { state: { learn: {}, chal: {} }, esc: String, register() { }, save() { }, onChange() { }, onMigrate() { }, profile: () => ({ lv: 'n3', goals: ['exam'] }), shuffle: a => a.slice(), today: () => 'x', voiceOK: () => true, wordItem: w => ({ id: 'v:' + w.jp, ...w }) };
+  const App = { state: { learn: {}, chal: {} }, esc: String, ruby: (jp, kana) => String(jp) + (kana && kana !== jp ? '（' + kana + '）' : ''), register() { }, save() { }, onChange() { }, onMigrate() { }, profile: () => ({ lv: 'n3', goals: ['exam'] }), shuffle: a => a.slice(), today: () => 'x', voiceOK: () => true, wordItem: w => ({ id: 'v:' + w.jp, ...w }) };
   const c = { console, App, setTimeout() { }, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, document: { addEventListener() { }, dispatchEvent() { } }, CustomEvent: class { }, matchMedia: () => ({ matches: false }) }; c.window = c; vm.createContext(c);
   const done = new Set(), load = f => { if (!done.has(f) && fs.existsSync(path.join(ROOT, f))) { done.add(f); vm.runInContext(rd(f), c, { filename: f }); } };
   App.loadScript = f => { load(f); return Promise.resolve(); };

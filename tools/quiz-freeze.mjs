@@ -12,7 +12,7 @@ const state = { learn: {}, xp: 0, cleared: {}, chal: {} };
 const App = {
   state, esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
   register() { }, save() { }, onChange() { }, onMigrate() { }, loadScript: () => Promise.resolve(),
-  profile: () => ({ lv: 'n3', goals: ['exam'] }), stars: () => 0, shuffle: a => a.slice(), today: () => '2026-11-26', reward: () => ({ gained: 0 }),
+  ruby: (jp, kana) => String(jp) + (kana && kana !== jp ? '（' + kana + '）' : ''), profile: () => ({ lv: 'n3', goals: ['exam'] }), stars: () => 0, shuffle: a => a.slice(), today: () => '2026-11-26', reward: () => ({ gained: 0 }),
 };
 const ctx = { console, App, setTimeout: f => { f(); return 0; }, clearTimeout() { }, localStorage: { getItem: () => null, setItem() { } }, document: { addEventListener() { }, dispatchEvent() { } }, CustomEvent: class { } };
 ctx.window = ctx; vm.createContext(ctx);

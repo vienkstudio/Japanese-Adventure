@@ -247,7 +247,7 @@
       const near = w => { if (w.ph) return 0; const d = w.it.lv ? LV.indexOf(w.it.lv) - me : 1.5; return d < 0 ? 5 - d : d; };
       const badge = w => w.ph ? '<span class="vd-k">片語</span>' : '';
       let k = store('jpq.video.f') || 'all'; if (!F.some(f => f[0] === k)) k = 'all';
-      sec.innerHTML = `<div class="vd-sech"><div class="flt" role="group" aria-label="顯示哪些單字">${F.map(f => `<button type="button" data-vf="${f[0]}" class="${f[0] === k ? 'on' : ''}" aria-pressed="${f[0] === k}">${f[1]}<small>${f[2].length}</small></button>`).join('')}</div><button type="button" class="btn sm primary" data-vstudy></button></div><div class="vd-list"></div>`;
+      sec.innerHTML = `<div class="vd-sech"><div class="flt" role="group" aria-label="顯示哪些單字">${F.map(f => `<button type="button" data-vf="${f[0]}" class="${f[0] === k ? 'on' : ''}" aria-pressed="${f[0] === k}">${f[1]}<small>${f[2].length}</small></button>`).join('')}</div><button type="button" class="btn sm" data-vstudy></button></div><div class="vd-list"></div>`;
       const list = $('.vd-list'); let L = [], rows = [], held = 0;
       const draw = () => {
         L = F.find(f => f[0] === k)[2];

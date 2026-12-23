@@ -530,7 +530,6 @@
       const hint = it.hint && !(ex && ex.own && it.hint.indexOf(ex.jp) >= 0) ? it.hint : '';
       const rb = kn ? App.ruby(jp, it.kana) : esc(jp);
       body = `${emo}<p class="ac-jp jp${long}" lang="ja">${rb}</p>
-        ${kn && !rb.includes('<ruby') ? `<p class="ac-kana jp" lang="ja">${esc(kn)}</p>` : ''}
         ${ro ? `<p class="ac-ro">${esc(ro)}</p>` : ''}
         <p class="ac-zh">${esc(it.zh)}</p>
         ${loanOf(it)}
