@@ -51,6 +51,9 @@
   const SECS = { kanji: 20, spell: 20, ctx: 30, mean: 20, form: 35, gmean: 25, order: 50, daily: 120, para: 60, sent: 40, lword: 25, ljp: 25, lsent: 40, lpara: 60 };
   const LABEL = { kanji: '漢字讀音', spell: '表記', ctx: '文脈規定', mean: '語意', form: '文法形式判斷', gmean: '文法意思', order: '句子重組', daily: '短文讀解', para: '短文讀解', sent: '句意理解', lword: '聽解・單字', ljp: '聽解・單字', lsent: '聽解・句子', lpara: '聽解・短文' };
 
+  // 小標「科目・題型」：題型的名字裡已經有科目（聽解・句子、短文讀解）就只寫題型，同一個詞不寫兩次
+  const labOf = (sec, label) => !label || label === sec ? sec : label.includes(sec) ? label : sec + '・' + label;
+
   /* ---------------- 存檔 ---------------- */
   function rec() {
     const S = App.state;
@@ -704,7 +707,7 @@
       <div class="ch-top"><div class="bar"><div style="width:${G.i / n * 100}%"></div></div><span class="ch-n">${G.i + 1}／${n}</span>${isMock(G.t) ? `<span class="ch-mt" id="ch-mt">${G.deadline ? mmss(Math.max(0, Math.round((G.deadline - Date.now()) / 1000))) : '未計時'}</span>` : ''}</div>
       ${G.timed ? `<div class="ch-time" aria-hidden="true"><i id="ch-tm"></i></div>` : ''}
       <div class="panel ch-card">
-        <p class="ch-lab">${esc(secName)}・${esc(q.label)}</p>
+        <p class="ch-lab">${esc(labOf(secName, q.label))}</p>
         <p class="ch-ask">${esc(q.ask)}</p>
         ${listen ? `<div class="ch-say"><button type="button" class="btn primary" id="ch-say">再聽一次</button><button type="button" class="btn" id="ch-slow">慢一點</button></div>${noVoice ? `<p class="ch-nov muted">🔇 這台裝置沒有日文語音，改看文字：<b class="jp">${esc(q.say)}</b></p>` : ''}` : ''}
         ${q.body || ''}
@@ -878,5 +881,5 @@
     });
     return out;
   }
-  window.Challenge = { axes, zhNoSpell, bank, makeRound, makeQuestions, need, mutate, chunks, starAt, GEN, LVS, TYPES, problems, selfTest, midWord, sameForm };
+  window.Challenge = { labOf, SEC, LABEL, axes, zhNoSpell, bank, makeRound, makeQuestions, need, mutate, chunks, starAt, GEN, LVS, TYPES, problems, selfTest, midWord, sameForm };
 })();

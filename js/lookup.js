@@ -16,11 +16,16 @@
   let catalogRequest=0;
   function searchCatalog(value, refresh) {
     const q=value.trim(), request=++catalogRequest;
-    CATALOG={q,rows:[],busy:!!q,error:false};
+    CATALOG={q,rows:[],bases:[],busy:!!q,error:false};
     if(!q)return;
     App.loadScript('js/dict-catalog.js').then(()=>DictCatalog.search(q,40)).then(async rows=>{
       if(request!==catalogRequest)return;
       if(rows.length || !DictCatalog.searchParts)return {rows};
+      // 變化後的動詞：先找原形，找到就不把字拆開猜
+      const bases=DictCatalog.bases ? (await DictCatalog.bases(q,3)).map(w=>({...w,cat:1,base:1,seg:q})) : [];
+      if(bases.length)return {rows:[],bases};
+      if(request!==catalogRequest || findSplit(q).length)return {rows:[],noBase:true};   // 名詞＋動詞都認得，不必再拆
+      CATALOG.noBase=true;
       const parts=await DictCatalog.searchParts(q,40);
       return {...parts,mode:parts.rows.length?'parts':''};
     }).then(result=>{
@@ -109,7 +114,7 @@
     const raw = window.MIND && MIND.lex && MIND.lex[lv]; if (!raw) return [];
     return (WORDS[lv] = raw.map((a, i) => {
       const jp = jp0(a[0]), kana = String(a[1] || '').replace(/\s*[（(].*?[）)]/g, '') || jp;
-      return { id: 'w:' + lv + ':' + i, lv, jp, kana, pos: a[3] || '', zh: a[2] || '', core: !!a[7], nj: norm(jp), nk: toHira(norm(kana)), r: null };
+      return { id: 'w:' + lv + ':' + i, lv, jp, kana, pos: a[3] || '', grp: a[4] || '', zh: a[2] || '', core: !!a[7], nj: norm(jp), nk: toHira(norm(kana)), r: null };
     }));
   }
   let GRAM = null;
@@ -133,50 +138,26 @@
     return out.sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
   }
 
-  /* ---------- 動詞・形容詞變化還原（查「食べました」也找得到 食べる） ---------- */
-  const I2U = { い: 'う', き: 'く', ぎ: 'ぐ', し: 'す', ち: 'つ', に: 'ぬ', び: 'ぶ', み: 'む', り: 'る' };
-  const A2U = { わ: 'う', か: 'く', が: 'ぐ', さ: 'す', た: 'つ', な: 'ぬ', ば: 'ぶ', ま: 'む', ら: 'る' };
-  // [語尾, 還原方式, 說明]：ichi＝去尾＋る；i＝去尾後最後一個 い段→う段；a＝あ段→う段；te＝た／て形；adj＝＋い
-  const DEINF = [
-    ['ませんでした', 'masu', '禮貌否定過去'], ['ましょう', 'masu', '禮貌邀約'], ['ました', 'masu', '禮貌過去'], ['ません', 'masu', '禮貌否定'], ['ます', 'masu', '禮貌形'],
-    ['たかった', 'masu', '想要（過去）'], ['たくない', 'masu', '不想'], ['たい', 'masu', '想要'], ['なさい', 'masu', '命令'],
-    ['なかった', 'nai', '否定過去'], ['ない', 'nai', '否定'],
-    ['かった', 'adj', '形容詞過去'], ['くない', 'adj', '形容詞否定'], ['くて', 'adj', '形容詞て形'], ['く', 'adj', '形容詞副詞形'],
-    ['った', 'tt', '過去'], ['って', 'tt', 'て形'], ['んだ', 'nd', '過去'], ['んで', 'nd', 'て形'], ['いた', 'it', '過去'], ['いて', 'it', 'て形'], ['いだ', 'id', '過去'], ['いで', 'id', 'て形'],
-    ['した', 'sh', '過去'], ['して', 'sh', 'て形'], ['た', 'ichi', '過去'], ['て', 'ichi', 'て形'],
-    ['られる', 'ichi', '被動／可能'], ['させる', 'ichi', '使役'], ['れば', 'ba', '假定'], ['よう', 'ichi', '意向']
-  ];
-  function deinf(s) {
-    s = String(s || '').trim(); const out = [], add = (b, l) => { if (b && b !== s && !out.some(x => x[0] === b)) out.push([b, l]); };
-    if (!/[぀-ゟ]$/.test(s) || s.length < 2) return out;
-    if (/^(しました|します|しない|した|して|しません|しませんでした)$/.test(s)) add('する', 'する的變化');
-    if (/^(きました|きます|こない|きた|きて|きません)$/.test(s)) add('くる', '来る的變化');
-    if (/(しました|します|しない|した|して|しません|しませんでした|しよう)$/.test(s)) add(s.replace(/(しました|します|しない|した|して|しません|しませんでした|しよう)$/, 'する'), 'する動詞');
-    for (const [end, how, lb] of DEINF) {
-      if (!s.endsWith(end) || s.length <= end.length) continue;
-      const st = s.slice(0, -end.length), last = st.slice(-1), head = st.slice(0, -1);
-      if (how === 'masu') { add(st + 'る', lb); if (I2U[last]) add(head + I2U[last], lb); }
-      else if (how === 'nai') { add(st + 'る', lb); if (A2U[last]) add(head + A2U[last], lb); }
-      else if (how === 'adj') add(st + 'い', lb);
-      else if (how === 'tt') { add(st + 'う', lb); add(st + 'つ', lb); add(st + 'る', lb); if (st.endsWith('行')) add(st + 'く', lb); }
-      else if (how === 'nd') { add(st + 'む', lb); add(st + 'ぶ', lb); add(st + 'ぬ', lb); }
-      else if (how === 'it') add(st + 'く', lb);
-      else if (how === 'id') add(st + 'ぐ', lb);
-      else if (how === 'sh') add(st + 'す', lb);
-      else if (how === 'ichi') add(st + 'る', lb);
-      else if (how === 'ba') { add(st + 'る', lb); if (({ け: 'く', せ: 'す', て: 'つ', ね: 'ぬ', め: 'む', べ: 'ぶ', げ: 'ぐ', え: 'う' })[last]) add(head + ({ け: 'く', せ: 'す', て: 'つ', ね: 'ぬ', め: 'む', べ: 'ぶ', げ: 'ぐ', え: 'う' })[last], lb); }
-    }
-    return out;
+  /* ---------- 變化還原（js/deinflect.js）：查「食べられなかった」找得到 食べる ---------- */
+  // 全部級數的詞（由淺到深、核心詞在前）；詞庫還在載入時先用已經有的
+  let ALLW = { n: -1, all: [], infl: [] };
+  function allWords() {
+    const L = LVS.map(words), n = L.reduce((a, x) => a + x.length, 0);
+    if (ALLW.n !== n) { const all = [].concat(...L.map(x => x.filter(w => w.core).concat(x.filter(w => !w.core)))); ALLW = { n, all, infl: all.filter(w => /^(v|i|na)$/.test(w.pos) || w.grp === 's') }; BASE = { q: null }; }
+    return ALLW;
   }
-  // 變化形 → 辭典形的單字（只取完全相同的）
+  // 變化後的字 → [原形…]（via＝中文說明，seg＝輸入裡變化的那一段）
+  let BASE = { q: null };
+  const mkBase = (l, seg, n) => { const max = l.length ? l[0].s.length : 0, seen = new Set(); return l.filter(x => x.s.length === max && ![x.w.jp, x.zh].some(k => seen.has(k)) && seen.add(x.w.jp).add(x.zh)).slice(0, n).map(x => Object.assign({}, x.w, { via: x.zh, seg, base: 1, state: x.state })); };
   function findBase(raw) {
-    const hit = [];
-    for (const [b, lb] of deinf(raw)) {
-      const q = norm(b), qh = toHira(q);
-      LVS.forEach(lv => words(lv).forEach(w => { const fits = lb.startsWith('形容詞') ? w.pos === 'i' : w.pos.startsWith('v'); if (fits && (w.nj === q || w.nk === qh) && !hit.some(x => x.id === w.id)) hit.push(Object.assign({}, w, { via: lb })); }));
-      if (hit.length >= 3) break;
-    }
-    return hit.slice(0, 3);
+    const D = window.Deinflect, W = allWords(); if (!D) return [];
+    if (BASE.q !== raw) BASE = { q: raw, r: mkBase(D.find(raw, W.infl), raw.trim(), 3) };
+    return BASE.r;
+  }
+  // 整句是「名詞＋變化後的動詞」：兩個都列（おなかすいた → お腹、空く）
+  function findSplit(raw) {
+    const D = window.Deinflect, p = D && D.split(raw, allWords().all);
+    return p ? [Object.assign({}, p.noun, { base: 1 })].concat(mkBase(p.hits, p.seg, 2)) : [];
   }
   /* ---------- 詞庫沒收的常用詞（交通 IC 卡、水果…）：補在這裡，查得到、可發音 ---------- */
   const EXTRA = [
@@ -426,23 +407,34 @@
     if (!q) return '';
     const pb = PB();
     const ph = pb && pb.search ? pbFind(pb, raw) : [];
-    const phraseFirst = ph.length && !((App.profile().goals || []).includes('exam')) && (ph.some(w=>norm(w.jp)===q) || (raw.length>=5 && /[？?]|です|ます|ください|怎麼|如何/.test(raw) || raw.trim().length>=4 && /^[㐀-鿿，、？?！!\s]+$/.test(raw.trim())));   // 意見 B1：中文整句（太貴了、請寫下來）先給句子
+    const oneWord = !qa && findBase(raw).length > 0;   // 輸入就是一個變化後的動詞（待ってください）：先出單字
+    const phraseFirst = ph.length && !((App.profile().goals || []).includes('exam')) && (ph.some(w=>norm(w.jp)===q) || !oneWord && (raw.length>=5 && /[？?]|です|ます|ください|怎麼|如何/.test(raw) || raw.trim().length>=4 && /^[㐀-鿿，、？?！!\s]+$/.test(raw.trim())));   // 意見 B1：中文整句（太貴了、請寫下來）先給句子
     const phraseH = ph.length ? `<h2 class="lk-h">💬 ${phraseFirst?'可能要說的句子':'句子'}<small>點一下放大給對方看</small></h2><div class="lk-list">${ph.slice(0,5).map(phRow).join('')}</div><p class="lk-note">本站整理的旅遊句，尚未經日語母語者逐句審校</p>${ph.length>5?`<button type="button" class="lk-all" data-pbq="1">在手冊看全部 ${ph.length} 句 ›</button>`:''}` : '';
     const pl = findPlace(q, qh, qa, 4);
-    const base = qa ? [] : findBase(raw), ex0 = findExtra(q);
+    const ex0 = findExtra(q);
     // 文法卡（GrammarSys.search）：查的是慣用說法（すみません）或句子裡用到文法句型時，排在單字之前；下方文法清單不重列
-    const GS = window.GrammarUI && GrammarUI.now(), gsr = GS && !qa ? GS.search(raw).filter(x => x.rank <= 1).slice(0, 2) : [];
-    const fw = findWords(q, qh, qa, 4), exact = fw.filter(w => w.nj === q || w.nk === qh);   // 意見 B3：完全相同的詞（すみません）排在活用推回的動詞（住む）前面
-    const ws = exact.concat(base.filter(b => !exact.some(e => e.id === b.id)), fw.filter(w => !exact.includes(w) && !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3).filter(g => !gsr.some(x => x.id === g.id)), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
+    const GS = window.GrammarUI && GrammarUI.now(); let gsr = GS && !qa ? GS.search(raw).filter(x => x.rank <= 1).slice(0, 2) : [];
+    const fw = findWords(q, qh, qa, 4), exact = fw.filter(w => w.nj === q || w.nk === qh);
+    // 詞庫沒有這個動詞時，用延伸詞典找到的原形（売り切れました → 売り切れる）
+    let base = qa ? [] : findBase(raw);
+    if (!base.length && !exact.length && !qa && CATALOG.q === raw.trim()) base = (CATALOG.bases || []).length ? CATALOG.bases : CATALOG.noBase || !CATALOG.busy ? findSplit(raw) : [];   // 意見 B3：完全相同的詞（すみません）排在活用推回的動詞（住む）前面
+    // 延伸詞典裡本身就有這個詞（連れていく、がんばって）：它自己排第一，原形跟在後面
+    // 閉まっています 是「關著」：文法卡也要列「狀態」，不列「進行」
+    if (base.some(b => b.state) && gsr.length) {
+      const st = 'gram:〜ている（狀態）', ids = new Set();
+      gsr = gsr.map(x => x.id === 'gram:〜ている（進行）' ? Object.assign({}, x, GS.card(st) || {}) : x).filter(x => !ids.has(x.id) && ids.add(x.id));
+    }
+    const self = base.length && !exact.length && CATALOG.q === raw.trim() ? CATALOG.rows.filter(w => w.common && !w.work && (norm(w.jp) === q || toHira(norm(w.kana)) === qh && !/^(n|na|name|suf|ctr)$/.test(w.pos)) && !base.some(b => b.jp === w.jp)).slice(0, 1).map(w => Object.assign({}, w, { cat: 1 })) : [];
+    const ws = exact.concat(self, base.filter(b => !exact.some(e => e.id === b.id)), fw.filter(w => !exact.includes(w) && !base.some(b => b.id === w.id))).slice(0, 5), gm = findGram(q, qa, 3).filter(g => !gsr.some(x => x.id === g.id)), ln = findLoan(q, qa, 2), my = findMine(q, 2), hot = findHot(q, 3);
     HOTK = hot;
     const hotH = hot.length ? `<h2 class="lk-h">🎵 熱門歌<small>點一下匯入歌詞、開始跟唱</small></h2><div class="lk-list">${hot.map((x, i) => `<button type="button" class="lk-w" data-hot="${i}"><span aria-hidden="true">🎵</span><b lang="ja">${esc(x.t)}</b><span class="zh" lang="ja">${esc(x.a)}</span><span class="go" aria-hidden="true">▶</span></button>`).join('')}</div>` : '';
     let h = '';
-    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" data-kw="${(WMAP[w.id] = w, esc(w.id))}">${Learn.bar(w.lv, w.id)}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh">${w.via ? `<em class="lk-via">「${esc(raw.trim())}」是${esc(w.via)}・</em>` : ''}${esc(w.zh)}</span></button>`).join('')}</div>`;
+    if (ws.length) h += `<h2 class="lk-h">📘 ${App.bi('單字')}</h2><div class="lk-list">${ws.map(w => `<button type="button" class="lk-w" ${w.cat ? `data-catalog="${key(w)}"` : `data-kw="${(WMAP[w.id] = w, esc(w.id))}"`}>${Learn.bar(w.lv, w.id)}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh">${esc(w.zh)}${w.via ? `<em class="lk-via">「${esc(w.seg)}」＝${esc(w.via)}</em>` : ''}</span></button>`).join('')}</div>`;
     if (ex0.length) h = `<h2 class="lk-h">📘 常用詞</h2><div class="lk-list">${ex0.map(x => `<button type="button" class="lk-w" data-extra="${key(x)}"><b lang="ja">${App.ruby(x.jp, x.kana)}</b><span class="zh">${esc(x.zh)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>` + h;   // 單字排最前（查「水」先看到 みず）
     const nt = App.Notes ? App.Notes.search(raw).slice(0, 5) : [];
     if (nt.length) h = `<h2 class="lk-h">📝 ${App.bi('我的備註')}<small>點一下編輯</small></h2><div class="lk-list">${nt.map(n => `<button type="button" class="lk-w" data-wnq="${esc(n.k)}"><b lang="ja">${App.ruby(n.jp, n.kana)}</b><span class="zh">📝 ${esc(n.t)}</span></button>`).join('')}</div>` + h;
     const ovH = ovHTML(raw);   // V3.36.0 詞族與語言單位：文法、助詞、連接詞、敬語、叮嚀語分開列；情境句不當單字
-    const covered = ex0.some(x => norm(x.jp) === q) || ws.some(w => w.via || w.nj === q || w.nk === qh) || findGram(q, qa, 5).some(g => norm(g.jp).replace(/[〜~～]/g, '') === q) || gsr.some(x => norm(x.jp || x.name || '').replace(/[〜~～]/g, '') === q);
+    const covered = ex0.some(x => norm(x.jp) === q) || ws.some(w => w.base || w.nj === q || w.nk === qh) || findGram(q, qa, 5).some(g => norm(g.jp).replace(/[〜~～]/g, '') === q) || gsr.some(x => norm(x.jp || x.name || '').replace(/[〜~～]/g, '') === q);
     h += catalogHTML(raw, !!h, ws, covered) + (ovH ? ovH.fam : '');   // V3.36.3：詞族緊接在詞典之後（不再落在頁尾）   // 已有基本詞結果時，延伸詞典只列 2 筆（排在基本詞之後）
     if (pl.length) h += `<h2 class="lk-h">📍 地名・景點<small>點一下放大給司機、店員看</small></h2><div class="lk-list">${pl.map(plRow).join('')}</div>`;
     // 目的是日檢、或查的字就是文法句型本身：文法排在句子前（「ように」不先出旅遊句「プレゼント用に」；評審 v15 P1-11）

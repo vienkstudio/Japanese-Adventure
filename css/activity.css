@@ -172,6 +172,6 @@
 body:has(.ac) #nav{display:none}
 
 /* V3.47.0 左右滑卡、看圖題、排句子錯因 */
-.ac-sw{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;outline-offset:4px;border-radius:var(--r-l)}
+.ac-sw{cursor:grab;outline-offset:4px;border-radius:var(--r-l)}
 .ac-pic{font-size:5em;line-height:1.1;margin:0}
 .ac-why{margin:var(--sp-2) 0 0;padding-left:1.2em;text-align:left}

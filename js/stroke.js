@@ -33,7 +33,7 @@
       if (b.dataset && b.dataset.c) cur = b.dataset.c;
       draw();
     };
-    ['pointerdown', 'keydown'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
+    box.addEventListener('keydown', e => e.stopPropagation());   // pointerdown 不擋：從筆順圖上開始滑也要能換卡（js/swipe.js）
     draw();
   }
   window.Stroke = { mount, get };

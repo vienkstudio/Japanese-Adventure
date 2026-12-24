@@ -7,7 +7,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}\n   �
 
 const c = { console, TextDecoder, Uint8Array, localStorage: { getItem: () => null, setItem() { } }, App: { esc: x => String(x), toast() { }, register() { }, state: {}, wordItem: (w, s) => Object.assign({ source: s }, w) }, JPText: { romaji: x => x }, Learn: { rowId: r => 'v:' + r[0] } };
 c.window = c; vm.createContext(c);
-['data/videos.js', 'data/video-words.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c));
+['data/videos.js', 'data/video-words.js', 'data/mind/lex-n5.js', 'data/mind/lex-n4.js', 'data/mind/lex-n3.js', 'data/mind/lex-n2.js', 'data/mind/lex-n1.js', 'data/mind/grammar.js', 'js/videos.js'].forEach(f => vm.runInContext(rd(f), c));
 const { Videos: V, VIDEOS } = c;
 
 /* 1) 片單 */
@@ -21,13 +21,32 @@ VIDEOS.forEach(r => {
   ok(words.length >= 40, `${title}：單字太少 ${words.length}`);   // V3.49.0 列出整支影片聽得到的單字片語
   const got = V.words(V.builtin('v:' + id));
   ok(got.length === words.length, `${title}：單字不在站內詞庫：${words.filter(w => !got.some(g => g.it.jp === w[0])).map(w => w.join('|'))}`);
-  ok(words.every((w, i) => w[2].length && w[2].length <= 3 && w[2].every((t, k) => t >= 0 && t <= dur && (!k || t > w[2][k - 1])) && (!i || w[2][0] >= words[i - 1][2][0])), title + ' 時間要在片長內、由早到晚、最多 3 個');
-  ok(words.every(w => w[0].length <= (w[3] && w[3][0] === '~' ? 12 : 8)), title + ' 只能放單字片語，不能放台詞');
+  ok(words.every((w, i) => w[2].length && w[2].every((t, k) => t >= 0 && t <= dur && (!k || t > w[2][k - 1])) && (!i || w[2][0] >= words[i - 1][2][0])), title + ' 時間要在片長內、由早到晚');
+  ok(words.every(w => w[0].split(/[;；]/)[0].length <= (w[3] && w[3][0] === '~' ? 12 : 8)), title + ' 只能放單字片語，不能放台詞');
   ok(new Set(words.map(w => w[0] + '|' + w[1])).size === words.length, title + ' 單字重複');
   const n = ['N5', 'N4', 'N3', 'N2', 'N1'].map(l => got.filter(g => g.it.lv === l).length);
   ok(JSON.stringify(n) === JSON.stringify([...mix]) && V.mixOf(mix).lv === lv, `${title}：各級單字數或級數和單字表不一致 ${n}｜${mix}｜${lv}`);
   ok(got.every(g => g.it.zh && !/[ぁ-んァ-ヶ]/.test(g.it.zh.replace(/（[^）]*）|〜\S*/g, '')) || g.it.lv), title + '：詞庫外的單字中文不對 ' + got.filter(g => !g.it.lv && /[ぁ-んァ-ヶ]/.test(g.it.zh)).map(g => g.it.jp + '=' + g.it.zh));
 });
+/* 1b) V3.54.0：文法、每一次出現、依時間分組 */
+{
+  const G = c.VIDEO_GRAM, ids = new Set(c.MIND.gram.map(g => g.id)), sys = { trackerItem: id => { const g = c.MIND.gram.find(x => x.id === id); return g && { id, jp: g.pat, zh: g.zh }; }, byId: id => c.MIND.gram.find(x => x.id === id) };
+  let occ = 0, gocc = 0;
+  VIDEOS.forEach(r => {
+    const s = V.builtin('v:' + r[0]), g = G[r[0]] || [], W = V.words(s), X = W.concat(V.grams(s, sys)), B = V.beats(X);
+    ok(g.length >= 5, `${r[4]}：文法太少 ${g.length}`);
+    ok(g.every(x => ids.has('gram:' + x[0]) && x[1].length && x[1].every((t, k) => t >= 0 && t <= r[3] && (!k || t > x[1][k - 1]))), `${r[4]}：文法編號或時間不對`);
+    ok(X.length === W.length + g.length, `${r[4]}：文法庫查不到`);
+    W.forEach(w => { occ += w.ts.length; }); g.forEach(x => { gocc += x[1].length; });
+    ok(B.every((b, i) => b.xs.length && b.xs.every(x => x.ts.some(t => t >= b.t && t < b.t + 5)) && (!i || b.t > B[i - 1].t)), `${r[4]}：一組要在 5 秒內、由早到晚`);
+    ok(X.every(x => x.ts.every(t => { let k = -1; B.forEach((b, i) => { if (b.t <= t) k = i; }); return k >= 0 && B[k].xs.includes(x); })), `${r[4]}：每一次出現都要在當時那一組裡`);
+    ok(B.every(b => b.xs.filter(x => x.k !== 'g').length <= 14), `${r[4]}：一組太多字`);
+  });
+  ok(occ >= 13000 && gocc >= 2500, `單字、文法出現次數變少了 ${occ}／${gocc}`);
+  ok(W1('いい') && W1('行く') && W1('来る') && W1('分かる'), '片中寫假名的常用字也要收');
+  function W1(jp) { return VIDEOS.filter(r => c.VIDEO_WORDS[r[0]].some(w => w[0].split(/[;；]/)[0] === jp)).length >= 15; }
+  ok(V.words({ title: '', words: [['行く', 'いく; ゆく', [1]], ['いい; よい', '', [2]]] }).every(w => !/[;；]/.test(w.it.jp + w.it.kana)), '畫面上不能出現「いい; よい」這種寫法');
+}
 ok(V.builtin('v:xxxxxxxxxxx') === null && V.builtin('yt:abc') === null, '不在片單的 id 要回傳 null');
 
 /* 2) 字幕解析 */
@@ -66,6 +85,8 @@ ok(V.decode(enc([0xA7, 0x41, 0xA6, 0x6E])) === '你好', 'Big5');
   const S = rd('js/songs.js'), I = rd('index.html'), PJ = rd('js/path.js');
   ok(/r\('videos'/.test(I) && /r\('video'/.test(I) && I.includes("'data/videos.js', 'js/videos.js'"), 'index.html 要登記影片路由');
   ok(PJ.includes("video: 'videos'") && rd('js/nav.js').includes("['media', 'video', '影音', 'videos', {}]"), '學習分頁「影音」要進影片');   // V3.52.0 底部「影音」
+  ok(!/sg-dispb|sg-dispp/.test(S + rd('js/videos.js')) && /sg-tog" role="group"/.test(S), '讀音、中文、羅馬字要直接排出來，不能收在「顯示」裡');   // V3.54.0
+  ok(/V\.WB = \{ els, at, beats/.test(rd('js/videos.js')) && /W\.beats \? nearIndex/.test(S), '內建影片的單字文法要跟著播放捲');
   ok(/idx = idx\.filter\(x => !x\.cat\)/.test(S), '我的歌曲不能混進影片');
   ok(!/https?:\/\/[^'"`\s]*(timedtext|get_transcript)/.test(S + rd('js/videos.js')), '不能抓 YouTube 字幕');
 }

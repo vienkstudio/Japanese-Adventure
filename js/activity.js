@@ -528,11 +528,17 @@
     if (!it) return '';
     const face = o.face === 'front' ? 'front' : 'back', jp = jpOfCard(it), long = String(jp).length > 8 ? ' long' : '';
     const emo = it.emoji ? `<div class="ac-emo" aria-hidden="true">${esc(it.emoji)}</div>` : '';
+    const say = o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>', kana = face === 'back' && it.type === 'kana';
     let body;
-    if (face === 'front' && o.zhFirst) body = `<p class="ac-zh-big">${esc(it.type === 'kana' ? romaji(it) : it.zh)}</p><p class="ac-ask">${esc(o.ask || askOf(it, true))}</p>`;
+    // V3.54.0 五十音：發音鍵在字旁邊、讀音只寫一次，讓字、發音鍵、筆順圖在小手機上不用捲就看得到
+    if (kana) body = `<div class="ac-kh"><p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${say}</div>
+        <p class="ac-zh">${esc(it.zh)}</p>
+        ${it.hint ? `<p class="ac-hint">${esc(it.hint)}</p>` : ''}
+        <div data-stk="${esc(it.jp)}"></div>`;
+    else if (face === 'front' && o.zhFirst) body = `<p class="ac-zh-big">${esc(it.type === 'kana' ? romaji(it) : it.zh)}</p><p class="ac-ask">${esc(o.ask || askOf(it, true))}</p>`;
     else if (face === 'front') { const own = (it.ex || []).find(e => e.own); body = `${emo}<p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${own ? exHTML(own, it, true) : ''}<p class="ac-ask">${esc(o.ask || askOf(it, false))}</p>`; }
     else {
-      const kn = it.type === 'kana' ? '' : kanaOf(it), ro = showRo(it) ? romaji(it) : '';
+      const kn = kanaOf(it), ro = showRo(it) ? romaji(it) : '';
       const ex = o.ex === false ? (it.ex || []).find(e => e.own) || null : o.ex && o.ex.jp ? o.ex : (it.ex || [])[0] || null;
       const hint = it.hint && !(ex && ex.own && it.hint.indexOf(ex.jp) >= 0) ? it.hint : '';
       const rb = kn ? App.ruby(jp, it.kana) : esc(jp);
@@ -541,10 +547,9 @@
         <p class="ac-zh">${esc(it.zh)}</p>
         ${loanOf(it)}
         ${hint ? `<p class="ac-hint">${esc(hint)}</p>` : ''}
-        ${ex ? exHTML(ex, it) : ''}
-        ${it.type === 'kana' ? `<div data-stk="${esc(it.jp)}"></div>` : ''}`;
+        ${ex ? exHTML(ex, it) : ''}`;
     }
-    return `<div class="ac-card${face === 'back' ? ' flip' : ''}">${it.type !== 'kana' && it.lv ? Learn.bar(it.lv, it.id) : ''}${body}${o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>'}</div>`;
+    return `<div class="ac-card${face === 'back' ? ' flip' : ''}${kana ? ' kn' : ''}">${it.type !== 'kana' && it.lv ? Learn.bar(it.lv, it.id) : ''}${body}${kana ? '' : say}</div>`;
   }
 
   window.Activity = {

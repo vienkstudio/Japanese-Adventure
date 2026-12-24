@@ -126,7 +126,7 @@
 .lk-more .lk-emer{margin-top:var(--sp-1)}
 .my-tiles.t3{grid-template-columns:repeat(3,1fr)}
 .my-box>summary{cursor:pointer;list-style:none}.my-box>summary::-webkit-details-marker{display:none}.my-box>summary h2{margin:0}.my-box[open]>summary h2{margin:0 0 var(--sp-3)}.my-box>summary h2::after{content:"▾";color:var(--muted);margin-left:auto;padding-left:var(--sp-2)}.my-box>summary h2 small{margin-left:auto;padding-left:var(--sp-2)}.my-box>summary h2:has(small)::after{margin-left:0}
-.lk-via{font-style:normal;color:var(--pri-d,var(--pri))}
+.lk-via{display:block;font-style:normal;color:var(--ink)}
 
 /* 紅隊 v2：搜尋框下「要找」膠囊；辭典合成一張卡 */
 .lk-pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 var(--sp-2);font-size:var(--fs-sm);color:var(--muted)}

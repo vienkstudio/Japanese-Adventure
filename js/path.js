@@ -600,7 +600,7 @@ function stageLine(ids) {
     const due = window.Learn ? Learn.dueCount() : 0, zero = zeroKana() || App.profile().goals?.[0] === 'kana';
     const kana = ['aiu', '五十音小考', '平假名、片假名', 'kana-quiz', {}];
     const L = [['cards', '字卡', '左右滑，會了或要學', 'cards', {}], ['speaker', '聽力', '店員問句、價錢、時間', 'boot', { t: 'listen' }], ['sort', '排句子', '把詞排成一句', 'drill-run', { k: 'order' }], ['pic', '看圖選字', '圖和字配對', 'drill-run', { k: 'pic' }],
-      ['mic', '跟著念', '念一句，看哪裡沒念清楚', 'drill-run', { k: 'shadow' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '點餐、收銀、聽寫、冒險地圖', 'games', {}]];
+      ['mic', '跟著念', '聽一句，照著說一句', 'boot-play', { m: 'shadow', from: 'drill' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '點餐、收銀、聽寫、冒險地圖', 'games', {}]];
     if (zero) L.unshift(kana); else L.splice(7, 0, kana);
     body.innerHTML = `<section class="pa-rv"><div><small>該複習的字</small><b>${due}</b></div><button type="button" class="btn primary" data-rv>${due ? '開始' : '看清單'}</button></section>
       <div class="rows">${L.map((x, i) => `<button type="button" class="row" data-dr="${i}">${App.ico(x[0])}<span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span>${App.ico('go', 'wr-go')}</button>`).join('')}</div>`;

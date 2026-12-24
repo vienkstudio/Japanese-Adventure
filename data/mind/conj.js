@@ -102,4 +102,65 @@
     if (pos === 'na') return { '現在': w + 'だ', '否定': w + 'じゃない', '過去': w + 'だった', '過去否定': w + 'じゃなかった', 'て形': w + 'で', '條件': w + 'なら', '副詞': w + 'に', '連體': w + 'な', '變成': w + 'になる' };
     return null;
   };
+  // 一個動詞的所有表層形：[表層形, 讀音, 變化種類]（文章斷詞 js/jp-text.js 和查詞 js/deinflect.js 共用）
+  const hasKanji = s => /[㐀-鿿々]/.test(s || '');
+  M.verbForms = function (w, grp, rd) {
+    const f = M.conjugate(w, grp), fr = rd && rd !== w ? M.conjugate(rd, grp) : f;
+    if (!f || !fr) return [];
+    const out = [];
+    // ある的否定形是「ない」（助動詞），不登記成「有」
+    const P = (k, s, r) => { if (s && s !== w && !(/^(ある|有る|在る)$/.test(w) && /^な/.test(s))) out.push([s, r || s, k]); };
+    ['masu', 'te', 'ta', 'nai', 'pot', 'pass', 'caus', 'cpass', 'vol', 'imp', 'ba', 'tara'].forEach(k => P(k, f[k], fr[k]));
+    const st = f.masu.slice(0, -2), sr = fr.masu.slice(0, -2);
+    if (st.length > 1 || hasKanji(st)) P('stem', st, sr);
+    [['masen', 'ません'], ['mashita', 'ました'], ['maseNdeshita', 'ませんでした'], ['mashou', 'ましょう'], ['tai', 'たい'], ['tai', 'たく'], ['tai', 'たかった'], ['tai', 'たくない'], ['tai', 'たくて'], ['stem', 'ながら'], ['stem', 'すぎる'], ['stem', 'すぎ'], ['stem', 'やすい'], ['stem', 'にくい'], ['stem', 'なさい'], ['stem', 'かた'], ['stem', '方']]
+      .forEach(([k, x]) => P(k, st + x, sr + (x === '方' ? 'かた' : x)));
+    const nb = f.nai.slice(0, -1), nr = fr.nai.slice(0, -1);
+    const zb = f.nai.slice(0, -2), zr = fr.nai.slice(0, -2);
+    if (f.nai !== 'ない') { P('nai', zb + 'ず', zr + 'ず'); P('nai', zb + 'ずに', zr + 'ずに'); }
+    // V3.36.2 歌詞常見口語否定：止まらん、知らねえ、分かんねー（只限五段：未然形接 ん／ねえ）
+    if (String(grp) === '1' && /[あかがさたなばまらわ]$/.test(zb)) ['ん', 'ねえ', 'ねぇ', 'ねー', 'んかった'].forEach(x => P(x === 'んかった' ? 'nakatta' : 'nai', zb + x, zr + x));
+    [['nakatta', 'かった'], ['nakute', 'くて'], ['naide', 'いで'], ['nakereba', 'ければ'], ['nakereba', 'きゃ'], ['nakereba', 'くちゃ'], ['nai', 'くても']].forEach(([k, x]) => P(k, nb + x, nr + x));
+    [['teru', 'る'], ['teru', 'た'], ['teru', 'ます'], ['te', 'も'], ['te', 'は'], ['teru', 'て'], ['teru', 'ても'], ['teru', 'たら'], ['teru', 'ない'], ['teru', 'なかった'], ['teru', 'たって']].forEach(([k, x]) => P(k, f.te + x, fr.te + x));
+    // 〜なくなる（不再…）：見えなくなる、会えなくなった
+    [['nakunaru', 'くなる'], ['nakunaru', 'くなった'], ['nakunaru', 'くなって'], ['nakunaru', 'くなっちゃう'], ['nakunaru', 'くなっちゃった']].forEach(([k, x]) => P(k, nb + x, nr + x));
+    P('tari', f.ta + 'り', fr.ta + 'り');
+    // 〜たって（泣いたって＝就算哭）；〜てく（〜ていく 口語：消えてく、置いてかないで）
+    P('teru', f.ta + 'って', fr.ta + 'って');
+    ['く', 'かない', 'かないで', 'った', 'って', 'こう'].forEach(x => P('teku', f.te + x, fr.te + x));
+    // 口語縮約：〜ちゃう／〜ちゃ（てしまう、ては）、〜とく（ておく）、〜らんない（られない）
+    const tb = f.te.slice(0, -1), trb = fr.te.slice(0, -1), dz = /で$/.test(f.te);
+    const CH = dz ? 'じゃ' : 'ちゃ', TO = dz ? 'ど' : 'と';
+    ['う', 'った', 'って', 'います', 'いました', ''].forEach(x => P(x ? 'chau' : 'cha', tb + CH + x, trb + CH + x));
+    ['く', 'いて', 'いた', 'きます'].forEach(x => P('toku', tb + TO + x, trb + TO + x));
+    if (String(grp) === '2') { P('pot', st + 'らんない', sr + 'らんない'); P('pot', st + 'らんねえ', sr + 'らんねえ'); }
+    if (String(grp) === '2' && st.length >= 1 && (hasKanji(st) || st.length >= 2)) ['れる', 'れない', 'れなかった', 'れなくて', 'れた', 'れて', 'れます', 'れません'].forEach(x => P('pot', st + x, sr + x));   // V3.36.2 ら抜き（信じれない、見れる）
+    // 可能／被動／使役／使役被動形本身是二類動詞，再展開常用形（使役被動：させられた、食べさせられた — 詞彙涵蓋對抗 R2）
+    ['pot', 'pass', 'caus', 'cpass'].forEach(k => {
+      const g = M.conjugate(f[k], 2), gr = M.conjugate(fr[k], 2); if (!g || !gr) return;
+      // 使役被動只展開最常用的形（させられた／させられて／させられない／させられます），省記憶體
+      if (k === 'cpass') { ['masu', 'te', 'ta', 'nai'].forEach(x => P(k, g[x], gr[x])); return; }
+      ['masu', 'te', 'ta', 'nai', 'vol'].forEach(x => P(k, g[x], gr[x]));
+      // 使役形再加被動＝長形使役被動（待たせられた、行かせられて）
+      if (k === 'caus' && g.pass) { const gp = M.conjugate(g.pass, 2), gpr = M.conjugate(gr.pass, 2); P('cpass', g.pass, gr.pass); if (gp && gpr) ['te', 'ta', 'nai'].forEach(x => P('cpass', gp[x], gpr[x])); }
+      P(k, g.masu.replace(/ます$/, 'ません'), gr.masu.replace(/ます$/, 'ません'));
+      P(k, g.masu.replace(/ます$/, 'ました'), gr.masu.replace(/ます$/, 'ました'));
+      P(k, g.nai.replace(/い$/, 'かった'), gr.nai.replace(/い$/, 'かった'));
+      // 会えなくて、忘れられなければ、言われなくても
+      ['くて', 'ければ', 'くても', 'くなる', 'くなった', 'くなっちゃう', 'くなっちゃった'].forEach(x => P(k, g.nai.replace(/い$/, x), gr.nai.replace(/い$/, x)));
+      // 愛されたい、飛べたら、飛べれば、知れず
+      const gs = g.masu.slice(0, -2), grs = gr.masu.slice(0, -2);
+      ['たい', 'たくない', 'たかった', 'たくて'].forEach(x => P(k, gs + x, grs + x));
+      P(k, g.tara, gr.tara); P(k, g.ba, gr.ba);
+      P(k, g.nai.slice(0, -2) + 'ず', gr.nai.slice(0, -2) + 'ず');
+    });
+    return out;
+  };
+  // い形容詞的所有表層形
+  M.adjSurface = function (w, rd) {
+    const st = /(いい|良い)$/.test(w) ? w.slice(0, -2) + (w.endsWith('良い') ? '良' : 'よ') : w.slice(0, -1);
+    const sr = /(いい|よい)$/.test(rd) ? rd.slice(0, -2) + 'よ' : rd.slice(0, -1);
+    return ['くない', 'かった', 'くなかった', 'くて', 'ければ', 'く', 'くなる', 'くなった', 'くなります', 'くなりました', 'くありません', 'くても', 'さ', 'そう', 'すぎる', 'すぎ', 'すぎて', 'すぎた', 'くないです', 'かったです']
+      .map(x => [st + x, sr + x, 'adj']);
+  };
 })();

@@ -209,8 +209,8 @@
   const N_MEM = 6, N_QUIZ = 10;
   const asItem = x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : x.kind === 'phrase' || x.kind === 'sent' || x.kind === 'idiom' || x.kind === 'proverb' ? 'phrase' : /^kana:/.test(x.id) ? 'kana' : /^p:|^phrase:/.test(x.id) ? 'phrase' : /^g:/.test(x.id) ? 'grammar' : 'vocab', source: x.source || '字卡' });
   function cardsView(body) {
-    const all = deckCards(UI.deck);
-    const list = all.filter(c => (UI.lvF === 'all' || c.lv === UI.lvF) && (UI.dF === 'all' || lvlOf(c.id) === UI.dF));
+    const pick = L => L.filter(c => (UI.lvF === 'all' || c.lv === UI.lvF) && (UI.dF === 'all' || lvlOf(c.id) === UI.dF));
+    const all = deckCards(UI.deck), list = pick(all);
     if (UI.ci >= list.length) UI.ci = 0;
     const c = list[UI.ci], decks = allDecks(), wid = String(UI.deck).startsWith('ul:') ? UI.deck.slice(3) : null;
     const canLevel = !KANA_DECK[UI.deck] && !['mine', 'sent', 'notes'].includes(UI.deck) && !wid;
@@ -237,6 +237,7 @@
             ${c.hint ? `<div style="font-size:.85em;color:var(--warn)">${esc(c.hint)}</div>` : ''}
             ${c.ex ? `<div class="c-ex"><span class="jp">${esc(c.ex)}</span>${c.exzh ? `<br><small class="muted">${esc(c.exzh)}</small>` : ''}</div>` : ''}
           </div></div></div>
+        <p class="ac-tip">左滑要學・右滑會了</p>
         <div class="c-nav"><button class="btn sm" id="cPrev">◀ 上一張</button><button class="btn sm ghost" id="cSay" aria-label="播放讀音">🔊</button><button class="btn sm" id="cNext">下一張 ▶</button></div>${c.kind === 'kana' ? `<div data-stk="${esc(c.jp)}"></div>` : App.strokeFold(c.jp)}`
         : `<div class="panel center muted" role="status">${empty}</div>`}
       ${wid ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這本</button></div>` : ''}`;
@@ -280,6 +281,16 @@
     q('#cSay').onclick = say;
     q('#cPrev').onclick = () => { move(-1); re('#cPrev'); };
     q('#cNext').onclick = () => { move(1); re('#cNext'); };
+    // V3.54.0 和今日練習同一種滑法：右滑會了、左滑要學，記進熟度和複習；只想翻看用上一張、下一張
+    const rate = know => {
+      const it = asItem(c), t = new Date(); t.setHours(24, 0, 0, 0);
+      Learn.record(it.id, know ? 1 : 0, { src: '字卡', item: it, type: it.type, retryAt: know ? 0 : t.getTime(), self: true });
+      if (!card.classList.contains('flip')) countCard();   // 翻過面的已經算過一張
+      const left = pick(deckCards(UI.deck)), i = left.findIndex(x => x.id === c.id);
+      if (i >= 0) UI.ci = (i + 1) % left.length;   // 還在清單裡就往下一張；篩掉了，同一個位置就是下一張
+      re();
+    };
+    App.swipe(card, { tags: ['要學', '會了'], left: () => rate(false), right: () => rate(true) });
   }
 
   App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'path', render(el, p) {

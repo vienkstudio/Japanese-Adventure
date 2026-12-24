@@ -306,6 +306,11 @@
     if (params.m === 'build') { App.replaceEntry('drill-run', { k: 'order', f: params.f || '' }); return renderRun(el, { k: 'order', f: params.f || '' }); }   // 舊入口：組句子＝練習的「排句子」
     const mode = params.m || 'clerk', f = params.f || '';
     const M = MODES[mode]; if (!M) { App.go('boot'); return; }
+    if (mode === 'shadow' && !SR) {   // 沒有語音辨識就不能判斷念得對不對：說清楚，不要點了沒反應
+      el.innerHTML = '<section class="dr"><div class="panel center" role="status"><p><b>這個瀏覽器不能聽你說話</b></p><p class="muted">「跟著念」要用瀏覽器的語音辨識。請改用手機或電腦的 Chrome、Edge 或 Safari 打開。</p></div><button type="button" class="btn block" id="dr-toL">改練聽力</button></section>';
+      el.querySelector('#dr-toL').onclick = () => App.go('boot', { t: 'listen' });
+      return;
+    }
     const qs = M.build(f);
     if (!qs.length) { App.go('boot'); return; }
     const R = { i: 0, pts: 0, max: 0, wrong: [] };
@@ -337,8 +342,8 @@
       App.showResult({
         title: stars ? `${M.icon} ${M.name} 完成！` : '再練一次',
         stars, correct: R.pts, total: R.max, gained, wrong: R.wrong,
-        retry: () => App.go('boot-play', params.from === 'path' ? { m: mode, f, from: 'path' } : { m: mode, f }),
-        back: params.from === 'path' ? { label: '回學習' } : { label: '回聽力', route: 'boot', params: params.t ? { t: params.t } : {} }
+        retry: () => App.go('boot-play', params.from ? { m: mode, f, from: params.from } : { m: mode, f }),
+        back: params.from === 'drill' ? { label: '回練習', route: 'path', params: { tab: 'drill' } } : params.from === 'path' ? { label: '回學習' } : { label: '回聽力', route: 'boot', params: params.t ? { t: params.t } : {} }
       });
     }
     show();

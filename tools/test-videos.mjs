@@ -23,13 +23,13 @@ ALL.forEach(r => {
   ok(Array.isArray(words) && words.length >= 8, `${yt}：單字太少 ${words && words.length}`);
   words.forEach(([jp, kana, ts]) => ok(ts.every(at => at >= 0 && at <= dur), `${yt} ${jp}：時間 ${ts} 超出影片長度 ${dur}`));
   // 不放台詞：單字欄只能是詞，不能是句子
-  words.forEach(([jp, , , zh]) => ok(jp.length <= (zh && zh[0] === '~' ? 12 : 8) && !/[。、！？]/.test(jp), `${yt}：「${jp}」像台詞，不是單字`));
+  words.forEach(([jp, , , zh]) => ok(jp.split(/[;；]/)[0].length <= (zh && zh[0] === '~' ? 12 : 8) && !/[。、！？]/.test(jp), `${yt}：「${jp}」像台詞，不是單字`));
 });
 ['anime', 'drama', 'life'].forEach(k => ok(ALL.filter(r => r[1] === k).length >= 5, `${k} 少於 5 支`));
 
 // 2) 單字都查得到站內詞庫（讀音相同），查不到的不會出現在單字頁
 let miss = [];
-ALL.forEach(r => { const s = V.builtin('v:' + r[0]), w = V.words(s); s.words.forEach(([jp, kana]) => { if (!w.some(x => x.it.jp === jp)) miss.push(`${r[0]} ${jp}（${kana}）`); }); ok(w.every(x => x.it.zh), `${r[0]}：單字缺中文`); });
+ALL.forEach(r => { const s = V.builtin('v:' + r[0]), w = V.words(s); s.words.forEach(([jp, kana]) => { if (!w.some(x => x.it.jp === jp.split(/[;；]/)[0])) miss.push(`${r[0]} ${jp}（${kana}）`); }); ok(w.every(x => x.it.zh), `${r[0]}：單字缺中文`); });
 ok(miss.length === 0, `詞庫查不到 ${miss.length} 個：${miss.slice(0, 12).join('、')}`);
 
 // 3) 字幕解析

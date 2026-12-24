@@ -49,10 +49,10 @@ body:not(.nv-sub) #top .nv-crumb{font-size:var(--t-big);letter-spacing:.02em}
 /* ---------- 底列 ---------- */
 @media(max-width:768px){
   #nav{background:var(--bg);border-top:1px solid var(--line);box-shadow:none;padding:8px 10px calc(4px + var(--safeB))}
-  #nav a{color:var(--ico);font-size:.7rem;font-weight:500;gap:2px}
+  #nav a{color:var(--faint);font-size:.75rem;font-weight:500;gap:2px}
   #nav a .ni{width:auto;height:26px;font-size:var(--t-body)}
   #nav a .ni svg{width:24px;height:24px;stroke-width:1.7}
-  #nav a:hover{color:var(--ico)}
+  #nav a:hover{color:var(--faint)}
   #nav a.on,#nav a.on:hover{color:var(--text);font-weight:700}
   #nav a.on .ni{background:none}
   #main{padding-bottom:calc(var(--navH) + var(--safeB) + 28px)}
@@ -295,15 +295,15 @@ input,textarea,select{border:1px solid var(--line2);border-radius:14px;backgroun
 .rd-ncat button.on{color:var(--text);font-weight:700}
 
 /* ---------- 單字列（影片、歌曲、文章、查詞） ---------- */
-.vd-w,.sf-w{display:flex;align-items:center;gap:14px;min-height:70px;padding:2px 0;border:0;border-radius:0;background:none}
-.vd-w.on,.sf-g.on{background:var(--chip);box-shadow:0 0 0 100vmax transparent;border-radius:0}
-.vd-w .vd-wt,.sf-w .vd-wt{flex:1;min-width:0}
+.sf-w{display:flex;align-items:center;gap:14px;min-height:70px;padding:2px 0;border:0;border-radius:0;background:none}
+.sf-g.on{background:var(--chip);box-shadow:0 0 0 100vmax transparent;border-radius:0}
+.sf-w .vd-wt{flex:1;min-width:0}
 .vd-wl b{font-size:var(--t-h);font-weight:500;line-height:1.8}
 .vd-wt>span:last-child{color:var(--muted);font-size:var(--t-cap)}
 .vd-at{flex:none;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--faint);font-size:var(--t-cap);font-variant-numeric:tabular-nums}
 .vd-k{padding:0;background:none;color:var(--faint);font-weight:500}
-.vd-w .track-btn,.sf-w .track-btn,.rd-li .track-btn{background:none;padding:0;min-width:44px;color:var(--ico);font-weight:500}
-.vd-w .track-btn.on,.sf-w .track-btn.on,.rd-li .track-btn.on{color:var(--text);background:none}
+.sf-w .track-btn,.rd-li .track-btn{background:none;padding:0;min-width:44px;color:var(--ico);font-weight:500}
+.sf-w .track-btn.on,.rd-li .track-btn.on{color:var(--text);background:none}
 .rd-li{position:relative;padding:10px 0 10px 20px;border:0;border-radius:0;background:none}
 .rd-li>.lvbar{position:absolute;left:0;top:14px;height:44px}
 .rd-lih b{font-size:var(--t-h);font-weight:500;line-height:1.8}
@@ -584,25 +584,34 @@ body.nv-sub:not(:has(#main.route-me)) #nvMe{display:none!important}
 .rv-k button{text-align:left;justify-items:start}
 #main .rv-item{border:0;border-radius:0;padding:2px 0;background:none}
 .kb-ib{border:0}
-.pb .pb-act .track-btn,.vd-w .track-btn,.sf-w .track-btn{font-size:var(--t-cap)}
+.pb .pb-act .track-btn,.sf-w .track-btn{font-size:var(--t-cap)}
 
 /* ---------- 影片、歌曲：影片滿版在上、名稱在下，底部一列控制 ---------- */
 .sg-page{max-width:760px}
-.sg-stick{display:flex;flex-direction:column;margin:0 calc(-1 * var(--gut));padding:0 var(--gut) 4px;background:var(--bg)}
+.sg-stick{display:flex;flex-direction:column;margin:0 calc(-1 * var(--gut));padding:0 var(--gut) 8px;background:var(--bg)}
 .sg-stick .sg-media{order:1;margin:0 calc(-1 * var(--gut))}
-.sg-stick .sg-head{order:2;gap:10px;min-height:52px;padding:4px 0 0}
-.sg-stick .vd-now{order:3}
+.sg-stick .sg-head{order:2;gap:10px;min-height:44px;padding:4px 0 0}
+.sg-stick .sg-quick{order:3}
+.sg-stick .vd-now{order:4}
 .sg-stick .sg-yt{border-radius:0;width:100%;max-width:calc(36vh * 16 / 9)}
 @media(min-width:769px){.sg-stick .sg-yt{border-radius:20px}}
 .sg-media .sg-note{margin:0 var(--gut)}
 .sg-page .sg-head h2,.sg-page:is(.vt-word,.vt-sub) .sg-head h2{flex:1;min-width:0;margin:0;font-size:1.125rem;font-weight:700;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sg-disp{position:relative}
-.sg-quick,.vd-bar .vd-q{flex:none;gap:4px;margin:0;margin-left:auto}
-.sg-dispb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font-size:var(--t-cap);font-weight:500}
+/* V3.54.0 讀音、中文、羅馬字直接排出來：開＝填色粗體，關＝細框 */
+.sg-quick{gap:8px;margin:0}
+.sg-quick[hidden]{display:none}
+.sg-tog{flex:1;gap:8px;overflow:visible;margin:0}
+.sg-tog[hidden]{display:none}
+.sg-page .sg-tog.sg-tg button{flex:0 1 96px;min-width:0;min-height:44px;padding:0 6px;border:1px solid var(--line2);border-radius:var(--r-pill);background:none;color:var(--muted);font-size:var(--t-body);font-weight:500;white-space:nowrap}
+.sg-page .sg-tog.sg-tg button.on{border-color:var(--text);background:var(--chip);color:var(--text);font-weight:700}
+.vd-bar .vd-q{display:contents}
+.sg-stick>.sg-tog{order:3;flex:none}
+.sg-dispb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:var(--r-pill);background:none;color:var(--text);font-size:var(--t-cap);font-weight:500}
 .sg-dispb::after{content:"";width:7px;height:7px;margin-top:-4px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 .sg-moreb{min-width:40px;min-height:44px;border:0;background:none;color:var(--text)}
 .sg-moreb.on{background:var(--chip)}
-.sg-dispp,.vd-bar .vd-q .sg-dispp{left:auto;right:0;min-width:200px;padding:8px;border:0;border-radius:16px;background:var(--bg);box-shadow:0 8px 30px rgb(0 0 0 / .16)}
+.sg-dispp{left:auto;right:0;min-width:200px;padding:8px;border:0;border-radius:16px;background:var(--bg);box-shadow:0 8px 30px rgb(0 0 0 / .16)}
 :root[data-theme=dark] .sg-dispp{background:var(--chip)}
 .rd-tg button,.rd-tg button.on,.rd-tg button:not(.on){min-height:42px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--faint);font-size:var(--t-cap);font-weight:500}
 .rd-tg button.on{background:var(--chip);color:var(--text);font-weight:700}
@@ -643,25 +652,38 @@ body.nv-sub:not(:has(#main.route-me)) #nvMe{display:none!important}
 .vd-lv{margin:6px 0 0}
 .vd-lv .lvmix-bar{height:5px}
 .vd-bar{margin:0 0 2px;border-bottom:1px solid var(--line);gap:8px}
+.vd-bar .vd-cc{flex:0 1 auto;width:auto;min-width:0;margin-left:auto;text-overflow:ellipsis;padding:0 18px 0 0;border:0;border-radius:0;color:var(--muted);font-size:var(--t-cap);font-weight:500}
 .vd-bar .vd-tabs{border-bottom:0;margin:0;overflow:visible}
-.vd-now{height:74px;margin:6px 0 0;border-radius:16px}
+.vd-now{height:4.75rem;margin:6px 0 0;border-radius:16px}
+.vd-now .vd-nw{flex:none}
+.vd-nt{align-self:center;color:var(--muted);font-size:var(--t-cap)}
+.vd-ng b{font-weight:500;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
 .vd-sech{display:flex;align-items:center;gap:12px;margin:0}
 .vd-sech .flt{flex:1;min-width:0;margin:0}
 .vd-sech>.btn,.sf-act .btn{flex:none}
 .vd-list{margin:0}
-.vd-w,.sf-w{display:flex;align-items:center;gap:14px;min-height:66px;margin:0 calc(-1 * var(--gut));padding:4px var(--gut);border:0;border-radius:0}
-.vd-w.on,.sf-g.on{background:var(--chip);border-radius:0}
+.sf-w{display:flex;align-items:center;gap:14px;min-height:66px;margin:0 calc(-1 * var(--gut));padding:4px var(--gut);border:0;border-radius:0}
+.sf-g.on{background:var(--chip);border-radius:0}
 .vd-wt{flex:1}
 .vd-wt b,.sf-gb{font-size:1.125rem;font-weight:500;line-height:1.7}
 .vd-wt>span:last-child{color:var(--muted);font-size:var(--t-cap)}
 .vd-k{border:0;padding:0;color:var(--faint);font-size:var(--t-cap);font-weight:400}
 .vd-at{min-width:44px;padding:0;border:0;background:none;color:var(--faint);font-size:var(--t-cap);font-weight:500}
-.vd-w .track-btn,.sf-w .track-btn,.pb .pb-act .track-btn{flex:none;width:40px;min-width:40px;min-height:44px;margin:0 -8px 0 0;padding:0;border:0;background:none;color:var(--ico);font-size:0}
-:is(.vd-w,.sf-w,.pb-act) .track-btn::before{content:"＋";font-size:1.375rem;font-weight:400;line-height:1}
-:is(.vd-w,.sf-w,.pb-act) .track-btn.on::before{content:"✓";font-size:1.125rem}
-:is(.vd-w,.sf-w,.pb-act) .track-btn.on{color:var(--text)}
-.sf-g{margin:0 calc(-1 * var(--gut));padding:10px var(--gut);border-bottom:1px solid var(--line);border-radius:0}
+.sf-w .track-btn,.pb .pb-act .track-btn{flex:none;width:40px;min-width:40px;min-height:44px;margin:0 -8px 0 0;padding:0;border:0;background:none;color:var(--ico);font-size:0}
+:is(.sf-w,.pb-act) .track-btn::before{content:"＋";font-size:1.375rem;font-weight:400;line-height:1}
+:is(.sf-w,.pb-act) .track-btn.on::before{content:"✓";font-size:1.125rem}
+:is(.sf-w,.pb-act) .track-btn.on{color:var(--text)}
+.sf-g{margin:0 calc(-1 * var(--gut));scroll-margin-top:var(--sg-stick-h,0px);padding:10px var(--gut);border-bottom:1px solid var(--line);border-radius:0}
 .sf-w{min-height:58px;margin:0;padding:2px 0}
+.sf-g.vb{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 8px;padding-top:4px;padding-bottom:4px}
+.sf-g.vb>.vd-at{min-height:50px;align-self:start;text-align:left}
+.vb .sf-w{min-height:50px;gap:12px}
+.vb .vd-wt{flex-flow:row wrap;align-items:baseline;gap:0 10px}
+.vb .vd-wl{min-width:64px}
+.vb .vd-wt>span:last-child{flex:1 1 84px;line-height:1.4}
+.vb .sf-w>.rd-say{flex:none;width:40px;min-width:40px;margin:0 -8px 0 0}
+.sf-g.vb.on>.vd-at{color:var(--text);font-weight:700}
+.vd-list.long .sf-g{content-visibility:auto;contain-intrinsic-size:auto 200px}
 .sf-h{gap:10px}
 .sf-h .vd-at{min-width:38px;text-align:left}
 .sf-l{font-weight:500}
@@ -959,3 +981,35 @@ body.nv-sub:not(:has(#main.route-me)) #nvMe{display:none!important}
 .jp-node.here{border-color:var(--text);background:var(--text);color:var(--bg)}
 .jp-node.here small{color:var(--bg)}
 .ch .cov+.rows{margin-top:14px}
+
+/* V3.54.0 左右滑字卡（js/swipe.js）：卡片裡每一層都讓給左右滑；滑動時卡片上方寫出這一滑代表什麼 */
+.sw{position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:transform}
+.sw *{touch-action:inherit}
+.sw.sw-all{touch-action:pinch-zoom}
+.sw[data-tag]::after{content:attr(data-tag);position:absolute;z-index:2;top:16px;right:16px;padding:4px 14px;border-radius:999px;background:var(--text);color:var(--bg);font-size:var(--t-body);font-weight:700;pointer-events:none}
+.sw[data-to=r]::after{right:auto;left:16px}
+
+/* V3.54.0 五十音字卡：發音鍵在字旁邊，筆順圖右邊放選字和重播；練習中底部分頁是收起來的，按鈕貼到最下面，不要蓋住卡片 */
+.ac-card.kn{gap:8px;padding:14px 12px}
+.ac-kh{display:flex;align-items:center;justify-content:center;gap:8px;padding-left:56px}
+.ac-kh .ac-say{position:static;flex:none;width:48px;height:48px}
+.ac-card.kn .ac-jp{line-height:1.35}
+.ac-card.kn .ac-zh{font-size:1.125rem}
+.ac-card.kn [data-stk]{display:grid;grid-template-columns:auto 96px;grid-template-rows:1fr 1fr;align-items:center;justify-content:center;gap:4px 12px;max-width:none;min-height:164px;margin:0}
+.ac-card.kn .stk-v{grid-column:1;grid-row:1/3}
+.ac-card.kn .stk-svg{width:min(168px,44vw);height:min(168px,44vw)}
+.ac-card.kn .stk-tabs{grid-column:2;grid-row:1;align-self:end;flex-wrap:nowrap;margin:0}
+.ac-card.kn .stk-f{grid-column:2;grid-row:2;align-self:start;gap:4px 8px;margin:0;line-height:1.3}
+@media(max-width:768px){body:has(.ac) :is(.ac-dock,.ac-end .ac-btns){bottom:calc(8px + var(--safeB))}}
+@media(max-height:600px){.ac-step>.ac-t,.ac .ac-t{display:none}}   /* 很矮的手機：頂列已經寫了在練什麼，位置留給卡片 */
+
+/* V3.54.0 歌曲、影片底部那一列：窄螢幕或大字時縮小間距和字，不要超出畫面 */
+.sg-page .sg-ctl .sg-ctl-row:first-child :is(.btn,.sg-b,.sg-time){font-size:min(var(--t-body),4.6vw)}
+@media(max-width:399px){
+.sg-page .sg-ctl .sg-ctl-row:first-child{gap:4px}
+.sg-page .sg-ctl .sg-ctl-row:first-child .btn{padding:0 10px}
+.sg-page .sg-ctl .sg-ctl-row:first-child .sg-rate1{min-width:44px;padding:0}
+}
+@media(max-width:359px){
+.sg-page .sg-ctl .sg-ctl-row:first-child .btn{padding:0 7px}
+}

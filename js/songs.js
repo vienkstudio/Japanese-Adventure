@@ -638,12 +638,12 @@
       ${s.cover ? `<p class="sg-sub muted" lang="ja">🎤 翻唱：${esc(s.cover.by || '（未知）')}${s.cover.orig ? `・原曲 ${esc(s.cover.orig)}` : ''}</p>` : ''}
       <p class="rd-warn sg-twarn" role="status" hidden></p>
       <!-- V3.41.0（介面對照 P1⑦）播放頁預設只露 ▶、速度、練完這首、讀音、中文、⋯；其他收進「⋯ 更多」 -->
-      <!-- V3.48.0 讀音、中文、羅馬字收進「顯示 ▾」；循環收成一顆「重複這句」放進 ⋯ -->
-      <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}><div class="sg-disp"><button type="button" class="sg-dispb" aria-expanded="false" aria-controls="sgDisp">顯示</button>
-        <div class="rd-tg sg-tg sg-dispp" id="sgDisp" role="group" aria-label="顯示" hidden>
+      <!-- V3.54.0 讀音、中文、羅馬字直接排出來（收在「顯示 ▾」裡太難找）；循環收成一顆「重複這句」放進 ⋯ -->
+      <div class="sg-quick" ${hasLyrics ? '' : 'hidden'}>
+        <div class="rd-tg sg-tg sg-tog" role="group" aria-label="${W.line}要顯示什麼">
         <button type="button" data-t="y" aria-pressed="${!!P.y}" class="${P.y ? 'on' : ''}">讀音</button>
         <button type="button" data-t="z" aria-pressed="${!!P.z}" class="${P.z ? 'on' : ''}">中文</button>
-        <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button></div></div>
+        <button type="button" data-t="r" aria-pressed="${!!P.r}" class="${P.r ? 'on' : ''}">羅馬字</button></div>
         <button type="button" class="sg-moreb" aria-expanded="false" aria-label="更多控制">⋯</button></div>
       <div class="sg-more" hidden>
       ${s.demo ? '' : `<button type="button" class="btn ghost sm sg-edit">${vd ? '📋 換字幕' : '✏️ 編輯歌曲'}</button>`}
@@ -686,7 +686,7 @@
       </div>
     </div>`;
     V.root = el.querySelector('.sg-page');
-    if (!vd) { const hd = V.root.querySelector('.sg-head'), qk = V.root.querySelector('.sg-quick'); if (hd && qk) hd.appendChild(qk); }   // V3.52.0 歌名和「顯示、⋯」同一列
+    if (!vd) { const hd = V.root.querySelector('.sg-head'), qk = V.root.querySelector('.sg-quick'); if (hd && qk) hd.after(qk); }   // V3.54.0 顯示開關自成一列，跟影片、歌名一起留在上面
     { const top = document.getElementById('top'), stk = V.root.querySelector('.sg-stick'), fit = () => { if (!V.root.isConnected) return; V.root.style.setProperty('--sg-top', (top && getComputedStyle(top).position !== 'static' ? top.offsetHeight : 0) + 'px'); V.root.style.setProperty('--sg-stick-h', ((stk ? stk.offsetHeight : 0) + (top ? top.offsetHeight : 0)) + 'px'); };
       fit(); if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(stk); if (top) ro.observe(top); V.ro = ro; } }   // V3.43.3 影片與標題黏在頂列下方
     const $ = q => V.root.querySelector(q);
@@ -753,7 +753,6 @@
     { const more = $('.sg-more'), mb = $('.sg-moreb'), r2 = $('.sg-row2'); if (r2 && more) more.querySelector('.sg-more2').appendChild(r2);
 
       if (mb) mb.onclick = () => { more.hidden = !more.hidden; mb.setAttribute('aria-expanded', String(!more.hidden)); mb.classList.toggle('on', !more.hidden); };
-      const db = $('.sg-dispb'), dp = $('.sg-dispp'); if (db && dp) db.onclick = () => { dp.hidden = !dp.hidden; db.setAttribute('aria-expanded', String(!dp.hidden)); };
       const r1 = $('.sg-rate1'); if (r1) r1.onclick = () => { const bs = [...V.root.querySelectorAll('[data-rate]')], k = bs.findIndex(x => x.classList.contains('on')), nx = bs[(k + 1) % bs.length]; nx.click(); r1.textContent = nx.dataset.rate + '×'; }; }
     V.root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(V, b.dataset.mode));
     $('.sg-play').onclick = () => {
@@ -831,7 +830,7 @@
   function fitLines(V) {
     const n = V.s.lines.length; if (!isV(V.s)) return;
     V.root.querySelectorAll('.sg-quick,.sg-modes,.sg-more .sg-tg,.sg-row2').forEach(x => { x.hidden = !n && !x.classList.contains('vd-q'); });
-    V.root.querySelectorAll('.vd-q [data-t]').forEach(x => { x.hidden = !n; });   // 影片：顯示 ▾ 一直在，沒字幕時只剩「畫面字幕」
+    V.root.querySelectorAll('.sg-tog').forEach(x => { x.hidden = !n; });   // 影片：貼了字幕才有讀音、中文、羅馬字可以切
     if (!n) V.$('.sg-more').hidden = true;
     const b = V.$('.sg-trb'), z = V.$('.vd-none'); if (b) b.hidden = !noZh(V.s); if (z) z.hidden = !!n;
   }
@@ -866,7 +865,7 @@
     const t = P2.time();
     const tm = V.$('.sg-time'); if (tm) tm.textContent = V.mode === 'mark' ? fmt(t) : fmt(t).replace(/\.\d$/, '');
     if (V.mode !== 'mark') setCur(V, curFromTime(V, t));
-    if (V.W && V.W.long) followWords(V);
+    if (V.W && (V.W.long || V.W.beats)) followWords(V);
     if (P2.playing() && V.lastT != null && t > V.lastT && t - V.lastT < 2) { V.heard = (V.heard || 0) + (t - V.lastT); if (V.heard >= 3) V.listened = true; }   // 真的有播出聲音（時間有前進）累積 3 秒才算聽過；音源壞掉不算
     V.lastT = t;
     if (V.onTick) V.onTick(t);
@@ -1049,8 +1048,9 @@
   function drawFilmWords(V) {
     const box = V.$('.sg-vocab'); if (!box || !Reader.vocabList) return;
     const s = V.s, on = byLine(V), src = WD(s).src;
-    V.W = null; V.root.classList.toggle('sf-on', on);
-    { const b = V.$('[data-vp="word"]'); if (b) b.textContent = on ? '單字文法' : '單字'; }
+    V.W = on ? null : V.WB || null;   // 內建影片的清單由 js/videos.js 畫，放在 V.WB
+    V.root.classList.toggle('sf-on', on);
+    { const b = V.$('[data-vp="word"]'); if (b) b.textContent = on || s.mix ? '單字文法' : '單字'; }
     if (!on) { box.innerHTML = ''; return; }
     if (TABOF(V) !== 'word') return;   // 打開分頁才算
     const texts = s.lines.map(l => l.jp), sys = window.GrammarUI && GrammarUI.now();
@@ -1073,28 +1073,32 @@
     const F = [['all', '全部', all], ['mine', mine.join('・'), all.filter(it => mine.includes(it.lv))], ['gram', '文法', [...gram.values()]]].filter(x => x[0] === 'all' || x[2].length);
     let k = 'all'; try { k = localStorage.getItem('jpq.song.f') || 'all'; } catch (e) { } if (!F.some(x => x[0] === k)) k = 'all';
     const now = F.find(x => x[0] === k)[2], study = words.filter(it => now.includes(it));
-    const row = r => `<div class="sf-w">${Learn.bar(r.it.lv, r.it.id)}<span class="vd-wt"><span class="vd-wl">${r.k === 'g' ? `<button type="button" class="sf-gb" data-gid="${esc(r.id)}"${r.ref ? ' data-gref="1"' : ''} lang="ja">${esc(r.it.jp)}</button>` : `<b lang="ja">${JPText.ruby(r.it.jp, r.it.kana)}</b>`}${r.k === 'w' ? '' : `<span class="vd-k">${r.k === 'g' ? '文法' + (r.ref ? '・參考' : '') : '片語'}</span>`}</span><span>${esc(r.it.zh)}</span></span>${r.k === 'g' ? '' : `<button type="button" class="rd-say" data-sp="${esc(r.it.jp)}" aria-label="聽 ${esc(r.it.jp)}">${App.ico('speaker')}</button>`}${App.trackBtn(r.it, true)}</div>`;
-    box.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-sf aria-label="顯示哪些單字和文法">${F.map(x => `<option value="${x[0]}"${x[0] === k ? ' selected' : ''}>${x[1]} ${x[2].length} 個</option>`).join('')}</select><span class="sf-act">${study.length ? `<button type="button" class="btn sm primary" data-study>背 ${Math.min(6, study.length)} 個字</button>` : ''}<button type="button" class="btn sm" data-all>全部加入</button></span></div>`
+    const row = wordRow;
+    box.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-sf aria-label="顯示哪些單字和文法">${F.map(x => `<option value="${x[0]}"${x[0] === k ? ' selected' : ''}>${x[1]} ${x[2].length} 個</option>`).join('')}</select><span class="sf-act">${study.length ? `<button type="button" class="btn sm" data-study>背 ${Math.min(6, study.length)} 個字</button>` : ''}<button type="button" class="btn sm" data-all>全部加入</button></span></div>`
       + lines.map((R, i) => { R = R.filter(pick[k]); if (!R.length && k !== 'all') return ''; const l = s.lines[i], zh = l.zh || autoZh(V, i);
         return `<section class="sf-g" data-l="${i}"><div class="sf-h"><button type="button" class="vd-at" data-jump="${i}" aria-label="從第 ${i + 1} 句播放">${l.t == null ? i + 1 : fmt(l.t).replace(/\.\d$/, '')}</button><div class="sf-l" lang="ja">${Reader.tokensHTML(V.tokens[i], i)}</div></div>${zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(zh)}</div>` : ''}${R.map(row).join('')}</section>`; }).join('');
     const els = [...box.querySelectorAll('.sf-g')]; V.W = { els, at: els.map(x => +x.dataset.l), on: -2, long: els.length > 200 }; box.classList.toggle('long', V.W.long);
     box.querySelector('[data-sf]').onchange = e => { try { localStorage.setItem('jpq.song.f', e.target.value); } catch (x) { } drawVocab(V); followWords(V); };
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
     { const b = box.querySelector('[data-study]'); if (b) b.onclick = () => Reader.study(study, { route: WD(s).route, params: { id: s.id }, label: '回影片' }); }
-    box.querySelector('[data-all]').onclick = () => {
-      const add = now.filter(it => !Tracker.has(it.id)); if (!add.length) return toast('都已經在複習裡了');
-      const go = () => { let n = 0; add.forEach(it => { if (Tracker.add(it, true)) n++; }); markTracked(V); toast(`📌 已加入 ${n} 個到複習`, 'ok'); };
-      if (add.length > 30) App.modal(`<h2>把 ${add.length} 個都加入複習？</h2><p class="muted">一次加很多，之後每天要複習的也會變多。</p>`, [{ label: '取消' }, { label: '加入', cls: 'primary', onClick: go }]); else go();
-    };
+    box.querySelector('[data-all]').onclick = () => addAll(V, now);
     followWords(V);
+  }
+  // 單字文法的一列：左邊直線＝級數、讀音在漢字上、中文、🔊、＋（內建影片也用這一列）
+  const wordRow = r => `<div class="sf-w">${Learn.bar(r.it.lv, r.it.id)}<span class="vd-wt"><span class="vd-wl">${r.k === 'g' ? `<button type="button" class="sf-gb" data-gid="${esc(r.id)}"${r.ref ? ' data-gref="1"' : ''} lang="ja">${esc(r.it.jp)}</button>` : `<b lang="ja">${JPText.ruby(r.it.jp, r.it.kana)}</b>`}${r.k === 'w' ? '' : `<span class="vd-k">${r.k === 'g' ? '文法' + (r.ref ? '・參考' : '') : '片語'}</span>`}</span><span>${esc(r.it.zh)}</span></span>${r.k === 'g' ? '' : `<button type="button" class="rd-say" data-sp="${esc(r.it.jp)}" aria-label="聽 ${esc(r.it.jp)}">${App.ico('speaker')}</button>`}${App.trackBtn(r.it, true)}</div>`;
+  function addAll(V, list) {
+    const add = list.filter(it => !Tracker.has(it.id)); if (!add.length) return toast('都已經在複習裡了');
+    const go = () => { let n = 0; add.forEach(it => { if (Tracker.add(it, true)) n++; }); markTracked(V); toast(`📌 已加入 ${n} 個到複習`, 'ok'); };
+    if (add.length > 30) App.modal(`<h2>把 ${add.length} 個都加入複習？</h2><p class="muted">一次加很多，之後每天要複習的也會變多。</p>`, [{ label: '取消' }, { label: '加入', cls: 'primary', onClick: go }]); else go();
   }
   // 這一句沒有列出的單字時，停在前一組
   function nearIndex(at, i) { let g = -1; at.forEach((x, k) => { if (x <= i) g = k; }); return g; }
   function followWords(V) {
     const W = V.W; if (!W || TABOF(V) !== 'word') return;
-    const g = V.cur < 0 ? -1 : nearIndex(W.at, V.cur);
-    if (W.cur !== V.cur) { W.cur = V.cur; W.els.forEach((x, k) => x.classList.toggle('on', k === g && W.at[g] === V.cur)); }
-    if (g < 0 || V.P.follow === false || Date.now() - (V.held || 0) < 8000) return;
+    const cur = W.beats ? nearIndex(W.beats, V.P2.time() + 0.3) : V.cur;   // 內建影片沒有台詞，用「第幾組」代替「第幾句」
+    const g = cur < 0 ? -1 : nearIndex(W.at, cur);
+    if (W.cur !== cur) { W.cur = cur; W.els.forEach((x, k) => x.classList.toggle('on', k === g && W.at[g] === cur)); }
+    if (g < 0 || V.P.follow === false || Date.now() - (V.held || 0) < 8000 || (W.beats && W.on < 0 && !V.P2.playing())) return;   // 還沒播就不要捲
     const el = W.els[g];
     if (W.on !== g) { W.on = g; W.t = Date.now(); }
     // 很長的清單還沒畫到的組別高度是估的，捲過去位置會跑掉：換句後 1.5 秒內每次計時都再對準
@@ -1244,5 +1248,5 @@
     App.showResult({ title: '看完了！', stars, gained: r && r.gained, note: `<span class="muted">${tips.length ? `想拿更多星：${tips.join('、')}。` : '聽、查、說都做到了，很棒！'}</span>`, back: W.back, ok: '繼續看' });
   }
 
-  window.Songs = { player: playerOf, nearIndex, tabShown, view: songView, put: putSong, del: delSong, DEMO, HOT, importHot: importHotX, hotRow, get: getSong, ytId: LinkImport.youtubeID, list: songIndex, last };
+  window.Songs = { player: playerOf, nearIndex, tabShown, wordRow, addAll, follow: followWords, view: songView, put: putSong, del: delSong, DEMO, HOT, importHot: importHotX, hotRow, get: getSong, ytId: LinkImport.youtubeID, list: songIndex, last };
 })();

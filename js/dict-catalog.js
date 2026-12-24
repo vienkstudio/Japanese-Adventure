@@ -90,6 +90,18 @@
     const rows=await records(matches.slice(0,Math.min(limit>=40?150:60,limit*3)));
     return rows.sort((a,b)=>rank(a)-rank(b)||a.jp.length-b.jp.length).slice(0,limit);
   }
+  // 變化後的動詞・形容詞 → 原形（売り切れました → 売り切れる）。原形和輸入的第一個字相同，只讀同一片索引。
+  async function bases(value, limit=3) {
+    const D=window.Deinflect;if(!D)return [];
+    const q=normalize(D.clean(value)), seen=new Set(), refs=[];
+    if(!q)return [];
+    for(const row of await get('index',bucket(q)))if(row[3]<=1 && D.starts(q,row[0]))refs.push(row);
+    refs.sort((a,b)=>b[0].length-a[0].length);
+    const rows=(await records(refs.slice(0,24))).sort((a,b)=>rank(a)-rank(b));
+    const hits=D.find(q,rows.map(w=>({jp:w.key,name:w.jp,lv:w.lv,kana:'',pos:w.pos,grp:w.grp,zh:w.zh,w}))), max=hits.length?hits[0].s.length:0;
+    const top=hits.filter(h=>h.s.length===max), usual=top.filter(h=>h.w.w.common && !h.w.w.work);
+    return (usual.length?usual:top).filter(h=>!seen.has(h.w.w.jp) && seen.add(h.w.w.jp)).slice(0,limit).map(h=>({...h.w.w,via:h.zh,state:h.state}));
+  }
   // 沒有完整詞條的品名／整句，另回傳其中可辨識的詞；不冒充完整品名命中。
   async function searchParts(value, limit=12) {
     const full=normalize(value), q=full.slice(0,240);
@@ -221,5 +233,5 @@
     }
     return out;
   }
-  window.DictCatalog={search,searchParts,forText,normalize,bucket};
+  window.DictCatalog={search,bases,searchParts,forText,normalize,bucket};
 })();

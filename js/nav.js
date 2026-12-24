@@ -188,6 +188,7 @@
     if (name === 'menu') return G('travel');
     if (name === 'drill-run') return G('drill');
     if (name === 'kb-run') return G('dict');
+    if (name === 'boot-play' && p.m === 'shadow') return G('drill', { tool: Object.assign({}, byId('boot'), { name: '跟著念', icon: '🎤' }) });
     if (/^(boot|boot-play)$/.test(name)) return G('drill', T('boot'));
     if (name === 'kb' && p.sc) return G('exam', { sub: p.t || '主題' });
     if (/^(kb|kb-page|mind|mind3d|tree)$/.test(name) || (name === 'lookup' && /^(gram|keigo)$/.test(p.view || ''))) return G('dict');

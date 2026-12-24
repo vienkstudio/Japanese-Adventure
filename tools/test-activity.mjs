@@ -172,6 +172,10 @@ ok(its.length === 3 && its.every(x => x.id && x.jp && x.type), 'ids 解析成 it
   const [it] = await Activity.items(['v:食べる'], { lv: 'N5' });
   const own = it && (it.ex || []).find(e => e.own);
   ok(own && own.jp === '昨日すしを食べた。' && own.w === '食べ' && own.from === '測試文章', 'item 第一個例句是原句：' + JSON.stringify(it && it.ex));
+  // V3.54.0 五十音：發音鍵在字旁邊（不會被底部按鈕蓋住），讀音只寫一次
+  { const h = Activity.card({ id: 'kana:あ', type: 'kana', jp: 'あ・ア', kana: 'あ', romaji: 'a', zh: '讀音 a（諧音：啊）', emoji: '🎤' }, { face: 'back' });
+    ok(/<div class="ac-kh"><p class="ac-jp[^>]*>あ<\/p><button[^>]*class="ac-say"/.test(h) && h.split('ac-say').length === 2, '五十音卡：發音鍵要在字旁邊，而且只有一顆');
+    ok(!/ac-ro/.test(h) && h.split('讀音').length === 2 && /data-stk="あ・ア"/.test(h), '五十音卡：讀音只寫一次，筆順圖要在'); }
   const back = Activity.card(it, { face: 'back', ex: false }), front = Activity.card(it, { face: 'front' });
   ok(/原句：.*<b>食べ<\/b>/.test(back) && /出自《測試文章》/.test(back) && !/ac-hint/.test(back), '答案面顯示原句（標粗、出處，不重複 hint）');
   ok(/ac-exf/.test(front) && /<b>食べ<\/b>/.test(front), '正面附原句情境');

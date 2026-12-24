@@ -1094,7 +1094,6 @@ body.ob-mode:has(.welcome) #main{display:grid;align-items:center;min-height:100s
 .sg-dispb{border:1px solid var(--hair);background:var(--card);border-radius:999px;padding:0 14px;min-height:44px;font:inherit;color:var(--text);cursor:pointer}
 .sg-dispp{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:flex;flex-wrap:wrap;gap:6px;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:8px;box-shadow:var(--shadow);min-width:220px}
 .sg-dispp[hidden]{display:none}
-.vd-ccl{display:flex;align-items:center;gap:6px;width:100%;font-size:var(--fs-sm);color:var(--muted)}
 .sg-rep[aria-pressed=true]{background:color-mix(in srgb,var(--pri) 14%,var(--card));border-color:var(--pri)}
 .sg-moreb.on,.sg-moreb[aria-expanded=true]{background:color-mix(in srgb,var(--pri) 15%,var(--card))!important;color:var(--text)!important}
 /* V3.48.0 照參考圖：分頁是一條淺色分段鈕；開著的那格是淺底白卡 */

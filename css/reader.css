@@ -366,8 +366,6 @@ input[type=file].rd-in{padding:8px}
 .sg-ctl:has(.sg-back5) .sg-ctl-row{gap:6px}
 .sg-ctl .sg-back5~.sg-finish{margin-left:auto;padding:8px 14px}
 .sg-page.vt-word :is(.vd-sub,.sg-quick,.sg-more,.sg-trb,.sg-help,.sg-gsum,.sg-lyr,.sg-recs),.sg-page.vt-sub :is(.vd-words,.sg-vocab){display:none}
-.vd-w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-2);align-items:center;padding:var(--sp-2) var(--sp-1);border-bottom:1px solid var(--line)}
-.vd-w.on{background:var(--warn-t);border-radius:var(--r-m)}
 .vd-at{min-width:72px;min-height:44px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
 .vd-wt{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .vd-wt b{font-size:var(--fs-lg);line-height:1.7}
@@ -380,9 +378,7 @@ input[type=file].rd-in{padding:8px}
 .rd-tg button.on{background:color-mix(in srgb,var(--pri) 15%,var(--card));color:var(--text);border-color:color-mix(in srgb,var(--pri) 55%,transparent)}   /* V3.48.0 開著的狀態用淺色，珊瑚色只給主按鈕 */
 /* V3.48.0 照參考圖：影片下面是級數五色條；單字｜字幕 和 顯示 ▾、⋯ 同一列；字幕字大、中文在下 */
 .vd-lv{margin:var(--sp-2) 0 0}.vd-lv .lvmix-bar{width:120px;height:8px}
-.vd-bar .vd-q{margin:0 0 0 auto;flex:none;gap:6px}
-.vd-bar .vd-q .sg-dispp{left:auto;right:0}
-.sg-page.vd-page.vt-word .vd-bar .sg-quick{display:flex}
+.sg-page.vd-page.vt-word .vd-bar .sg-quick{display:contents}
 .sg-page.vd-page.vt-word .sg-more:not([hidden]){display:block}
 .vd-page .sg-no{width:auto;height:auto;min-width:28px;min-height:44px;border:0;background:none;color:var(--muted);font-size:var(--fs-xs);font-weight:600;padding:0}
 .vd-page .sg-line.on .sg-no{background:none;color:var(--pri-d)}
@@ -399,7 +395,6 @@ input[type=file].rd-in{padding:8px}
 .vd-sech .m-sel{width:auto;min-height:44px;border-radius:var(--r-pill)}
 .vd-wl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
 .vd-k{font-size:var(--fs-xs);font-weight:700;color:var(--muted);border:1px solid var(--line2);border-radius:var(--r-pill);padding:0 8px;line-height:1.7}
-.vd-w{content-visibility:auto;contain-intrinsic-size:auto 78px}
 .vd-nw rt{font-size:.5em;color:var(--muted);font-weight:400}
 .vd-nw small{color:var(--muted);font-size:max(13px,.85rem)}
 /* V3.50.0 影片的單字文法：一句一組，跟著播放捲 */
