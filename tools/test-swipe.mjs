@@ -31,8 +31,15 @@ const F = rd('js/activities/flashcard.js'), P = rd('js/practice.js'), H = rd('in
 ok(/<script src="js\/swipe\.js">/.test(H) && rd('sw.js').includes('./js/swipe.js'), 'swipe.js 要跟著外殼載入，離線也有');
 ok(!/onpointer(down|move|up)/.test(F + P), '字卡不能再各寫各的滑動');
 ok((F.match(/App\.swipe\(/g) || []).length >= 2 && /App\.swipe\(/.test(P), '今日練習、背單字、字卡頁都要能滑');
-ok(/App\.swipe\(card, \{ tags: \['要學', '會了'\], left: \(\) => rate\(false\), right: \(\) => rate\(true\) \}\)/.test(P) && /const rate = [\s\S]{0,300}Learn\.record\(/.test(P), '字卡頁也要右滑會了、左滑要學，而且要記錄');
+ok(/App\.swipe\(card, \{ tags: \['要學', '會了'\], left: \(\) => rate\(false\), right: \(\) => rate\(true\) \}[,)]/.test(P) && /const rate = [\s\S]{0,300}Learn\.record\(/.test(P), '字卡頁也要右滑會了、左滑要學，而且要記錄');
 ok(!/pointerdown'/.test(rd('js/stroke.js')), '從卡片裡的筆順圖開始滑也要能換卡');
+ok((F.match(/\}, (peekNext|nextCard)\)/g) || []).length === 3 && /list\.length > 1 \? \(\) => faceHTML\(/.test(P), '拖動時，下一張要墊在後面');
+/* 水彩插圖（js/wash.js）：全自製、離線可用；配得到的詞要配對，配不到的畫風景 */
+{ const w = { console, App: {} }; w.window = w; vm.createContext(w); vm.runInContext(rd('js/wash.js'), w); const W = w.App.washOf;
+  [['水', 'water'], ['水果', 'apple'], ['沒問題；不要緊', 'ok'], ['茶色', 'brown'], ['冷的（天氣）', 'snow'], ['年輕的', ''], ['鬧鐘', 'clock'], ['電車', 'train'], ['車站', 'train'], ['家兄', 'man'], ['廁所', 'toilet']].forEach(([z, k]) => ok(W({ zh: z }) === k || (z === '年輕的' && W({ zh: z }) !== 'calendar'), `「${z}」配圖要是 ${k}，現在是 ${W({ zh: z })}`));
+  w.App.washPics.forEach(k => { const h = w.App.wash(k); ok(h.includes(`data-w="${k}"`) && !/NaN|undefined/.test(h), `插圖 ${k} 畫壞了`); });
+  ok(!/<image|https?:|url\((?!#)/.test(w.App.wash('rice')), '插圖不能連外部圖檔');
+  ok((rd('index.html').match(/js\/wash\.js/g) || []).length >= 2, '練習頁和字卡頁都要載入 wash.js'); }
 ok(!/太快了/.test(F), '滑太快也要換卡，不能擋下來');
 ok(/\.sw\{[^}]*touch-action:pan-y/.test(css) && /\.sw \*\{[^}]*touch-action:inherit/.test(css), '卡片裡面每一層都要讓給左右滑（卡片有 overflow:hidden，只設外層不保險）');
 console.log(fail ? `✗ test-swipe：${pass} 通過，${fail} 失敗` : `✓ test-swipe：${pass} 通過，0 失敗`);

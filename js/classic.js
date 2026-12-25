@@ -149,10 +149,10 @@
   // 50 音小考（獨立頁，PathExtra 用；依賴 kana-data.js、js/kana-lesson.js 由 index.html 的 Home.lazy 載入）
   App.register('kana-quiz', {
     title: '假名測驗', icon: '✏️', nav: false, navParent: 'path',
-    render(el) {
+    render(el, p) {
       if (!window.KanaLesson || !KanaLesson.quiz) { el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>'; return; }
       el.innerHTML = '<section class="kq"><h1 class="vh">五十音小考</h1><div id="kqBox"></div></section>';
-      KanaLesson.quiz(el.querySelector('#kqBox'));
+      KanaLesson.quiz(el.querySelector('#kqBox'), { pool: p && p.qp || (p && p.rows ? 'set' : ''), rows: p && p.rows, sc: p && p.sc });
     }
   });
 })();

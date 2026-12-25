@@ -12,6 +12,8 @@
   const arr = a => Array.isArray(a) ? a : [];
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   const loadSC = () => window.SCENES ? Promise.resolve() : SC.reduce((p, s) => p.then(() => App.loadScript(s).catch(() => { })), Promise.resolve());
+  const loadScene = () => window.ShopScene ? Promise.resolve() : App.loadScript('js/shop-scene.js');   // 店內插畫與店員
+  const bgOfScene = id => { const W = window.WORLD, w = /^w:/.test(id) && W && W.shops && W.shops[id.slice(2)]; return w ? ShopScene.bgOf(w) : ShopScene.bgFor(String(id).replace(/^p:/, '')); };
   const loadPeople = keys => !keys.length || window.TRAVEL_PEOPLE ? Promise.resolve() : App.loadScript('data/travel-people.js').catch(() => { });
   // 冒險世界店家的多輪對話：載入店家所在地區的資料檔
   const loadShops = ids => !ids.length ? Promise.resolve() : App.loadScript('data/world/index.js').catch(() => { }).then(() => {
@@ -28,7 +30,7 @@
     available: st => ['scenes', 'shops', 'people'].some(k => arr(st.params && st.params[k]).length > 0),
     start(el, ctx) {
       const p = ctx.params, esc = ctx.esc, noVoice = ctx.voice === false;
-      return loadSC().then(() => loadShops(arr(p.shops))).then(() => loadPeople(arr(p.people))).then(() => new Promise(resolve => {
+      return Promise.all([loadSC(), loadScene()]).then(() => loadShops(arr(p.shops))).then(() => loadPeople(arr(p.people))).then(() => new Promise(resolve => {
         const ws = shopScenes(arr(p.shops)), ps = peopleScenes(arr(p.people)), all = arr(window.SCENES).concat(ws, ps);
         let scs = arr(p.scenes).map(id => all.find(s => s.id === id)).filter(Boolean).concat(ws, ps);
         if (p.shopFirst && ws.length) {   // 場景主流程第 1 步：用店家完整對話（不和「更多練習」重複）
@@ -37,7 +39,7 @@
         }
         const ds = shuf(scs.flatMap(sc => arr(sc.dialogues).filter(d => arr(d.steps).some(goodOf)).map(d => ({ sc, d })))).slice(0, p.dialogs || 1);
         if (!ds.length) return resolve({ results: [] });
-        const steps0 = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => Object.assign({ sc: sc.name, icon: sc.icon, title: d.title }, s)));
+        const steps0 = ds.flatMap(({ sc, d }) => d.steps.filter(goodOf).map(s => { const np = [s].concat(arr(d.steps)).find(x => x.speaker !== '你') || {}; return Object.assign({ sc: sc.name, icon: sc.icon, title: d.title, bg: bgOfScene(sc.id), npc: { who: np.speaker || '店員', emoji: np.emoji || '' } }, s); }));
         // V3.36.5 鑑別度：萬用應答不出題（auto）、兩個正解定一個目標（goal）、不相干寒暄換成同場景別句的回答
         const replyPool = ds.flatMap(({ sc }) => arr(sc.dialogues).flatMap(d => arr(d.steps).flatMap(x => arr(x.choices).filter(c => c.correct))));
         const steps = steps0.map(s => { const t = App.tuneChoices ? App.tuneChoices(s, replyPool) : { opts: arr(s.choices), goal: '', auto: null }; return Object.assign({}, s, { choices: t.opts, goal: t.goal, auto: t.auto }); });
@@ -63,7 +65,12 @@
         const total = steps.filter(s => !s.auto).length + listenAt.size;
         const said = [];
         let k = 0, done = 0;
-        const head = s => `<p class="ac-ask">${esc((s.icon || '') + ' ' + (s.sc || ''))}${s.title ? '・' + esc(s.title) : ''}</p>`;
+        // 對話發生在店裡：店員站在櫃台後面說話，你的回答出現在同一個場景；說過的句子留到最後「看整段對話」
+        const say1 = (x, hide) => `<div class="ss-b${/^（/.test(x.jp || '') ? ' note' : ''}"><div class="sc-b">${hide === true ? '<b class="sc-hid">（先聽，看不到字）</b>' : `<b class="jp" lang="ja">${App.ruby(x.jp, aid && x.kana)}</b>${ro && roOf(x) ? `<i class="sc-ro">${esc(roOf(x))}</i>` : ''}${hide !== 'zh' && x.zh ? `<button type="button" class="sc-hint" aria-label="看中文" title="看中文">💡</button><span class="sc-z" hidden>${esc(x.zh)}</span>` : ''}`}</div>
+          <button type="button" class="sc-say" data-say="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button></div>`;
+        const me1 = o => `<p class="ss-me" lang="ja">${App.ruby(o.jp, aid && o.kana)}</p>`;
+        const scene = (s, hide, me) => ShopScene.html({ bg: s.bg, seed: s.sc + s.npc.who, npc: s.npc, talk: say1(s, hide) + (me ? me1(me) : ''), front: `<span class="ss-cap">${esc(s.sc || '')}${s.title ? '・' + esc(s.title) : ''}</span>` });
+        const mood = m => { const c = el.querySelector('.ss-clerk'); if (!c) return; c.classList.remove('mood-happy', 'mood-puzzled', 'talking'); void c.offsetWidth; c.classList.add(m); };
 
         // 對方開口：要考聽力的句子先藏字
         const turn = () => {
@@ -80,17 +87,17 @@
           const okD = z => z !== s.jp && core(z) && !core(z).includes(sj) && !sj.includes(core(z));
           const dis = shuf(jpSame.filter(okD)).concat(shuf(jpCur.filter(okD))).filter((z, i, a) => a.findIndex(y => core(y).includes(core(z)) || core(z).includes(core(y))) === i).slice(0, 3);
           const opts = shuf([s.jp].concat(dis));
-          el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s, false, noVoice ? 'zh' : true)}</div>
+          el.innerHTML = `${scene(s, noVoice ? 'zh' : true)}
             <p class="ac-ask">${esc(who(s))}說了什麼？</p>
             <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o)}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
           bindSay(el);
           if (!noVoice) ctx.say(s.kana || s.jp);
-          const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
+          mood('talking');
           el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
             const ok = opts[+b.dataset.o] === s.jp;
             el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (opts[+x.dataset.o] === s.jp) x.classList.add('ok'); });
             if (!ok) b.classList.add('ng');
-            ctx.sfx(ok, b); ctx.mark(it(s, s.sc), ok ? 2 : 0); done++;
+            ctx.sfx(ok, b); mood(ok ? 'mood-happy' : 'mood-puzzled'); ctx.mark(it(s, s.sc), ok ? 2 : 0); done++;
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
             fb.innerHTML = `<p>${ok ? '答對了' : '答案是綠色那句'}</p>${s.zh ? `<div class="ac-exp"><button type="button" class="sc-hint" aria-label="看中文">💡</button><span class="sc-z" hidden>${esc(s.zh)}</span></div>` : ''}`;
@@ -104,10 +111,10 @@
           const o = s.auto;
           if (!noVoice && !listenAt.has(k)) ctx.say(s.kana || s.jp);
           said.push(line(who(s), ico(s), s) + line('你', '🙋', o, true));
-          el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}</div><p class="ac-ask sc-auto">這句只要客氣回應就好 👍</p>
+          el.innerHTML = `${scene(s, false, o)}<p class="ac-ask sc-auto">這句只要客氣回應就好 👍</p>
             <div class="ac-act"><button type="button" class="btn primary block" id="sc-next">繼續 ▶</button></div>`;
           bindSay(el);
-          const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
+          mood('talking');
           el.querySelector('#sc-next').onclick = () => { k++; turn(); };
         };
         // 你回應：從選項挑一句
@@ -116,21 +123,22 @@
           ctx.progress(done, total);
           const opts = shuf(arr(s.choices));
           let miss = false;
-          el.innerHTML = `${head(s)}<div class="sc-chat">${said.join('')}${line(who(s), ico(s), s)}</div>
+          el.innerHTML = `${scene(s)}
             <p class="ac-ask">你要怎麼回？</p>${s.goal ? `<p class="sc-goal">🎯 你想說：${esc(s.goal)}</p>` : ''}
             <div class="ac-opts">${opts.map((o, i) => `<button type="button" class="btn block jp" lang="ja" data-o="${i}">${esc(o.jp)}</button>`).join('')}</div><div class="ac-fb" aria-live="polite"></div>`;
           bindSay(el);
           if (!noVoice && !listenAt.has(k)) ctx.say(s.kana || s.jp);
-          const chat = el.querySelector('.sc-chat'); chat.scrollTop = chat.scrollHeight;
+          mood('talking');
           el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
             const o = opts[+b.dataset.o], fb = el.querySelector('.ac-fb');
             if (!o.correct) {
-              miss = true; b.disabled = true; b.classList.add('ng'); ctx.sfx(false, b);
+              miss = true; b.disabled = true; b.classList.add('ng'); ctx.sfx(false, b); mood('mood-puzzled');
               fb.className = 'ac-fb ng'; fb.innerHTML = `<p>${esc(o.feedback || '這樣回不太對，再選一次')}</p>`;
               return;
             }
             el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; });
-            b.classList.add('ok'); ctx.sfx(true, b);
+            b.classList.add('ok'); ctx.sfx(true, b); mood('mood-happy');
+            el.querySelector('.ss-talk').insertAdjacentHTML('beforeend', me1(o));
             ctx.mark(it(o, s.sc), miss ? 0 : 2); done++;
             if (!noVoice) ctx.say(o.kana || o.jp);
             fb.className = 'ac-fb ok'; fb.innerHTML = `<p>${esc(o.feedback || '說得好！')}</p>`;

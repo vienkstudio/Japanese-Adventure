@@ -78,5 +78,15 @@ ok(!/jp-text/.test(rd('js/lookup.js')), '查詞頁不載入整套斷詞字典（
 const H = rd('index.html'), man = rd('offline-manifest.json');
 for (const f of ['data/mind/conj.js', 'js/deinflect.js']) { ok(new RegExp(`r\\('lookup'[^\\n]*'${f}'[^\\n]*'js/lookup\\.js'`).test(H), `${f} 要在 lookup.js 之前載入`); ok(man.includes(`"${f}"`), `${f} 不在離線清單`); ok(rd('sw.js').includes(`'./${f}'`), `${f} 不在 sw.js 旅遊離線清單`); }
 
+/* 5. 沒下載完整詞典又斷網（V3.55.0）：改查預存的離線常用詞 */
+for (const f of ['data/travel-dict.js', 'data/loan.js', 'js/dict-catalog.js', ...[1, 2, 3, 4, 5].map(x => `data/mind/lex-n${x}.js`)]) ok(rd('sw.js').includes(`'./${f}'`), `${f} 沒有預存，斷網查不到`);
+load('data/travel-dict.js'); c.fetch = async () => { throw new Error('offline'); };
+for (const [q, jp] of [['満席', '満席'], ['まんしつ', '満室'], ['救急車', '救急車'], ['朝食', '朝食'], ['營業中', '営業中'], ['免税店', '免税店']]) {
+  vm.runInContext('DictCatalog.clear && DictCatalog.clear()', c);
+  await new Promise(r => { T.searchCatalog(q, r); setTimeout(r, 3000).unref(); });
+  const s = T.state(); ok(s.lite && s.rows[0] && s.rows[0].jp === jp, `斷網查「${q}」：第一筆應是 ${jp}，現在是 ${(s.rows[0] || {}).jp}`);
+  ok(/先查這台裝置裡存好的詞/.test(T.results(q)), `斷網查「${q}」：要說明只查得到存好的詞`);
+}
+
 if (bad.length) { console.error('✗ 查詞\n  ' + bad.join('\n  ')); process.exit(1); }
 console.log(`✓ 查詞：${F.length} 種變化都找得到原形，另外 ${pass} 項檢查通過`);

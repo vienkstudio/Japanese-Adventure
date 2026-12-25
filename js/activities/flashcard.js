@@ -38,6 +38,7 @@
         const again = [], N = items.length;
         let i = 0;
         const next = () => { i++; show(); };
+        const peekNext = () => { const n = i + 1, r = n >= N, x = r ? again[n - N] : items[n]; return x ? Activity.card(x, { face: r || p.teachOnly || teach[x.id] ? 'back' : 'front', zhFirst, ex: false }) : ''; };
         // l、r＝左滑、右滑各算幾分；tap＝點卡片
         const bind = (it, l, r, tap) => {
           App.stroke(el);   // 假名卡答案面附筆順
@@ -45,7 +46,7 @@
           let busy = false;
           const mark = (g, x) => { busy = true; ctx.mark(it, g, { self: true }); if (ctx.self) ctx.self(g >= 1, x); if (!g) again.push(it); };
           const box = el.querySelector('.ac-sw');
-          const sw = App.swipe(box, { tags: ['要學', '會了'], tap, left: () => { if (!busy) mark(l, box); next(); }, right: () => { if (!busy) mark(r, box); next(); } });
+          const sw = App.swipe(box, { tags: ['要學', '會了'], tap, left: () => { if (!busy) mark(l, box); next(); }, right: () => { if (!busy) mark(r, box); next(); } }, peekNext);
           // 自評按鈕：記得（≥1）＝小音效；忘了＝溫和、不懲罰。和滑卡同一個動畫
           el.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { if (busy) return; const g = +x.dataset.g; mark(g, x); sw.go(g >= 1); });
         };
@@ -54,7 +55,7 @@
           el.innerHTML = `<div class="ac-sw">${Activity.card(it, Object.assign({ face: 'back', ex: pickEx(it, ctx) }, o))}</div>
               <div class="ac-act ac-dock"><button type="button" class="btn primary block" id="acNext">${last}</button></div>`;
           const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
-          const sw = App.swipe(el.querySelector('.ac-sw'), { left: next, right: next });
+          const sw = App.swipe(el.querySelector('.ac-sw'), { left: next, right: next }, peekNext);
           el.querySelector('#acNext').onclick = () => sw.go(false);
           if (autoSay) ctx.say(it);
           App.stroke(el);
@@ -114,6 +115,7 @@
           el.innerHTML = `<div class="ac-sw" tabindex="0" role="group" aria-label="${re ? '再看一次答案，左右滑都是下一張' : '單字卡，點一下翻面，右滑會了，左滑要學'}"></div><p class="ac-tip">${re ? '剛才要學的，再看一次' : '左滑要學・右滑會了，點一下看意思'}</p>
             <div class="ac-act ac-dock">${re ? `<button type="button" class="btn primary block" data-sw="0">${i - N === again.length - 1 ? '看完了' : '下一張'}</button>` : '<div class="ac-grade two"><button type="button" class="btn" data-sw="0">要學</button><button type="button" class="btn primary" data-sw="1">會了</button></div>'}</div>`;
           const box = el.querySelector('.ac-sw');
+          const nextCard = () => { const n = i + 1, r = n >= N, x = r ? again[n - N] : items[n]; return x ? Activity.card(x, { face: r ? 'back' : 'front', ex: false }) : ''; };
           const face = () => {
             box.innerHTML = Activity.card(it, { face: back ? 'back' : 'front', ex: back ? pickEx(it, ctx) : false });
             App.stroke(box);
@@ -127,7 +129,7 @@
             if (ctx.self) ctx.self(ok, box);
           };
           face(); if (re && auto) ctx.say(it);
-          const sw = App.swipe(box, { tags: re ? [] : ['要學', '會了'], tap: flip, left: () => { mark(false); next(); }, right: () => { mark(true); next(); } });
+          const sw = App.swipe(box, { tags: re ? [] : ['要學', '會了'], tap: flip, left: () => { mark(false); next(); }, right: () => { mark(true); next(); } }, nextCard);
           box.onkeydown = e => { if (e.target !== box) return; if (e.key === 'ArrowRight') sw.go(true); else if (e.key === 'ArrowLeft') sw.go(false); else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
           el.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => sw.go(b.dataset.sw === '1'));
           try { if (matchMedia('(hover: hover)').matches) box.focus({ preventScroll: true }); } catch (e) { }   // 有鍵盤滑鼠的裝置才先選好卡片（← →）；手機不要出現黑框

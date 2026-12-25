@@ -12,7 +12,7 @@
   'use strict';
   const esc = App.esc;
   const arr = a => Array.isArray(a) ? a : [];
-  const CATS = [['today', '🏠', '首頁'], ['kana', '🔤', '五十音'], ['travel', '🧳', '旅遊'], ['exam', '📝', '日檢'], ['work', '💼', '商務'], ['song', '🎵', '歌曲'], ['fun', '📚', '閱讀'], ['video', '📺', '影片'], ['lookup', '🔍', '查'], ['me', '👤', '我的']];
+  const CATS = [['today', '🏠', '首頁'], ['kana', '🔤', '五十音'], ['travel', '🧳', '旅遊'], ['grammar', '📗', '文法'], ['exam', '📝', '日檢'], ['work', '💼', '商務'], ['song', '🎵', '歌曲'], ['fun', '📚', '閱讀'], ['video', '📺', '影片'], ['lookup', '🔍', '查'], ['me', '👤', '我的']];
   // 旅遊包（與 js/path.js PACKS 同步；有 Path.PACKS 時以它為準）
   const PACK_KW = { konbini: ['超商', '小七', '7-11', 'セブン', '全家', '萊爾富', 'コンビニ', '便利店'], ramen: ['ラーメン'], eat: ['燒肉', '吃飯', '餐廳'], station: ['電車', '車站', '地鐵'], hotel: ['住宿', '飯店', '旅館'], drug: ['藥妝', '藥局', '買藥'], shop: ['買衣服', '伴手禮', '購物'], izakaya: ['喝酒'], sight: ['神社', '寺廟', '觀光'], market: ['市場'], rental: ['租車'], cafe: ['咖啡'] };
   const PACK0 = [['konbini', '🏪', '便利商店'], ['eat', '🍱', '餐廳・燒肉'], ['ramen', '🍜', '拉麵・麵店'], ['station', '🚉', '車站與交通'], ['hotel', '🏨', '飯店・旅館'], ['airport', '✈️', '機場'], ['cafe', '☕', '咖啡・甜點'],
@@ -28,8 +28,8 @@
       sub: [{ name: '複習', route: 'review', kw: ['複習', '复习', '忘記了', '忘记', '不會', '錯題', '到期', 'review'] }] }),
     T('cards', 'today', '🎴', '字卡', '五十音、日檢、場景、還不會的字，翻卡自評', ['字卡', '卡片', 'cards', '閃卡', 'flashcard', '背單字', '假名字卡', '五十音卡', '日檢字卡'], { route: 'cards',
       sub: [{ name: '五十音字卡', route: 'cards', params: { deck: 'hira' }, kw: ['假名字卡', '五十音卡', '五十音字卡'] }, { name: '日檢字卡', route: 'kb', params: { p: 'db', kind: 'word' }, kw: ['日檢字卡', '背單字', 'flashcard'] }] }),
-    T('kana-guide', 'kana', '🎓', '五十音入門', '三種文字、母音、圖解＋諧音；50 音訓練表（背誦、書寫、列印）', ['講義', '入門', '入門講義', '教學', '零基礎', '從頭學', '怎麼開始', '諧音', '圖解', '訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'], { route: 'kana-guide',
-      sub: [{ name: '50 音訓練表', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
+    T('kana-guide', 'kana', '🎓', '五十音講義', '8 節講義：三種文字、母音、圖解＋諧音；五十音訓練（認字、聽音、手寫、列印）', ['講義', '入門', '入門講義', '教學', '零基礎', '從頭學', '怎麼開始', '諧音', '圖解', '訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'], { route: 'kana-guide',
+      sub: [{ name: '五十音訓練', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
     T('kana-test', 'kana', '✏️', '假名測驗', '聽音選字、看字選音，10 題', ['小考', '測驗', '假名測驗', '五十音測驗', 'quiz', '戰鬥', '闖關', '假名遊戲', 'battle'], { route: 'kana-quiz' }),
     T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
     T('games', 'today', '🎮', '遊戲', '點餐、收銀、聽寫、歌曲填空', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games' }),
@@ -55,6 +55,7 @@
     T('kana', 'kana', '🔤', '五十音', '平假名・片假名表，依行學', ['五十音', '50音', '五十音表', '五十音图', '假名', '假名表', '平假名', '片假名', 'あいうえお', 'アイウエオ', 'aiueo', 'hiragana', 'katakana', 'kana', '注音'], { route: 'path', params: { tab: 'kana' }, place: true }),
     T('travel', 'travel', '🧳', '旅遊', '14 個場景：和店員對話、聽力、選句完成對話', ['旅遊', '旅行', '出國', '日本玩', '旅遊課', '旅遊場景', 'travel', 'trip', '場景', '對話', '會話', '会话', '點菜', '店員', '口說', '開口', '情境任務', '狀況題', '拉麵', '結帳', '買票'].concat(...PACK0.map(x => x[2].split('・'))), { route: 'path', params: { tab: 'travel' }, place: true,
       sub: PACK0.map(([id, ic, n]) => ({ name: n, icon: ic, desc: '旅遊場景', route: 'path-unit', params: { id: 'tr-' + id }, kw: n.split('・').concat(PACK_KW[id] || []) })) }),   // 紅隊 v2 複測：搜「拉麵」直接開拉麵包
+    T('grammar', 'grammar', '📗', '文法', 'N5–N1 分章講義：觀念、接法、例句、常錯、小考', ['文法講義', '文法課', '文法教學', '學文法', '循序課', '助詞', '動詞變化'], { route: 'path', params: { tab: 'grammar' }, place: true }),
     T('exam', 'exam', '📝', '日檢', 'N5–N1 單字與文法，依文法分組', ['日檢', '日檢課', '日檢單字', 'jlpt', 'n1', 'n2', 'n3', 'n4', 'n5', '考試', '检定'], { route: 'path', params: { tab: 'exam' }, place: true }),
     T('work', 'work', '💼', '商務', '敬語、電話、Email、開會、報連相', ['商務', '商務日語', '商用', '工作', '上班', '職場', 'email', 'mail', '信件', '開會', '會議', '电话', '電話', 'business'], { route: 'path', params: { tab: 'work' }, place: true }),
     T('song', 'song', '🎵', '歌曲', '熱門歌・我的歌：跟唱、看懂歌詞（不排進每日進度）', ['歌曲', '唱歌', '跟唱', '娛樂', 'j-pop', 'jpop'], { route: 'songs', params: {}, place: true }),
@@ -114,10 +115,11 @@
      樹狀導覽（v48）：側邊樹（☰；寬螢幕常駐左側）＋頂列麵包屑＋「繼續上次」
      SECTIONS＝底部 5 鈕（首頁／課程／辭典／練習／影音）＋右上角「我的」；課程、影音底下是分頁（GOALS），各含工具（TOOLS）
      ========================================================= */
-  // V3.52.0 一條分類軸＝底部 5 鈕：首頁／課程（五十音、日檢、旅遊、商務）／辭典／練習（含遊戲）／影音（影片、歌曲、文章），「我的」在右上角。
+  // V3.52.0 一條分類軸＝底部 5 鈕：首頁／課程（五十音、文法、日檢、旅遊、商務）／辭典／練習（含遊戲）／影音（影片、歌曲、文章），「我的」在右上角。
   // tools 都是 NAV.TOOLS 的 id，每個工具只在一個地方
   const GOALS = [
     { id: 'kana', grp: 'course', tools: ['kana-guide', 'kana-test'] },
+    { id: 'grammar', grp: 'course', tools: [] },
     { id: 'exam', grp: 'course', tools: ['chal'] },
     { id: 'travel', grp: 'course', tools: ['phrasebook'] },
     { id: 'work', grp: 'course', tools: ['dict~2'] },
@@ -175,8 +177,9 @@
       if (/^fun/.test(id)) return G('fun');
       return { sec: sec('course') };
     }
+    if (name === 'glesson') return G('grammar', { sub: '文法講義' });
     if (name === 'kana-guide') return G('kana', T('kana-guide'));
-    if (name === 'kana-drill') return G('kana', { tool: Object.assign({}, byId('kana-guide'), { name: '50 音訓練表', icon: '🎯' }) });   // U22
+    if (name === 'kana-drill') return G('kana', { tool: Object.assign({}, byId('kana-guide'), { name: '五十音訓練', icon: '🎯' }) });   // U22
     if (name === 'kana-quiz') return G('kana', T('kana-test'));
     if (/^(biz|biz-unit)$/.test(name)) return G('work');
     if (name === 'biz-read') return G('work', { sub: '商務文章' });
@@ -219,7 +222,7 @@
   document.addEventListener('learnchange', e => { if (e.detail?.answered) promote(true); });
   document.addEventListener('questcomplete', () => promote(true));
   const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
-  const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.kg-host', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
+  const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
   function remember(name, p) {
     PEND = null;
     if (!CONT.test(name)) return;
@@ -232,7 +235,7 @@
       if (!title) for (const q of TITLE_SEL) {
         const h = document.querySelector('#main ' + q) || document.querySelector(q);
         if (!h) continue;
-        const t = q === '.kg-host' ? (name === 'kana-guide' ? '入門講義' : '50 音訓練表') : h.textContent.trim().replace(/\s+/g, ' ');
+        const t = h.textContent.trim().replace(/\s+/g, ' ');
         if (t && (!sn || t !== sn.name) && !/^載入中/.test(t)) { title = t.slice(0, 30); break; }
       }
       if (!title && ++n < 12) return setTimeout(tick, 500);

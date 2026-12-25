@@ -252,7 +252,7 @@
   };
   // 每個入口都有可還原的實際目的地。標籤說明要做的事，路由仍使用既有模組。
   const actions = {
-    kana: ['kana', '五十音表', 'path', { tab: 'kana' }], guide: ['book', '入門講義', 'kana-guide'], pen: ['paste', '書寫練習', 'kana-drill'],
+    kana: ['kana', '五十音表', 'path', { tab: 'kana' }], guide: ['book', '五十音講義', 'kana-guide'], pen: ['pen', '五十音訓練', 'kana-drill'],
     sos: ['sos', '緊急求助', 'phrasebook', { cat: 'emer' }],
     ktest: ['aiu', '假名小考', 'kana-quiz'], pre: ['travel', '旅遊', 'path', { tab: 'travel' }], map: ['play', '冒險地圖', 'play'],
     trip: ['book', '旅遊手冊', 'phrasebook', { cat: 'must' }], transport: ['move', '搭車問路', 'phrasebook', { cat: 'move' }],

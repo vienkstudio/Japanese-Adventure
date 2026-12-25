@@ -364,7 +364,7 @@
     o = o || {};
     const now = Date.now(), st = S(), M = st.mem && typeof st.mem === 'object' ? st.mem : (st.mem = {}), quiz = o.quiz !== false;
     const E = id => L()[id] || {}, by = new Map(items.map(x => [idOf(x.id) || x.id, x])), B = M[key], sig = o.sig || '', done = (id, t) => (E(id).last || 0) >= t;
-    const step = (cards, ask) => (cards.length ? [{ type: 'swipe', items: cards, title: '右滑會了，左滑要學' }] : []).concat(quiz && ask.length ? [{ type: 'choice', items: ask, params: Object.assign({ mode: 'mix', retry: true }, o.params), title: BATCH_Q }] : []);
+    const step = (cards, ask) => (cards.length ? [{ type: 'swipe', items: cards }] : []).concat(quiz && ask.length ? [{ type: 'choice', items: ask, params: Object.assign({ mode: 'mix', retry: true }, o.params), title: BATCH_Q }] : []);
     // 篩「沒學過」背完會離開清單，所以整批存起來（B.it）；換了範圍（sig）就不接上一批
     if (quiz && B && B.sig === sig && now - B.at < DAY / 2 && B.n < 3) {
       const at = id => by.get(id) || (B.it || {})[id], left = B.ids.filter(id => at(id) && !(done(id, B.at) && E(id).src === BATCH_Q));

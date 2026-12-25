@@ -58,7 +58,8 @@
   // 已學：與首頁同一個來源（Learn.kanaLearned）
   const learnedH = () => window.Learn && Learn.kanaLearned ? Learn.kanaLearned() : (((App.state.kanaL || {}).h) || []);
   const mine = () => { const s = new Set(learnedH()); const a = KA.filter(k => s.has(k[0])); return a.length ? a : KA.slice(0, 5); };
-  const POOLS = { mine, seion: () => KA, daku: () => DK, yoon: () => YO, all: () => ALL };
+  const POOLS = { mine, seion: () => KA, daku: () => DK, yoon: () => YO, all: () => ALL, set: () => SETP.length ? SETP : KA };
+  let SETP = [];   // 訓練頁選的範圍（kana-drill）
   let Q = null;
   const noVoice = () => App.voiceOK && App.voiceOK() === false;
   function qStart() {
@@ -70,7 +71,7 @@
   function qMake() {
     const k = Q.list[Q.i], p = POOLS[ST.qp](), r0 = rn(k[2]);
     const used = new Set([r0]), opts = [k];
-    shuffle(p.slice()).concat(ST.qp === 'mine' ? shuffle(KA.slice()) : []).forEach(o => { if (opts.length < 4 && !used.has(rn(o[2]))) { used.add(rn(o[2])); opts.push(o); } });
+    shuffle(p.slice()).concat(ST.qp === 'mine' || ST.qp === 'set' ? shuffle(KA.slice()) : []).forEach(o => { if (opts.length < 4 && !used.has(rn(o[2]))) { used.add(rn(o[2])); opts.push(o); } });
     shuffle(opts);
     const sc = ST.sc === 'm' ? (Math.random() < .5 ? 'h' : 'k') : ST.sc;
     let prompt, show;
@@ -98,7 +99,7 @@
   }
   function quizTab() {
     return `<div class="kn-bar">${seg('kqt', [['listen', '聽音選字'], ['read', '看字選音'], ['hk', '平假名換片假名']], ST.qt, 'flt')}</div>
-      <div class="kn-bar">${seg('kqp', [['mine', '已學 ' + learnedH().length], ['seion', '清音 46'], ['daku', '濁音 25'], ['yoon', '拗音 27'], ['all', '全部']], ST.qp, 'flt')}</div>
+      <div class="kn-bar">${seg('kqp', (ST.qp === 'set' ? [['set', '選的範圍']] : []).concat([['mine', '已學 ' + learnedH().length], ['seion', '清音 46'], ['daku', '濁音 25'], ['yoon', '拗音 27'], ['all', '全部']]), ST.qp, 'flt')}</div>
       <div class="kn-stage">${quizStage()}</div>`;
   }
   function qEnd(root) {
@@ -145,6 +146,8 @@
   }
   function quiz(box, opts) {
     opts = opts || {};
+    if (Array.isArray(opts.rows)) SETP = [].concat(...opts.rows.map(i => i === 11 ? DK : i === 12 ? YO : (GR[i] || []).filter(Boolean).map(h => BY[h])));
+    if (['h', 'k', 'm'].includes(opts.sc)) ST.sc = opts.sc;
     if (opts.pool && POOLS[opts.pool]) ST.qp = opts.pool;
     if (opts.qt) ST.qt = opts.qt;
     Q = null;

@@ -1,6 +1,6 @@
-// 文法系統主站接線（grammar-system 套件整併）：共用載入、文法卡、日檢答錯解釋、歌詞語法標註、整首翻譯、循序課（路由 glesson）
+// 文法系統主站接線（grammar-system 套件整併）：共用載入、文法卡、日檢答錯解釋、歌詞語法標註、整首翻譯；文法講義（路由 glesson）在 js/grammar-course.js
 // 引擎 js/grammar-sys.js、js/lyric-translate.js 原樣使用；本檔只做畫面與主站資料接線。
-// 儲存：不新增 localStorage／IndexedDB 欄位。循序課答錯走 Tracker.add（不會清單）、學完走 Learn.record（既有複習排程）；
+// 儲存：不新增 localStorage／IndexedDB 欄位。
 //       整首翻譯寫回既有 song:<id> 的 lines[].zh，選用欄位 zs（'mt' 機翻／'user' 手填）。API 金鑰只放在本檔記憶體變數，不寫入任何儲存或備份。
 (function () {
   'use strict';
@@ -138,97 +138,5 @@
       .finally(() => { TRBUSY = null; });
     return TRBUSY;
   }
-  /* ---------- 循序課（核心 60 條）：路由 glesson ---------- */
-  const LVS = ['N5', 'N4', 'N3'];
-  const UI = { lv: 'N5' };
-  const lid = id => 'g:' + String(id).replace(/^gram:/, '');
-  const coreIds = () => ((window.GRAMMAR_CORE && GRAMMAR_CORE.ids) || []);
-  function listView(el, sys) {
-    { const l = String(App.profile().lv || '').toUpperCase(); UI.lv = LVS.includes(l) ? l : /^N[12]$/.test(l) ? 'N3' : 'N5'; }   // V3.48.0 跟左上角級數；核心課只到 N3
-    const ids = coreIds().filter(id => (sys.byId(id) || {}).lv === UI.lv);
-    const done = id => window.Learn && Learn.status(lid(id)) !== 'new';
-    el.innerHTML = `<section class="gs-lessons"><h1 class="lk-title">📗 文法循序課<small>核心 60 條・每課 1 個文法＋3 題，答錯自動收進複習</small></h1>
-      <p class="muted"><b>${UI.lv}</b>${/^N[12]$/i.test(App.profile().lv || '') ? '（核心課只到 N3）' : ''}・已學 ${ids.filter(done).length}／${ids.length}　學完的文法會排進「複習」。</p>
-      <div class="lk-list">${ids.map((id, i) => { const g = sys.byId(id); return `<button type="button" class="lk-w" data-gl="${esc(id)}"><span class="gs-no">${i + 1}</span><b lang="ja">${esc(g.pat)}</b><span class="zh">${esc(g.zh)}</span>${done(id) ? '<span class="rd-done">✔</span>' : '<span class="go" aria-hidden="true">›</span>'}</button>`; }).join('')}</div>
-      <p class="muted gs-tip">說明與例句取自本站文法庫；練習題由文法規則自動出題（AI 自審，待人工複核）。</p></section>`;
-    el.onclick = e => {
-      const b = e.target.closest('[data-glv],[data-gl]'); if (!b) return;
-      if (b.dataset.glv) { UI.lv = b.dataset.glv; listView(el, sys); return; }
-      App.go('glesson', { id: b.dataset.gl });
-    };
-  }
-  // 循序課出題把關：錯誤選項填進句子後，若比對到與正解相近的文法（相關／先修／易混比較／中文釋義有共同詞），可能也算對 → 換掉該選項；換不掉就不出這題
-  function makeSafe(sys, M) {
-    const CMP = new Set(); (M.GCMP || []).forEach(([a, b]) => { CMP.add(a + '|' + b); CMP.add(b + '|' + a); });
-    const zk = z => String(z || '').replace(/[～〜（）()、，。\s]/g, '|').split('|').filter(Boolean);
-    const zclash = (a, b) => { const B = zk(b); return zk(a).some(x => { for (let i = 0; i + 2 <= x.length; i++) if (B.some(y => y.includes(x.slice(i, i + 2)))) return true; return false; }); };
-    // 中文釋義不同、但放進同一句常常都說得通的組（時間先後）
-    const SAME = [['gram:〜てから', 'gram:〜た後で', 'gram:〜て以来']];
-    const near = (a, b) => { if (a === b) return true; if (SAME.some(g => g.includes(a) && g.includes(b))) return true; const A = sys.byId(a), B = sys.byId(b); if (!A || !B) return false; return (A.rel || []).includes(b) || (B.rel || []).includes(a) || (A.pre || []).includes(b) || (B.pre || []).includes(a) || CMP.has(a + '|' + b) || zclash(A.zh, B.zh); };
-    const risky = (id, q, o) => { const i0 = q.q.indexOf('（　　）'), f = q.q.replace('（　　）', o); return sys.annotate(f, { draft: true }).some(h => h.start < i0 + o.length && h.end > i0 && h.ids.some(g => g !== id && near(id, g))); };
-    return function lesson(id, n) {
-      n = n || 3; const L = sys.lesson(id, 8); if (!L) return null;
-      const pool = []; L.questions.forEach(q => q.opts.forEach((o, k) => { if (k !== q.ans && !pool.includes(o)) pool.push(o); }));
-      const out = [];
-      for (const q0 of L.questions) {
-        const q = Object.assign({}, q0, { opts: q0.opts.slice() }), ans = q.opts[q.ans];
-        let ok = true;
-        q.opts.forEach((o, k) => {
-          if (!ok || k === q.ans || !risky(id, q, o)) return;
-          const rep = pool.filter(p => !q.opts.includes(p) && p !== ans && !ans.includes(p) && !p.includes(ans) && !risky(id, q, p)).sort((a, b) => Math.abs(a.length - ans.length) - Math.abs(b.length - ans.length))[0];
-          if (rep) q.opts[k] = rep; else ok = false;
-        });
-        if (ok) out.push(q);
-        if (out.length >= n) break;
-      }
-      L.questions = out;
-      return L;
-    };
-  }
-  let SAFE = null;
-  function lessonView(el, sys, id) {
-    const L = (SAFE || (SAFE = makeSafe(sys, window.MIND)))(id, 3);
-    if (!L) { el.innerHTML = '<p class="center muted">找不到這一課。</p>'; return; }
-    const hooks = sys.trackerHooks(window.Tracker);
-    let qi = -1, wrong = 0;
-    const ids = coreIds(), nextId = ids[ids.indexOf(id) + 1];
-    const head = `<h1 class="lk-title">📗 <span lang="ja">${esc(L.card.pat)}</span><small>${esc(L.card.lv)}・循序課</small></h1>`;
-    const step = () => {
-      qi++;
-      const q = L.questions[qi];
-      if (!q) return finish();
-      el.innerHTML = `<section class="gs-lesson">${head}<p class="muted">練習 ${qi + 1}／${L.questions.length}：（　　）裡放什麼？</p>
-        <div class="ch-sent jp gs-q">${esc(q.q)}</div>${q.zh ? `<p class="muted center">${esc(q.zh)}</p>` : ''}
-        <div class="gs-opts">${q.opts.map((o, i) => `<button type="button" class="btn block jp" data-pick="${i}">${esc(o)}</button>`).join('')}</div><div class="gs-fb"></div></section>`;
-      el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
-        const k = +b.dataset.pick, r = sys.grade(L, qi, k, hooks);
-        if (!r.correct) wrong++;
-        el.querySelectorAll('[data-pick]').forEach((x, i) => { x.disabled = true; if (i === q.ans) x.classList.add('ok'); else if (i === k) x.classList.add('ng'); });
-        el.querySelector('.gs-fb').innerHTML = `<div class="ch-exp ${r.correct ? 'ok' : 'ng'}"><p class="ch-res">${r.correct ? '⭕ 答對了！' : '❌ 答錯了　正解：<b class="jp">' + esc(r.answer) + '</b>'}</p><div class="ch-why" style="white-space:pre-line">${esc(r.exp)}</div>${r.correct ? '' : '<p class="muted">📌 已收進複習</p>'}</div><button type="button" class="btn primary block" data-next>${qi + 1 >= L.questions.length ? '完成這課' : '下一題 ➜'}</button>`;
-        el.querySelector('[data-next]').onclick = step;
-      });
-    };
-    const finish = () => {
-      // 學完：寫進既有複習排程（Learn.record）；答錯的已由 trackerHooks 收進不會清單
-      try { if (window.Learn) Learn.record(L.learnId, wrong ? 1 : 2, { item: sys.trackerItem(id), src: 'lesson', type: 'grammar' }); } catch (e) { }
-      el.innerHTML = `<section class="gs-lesson">${head}<div class="panel center"><p class="ch-res">${wrong ? `答錯 ${wrong} 題，已收進複習` : '🎉 全部答對！'}</p><p class="muted">這個文法已排進「複習」，到期時會再出現。</p>
-        <div class="gs-opts">${nextId ? `<button type="button" class="btn primary block" data-go-id="${esc(nextId)}">下一課：<span lang="ja">${esc((sys.byId(nextId) || {}).pat || '')}</span> ➜</button>` : ''}<button type="button" class="btn block" data-go-r="review">📌 去複習</button><button type="button" class="btn block" data-go-r="glesson">回課程清單</button></div></div></section>`;
-      el.querySelectorAll('[data-go-id]').forEach(b => b.onclick = () => App.go('glesson', { id: b.dataset.goId }));
-      el.querySelectorAll('[data-go-r]').forEach(b => b.onclick = () => App.go(b.dataset.goR));
-    };
-    el.innerHTML = `<section class="gs-lesson">${head}${sys.cardHTML(id)}<p class="muted">${L.questions.length ? `先讀說明，再做 ${L.questions.length} 題練習。` : '這一課目前沒有自動練習題，讀完說明即可。'}</p><button type="button" class="btn primary block" data-start>${L.questions.length ? '開始練習 ➜' : '完成這課'}</button></section>`;
-    el.onclick = null;
-    el.querySelector('[data-start]').onclick = step;
-  }
-  App.register('glesson', {
-    title: '文法循序課', icon: '📗', nav: false, navParent: 'path',
-    render(el, p) {
-      p = p || {};
-      el.innerHTML = '<p class="center muted" style="margin:48px 0">載入中…</p>';
-      ready().then(sys => { if (!el.isConnected) return; if (p.id) lessonView(el, sys, p.id); else listView(el, sys); })
-        .catch(() => { el.innerHTML = App.failHTML ? App.failHTML() : '<p class="center">載入失敗</p>'; });
-    }
-  });
-
   window.GrammarUI = { ready, now, card, explainHTML, lineHTML, summaryHTML, translateDialog, autoTr, loadTr, flags, flagText };
 })();

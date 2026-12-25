@@ -1,0 +1,67 @@
+/* 店內場景（js/shop-scene.js）：店員站在櫃台後面，在店裡用對話泡泡說話；前綴 ss-，只用 tokens.css 與 world.css 的變數
+   插畫鋪滿整個場景，場景高度跟著對話長高，所以泡泡、店員、櫃台都不會被切掉或互相蓋住 */
+.ss{--ss-wood:color-mix(in srgb,var(--gold) 30%,var(--sc-road));--ss-top:color-mix(in srgb,var(--gold) 14%,var(--sc-road));
+  --wd-art-wall:color-mix(in srgb,var(--sc-sky) 45%,var(--card));--wd-art-warm:color-mix(in srgb,var(--sc-road) 55%,var(--card));
+  --wd-art-floor:color-mix(in srgb,var(--sc-road) 60%,var(--line2));--wd-art-line:color-mix(in srgb,var(--text) 14%,var(--wd-art-floor));
+  --wd-art-paper:color-mix(in srgb,var(--sc-bld-hi) 35%,var(--card));--wd-art-tatami:color-mix(in srgb,var(--sc-tree) 55%,var(--sc-road));
+  --wd-art-sky1:var(--sc-water2);--wd-art-sky2:var(--sc-sky);
+  position:relative;display:flex;flex-direction:column;width:100%;min-width:0;border-radius:20px;overflow:hidden;background:var(--sc-sky);isolation:isolate}
+.ss-bg{position:absolute;inset:0;z-index:-1;width:100%;height:100%;filter:saturate(.8);opacity:.8}
+:root[data-theme=dark] .ss-bg{filter:brightness(.7) saturate(.7)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ss-bg{filter:brightness(.7) saturate(.7)}}
+.ss-in{display:grid;grid-template-columns:clamp(92px,28%,150px) minmax(0,1fr);gap:0 10px;align-items:end;min-height:clamp(150px,24vh,220px);padding:12px 12px 0 8px}
+/* 逛貨架、排句子時店員先安靜站著，場景縮小，把位置留給下面 */
+.wd-shop.compact .ss-in:has(.ss-talk:empty){grid-template-columns:76px minmax(0,1fr);min-height:104px;padding-top:6px}
+/* 店員：腳邊被櫃台擋住 */
+.ss-clerk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;margin:0;padding:0;border:0;background:none;color:var(--text);font:inherit;animation:ss-in .35s ease-out}
+button.ss-clerk{cursor:pointer}
+.ss-clerk .wd-pt{display:block;width:100%;height:auto;margin-bottom:-6px;transform-origin:50% 100%;transition:transform .2s}
+button.ss-clerk:hover .wd-pt{transform:translateY(-3px)}
+button.ss-clerk:focus-visible{outline:3px solid var(--pri);outline-offset:-3px;border-radius:16px}
+.ss-tag{position:absolute;bottom:4px;z-index:1;max-width:100%;padding:1px 10px;border-radius:999px;background:var(--card);color:var(--text);font-size:var(--t-cap);font-weight:700;white-space:nowrap}
+.ss-pop{position:absolute;top:0;left:0;z-index:2;padding:2px 10px;border-radius:12px;background:var(--text);color:var(--bg);font-size:var(--t-cap);font-weight:700;white-space:nowrap}
+.ss-pop[hidden]{display:none}
+/* 對話泡泡：尾巴指向店員；你的回答在右下 */
+.ss-talk{align-self:center;display:flex;flex-direction:column;gap:8px;min-width:0;max-height:46vh;overflow-y:auto;margin:0;padding:0 0 12px 8px;background:none}
+.ss-talk:empty{display:none}
+.ss .wd-npc,.ss-b,.ss .bubble.npc{position:relative;align-self:flex-start;display:flex;align-items:center;gap:4px;max-width:100%;margin:0;padding:10px 8px 10px 14px;border-radius:18px;background:var(--card);color:var(--text);animation:ss-say .22s ease-out}
+.ss :is(.wd-npc,.ss-b,.bubble.npc):not(.note)::before{content:"";position:absolute;left:-7px;bottom:16px;border:7px solid transparent;border-left:0;border-right-color:var(--card)}
+.ss :is(.wd-tx,.sc-b,.j) :is(b,span),.ss-me{word-break:auto-phrase;line-break:strict;overflow-wrap:anywhere}
+.ss-b .sc-b b{font-size:1.0625rem}
+#mPane .ss{margin-top:8px}
+.ss .wd-npc .wd-face,.ss .wd-bub>small,.ss .bubble .who{display:none}
+.ss .wd-bub{flex-wrap:nowrap;gap:4px;padding:0;border-radius:0;background:none}
+.ss .was{padding-block:6px;opacity:.75}
+.ss .was .wd-bub :is(.wd-r,.wd-z,.wd-og,.wd-peek,.wd-spk){display:none}
+.ss .was::before{display:none}
+.ss-b .sc-b{max-width:none;padding:0;background:none;align-items:flex-start}
+.ss-b.note{background:color-mix(in srgb,var(--card) 80%,transparent)}
+.ss-b .sc-hint{min-width:44px;min-height:32px;padding:0;text-align:left}
+.ss :is(.wd-spk,.sc-say){flex:none;width:44px;height:44px;background:none;box-shadow:none}
+.ss-me,.ss .bubble.me{align-self:flex-end;max-width:100%;margin:0;padding:8px 14px;border-radius:18px 18px 4px 18px;background:var(--pri);color:var(--on-pri);font-weight:700;line-height:1.5;animation:ss-say .22s ease-out}
+.ss .bubble .j{font-size:1rem}
+/* 情境任務：場景只留最近一句店員的話和之後的回答 */
+.ss .chat>.bubble:has(~ .bubble.npc){display:none}
+/* 櫃台：台面＋上面擺的東西 */
+.ss-front{position:relative;z-index:1;min-height:16px;border-top:6px solid var(--ss-top);background:var(--ss-wood)}
+.ss-cap{display:block;padding:5px 14px 6px;font-size:var(--t-cap);font-weight:700;color:var(--text)}
+/* 表情：預設微笑；開心瞇眼張嘴；疑惑換嘴型；說話時嘴巴開合 */
+.wd-pt :is(.ck-e1,.ck-m1,.ck-m2),.mood-happy .wd-pt :is(.ck-e0,.ck-m0),.mood-puzzled .wd-pt .ck-m0{display:none}
+.mood-happy .wd-pt :is(.ck-e1,.ck-m1),.mood-puzzled .wd-pt .ck-m2{display:inline}
+.ss .ck-e0{transform-box:fill-box;transform-origin:center;animation:ss-blink 4.2s infinite}
+.ss-clerk.talking .ck-m1{display:inline;transform-box:fill-box;transform-origin:50% 0;animation:ss-mouth .26s ease-in-out 5 both}
+.ss-clerk.talking .ck-m0{display:none}
+.ss-clerk.mood-happy .wd-pt{animation:ss-hop .4s ease 2}
+.ss-clerk.mood-puzzled .wd-pt{animation:ss-tilt .5s ease 2}
+@keyframes ss-in{from{transform:translateY(40%)}}
+@keyframes ss-say{from{opacity:0;transform:scale(.92)}}
+@keyframes ss-blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes ss-mouth{0%,100%{transform:scaleY(.35)}50%{transform:none}}
+@keyframes ss-hop{50%{transform:translateY(-8px)}}
+@keyframes ss-tilt{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@media (prefers-reduced-motion:reduce){.ss *{animation:none!important}}
+/* 很窄的手機（360 以下）：發音鍵放到字的下面，把寬度讓給句子 */
+@media(max-width:374px){
+.ss .wd-bub,.ss-b{flex-wrap:wrap}
+.ss .wd-bub>:is(.wd-tx,.wd-shown),.ss-b .sc-b{flex:1 1 100%;min-width:0}
+}

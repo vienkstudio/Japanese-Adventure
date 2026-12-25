@@ -72,7 +72,7 @@ const Q = [
   ['五十音', 'kana'], ['假名表', 'kana'], ['あいうえお', 'kana'], ['aiueo', 'kana'], ['hiragana', 'kana'], ['katakana', 'kana'],
   ['kana', 'kana'], ['50音', 'kana'], ['五十音图', 'kana'], ['點菜', 'travel'], ['點餐', 'phrasebook'], ['口說', 'travel'], ['拉麵', 'travel~2'], ['狀況題', 'travel'], ['救命', 'phrasebook~0'], ['警察', 'phrasebook~0'],
   ['醫院', 'phrasebook~0'], ['翻唱', 'songs'], ['cover', 'songs'], ['歌詞', 'songs'], ['卡拉OK', 'songs'], ['YouTube', 'songs'], ['影片', 'video'], ['動畫', 'video'], ['日劇', 'video'], ['アニメ', 'videos'], ['ドラマ', 'videos'], ['動漫', 'videos'], ['字幕', 'videos'], ['JLPT', 'exam'], ['N2', 'exam'],
-  ['模擬考', 'chal'], ['文法', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
+  ['模擬考', 'chal'], ['文法', 'grammar'], ['句型', 'dict~1'], ['语法', 'dict~1'], ['單字', 'dict~0'], ['字典', 'dict~0'], ['敬語', 'dict~2'], ['email', 'work'], ['開會', 'work'], ['字太小', 'settings~0'], ['字太大', 'settings~0'],
   ['深色', 'settings~0'], ['夜間', 'settings~0'], ['備份', 'backup'], ['換手機', 'backup'], ['心智圖', 'dict~4'], ['3D 心智圖', 'dict~4'], ['相依', 'dict~3'], ['關聯圖', 'dict~3'], ['網址', 'read~1'], ['新聞', 'read~0'],
   ['複習', 'today~0'], ['忘記了', 'today~0'], ['我想看五十音表', 'kana'], ['御朱印', 'goshuin'], ['特訓', 'boot'], ['講義', 'kana-guide'], ['零基礎', 'kana-guide'], ['訓練表', 'kana-guide~0'], ['書寫', 'kana-guide~0'], ['列印', 'kana-guide~0'],
   ['小考', 'kana-test'], ['戰鬥', 'kana-test'], ['字卡', 'cards'], ['冒險', 'play'], ['商務閱讀', 'read~2']

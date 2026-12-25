@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.54.0';
+  const APP_VERSION = '3.56.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -939,7 +939,7 @@
     '說得好！': 'いいね！', '走進店裡': '店に入る', '繼續學': '続ける', '回首頁': 'ホームへ', '學習地圖': '学習マップ',
     '旅途中': '旅行中', '外來語': '外来語', '熱門歌': '人気の歌', '相關功能': '関連機能', '語言單位': '文法・表現', '詞族': '関連語', '地名・景點': '地名・観光地',
     '日檢考題': 'JLPT問題', '文章': '文章', '我的文章與歌曲': 'マイ記事と歌', '跟唱': '一緒に歌う', '對時': 'タイミング合わせ', '讀音': '読み', '羅馬字': 'ローマ字', '中文': '中国語訳',
-    '自動捲動': '自動スクロール', '整首翻譯': '全文翻訳', '入門講義': '入門講義', '50 音訓練表': '五十音練習表', '五十音表': '五十音表', '假名測驗': '仮名テスト'
+    '自動捲動': '自動スクロール', '整首翻譯': '全文翻訳', '入門講義': '入門講義', '50 音訓練表': '五十音練習表', '五十音講義': '五十音の解説', '五十音訓練': '五十音の練習', '文法講義': '文法解説', '五十音表': '五十音表', '假名測驗': '仮名テスト'
   });
   const JZ_SKIP = '[lang="ja"],input,textarea,select,script,style,code,pre,[data-jzt],.bi-ja,.bi-zh,.jp';
   const JZ_RE = /^(\s*[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9]*?)([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9][^]*?)(\s*[›▶➜→]*\s*)$/u;

@@ -208,6 +208,20 @@
   const FAM = [['all', '全部'], ...Learn.LEVELS.map(([k, n]) => [k, n])];
   const N_MEM = 6, N_QUIZ = 10;
   const asItem = x => ({ id: x.id, jp: x.jp, kana: x.kana, romaji: x.romaji, zh: x.zh, hint: x.hint, emoji: x.emoji || '', lv: x.lv && x.lv !== 'x' ? x.lv : '', type: x.kind === 'kana' ? 'kana' : x.kind === 'phrase' || x.kind === 'sent' || x.kind === 'idiom' || x.kind === 'proverb' ? 'phrase' : /^kana:/.test(x.id) ? 'kana' : /^p:|^phrase:/.test(x.id) ? 'phrase' : /^g:/.test(x.id) ? 'grammar' : 'vocab', source: x.source || '字卡' });
+  // 一張字卡的正反面；單字上半張是水彩插圖（js/wash.js），假名、文法不配圖
+  function faceHTML(c, i, n) {
+    const kana = c.kind === 'kana', pic = kana || /^g:/.test(c.id) || !App.wash ? '' : `<div class="c-pic">${App.wash(c)}</div>`, long = String(c.jp).length > 8 ? ' long' : '', bar = kana ? '' : Learn.bar(c.lv, c.id);
+    return `<div class="c-in${pic ? ' pc' : ''}">
+        <div class="c-face">${bar}<div class="c-top"><span>${i + 1} / ${n}</span></div>${pic}
+          <div class="c-jp jp${long}" lang="ja">${esc(c.jp)}</div></div>
+        <div class="c-face c-back" aria-hidden="true">${bar}${pic}
+          <div class="c-jp jp${long}" lang="ja">${App.ruby(c.jp, c.kana)}</div>
+          ${kana ? `<div class="muted">${esc(c.romaji || '')}</div>` : ''}
+          <div class="c-zh">${esc(c.zh)}</div>
+          ${c.hint ? `<div class="c-hint">${esc(c.hint)}</div>` : ''}
+          ${c.ex ? `<div class="c-ex"><span class="jp" lang="ja">${esc(c.ex)}</span>${c.exzh ? `<br><small class="muted">${esc(c.exzh)}</small>` : ''}</div>` : ''}
+        </div></div>`;
+  }
   function cardsView(body) {
     const pick = L => L.filter(c => (UI.lvF === 'all' || c.lv === UI.lvF) && (UI.dF === 'all' || lvlOf(c.id) === UI.dF));
     const all = deckCards(UI.deck), list = pick(all);
@@ -225,21 +239,12 @@
         <select id="deck-picker" aria-label="牌組">${decks.map(([k, , name]) => opt(k, name, UI.deck)).join('')}</select>
         <select id="fam-picker" aria-label="熟度">${FAM.map(([k, n]) => opt(k, n, UI.dF)).join('')}</select>
       </div>
-      ${list.length ? `<div class="c-go"><button type="button" class="btn primary" id="cRev">背 ${Math.min(N_MEM, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">考 ${Math.min(N_QUIZ, list.length)} 題</button>` : ''}</div>` : ''}
-      ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false"><div class="c-in">
-          <div class="c-face">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${UI.ci + 1} / ${list.length}</span></div>
-            ${c.emoji ? `<div style="font-size:2em">${esc(c.emoji)}</div>` : ''}
-            <div class="c-jp jp${String(c.jp).length > 8 ? ' long' : ''}" lang="ja">${esc(c.jp)}</div></div>
-          <div class="c-face c-back" aria-hidden="true">${c.kind === 'kana' ? '' : Learn.bar(c.lv, c.id)}<div class="c-top"><span>${esc(c.source || '')}</span></div>
-            <div class="c-jp jp${String(c.jp).length > 8 ? ' long' : ''}" lang="ja">${App.ruby(c.jp, c.kana)}</div>
-            ${c.kind === 'kana' ? `<div class="muted">${esc(c.romaji || '')}</div>` : ''}
-            <div style="font-size:1.3em;font-weight:900;margin:4px 0">${esc(c.zh)}</div>
-            ${c.hint ? `<div style="font-size:.85em;color:var(--warn)">${esc(c.hint)}</div>` : ''}
-            ${c.ex ? `<div class="c-ex"><span class="jp">${esc(c.ex)}</span>${c.exzh ? `<br><small class="muted">${esc(c.exzh)}</small>` : ''}</div>` : ''}
-          </div></div></div>
-        <p class="ac-tip">左滑要學・右滑會了</p>
-        <div class="c-nav"><button class="btn sm" id="cPrev">◀ 上一張</button><button class="btn sm ghost" id="cSay" aria-label="播放讀音">🔊</button><button class="btn sm" id="cNext">下一張 ▶</button></div>${c.kind === 'kana' ? `<div data-stk="${esc(c.jp)}"></div>` : App.strokeFold(c.jp)}`
+      ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false">${faceHTML(c, UI.ci, list.length)}</div>
+        <p class="ac-tip">左滑要學・右滑會了，點一下看意思</p>
+        <div class="c-two"><button type="button" class="btn" id="cNo">要學</button><button type="button" class="btn ghost" id="cSay" aria-label="播放讀音">🔊</button><button type="button" class="btn primary" id="cYes">會了</button></div>
+        <div class="c-nav"><button type="button" class="btn sm ghost" id="cPrev">上一張</button><button type="button" class="btn sm ghost" id="cNext">先跳過</button></div>${c.kind === 'kana' ? `<div data-stk="${esc(c.jp)}"></div>` : App.strokeFold(c.jp)}`
         : `<div class="panel center muted" role="status">${empty}</div>`}
+      ${list.length ? `<div class="c-go c-more"><button type="button" class="btn" id="cRev">背 ${Math.min(N_MEM, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">考 ${Math.min(N_QUIZ, list.length)} 題</button>` : ''}</div>` : ''}
       ${wid ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這本</button></div>` : ''}`;
     const q = x => body.querySelector(x);
     const re = selector => { cardsView(body); App.replaceEntry('cards', state()); if (selector) q(selector)?.focus({ preventScroll: true }); };
@@ -290,7 +295,8 @@
       if (i >= 0) UI.ci = (i + 1) % left.length;   // 還在清單裡就往下一張；篩掉了，同一個位置就是下一張
       re();
     };
-    App.swipe(card, { tags: ['要學', '會了'], left: () => rate(false), right: () => rate(true) });
+    const sw = App.swipe(card, { tags: ['要學', '會了'], left: () => rate(false), right: () => rate(true) }, list.length > 1 ? () => faceHTML(list[(UI.ci + 1) % list.length], UI.ci + 1, list.length) : null);
+    q('#cNo').onclick = () => sw.go(false); q('#cYes').onclick = () => sw.go(true);
   }
 
   App.register('cards', { title: '字卡', icon: '🎴', nav: false, navParent: 'path', render(el, p) {
@@ -533,6 +539,7 @@
       b.innerHTML = `<div class="who">${esc(m.npc.emoji)} ${esc(m.npc.who)}</div><div class="j jp" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span lang="ja">${App.ruby(line.jp, line.kana)}</span><button class="speak">🔊</button></div>${line.zh && !blur ? `<div class="t-aid">🀄 ${esc(line.zh)}</div>` : ''}${line.note ? `<div class="t-aid">🗣️ ${esc(line.note)}</div>` : ''}${App.trackBtn && !blur ? `<div class="t-aid">${App.trackBtn(App.wordItem({ jp: line.jp, kana: line.kana, zh: line.zh || '' }, sc.name, 'phrase'), true)}</div>` : ''}`;
       b.querySelector('.speak').onclick = () => clerkSay(line);
       if (blur) b.querySelectorAll('.j span,.t-aid').forEach(x => x.style.filter = 'blur(7px)');
+      if (window.ShopScene) ShopScene.wrap(host, { bg: ShopScene.bgFor(id), seed: sc.name + m.npc.who, npc: m.npc });   // 店員站在店裡說話
       host.appendChild(b); clerkSay(line); return b;
     };
     const meSay = (jp) => { const me = document.createElement('div'); me.className = 'bubble me'; me.innerHTML = `<div class="who">🧳 我</div><div class="j jp">${esc(jp)}</div>`; pane.querySelector('#mChat').appendChild(me); };

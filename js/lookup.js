@@ -14,6 +14,18 @@
   const UI = { q: '' };
   let CATALOG = {q:'',rows:[],busy:false,error:false};
   let catalogRequest=0;
+  // 沒下載完整詞典又斷網：改查預存的離線常用詞（data/travel-dict.js，和延伸詞典同一份來源）
+  function searchLite(q) {
+    return load('data/travel-dict.js').then(() => {
+      const n = norm(q), h = toHira(n), out = [];
+      (window.TRAVEL_DICT || []).forEach(a => {
+        const j = norm(a[0]), k = toHira(norm(a[1])), zs = a[2].split(/[；;、，]/).map(norm);
+        const s = j === n || k === h ? 0 : zs.includes(n) ? 1 : j.startsWith(n) || k.startsWith(h) ? 2 : n.length > 1 && (j.includes(n) || a[2].includes(n)) ? 3 : 9;
+        if (s < 9) out.push([s, { jp: a[0], kana: a[1], zh: a[2], lv: a[3], id: a[4], origin: a[5] || '', common: true, key: j }]);
+      });
+      return out.sort((a, b) => a[0] - b[0] || a[1].jp.length - b[1].jp.length).slice(0, 12).map(x => x[1]);
+    }).catch(() => []);
+  }
   function searchCatalog(value, refresh) {
     const q=value.trim(), request=++catalogRequest;
     CATALOG={q,rows:[],bases:[],busy:!!q,error:false};
@@ -32,8 +44,10 @@
       if(request!==catalogRequest || !result)return;
       CATALOG={q,...result,busy:false,error:!!result.partial};refresh();
     }).catch(()=>{
-      if(request!==catalogRequest)return;
-      CATALOG={q,rows:[],busy:false,error:true};refresh();
+      return searchLite(q).then(rows=>{
+        if(request!==catalogRequest)return;
+        CATALOG={q,rows,busy:false,error:true,lite:true};refresh();
+      });
     });
   }
   function catalogHTML(raw, few, seen, covered) {
@@ -43,9 +57,9 @@
     const all=CATALOG.rows.filter(w=>!dup.has(w.jp+'|'+(w.kana||w.jp)));
     if(!CATALOG.busy&&!CATALOG.error&&!CATALOG.rows.length&&few)return ''; // 已有基本詞結果時避免重複空區塊
     const rows=CATALOG.all?all:all.slice(0,few?3:12), hid=all.length-rows.length;
-    return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi(CATALOG.mode==='parts'?'品名／句子中的詞':'延伸詞典')}<small>更多相關詞</small></h2>${CATALOG.mode==='parts'?`<p class="lk-tip">找不到完整品名或句子。以下是其中可辨識的詞，並非完整品名翻譯。${CATALOG.unmatched?.length?` 尚未辨識：${esc(CATALOG.unmatched.join('、'))}。`:''}${CATALOG.truncated?' 內容較長，僅解析部分。':''}${CATALOG.partial?' 部分詞庫未載入，結果可能不完整。':''}</p>`:''}${CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
+    return `<section class="lk-catalog"><h2 class="lk-h">📚 ${App.bi(CATALOG.mode==='parts'?'品名／句子中的詞':CATALOG.lite&&rows.length?'離線常用詞':'延伸詞典')}<small>更多相關詞</small></h2>${CATALOG.mode==='parts'?`<p class="lk-tip">找不到完整品名或句子。以下是其中可辨識的詞，並非完整品名翻譯。${CATALOG.unmatched?.length?` 尚未辨識：${esc(CATALOG.unmatched.join('、'))}。`:''}${CATALOG.truncated?' 內容較長，僅解析部分。':''}${CATALOG.partial?' 部分詞庫未載入，結果可能不完整。':''}</p>`:''}${CATALOG.lite&&(rows.length||few)?`<p class="lk-tip" role="status">現在連不到完整詞典，先查這台裝置裡存好的詞。<button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>下載離線包</button></p>`:CATALOG.error?'<p><button type="button" class="btn sm" data-catalog-retry>重新查詢</button> <button type="button" class="btn sm" data-catalog-offline>查看離線準備</button></p>':''}
       ${rows.length ? `<div class="lk-list">${rows.map(w=>`<button type="button" class="lk-w" data-catalog="${key(w)}">${Learn.bar(w.lv, w.id || '')}<b lang="ja">${App.ruby(w.jp, w.kana)}</b><span class="zh${zhLong(w.zh) ? ' wide' : ''}">${esc(w.zh)}</span>${/[。？！?!]$|ください$|ますか$|ません$|ました$|ませ$|でしょうか$/.test(w.jp)?'<span class="chip lk-kind" title="完整的固定說法（寒暄、客套、叮嚀），不是可拆開的單字">💬 慣用說法</span>':''}${w.work?'<span class="chip lk-work" title="工作專業術語：一般學習不必背">專業</span>':''}${edited(w)?'<span class="chip lk-work" title="含本站自編補充（AI 協助），尚未經人工審校；請對照其他來源">⚠ 自編・未審</span>':''}${App.Notes&&App.Notes.get(w)?'<span class="chip" title="有我的備註">📝</span>':''}</button>`).join('')}</div>${hid>0?`<button type="button" class="lk-all" data-catalog-more>看全部 ${CATALOG.rows.length} 筆相關詞（含同系列）</button>`:''}<p class="lk-tip">${esc(catalogCredits(rows))}${rows.some(edited)?'；標「自編・未審」的含本站自編補充、尚未經人工審校':''}・CC BY-SA 4.0。未標級數的詞不推定日檢等級。</p>` :
-        `<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。商品名或整句中若有已收錄詞，會另列出可辨識的部分。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
+        CATALOG.lite&&few?'':`<p class="lk-tip" role="status">${CATALOG.busy?'正在查延伸詞典…':CATALOG.error?'延伸詞典暫時無法載入（可能是網路中斷）。上方既有詞庫仍可用，或按「重試」。':'延伸詞典沒有符合的詞，試試辭書形、完整讀音或中文詞義。商品名或整句中若有已收錄詞，會另列出可辨識的部分。'}</p>${!CATALOG.busy&&!CATALOG.error?`<p class="lk-tip"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">到維基詞典查此詞（外部網站）</a> · <a href="https://github.com/vienkstudio/Japanese-Adventure/issues/new?title=${encodeURIComponent('缺詞回報：'+raw)}" target="_blank" rel="noopener noreferrer">回報缺詞（GitHub，需登入）</a><small>外部結果未經本站審校；回報請補上原句與預期意思。</small></p>`:''}`}</section>`;
   }
   // V3.43.2 使用者：搜尋結果點單字不再跳到辭典頁，先在原地開小卡；要看完整說明再進去
   const WMAP = {};

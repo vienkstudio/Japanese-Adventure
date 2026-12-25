@@ -23,7 +23,7 @@
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   // shop 步驟需要的冒險腳本（同 index.html 的 WD 組）
-  const WD = ['js/phrase.js', 'data/loan.js'].concat(SC, ['data/world/index.js', 'js/world-art.js', 'js/world.js', 'js/world-quest.js', 'js/accent.js']);   // accent：實戰模擬的店員口音
+  const WD = ['js/phrase.js', 'data/loan.js'].concat(SC, ['data/world/index.js', 'js/world-art.js', 'js/shop-scene.js', 'js/world.js', 'js/world-quest.js', 'js/accent.js']);   // accent：實戰模擬的店員口音
   const load = src => App.loadScript(src).catch(e => { console.warn('activity load', src, e); });
   const loadAll = list => list.reduce((p, s) => p.then(() => load(s)), Promise.resolve());
 
@@ -218,7 +218,7 @@
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
     return Promise.resolve();
   }
-  const needCSS = () => loadCSS('css/activity.css');
+  const needCSS = () => Promise.all([loadCSS('css/activity.css'), loadCSS('css/shop-scene.css')]);
 
   /* ---------------- 結算 ---------------- */
   const tomorrow = () => { const t = new Date(); t.setHours(24, 0, 0, 0); return t.getTime(); };
@@ -527,7 +527,7 @@
     const it = x && x.id && x.type ? x : item(x);
     if (!it) return '';
     const face = o.face === 'front' ? 'front' : 'back', jp = jpOfCard(it), long = String(jp).length > 8 ? ' long' : '';
-    const emo = it.emoji ? `<div class="ac-emo" aria-hidden="true">${esc(it.emoji)}</div>` : '';
+    const pic = App.wash && (it.type === 'vocab' || it.type === 'phrase' || it.type === 'word');   // V3.56.0 單字、句子：上半張是水彩插圖（js/wash.js），不再用小圖示
     const say = o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>', kana = face === 'back' && it.type === 'kana';
     let body;
     // V3.54.0 五十音：發音鍵在字旁邊、讀音只寫一次，讓字、發音鍵、筆順圖在小手機上不用捲就看得到
@@ -536,20 +536,20 @@
         ${it.hint ? `<p class="ac-hint">${esc(it.hint)}</p>` : ''}
         <div data-stk="${esc(it.jp)}"></div>`;
     else if (face === 'front' && o.zhFirst) body = `<p class="ac-zh-big">${esc(it.type === 'kana' ? romaji(it) : it.zh)}</p><p class="ac-ask">${esc(o.ask || askOf(it, true))}</p>`;
-    else if (face === 'front') { const own = (it.ex || []).find(e => e.own); body = `${emo}<p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${own ? exHTML(own, it, true) : ''}<p class="ac-ask">${esc(o.ask || askOf(it, false))}</p>`; }
+    else if (face === 'front') { const own = (it.ex || []).find(e => e.own); body = `<p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${own ? exHTML(own, it, true) : ''}<p class="ac-ask">${esc(o.ask || askOf(it, false))}</p>`; }
     else {
       const kn = kanaOf(it), ro = showRo(it) ? romaji(it) : '';
       const ex = o.ex === false ? (it.ex || []).find(e => e.own) || null : o.ex && o.ex.jp ? o.ex : (it.ex || [])[0] || null;
       const hint = it.hint && !(ex && ex.own && it.hint.indexOf(ex.jp) >= 0) ? it.hint : '';
       const rb = kn ? App.ruby(jp, it.kana) : esc(jp);
-      body = `${emo}<p class="ac-jp jp${long}" lang="ja">${rb}</p>
+      body = `<p class="ac-jp jp${long}" lang="ja">${rb}</p>
         ${ro ? `<p class="ac-ro">${esc(ro)}</p>` : ''}
         <p class="ac-zh">${esc(it.zh)}</p>
         ${loanOf(it)}
         ${hint ? `<p class="ac-hint">${esc(hint)}</p>` : ''}
         ${ex ? exHTML(ex, it) : ''}`;
     }
-    return `<div class="ac-card${face === 'back' ? ' flip' : ''}${kana ? ' kn' : ''}">${it.type !== 'kana' && it.lv ? Learn.bar(it.lv, it.id) : ''}${body}${kana ? '' : say}</div>`;
+    return `<div class="ac-card${face === 'back' ? ' flip' : ''}${kana ? ' kn' : ''}${pic ? ' pc' : ''}">${pic ? `<div class="ac-pic">${App.wash(it)}</div>` : ''}${it.type !== 'kana' && it.lv ? Learn.bar(it.lv, it.id) : ''}${body}${kana ? '' : say}</div>`;
   }
 
   window.Activity = {
