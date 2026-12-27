@@ -605,15 +605,20 @@ function stageLine(ids) {
     const due = window.Learn ? Learn.dueCount() : 0, zero = zeroKana() || App.profile().goals?.[0] === 'kana';
     const kana = ['aiu', '五十音小考', '平假名、片假名', 'kana-quiz', {}];
     const L = [['cards', '字卡', '看一個字，翻面看意思', 'cards', {}], ['speaker', '聽力', '店員問句、價錢、時間', 'boot', { t: 'listen' }], ['sort', '排句子', '把詞排成一句', 'drill-run', { k: 'order' }], ['pic', '看圖選字', '圖和字配對', 'drill-run', { k: 'pic' }],
-      ['mic', '跟著念', '聽一句，照著說一句', 'boot-play', { m: 'shadow', from: 'drill' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '點餐、收銀、聽寫、冒險地圖', 'games', {}]];
+      ['mic', '跟著念', '聽一句，照著說一句', 'boot-play', { m: 'shadow', from: 'drill' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '聽價錢、點餐和聽寫', 'games', {}]];
     if (zero) L.unshift(kana); else L.splice(7, 0, kana);
     const group = (title, keys) => `<h2 class="sh">${title}</h2><div class="rows">${L.map((x, i) => keys.includes(x[0]) ?
       `<button type="button" class="row" data-dr="${i}">${App.ico(x[0])}<span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span>${App.ico('go', 'wr-go')}</button>` : '').join('')}</div>`;
     body.innerHTML = `<section class="pa-rv easy-next"><h2>${due ? '今天有 ' + due + ' 個要複習' : '今天沒有要複習的字'}</h2>
       <button type="button" class="btn primary" data-rv>${due ? '查看複習清單' : '開始今天的練習'}</button></section>
+      <div class="rows play-entries">
+        ${navRow('aiu', '日語接龍', '選一個中文意思，再填日文假名', 'data-play-now="chain"')}
+        ${navRow('chat', '和店員對話', '選你想說的話，練習點餐和買東西', 'data-play-now="counter"')}
+      </div>
       ${group('認字和讀音', ['aiu', 'cards', 'pic'])}
       ${group('聽和說', ['speaker', 'mic', 'sort'])}
       ${group('生活應用', ['sign', 'shop', 'games'])}`;
+    body.querySelectorAll('[data-play-now]').forEach(b => b.onclick = () => App.go(b.dataset.playNow));
     body.querySelector('[data-rv]').onclick = e => { e.stopPropagation(); App.go(due ? 'review' : 'today', {}); };
     body.querySelectorAll('[data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = L[+b.dataset.dr]; App.go(x[3], Object.assign({}, x[4])); });
   }
@@ -663,8 +668,15 @@ function stageLine(ids) {
   const HB = [['move', 'train', '交通'], ['stay', 'room', '住宿'], ['eat', 'bowl', '餐廳'], ['shop', 'shop', '購物'], ['see', 'torii', '景點'], ['emer', 'city', '緊急求助']];
   const travelHome = list => `<h2 class="sh">想用日文說什麼？</h2>
       <p class="easy-hint">選一個場合，點句子就能放大給對方看。</p><div class="tiles">${HB.map(([c, p, n]) => `<button type="button" data-pbc="${c}">${App.pic(p)}<b>${n}</b></button>`).join('')}</div>
-      <h2 class="sh">到店裡練習</h2><div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}">${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
-      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b><small>大字給店員看</small></span>${App.ico('go', 'wr-go')}</button><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區、進店對話</small></span>${App.ico('go', 'wr-go')}</button></div>`;
+      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b><small>大字給店員看</small></span>${App.ico('go', 'wr-go')}</button></div>
+      <h2 class="sh">和店員對話</h2><p class="easy-hint">選一個地方，回 3 句就完成。</p>
+      <div class="pa-spots">${[['konbini','便利商店'],['cafe','咖啡店'],['eat','餐廳'],['hotel','飯店'],['station','車站'],['shop','服飾店']].map(([id,title]) =>
+        `<button type="button" class="pa-spot" data-go="counter" data-p='{"id":"${id}"}'>${title}${App.isCleared('counter:' + id) ? '<small aria-label="練過了">✓</small>' : ''}</button>`).join('')}</div>
+      <div class="rows">${navRow('chat','全部對話','還有機場、拉麵店、市場等情境','data-go="counter"')}</div>
+      <details class="easy-more"><summary>進階任務和地圖</summary>
+        <div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}">${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
+        <div class="rows"><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區、進店對話</small></span>${App.ico('go', 'wr-go')}</button></div>
+      </details>`;
   function paint(body, tab, seqv) {
     const lv = lvNow();
     const list = units(tab, { lv });
@@ -754,9 +766,10 @@ function stageLine(ids) {
     }
     el.innerHTML = `<div class="pa pa-unit">
       <div class="pa-uh"><span class="pa-ic" aria-hidden="true">${esc(u.icon)}</span><div><h1>${esc(u.title)}</h1><p class="muted">${esc(u.sub)}</p></div>${st ? `<span class="pa-st" aria-label="已完成">${starTxt(st)}</span>` : ''}</div>
+      ${u.kind === 'travel' && u.hasShop ? '<button type="button" id="pa-chat" class="btn primary block">先練 3 句對話</button>' : ''}
       ${u.kind === 'travel' ? `<p class="pa-task"><b>這次任務：</b>${esc((({konbini:"購物並完成結帳",eat:"點餐、確認飲食需求並完成付款",ramen:"點餐並確認餐點",cafe:"點飲品並確認內用或外帶",station:"說明目的地並確認乘車方式",hotel:"核對預訂並完成入住手續",airport:"確認搭機或入境所需資訊",drug:"詢問商品用途與注意事項",shop:"確認商品規格、價格與付款",izakaya:"點餐並確認人數與費用",sight:"詢問參拜或參觀方式",market:"確認份量、價格並完成購買",rental:"確認租借條件與歸還方式",emer:"說明狀況、地點並向對方求助"})[String(u.pack || u.id).replace(/^tr-/,'').split('-')[0]]) || "說明需求、聽懂追問並確認處理結果")}<small>練習預估3–5分鐘，依回覆速度調整。</small></p>` : ''}
       ${u.kind === 'kana' && window.KanaPrep && KanaPrep.need() ? KanaPrep.gate() : ''}
-      <button type="button" class="btn primary block pa-start" id="pa-start"${u.kind === 'kana' && window.KanaPrep && KanaPrep.need() ? ' hidden' : ''}>${u.kind === 'travel' ? '🚶 走進店裡' : complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
+      <button type="button" class="btn ${u.kind === 'travel' && u.hasShop ? '' : 'primary'} block pa-start" id="pa-start"${u.kind === 'kana' && window.KanaPrep && KanaPrep.need() ? ' hidden' : ''}>${u.kind === 'travel' ? '🚶 走進店裡' : complete ? '▶ 再練一次' : d >= ids.length && u.hasShop ? '▶ 進店實戰' : d ? '▶ 繼續學' : '▶ 開始'}</button>
       ${u.kind === 'travel' ? tipsHTML(u) : `<div class="pa-prog"><span>${esc(pr)}</span><span class="pa-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>${stageLine(ids) ? `<p class="pa-stage muted">${esc(stageLine(ids))}</p>` : ''}`}
       ${shops}
       ${u.kind === 'travel' ? '<div class="pa-x"></div>' : ''}
@@ -769,6 +782,7 @@ function stageLine(ids) {
     </div>`;
     const root = el.querySelector('.pa-unit');
     if (window.KanaPrep) KanaPrep.bind(root, u.id, () => drawUnit(el, u));   // 初學者：先講義、訓練表
+    if (root.querySelector('#pa-chat')) root.querySelector('#pa-chat').onclick = () => App.go('counter', {id:u.pack.slice(3)});
     root.querySelector('#pa-start').onclick = () => start(u, nxt, complete);
     if (u.kind === 'travel' && u.hasShop) {   // 店員設定：口音模組第一次才載入
       if (window.Accent) Accent.bindPicker(root, () => { const sm = root.querySelector('.pa-place summary small'); if (sm) sm.textContent = shopLabel(u.shop) + '・' + Accent.label(); });

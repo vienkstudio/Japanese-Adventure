@@ -196,6 +196,7 @@
   }
   function applicationId(a) {
     const p = a.params || {};
+    if (a.route === 'counter') return 'counter:' + p.id;
     if (a.route === 'menu') return 'menu:' + p.id + ':m' + (p.m || 0) + (p.lv ? '@' + p.lv : '');
     if (a.route === 'path-unit') return 'path:' + p.id;
     if (a.route === 'biz-unit') return 'biz:' + p.id;
@@ -386,7 +387,7 @@
     const main = [];
     if (auto && !hmEdit) {
       // 沒有自訂時只列今天的學習、複習和查字。看過的影音仍可直接接續。
-      main.push(panel('today'), direct);
+      main.push(panel('today'), direct, window.Partner?.ribbon() || '');
       if (own) main.push(quick);
       if (rec.length) main.push(panel('watch'));
       main.push(`<details class="easy-more hm-more"><summary>更多學習內容</summary>
@@ -470,7 +471,7 @@
      ========================================================= */
   const SC = ['data/scenes-1.js', 'data/scenes-2.js', 'data/scene-ext.js'];
   const BIZ_JS = ['js/biz.js'];   // biz.js 的 BIZ.load() 再載入 data/biz/*
-  const SRC = { kana: ['kana-data.js'].concat(SC), travel: SC, exam: [], fun: ['data/reading/daily.js'].concat(SC), work: BIZ_JS };
+  const SRC = { kana: ['kana-data.js'].concat(SC), travel: SC.concat('js/counter-scenes.js'), exam: [], fun: ['data/reading/daily.js'].concat(SC), work: BIZ_JS };
   const isKanaStr = s => /^[぀-ヿー・\s、。，！？!?「」]+$/.test(s || '');
   const romaOf = it => {
     if (it && it.type === 'grammar' && /^[〜~]?[はへを]$/.test(it.jp || '')) return { は: 'wa', へ: 'e', を: 'o' }[it.jp.slice(-1)];   // 助詞句型
@@ -565,15 +566,11 @@
       const dueAll = (Q.due || []).length, n = freshFor(goal, p.lv, Math.min(15, dueAll));
       Q = Object.assign({}, Q, { goal, fresh: (Q.fresh || []).slice(0, 30), due: (Q.due || []).slice(0, 15) });
       if (goal === 'travel') {
-        // 旅遊：路線下一個場景包的「進店用出來」那一步（只做 1 個店內任務）
-        let u = null;
-        try { const pu = window.Path && has(Path, 'nextUnit') ? Path.nextUnit('travel') : null; u = pu && has(Path, 'unit') ? Path.unit(pu.id) : null; } catch (e) { u = null; }
-        const sh = u && (u.steps || []).find(x => x.type === 'shop');
-        const hiLv = ['n3', 'n2', 'n1'].includes(p.lv) ? p.lv.toUpperCase() : '';
-        const HIS = [['konbini', '便利商店'], ['station', '車站'], ['hotel', '飯店'], ['drugstore', '藥妝店'], ['izakaya', '居酒屋'], ['airport', '機場']], hs = HIS[Math.floor(Date.now() / 864e5) % HIS.length];
-        if (hiLv) Q.apply = { route: 'menu', params: { id: hs[0], m: 0, lv: hiLv }, label: '情境任務（' + hiLv + '）：' + hs[1] };   // N3 以上：情境任務依程度出敬語句型
-        else Q.apply = sh ? { route: 'act', params: { steps: [sh], title: '進店實際說：' + u.title, reward: 'apply:' + u.id, back: { route: 'home', label: '回首頁' }, next: { route: 'today', params: { goal }, label: '回今日練習 ▶' } }, label: '進店完成 1 個任務：' + u.title }
-          : { world: 1, route: 'play', params: {}, label: '到冒險店家完成 1 個任務' };
+        // 課後先延續說到一半的情境，再換沒練過的。完整任務留在旅遊的進階選單。
+        const scenes = window.CounterTalk?.list || [{id:'konbini', title:'便利商店'}], runs = App.state.counter?.runs || {};
+        const next = scenes.find(x => runs[x.id]?.length > 0 && runs[x.id].length < 3)
+          || scenes.find(x => !App.isCleared('counter:' + x.id)) || scenes[Math.floor(Date.now() / 864e5) % scenes.length];
+        Q.apply = { route:'counter', params:{id:next.id,fromToday:true}, label:'練 3 句對話・' + next.title };
       }
       if (goal === 'work') {
         const m = bizPick(p.lv);
@@ -665,7 +662,7 @@
     const R = RUN, Q = R.Q, { fc, qz } = doneSets(R);
     const due = Q.due.filter(x => !fc.has(x.id)), cards = Q.fresh.filter(x => !fc.has(x.id)), quiz = Q.fresh.filter(x => !qz.has(x.id));
     const steps = [];
-    if (due.length) steps.push({ type: 'choice', items: due, off: Q.due.length - due.length, params: { mode: 'mix' }, title: '複習' }, { type: 'flashcard', items: due, params: { teach: false, leftSince: Date.now() }, title: '複習' });
+    if (due.length) steps.push({ type: 'choice', review:true, items: due, off: Q.due.length - due.length, params: { mode: 'mix' }, title: '複習' }, { type: 'flashcard', review:true, items: due, params: { teach: false, leftSince: Date.now() }, title: '複習' });
     if (cards.length) steps.push({ type: 'flashcard', items: cards, off: Q.fresh.length - cards.length, title: '新學', instruction: '看著字，跟著念一遍', params: { guided: App.profile().lv === 'zero' } });
     if (quiz.length) {
       const params = { mode: 'mix', retry: false };
@@ -716,6 +713,7 @@
         <div><b>${m}</b><small>明天複習</small></div>
         <div><b>${sk.days} 天</b><small>連續學習</small></div>
       </div>
+      ${window.Partner?.ribbon() || ''}
       ${left ? '<p class="td-next">想再練一下嗎？</p>' : ''}
       <div class="td-endbtns">
       ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">${esc(A.label || '再練一次')}${dd.applied ? ' ✓' : ''}</button>` : ''}
@@ -788,6 +786,7 @@
       </section>
       <section class="easy-rows" aria-label="其他選擇">
         ${row('id="ob-choose"', 'path', '自己選課程', '旅遊、日檢、商務、影音')}
+        ${row('id="ob-trial"', 'games', '試玩日語遊戲', '日語接龍、和店員對話')}
         ${row('data-ob-help="lookup"', 'lookup', '查單字', '用中文或日文查意思')}
         ${row('data-ob-help="trip"', 'book', '旅行常用句', '放大日文給對方看')}
       </section>
@@ -796,6 +795,7 @@
       setMode('kana', { lv: 'zero', mins: 5 });
       App.go('today', { goal: 'kana' });
     };
+    el.querySelector('#ob-trial').onclick = () => App.go('games');
     el.querySelector('#ob-choose').onclick = () => App.go('home', { choose: true });
     bindQuickHelp(el);
   }

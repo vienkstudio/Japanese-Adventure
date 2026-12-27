@@ -94,7 +94,9 @@
     const pace = free ? '不限時' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
     const cues = quiet ? '不出聲，看字作答' : pickD === 'easy' ? '有字幕和提示' : pickD === 'std' ? '可以打開字幕' : '說得比較快';
     el.innerHTML = `<section class="gm">
-      <button type="button" class="cov" data-more="0">${App.pic('map')}<div><b>冒險地圖</b><span>逛街區、進店對話、蓋印章</span></div></button>
+      <button type="button" class="gm-play-card" id="gm-chain">${App.pic('fuji')}<div><b>日語接龍</b><span>看中文，拼出假名</span></div></button>
+      <button type="button" class="gm-play-card" id="gm-counter">${App.pic('shop')}<div><b>和店員對話</b><span>選 3 句日文，練習買東西</span></div></button>
+      <h2 class="sh">聽力遊戲</h2>
       <div class="flt gm-diff" role="group" aria-label="時間">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
       <details class="gm-prefs"${el.querySelector('.gm-prefs')?.open ? ' open' : ''}>
         <summary><span class="gm-dnote" role="status">${esc(pace)} · ${esc(cues)}</span>玩法設定</summary>
@@ -107,8 +109,13 @@
       <div class="rows">${GAMES.map(g => `<button type="button" class="row" data-play="${g.id}" aria-label="開始${esc(g.name)}">${App.ico(g.ic)}<span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span>${best(g.id, pickD) ? `<em>最佳 ${best(g.id, pickD)} 分</em>` : ''}${App.ico('go', 'wr-go')}</button>
         ${g.id === 'order' ? `<label class="gm-sc"><select aria-label="選擇店家" id="gm-scene"><option value="">隨機店家</option>${Object.entries(sc).map(([k, n]) => `<option value="${k}"${pickS === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}`).join('')}
         <button type="button" class="row" id="gm-song">${App.ico('song')}<span><b>歌曲</b><small>聽歌、聽力填空、跟著念</small></span>${App.ico('go', 'wr-go')}</button>
-        <button type="button" class="row" id="gm-stamp">${App.ico('exam')}<span><b>旅程印章帳</b><small>冒險時蓋到的店家印章</small></span>${App.ico('go', 'wr-go')}</button></div>
+      </div>
+      <details class="easy-more gm-memory"><summary>地圖和旅程印章</summary><div class="rows">
+        <button type="button" class="row" data-more="0">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區，做進階任務</small></span>${App.ico('go', 'wr-go')}</button>
+        <button type="button" class="row" id="gm-stamp">${App.ico('exam')}<span><b>旅程印章帳</b><small>按店家複習說過的話</small></span>${App.ico('go', 'wr-go')}</button></div></details>
     </section>`;
+    el.querySelector('#gm-counter').onclick = () => App.go('counter');
+    el.querySelector('#gm-chain').onclick = () => App.go('chain');
     for (const key of ['free', 'quiet']) {
       el.querySelector('#gm-' + key).onchange = e => {
         GS()[key] = e.target.checked;

@@ -21,8 +21,9 @@
   const goalsOf = s => [mainGoal(s)];
   function track(e, d, shop) {
     const s = shop || X.S; if (!s || !mainGoal(s).ev.includes(e)) return;
+    document.dispatchEvent(new CustomEvent('questcomplete', {detail:{id:'world:visit:' + s.id,stars:1}}));
     if (window.Game && Game.bump) Game.bump('quests');   // 首頁「冒險一關」
-    if (!st().stamps[s.id]) setTimeout(() => stamp(s), 600);
+    if (!st().stamps[s.id]) stamp(s);
     else if (!shop || shop === X.S) { const box = X.STAGE && X.STAGE.querySelector('#wd-goals'); if (box) { box.outerHTML = Q.goals(s); Q.bindGoals(X.STAGE); } }
   }
   Q.goals = s => {
@@ -35,35 +36,17 @@
     const nx = el.querySelector('#wd-nextshop'); if (nx) nx.onclick = () => { const n = next(); App.go(n.route, n.params); };
   };
 
-  /* ---------------- 旅程印章：完成主要任務就蓋；全螢幕蓋印動畫 ---------------- */
+  /* ---------------- 旅程印章：保留蓋章和原本的 XP，不跳出全螢幕視窗打斷對話 ---------------- */
   function stamp(s) {
     const w = st(); if (w.stamps[s.id]) return '';
     w.stamps[s.id] = { r: s.region, i: s.icon, n: s.name, t: App.today() };
     setNext(s);
     App.save();
-    sealFX(s);
+    App.toast('已留下「' + esc(s.name) + '」的旅程印章', 'ok');
     App.addXP(10, `${s.name}・旅程印章`);
     const box = X.STAGE && X.STAGE.querySelector('#wd-goals'); if (box && X.S === s) { box.outerHTML = Q.goals(s); Q.bindGoals(X.STAGE); }
     return `🗺️ 蓋上「${esc(s.name)}」旅程印章`;
   }
-  function sealFX(s) {
-    const R = W.regions.find(r => r.id === s.region) || {}, tot = (R.shops || []).length, has = regionStamps(s.region), n = next();
-    const el = document.createElement('div');
-    el.className = 'modal-bg wd-seal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '蓋上旅程印章');
-    el.innerHTML = `<div class="wd-seal-in">
-      <div class="wd-seal-st" aria-hidden="true"><span class="ic">${esc(s.icon)}</span><b lang="ja">${esc(s.jp)}</b><i lang="ja">旅の記録</i><small>${esc(App.today())}</small></div>
-      <h2>🗺️ 蓋上旅程印章！</h2>
-      <p><b>${esc(s.name)}</b>・${esc(R.name || '')} ${has}／${tot || '?'}</p>
-      <p class="wd-seal-xp">+10 XP</p>
-      <div class="wd-seal-b">${n && n.params && n.params.s && n.params.s !== s.id ? `<button type="button" class="btn primary" data-go>▶ 下一站：${esc(n.sub)}</button>` : ''}<button type="button" class="btn" data-x>留在這裡</button></div></div>`;
-    document.body.appendChild(el);
-    G.sfx('win'); if (G.confetti) G.confetti(70); if (G.vibrate) G.vibrate([30, 60, 30]);
-    const close = () => el.remove();
-    el.querySelector('[data-x]').onclick = close;
-    el.onclick = e => { if (e.target === el) close(); };
-    const go = el.querySelector('[data-go]'); if (go) go.onclick = () => { close(); App.go(n.route, n.params); };
-  }
-
   /* =========================================================
      挑戰（選做委託）：接了也不清籃子、不擋任何操作，做到就給星
      ========================================================= */
@@ -351,25 +334,52 @@
         <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}走進街區</span><small>${esc(street)}・點路面移動</small></button>
         <button type="button" class="jp-tile" id="jp-gs"><span>${App.ico('travel')}旅程印章帳</span><small>已走訪 ${stampCount()}／${allShops().length} 間店</small></button>
       </div>
+      <button type="button" class="btn block" id="jp-chat">直接和店員對話</button>
       <div id="jp-mapbox" role="group" aria-label="選擇其他地區"></div>
     </section>`;
     japan(el.querySelector('#jp-mapbox'));
     el.querySelector('#jp-next').onclick = () => App.go('play', { r: shop.r, d: shop.d, s: shop.s });
     el.querySelector('#jp-walk').onclick = () => App.go('play', { r: walk.r, d: walk.d });
     el.querySelector('#jp-gs').onclick = goshuin;
+    el.querySelector('#jp-chat').onclick = () => App.go('counter');
   }
   // 全部店家（index.js 的推薦清單，不必載入地區資料）
   const allShops = () => W.regions.flatMap(r => (r.shops || []).map(([d, s, label]) => ({ r: r.id, d, s, label })));
   const iconOf = label => (String(label).split('・').slice(1).join('・').split(' ')[0]) || '🗺️';
   function goshuin() {
     const w = st(), n = stampCount(), all = allShops();
-    App.modal(`<h2>🗺️ 旅程印章帳</h2><p class="muted">遊戲內的旅程紀念：完成一間店的主要任務（買東西、點餐、辦手續）就蓋印；灰色是還沒蓋的店。</p>
-      ${W.regions.map(r => {
-        const list = (r.shops || []), got = list.filter(x => w.stamps[x[1]]).length;
-        const extra = Object.keys(w.stamps).filter(id => w.stamps[id].r === r.id && !list.some(x => x[1] === id));
-        return `<p class="gs-r"><b>${r.icon} ${esc(r.name)}</b>　${got + extra.length}／${list.length}</p><div class="tg-grid gs-grid">${list.map(([d, id, label]) => { const sp = w.stamps[id]; return sp ? `<div class="tg-cell ok"><span>${esc(sp.i)}</span><small>${esc(sp.n)}</small></div>` : `<div class="tg-cell gs-ghost" title="${esc(label)}"><span>${esc(iconOf(label))}</span><small>？？？</small></div>`; }).join('')}${extra.map(id => `<div class="tg-cell ok"><span>${esc(w.stamps[id].i)}</span><small>${esc(w.stamps[id].n)}</small></div>`).join('')}</div>`;
-      }).join('')}
-      <p class="center">共 <b>${n}</b>／${all.length} 間店</p>`, [{ label: '🎭 換頭像', onClick: () => window.Game && Game.pickAvatar(() => App.render()) }, { label: '關閉', cls: 'primary' }]);
+    const shops = new Map(all.map(place => [place.s,place]));
+    const count = new Map();
+    for (const c of Object.values(w.cards || {})) {
+      if (c?.jp && c.s) count.set(c.s,(count.get(c.s) || 0) + 1);
+    }
+    const visited = Object.entries(w.stamps).filter(([,sp])=>sp).reverse();
+    const close = App.modal(`<section class="stamp-review">
+      <h2>旅程印章帳</h2>
+      <p>${n ? '點店名，重聽你在這家店說過的話。' : '完成店裡的任務就能留下印章。也能直接練習對話。'}</p>
+      ${visited.map(([id,sp]) => `<button type="button" data-stamp-review="${esc(id)}">
+        <span aria-hidden="true">${esc(sp.i || '🏪')}</span><span><b>${esc(sp.n || id)}</b>
+        <small>${count.has(id) ? '複習 ' + count.get(id) + ' 句' : '再去這家店'}</small></span>${App.ico('go')}</button>`).join('')}
+      <button type="button" class="btn block" id="gs-words">我說過的話</button>
+      <details class="easy-more"><summary>所有印章（${n}／${all.length}）</summary>
+        ${W.regions.map(r => {
+          const list = r.shops || [], got = list.filter(x => w.stamps[x[1]]).length;
+          return `<p class="gs-r"><b>${r.icon} ${esc(r.name)}</b>　${got}／${list.length}</p><div class="gs-grid">
+            ${list.map(([,id,label]) => {
+              const sp = w.stamps[id];
+              return `<button type="button" class="tg-cell ${sp?'ok':'gs-ghost'}" data-visit="${esc(id)}">
+                <span aria-hidden="true">${esc(sp?.i || iconOf(label))}</span><small>${esc(sp?.n || plain(label))}</small></button>`;
+            }).join('')}</div>`;
+        }).join('')}
+      </details></section>`, [{ label: '換頭像', onClick: () => window.Game && Game.pickAvatar(() => App.render()) }, { label:'關閉', cls:'primary' }]);
+    const words = document.getElementById('gs-words');
+    words.onclick = () => { close(); App.go('counter',{book:true}); };
+    words.parentElement.querySelectorAll('[data-stamp-review],[data-visit]').forEach(b => b.onclick = () => {
+      const id = b.dataset.stampReview || b.dataset.visit, place = shops.get(id);
+      close();
+      if (place && (!count.has(id) || b.dataset.visit)) App.go('play',{r:place.r,d:place.d,s:id});
+      else App.go('counter',{book:true,shop:id,place});
+    });
   }
   // 推薦清單：依程度從推薦起點開始，往後找第一間還沒蓋印的店
   function nextOpen(exclude) {

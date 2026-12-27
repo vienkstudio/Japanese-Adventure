@@ -637,6 +637,7 @@
       xp = prev ? Math.round(baseXP * 0.3) : baseXP;
       if (stars > prev) { S.cleared[id] = stars; xp += (stars - prev) * 5; }
     }
+    if (stars > 0) document.dispatchEvent(new CustomEvent('questcomplete', { detail: { id: String(id), stars } }));
     save();
     const r = xp ? addXP(xp, '關卡完成') : { gained: 0, levelUp: false };
     if (!prev && stars > 0) noteClear();

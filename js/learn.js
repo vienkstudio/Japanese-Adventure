@@ -127,7 +127,7 @@
     if (ctx && ctx.lv && !(e.m && e.m.lv)) putMeta(e, { lv: ctx.lv });
     return e;
   }
-  const emit = (id, e, answered = false) => { try { document.dispatchEvent(new CustomEvent('learnchange', { detail: { id, e, answered } })); } catch (er) { } };
+  const emit = (id, e, answered = false, self = false) => { try { document.dispatchEvent(new CustomEvent('learnchange', { detail: { id, e, answered, self } })); } catch (er) { } };
   // 分散到期：間隔 ≥1 天的卡，如果那天已排滿 DUE_CAP 張，往後順延（最多間隔的 3 成、至少 2 天），避免一次學 26 個隔天全部到期
   function spread(t, stab, self) {
     if (!(stab >= 0.5)) return t;
@@ -179,8 +179,8 @@
       if (proven || !(e.hand && ST_ORDER[e.s] >= 2)) { delete e.hand; e.s = !proven ? 'learning' : e.stab >= 6 ? 'mastered' : 'review'; }
     }
     e.last = now; if (ctx.src) e.src = ctx.src;
+    emit(id, e, true, !!ctx.self);   // 成長紀錄與本題一起存，批次作答仍遵守 nosave
     if (!ctx.nosave) App.save();
-    emit(id, e, true);
     return e;
   }
   // 練習日曆：每天作答幾次（只留最近 400 天）

@@ -284,7 +284,7 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .wd-face.pt{background:var(--chip);overflow:hidden}.wd-face.pt .wd-pt{width:100%;height:100%}
 /* 店內首頁面板 */
 .wd-quick{display:flex;align-items:center;gap:10px;width:100%;border:none;border-radius:14px;background:var(--acc-t);color:var(--text);font:inherit;min-height:52px;padding:6px 12px;margin:8px 0;cursor:pointer;text-align:left}
-.wd-quick>span:first-child{font-size:1.3em}.wd-quick small{display:block;color:var(--muted);font-size:var(--fs-xs,.75em)}.wd-quick b{font-size:1.05em}
+.wd-quick>span:first-child{font-size:1.3em}.wd-quick small{display:block;color:var(--text);font-size:var(--fs-xs,.75em)}.wd-quick b{font-size:1.05em}
 .wd-big{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:8px 0}
 .wd-big button{display:flex;flex-direction:column;align-items:center;gap:2px;border:none;border-radius:16px;background:var(--chip);color:var(--text);font:inherit;min-height:84px;padding:8px 4px;cursor:pointer;text-align:center}
 .wd-big button:first-child{background:var(--pri);color:var(--on-pri)}
@@ -328,7 +328,7 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 /* 零基礎：羅馬字、詞塊中文 */
 .wd-r,.wd-tile i.wd-r{overflow-wrap:anywhere;font-style:normal;font-size:var(--t-cap);color:var(--muted);letter-spacing:.02em}
 .wd-tile i.wd-tz{font-style:normal;font-size:var(--t-cap);color:var(--acc-d)}
-.wd-quick i{display:block;font-style:normal;font-size:var(--t-cap);color:var(--muted)}
+.wd-quick i{display:block;font-style:normal;font-size:var(--t-cap);color:var(--text)}
 /* 日文不要斷在字中間 */
 .wd-pick .jp,.wd-items3 .jp,.wd-legend .jp,.wd-it .jp,.wd-tile .jp,.wd-quick b{word-break:keep-all;line-break:strict;overflow-wrap:anywhere}
 .wd-pick[hidden]{display:none}

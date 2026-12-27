@@ -117,9 +117,10 @@
     const d = daily(); d[key] = (d[key] || 0) + (n || 1);
     const m = DAILY.find(x => x.id === (key === 'clear' ? 'quests' : key));
     if (m && prog(m.id) >= m.goal && !d.claimed[m.id]) {
-      d.claimed[m.id] = true; App.save();
-      setTimeout(() => { App.toast(`🎯 每日任務完成：${m.name}`, 'ok'); App.addXP(m.xp, '每日任務'); }, 900);
-      if (DAILY.every(x => d.claimed[x.id])) setTimeout(() => { App.toast('🏆 今日任務全部完成！+30 XP', 'xp'); App.addXP(30, '全勤獎勵'); confetti(80); }, 2200);
+      // 加經驗值時會存檔，和領取狀態一起寫入。切頁、重整或關閉也能保留。
+      d.claimed[m.id] = true;
+      App.addXP(m.xp, '每日任務');
+      if (DAILY.every(x => d.claimed[x.id])) App.addXP(30, '全勤獎勵');
     } else App.save();
   }
 

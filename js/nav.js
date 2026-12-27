@@ -32,7 +32,9 @@
       sub: [{ name: '五十音訓練', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
     T('kana-test', 'kana', '✏️', '假名測驗', '聽音選字、看字選音，10 題', ['小考', '測驗', '假名測驗', '五十音測驗', 'quiz', '戰鬥', '闖關', '假名遊戲', 'battle'], { route: 'kana-quiz' }),
     T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
-    T('games', 'today', '🎮', '遊戲', '點餐、收銀、聽寫、歌曲填空', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games' }),
+    T('games', 'today', '🎮', '遊戲', '日語接龍、聽寫和生活練習', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games',
+      sub: [{ name: '日語接龍', route: 'chain', desc: '看中文，填平假名或片假名', kw: ['日語接龍', '接龍', '單字接龍', 'しりとり'] },
+        { name: '和店員對話', route: 'counter', desc: '選一句想說的話，練習點餐、購物和問路', kw: ['店員', '會話', '櫃台', '店員對話', '練習點餐'] }] }),
     T('boot', 'travel', '🎧', '聽力特訓', '店員問句聽解、看板、數字、量詞', ['特訓', '聽力', '聽力特訓', '看板', '數字', '量詞', '聽解', 'listening'], { route: 'boot' }),
     T('chal', 'exam', '🏆', '日檢考題', '單字、文法、讀解、聽解單科練習，20 分鐘或整份模擬考', ['挑戰', '考題', '日檢考題', '日檢挑戰', '小卷', '整套', '模擬考', '診斷測驗', '考古題', '測驗', '讀解', '聽解', '分科', 'mock', 'test'], { route: 'challenge' }),
     T('songs', 'song', '🎶', '歌曲跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', 'song', 'music'], { route: 'songs' }),
@@ -48,7 +50,7 @@
     T('settings', 'me', '⚙️', '設定', '級數、目的、字級、深色、語音', ['設定', '设置', '字太小', '字太大', '字級', '大字', '深色', '夜間', '暗色', '黑色', '語音', '聲音', '音效', '程度', '目的', 'settings', 'dark'], { route: 'settings',
       sub: [{ name: '字級・深色', desc: '字太小、深色模式、主題色', route: 'settings', params: { sec: 'look' }, kw: ['字太小', '字太大', '字級', '大字', '字體', '深色', '夜間', '暗色', '黑色', 'dark', '外觀'] }] }),
     T('backup', 'me', '💾', '備份／還原', '換手機、雲端存檔', ['備份', '备份', '還原', '換手機', '換電腦', '存檔', '雲端', 'backup'], { run: () => App.backup() }),
-    T('goshuin', 'me', '🖋️', '旅程印章帳', '冒險時蓋到的店家印章', ['御朱印', '旅程印章', '印章', '蓋章', '集章', 'stamp'], { run: () => { if (window.World && World.goshuin) return World.goshuin(); if (window.Home && Home.need) { App.toast('⏳ 載入旅程印章帳…'); Home.need('play').then(() => { if (window.World && World.goshuin) World.goshuin(); }).catch(() => App.toast('載入失敗，請稍後再試')); } } })
+    T('goshuin', 'me', '🖋️', '旅程印章帳', '按店家複習說過的話', ['御朱印', '御印帳', '御朱印帳', '旅程印章', '印章', '蓋章', '集章', 'stamp'], { run: () => { if (window.World && World.goshuin) return World.goshuin(); if (window.Home && Home.need) { App.toast('⏳ 載入旅程印章帳…'); Home.need('play').then(() => { if (window.World && World.goshuin) World.goshuin(); }).catch(() => App.toast('載入失敗，請稍後再試')); } } })
   ];
   // 學習分頁（不是工具，是「學習」底下的 5 個目的）：供搜尋、查頁「全部功能」、首頁捷徑、側邊樹使用
   const PLACES = [
@@ -160,6 +162,9 @@
     const G = (g, o) => Object.assign({ sec: SECTIONS.find(x => (x.goals || []).some(y => y.id === g)) || sec(g), goal: goal(g) }, o || {});
     const T = (id, o) => Object.assign({ tool: byId(id) }, o || {});
     if (name === 'home') return { sec: sec('home') };
+    if (name === 'partner') return G('me', { sub:'學習夥伴' });
+    if (name === 'counter') return G('drill', { sub:'和店員對話' });
+    if (name === 'chain') return G('drill', { sub:'日語接龍' });
     if (name === 'games' || name === 'game') return G('drill', T('games'));
     // 練習 act：位置跟著從哪裡來（結束後回去的頁），首頁進來就亮首頁、我的進來就亮我的
     if (name === 'act') { const b = p.back || {}; return b.route && b.route !== 'act' ? locate(b.route, b.params || {}) : G('drill', { sub: '練習' }); }
@@ -221,7 +226,7 @@
   }
   document.addEventListener('learnchange', e => { if (e.detail?.answered) promote(true); });
   document.addEventListener('questcomplete', () => promote(true));
-  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
+  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game|chain|counter)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
   const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
   function remember(name, p) {
     PEND = null;
@@ -231,7 +236,7 @@
     const candidate = PEND = { name, params: p || {}, title: '', where, t: Date.now() };
     const tick = () => {
       if (PEND !== candidate || curName !== name) return;   // 已經離開
-      let title = name === 'play' ? '🗾 冒險地圖' : '';
+      let title = name === 'play' ? '🗾 冒險地圖' : name === 'chain' ? '日語接龍' : name === 'counter' ? '和店員對話' : '';
       if (!title) for (const q of TITLE_SEL) {
         const h = document.querySelector('#main ' + q) || document.querySelector(q);
         if (!h) continue;

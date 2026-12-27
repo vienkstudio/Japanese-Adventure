@@ -1,15 +1,17 @@
 // 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
 const VERSION = 'jpq-v3.56.0';
 // 外殼：一定要全部存好才算安裝成功（失敗＝這次不更新，舊版繼續用、下次開啟再試）
-const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './css/theme.css', './js/core.js', './js/art.js', './js/learn.js', './js/game.js', './js/home.js', './js/encounter.js', './js/kana-guide.js', './js/nav.js', './js/swipe.js', './js/wash.js', './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
+const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './css/theme.css', './js/core.js', './js/art.js', './js/learn.js', './js/game.js', './js/partner.js', './js/home.js', './js/encounter.js', './js/kana-guide.js', './js/nav.js', './js/swipe.js', './js/wash.js', './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png', './offline-manifest.json'];
 // 旅遊手冊＋查（必備句、🆘 緊急句、各情境句）加上查詞用的五級單字和外來語，第一次安裝就預快取（盡量存、失敗不擋安裝）：沒進過手冊、到日本才開飛航也能看緊急句。
 // 和 js/phrasebook.js 的 OFFLINE_BASE 同一份；完整的「旅遊必備包」「完整詞典」由使用者在首頁「📥 離線準備」下載並逐檔核對（js/offline.js）
 const TRAVEL = ['./js/phrase.js', './data/phrasebook-data.js', './js/phrasebook.js', './data/world/index.js', './data/scenes-1.js', './data/scenes-2.js', './data/scene-ext.js', './data/vocab-families.js', './data/grammar-match.js', './data/grammar-lookup.js', './data/grammar-expect.js', './data/grammar-extra.js', './data/grammar-core.js', './js/grammar-sys.js', './js/lyric-translate.js', './css/grammar-sys.css', './js/vocab-overlay.js', './data/mind/conj.js', './js/deinflect.js', './js/lookup.js', './css/lookup.css', './js/grammar-ui.js', './js/dict-catalog.js', './data/mind/lex-n5.js', './data/mind/lex-n4.js', './data/mind/lex-n3.js', './data/mind/lex-n2.js', './data/mind/lex-n1.js', './data/loan.js', './data/travel-dict.js'];
 // 第一課與筆順也先存好。這些是選用功能，單檔失敗不影響既有安裝。
-const FIRST = ['./js/path.js', './js/kana-lesson.js', './js/activity.js', './js/activities/flashcard.js', './js/activities/choice.js',
+const FIRST = ['./js/games.js','./css/games.css','./data/drills.js',
+  './js/shop-scene.js', './js/counter-scenes.js', './js/counter.js', './js/chain.js', './js/chain-play.js', './css/play.css', './js/classic.js', './css/path.css', './css/kana.css', './js/path.js', './js/kana-lesson.js', './js/activity.js', './js/activities/flashcard.js', './js/activities/choice.js',
   './js/activities/wordbank.js', './js/activities/listen.js', './css/activity.css', './css/shop-scene.css', './js/stroke.js', './data/stroke/kana.json',
-  './data/learn-alias.js', './data/voice/voices.json', './data/voice/alias.json'];
+  './data/learn-alias.js', './data/voice/voices.json', './data/voice/alias.json',
+  './data/voice/vv-ryusei.json', './data/voice/vv-takehiro.json', './data/voice/vv-sorin.json'];
 const MAN = 'offline-manifest.json';
 const SCOPE = new URL(self.registration.scope).pathname;
 const rel = u => { try { const p = decodeURI(new URL(u).pathname); return p.startsWith(SCOPE) ? (p.slice(SCOPE.length) || './') : null; } catch (e) { return null; } };

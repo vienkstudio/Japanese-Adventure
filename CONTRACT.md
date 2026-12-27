@@ -7,7 +7,7 @@
 | 順序 | 檔案 | 內容 |
 |---|---|---|
 | 0 | `<head>` inline＋`css/tokens.css` → `css/app.css` → `css/theme.css` | 先讀 localStorage `jpQuest.ui` 設 `data-theme/data-palette/data-fs`（避免閃爍）；其他 CSS 都隨路由載入 |
-| 1 | `js/core.js` → `js/art.js` → `js/learn.js` → `js/game.js` → `js/home.js` | `App`、`Tracker`；`Learn`；音效／每日；「今天」首頁、今日課、設定、程度選擇、**延遲載入器 `Home.lazy`** |
+| 1 | `js/core.js` → `js/art.js` → `js/learn.js` → `js/game.js` → `js/partner.js` → `js/home.js` → `js/kana-guide.js` → `js/nav.js` → `js/swipe.js` | 共用介面、圖像、學習記錄、每日獎勵、富士爪、首頁與延遲載入、五十音講義、導覽、滑動 |
 | 2 | inline | `Home.lazy(...)` 登記全部其他路由 → `App.start()` → 註冊 `sw.js` |
 
 首次載入（清空存檔）：9 個請求、約 173KB（未壓縮）。**不要再把模組或資料加回同步清單**；新功能一律用 `Home.lazy`。
@@ -95,7 +95,7 @@ Learn.prepare(goal?) -> Promise<queue>   // 先載入需要的內容（exam：gr
 Learn.stats({lv?, type?:'v'|'g'|'p'|'kana'}) -> { total, new, learning, review, mastered, due, list, known(≥review) }
 Learn.view(id) / Learn.views(filter(e,id)) // Tracker 相容的顯示物件 {id, jp, kana, romaji, zh, hint, emoji, source, lv, added, seen, right, wrong, streak, mastered, due, s, inList, star}
 Learn.mindST()              // 知識庫／3D 舊 ST 形狀：learned／ing／fav 由 Learn 計算；done／best／toured／recent 存 App.state.mind
-document 事件 'learnchange'（detail {id, e}）
+document 事件 'learnchange'（detail {id, e, answered, self}）。實際評分在存檔前發送，夥伴一起入檔。收藏、手動標記及自評不算獨立答對。
 ```
 - 存檔 `App.state.learn = {<id>: {s, due, stab, diff, reps, lapses, last, src, star?, fav?, ack?, str?, g?, m?}}`（`g` 最後評分＝字卡自評；`m` 顯示用資料），跟著備份、雲端、IndexedDB。
 - **遷移（一次，`App.state.learnV`=1）**：`tracked`（star＋排程）、`cardDiff`（3→答錯、2→答對、1→簡單）、`world.cards`（句卡保留當收藏冊，另建 p: 進度）→ `learn`，舊欄位 `tracked`、`cardDiff`、`chal.m` 刪除；`chal.m` 與 `jpq.mind.v1` 的 `w:Lv:i` 是索引，先放 `learnPend`，閒置時載入詞庫再轉（`Learn.resolvePending()`）。localStorage `jpq.mind.v1` 只讀不刪；`App.store.set('jpq.mind.v1', …)` 改為 `App.save()`。XP、星星（cleared）不動。還原舊備份（無 learnV）會再跑一次遷移。
@@ -138,6 +138,9 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 | `home.mode`、`home.lay3` | home.js 管理八種首頁模式和自訂排列。共用課程目的只寫入 `profile.goals`，回訪保留使用者最近一次選擇 |
 | `today.date`、`today.tracks['程度:課程']` | home.js 保留每日各程度和課程的題序、已完成步數、實戰和結算。只計實際作答，收藏與預覽不推進。實戰完成須核對對應的活動 |
 | `gameDifficulty[lv]`、`games.free`、`games.quiet`、`games.best` | games.js 按程度保存難度。不限時與限時分開記最高分，活動星數沿用原識別碼 |
+| `chain.round`、`chain.completed`、`chain.best` | 接龍保存這一輪的程度、起始字、已接單字、輸入與答題狀態，重開檢查合法性。複習用既有單字 ID，過關用 `chain:<程度>` |
+| `counter.runs[情境]`、`counter.last[情境]` | 保留目前選擇與上一輪完整的三句回答及時間。可重聽或加入複習，過關用 `counter:<情境>` |
+| `growth` | `total` 為累計步數，`day`、`keys` 依本機日期去重，`wear` 和 `newItem` 保存造型。沿用整份備份，舊存檔第一次開啟依已有作答與過關記錄計算起點 |
 | `cleared['biz:<單元id>']`（單元星數）、`cleared['biz:r:<文章id>']`（商務閱讀星數） | biz.js（C） |
 
 `trip.level` 也由 profile 同步（zero→K0）；舊旅程不再有「新開始／切換難度」。
@@ -146,18 +149,21 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 ## 返回鍵
 頂列 `#backBtn` 是全站**唯一**返回鍵（首頁不顯示、不佔位）；各頁內容區不要再放 ← 按鈕。
 
-## 路由一覽（V3.52.0）
-底部五個入口依序為首頁、課程、辭典、練習、影音；搜尋和「我的」在每個主頁右上角；最右邊固定是緊急求助，每一頁都有（使用者 12-23 決定，`tools/test-nav.mjs` 會擋）。寬螢幕另有側欄。課程分五十音、日檢、旅遊、商務；影音分影片、歌曲、文章。遊戲和冒險地圖在練習，旅遊手冊和緊急求助在課程的旅遊，離線下載在設定，3D 心智圖在辭典的「顯示」。原本的路由名稱都不變。
+## 路由一覽
+底部五個入口依序為首頁、課程、辭典、練習、影音。首頁可直接放大字，其他主頁右上可查字，已設程度時可開「我的」。求助固定在最右邊。課程含五十音、文法、日檢、旅遊和商務。影音含影片、歌曲和文章。接龍和店員對話可從練習進入，旅遊也能直接對話。地圖保留於進階入口。離線下載在設定，3D 心智圖在辭典的「顯示」。
 
 | 路由 | 模組 | 說明 |
 |---|---|---|
-| `home`（nav 1） | home.js、encounter.js | 首次選擇行前、人在日本、日檢、職場、歌曲、文章、五十音或遊戲，再選入門至 N1 或使用程度測驗。人在日本和五十音可直接進入。主按鈕與四個捷徑依目的和進度調整，其他功能可展開。每日一句可聽、翻面、換題與收藏 |
+| `home`（nav 1） | home.js、encounter.js | 首頁可直接學「あ、い、う」、試玩日語遊戲、查單字或找旅行常用句。自選課程才需挑目標與程度。已設定時先顯示今日下一步與複習入口，其他功能可展開 |
 | `today` | home.js | `Learn.prepare(goal, size)` 產生新學與到期題組。接續時沿用當日該程度與課程的題序。`Learn.dueCount()` 為全部到期數，每輪最多 15。學習量可另在設定調整 |
 | `settings` | home.js | 設定頁：學習目標（最上面）、程度、目的、外觀、語音、其他、清除 |
 | `path`（nav 4）、`path-unit` | path.js | 學習分頁與單元。單元流程：①先看一遍（字卡只看答案、按「下一張」，不自評）→②小考（每一項都考；學會＝最後一次答對）→ 旅遊另有排句子、進店實戰 |
 | `act` | activity.js | 活動框架 `{steps, title, back, next, lv}`；結算 `Activity.endScreen`。`App.showResult` 用同一套版面 |
 | `play`、`event` | world.js、world-quest.js | `{map:1}` 選地區，`{r,d}` 走進街區，`{r,d,s}` 直接進店。可點路面，或讓地圖取得焦點後用方向鍵行走。`world.pos` 記住各街區位置 |
 | `games`（nav 3）、`game` | games.js | 點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
+| `chain` | chain.js、chain-play.js、play.css | 按程度與已學狀態從詞庫挑選可接續的名詞，每題列出 2–4 個中文提示。一局 3–7 題。接受平假名、片假名與半形片假名。看答案或首次答錯只記一次，聽提示答對列為練習 |
+| `counter` | shop-scene.js、counter-scenes.js、counter.js、shop-scene.css、play.css | 14 個情境各有 3 次選擇，兩個回答都成立，後續問句與結果依選擇而變。今日旅遊優先續上次沒說完的情境。可開啟「我說過的話」與地圖商店的句子 |
+| `partner` | partner.js、theme.css | 從首頁、我的或練習結果開啟。顯示下一次獎勵、每日任務與造型，達標可自由更換 |
 | `songs`、`song` | songs.js、link-import.js | 網址匯入在匹配不明時顯示歌手、曲長和時間軸狀態供選擇。也可匯入音檔、純歌詞或 LRC。純歌詞可逐句讀，沒有播放不計聽過 |
 | `read`、`read-article` | reader.js | 每日短文、新聞、匯入網址和貼文，支援段落接續、查詞與收藏 |
 | `lookup`（nav 2） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
@@ -180,6 +186,8 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 
 ## XP 規則（全站統一）
 首次過關依星數 10／15／20，首次三星再 +10；重玩刷新最佳星數只補差額；重玩沒進步給 3 XP（仍算當天有練）。
+- 達成答題、過關、複習目標時立刻記錄與發放每日獎勵。重開不重發，三項完成另得 30 XP。
+- 正分過關發出 `questcomplete`（`{id, stars}`）。同日獨立答對同一題或完成同一活動，各只給富士爪一步。第 3、8、16、30、50、80、120 步可獲得造型，之後每 30 步增加一朵櫻花。休息不扣步，不另建貨幣。
 
 ## CSS 與主題
 - **外觀層 `css/theme.css`（V3.52.0）**：全站的樣子都寫在這一份，`<link id="themeCss">` 永遠排在最後（延遲載入的 css 會插在它前面）。改外觀先改這裡，不要再回頭改各頁的 css。規則：白底黑字、清單不加外框和陰影、每頁一顆黑色主按鈕（`.cta`）、分頁 `.tabl`、篩選 `.flt`、清單列 `.row`／`.wr`。
@@ -248,13 +256,13 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 資料來源與修改方式：`docs/資料來源.md`、本檔「內容資料庫」（lex／grammar 由資料庫產生，勿手改）。
 
 ## 冒險世界（路由 `play`、`event`；首頁改由 home.js，`World.home` 不再使用）
-日本地圖（5 地區，蓋御朱印解鎖：東京 0、京都 4、大阪 8、北海道 12、沖繩 16）→ 街區格子地圖（點了自動走過去）→ 店內格子地圖。全部由資料驅動。
+可直接從「和店員對話」選情境。日本地圖另供自由探索，五個地區、街區與店家沿用原本的資料。
 - 資料：`data/world/index.js`（`WORLD.LEVELS`、`WORLD.regions[{id,x,y,need,files,order}]`、`WORLD.pack(region,{districts,shops})`）；各地區檔 `data/world/*.js`。格式見 `docs/世界資料格式.md`，改完跑 `node tools/check-world.mjs`（0 錯誤才算完成）。
 - **第 8 階段起（V3.8.0）**：`data/world/` 的各地區資料包（index.js 以外）由內容資料庫產生，**不要手改**；在管理後台「冒險世界」改店家與街區（名稱、說明、小提示、商品），再「套用到 data/」，套用時會自動跑 `check-world`，0 錯誤才算完成。匯出只重寫真正改過的值，其餘原文（註解、排版）照舊。新增或刪除店家、街區，以及 `index.js`（地區、等級）目前仍要手改後執行 `node tools/db-import.mjs` 收回資料庫。
 - 引擎：`js/world.js`（地圖、店內流程：store 拿商品→收銀台；eat 入座→菜單→叫店員→上菜→櫃台結帳；service 櫃台辦手續；自由對話組句）、`js/phrase.js`（`Phrase.make/check/count/yen/spoken/INTENTS`，依程度 N5–N1 換禮貌層級）、`js/world-quest.js`（委託板、問路、狀況題、日本地圖 `World.japan(el)`、首頁 `World.home(el)`、御朱印 `World.goshuin()`）。
 - 對外：`window.World = { st, lv, li, showKana, showZh, loadRegion, loadEvents, regionOf, pickLevel, Q, tx, item, X, japan, goshuin, home, stampCount, missionsOf, progress }`。
 - 存檔 `App.state.world`：`lv` 程度（N5–N1）、`stamps[店id]={r,i,n,t}` 御朱印、`dex[店id]=[商品索引]` 圖鑑、`zones[店id]='A,B'` 走過的區域、`pos[街區id]=[x,y]`、`spots['街區:key']=1` 打卡、`last[地區]=街區id`、`at={r,d,s,label}` 繼續冒險位置。
-- 委託星數：`App.state.cleared['w:<店>:<委託>@<程度>']`、問路 `'w:<街區>:route@<程度>'`；獎勵一律走 `App.reward`。一間店完成 5 個委託蓋御朱印並掉落頭像。
+- 委託星數用 `App.state.cleared['w:<店>:<委託>']`，問路用 `w:<街區>:route`。完成購物、用餐或辦好手續即留旅程印章，首次獎勵 10 XP。選取已取得的章可按店家篩選 `world.cards`、複習句子及重訪。
 - 樣式 `css/world.css`：前綴 `wd-`（地圖、面板）、`jp-`（首頁、日本地圖）、`ev-`（狀況題）。
 - 舊旅程 `travel.js` 的路由改名為 `trip`，不再是入口。
 

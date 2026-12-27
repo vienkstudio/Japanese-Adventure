@@ -1,40 +1,5 @@
-// 介面流程測試。安裝 Playwright 後執行 node tools/test-easy-learning.mjs，可用 CHROME_BIN 指定 Chrome。
-// 每個案例使用自己的瀏覽器儲存區。只連本機臨時靜態站，不接觸帳號或使用者的學習進度。
 import assert from 'node:assert/strict';
-import { existsSync, statSync, createReadStream } from 'node:fs';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', mp3: 'audio/mpeg' };
-const server = createServer((req, res) => {
-  try {
-    const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname.slice(1)) || 'index.html';
-    const file = path.resolve(root, name);
-    if (!file.startsWith(root) || !/^(?:(?:js|css|data|icons|audio)\/|index\.html$|manifest\.webmanifest$|kana-data\.js$|sw\.js$|offline-manifest\.json$)/.test(name) || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
-    res.setHeader('Content-Type', (types[path.extname(file).slice(1)] || 'application/octet-stream') + '; charset=utf-8');
-    createReadStream(file).pipe(res);
-  } catch { res.writeHead(400).end(); }
-});
-const cases = [], test = (name, run) => cases.push({ name, run });
-const byName = (p, name) => p.getByRole('button', { name }).first();
-const visible = async (p, selector) => p.locator(selector).first().waitFor({ state: 'visible' });
-async function start(p) {
-  const b = byName(p, /開始第一課/);
-  assert.ok(await b.isVisible(), '未選日檢級數，也能直接開始第一課');
-  assert.ok(await b.isEnabled());
-  const box = await b.boundingBox();
-  assert.ok(box.y + box.height <= p.viewportSize().height && box.height >= 48, '第一屏就有完整的大按鈕');
-  await b.click();
-  await visible(p, '.ac-card .ac-jp');
-}
-async function home(p, lv = 'n5', goals = ['travel']) {
-  await p.evaluate(([lv, goals]) => { App.setProfile({ lv, goals }); App.go('home'); }, [lv, goals]);
-  await visible(p, '#hm-main');
-}
-const textOf = p => p.locator('#main').innerText();
+import { test, byName, visible, start, home, textOf, resize, fits, tab, runCases } from './ui-fixture.mjs';
 test('start | 新手免填表就能開始三個音', async p => {
   assert.equal(await p.locator('button[data-lv]:visible').count(), 0, '第一屏不要求分級');
   assert.equal(await p.locator('button[data-min]:visible').count(), 0);
@@ -93,26 +58,6 @@ test('layout | 大字模式不需進設定，字級跨頁保留', async p => {
   await p.click('#backBtn'); await visible(p, '#hm-main');
   await byName(p, /標準字/).click(); assert.equal(await p.evaluate(() => App.state.ui.fs), 'm');
 });
-async function resize(p, width, height) {
-  await p.setViewportSize({width,height});
-  // 等瀏覽器套用 @media 與側欄的 matchMedia 通知後再量實際版面。
-  await p.waitForFunction(w => innerWidth === w && document.body.classList.contains('nv-wide') === (w >= 1024), width);
-}
-async function fits(p, label) {
-  const issues = await p.evaluate(() => {
-    const errors = [], vw=document.documentElement.clientWidth;
-    if (document.documentElement.scrollWidth > vw+1) errors.push('頁面寬 '+document.documentElement.scrollWidth+' 大於 '+vw);
-    for (const e of document.querySelectorAll('#top button,#nav a,#ob-first,.easy-rows button,#hm-main,.ac-dock button,.ac-opts button')) {
-      const b = e.getBoundingClientRect();
-      if (!b.height || !b.width) continue;
-      const key = e.id || e.innerText.slice(0,12);
-      if (b.left < -1 || b.right > vw + 1 || b.height < 43 || b.width < 43) errors.push([key,b.x,b.width,b.height]);
-      if (e.scrollWidth > e.clientWidth + 2) errors.push(key + ' 文字超出');
-    }
-    return errors;
-  });
-  assert.deepEqual(issues, [], label + ' ' + JSON.stringify(issues));
-}
 test('layout | 窄螢幕、桌機、放大模式都讀得到操作與求助', async p => {
   for (const [width,height] of [[320,568],[375,812],[768,900],[810,980],[1280,850]]) {
     await resize(p,width,height);
@@ -218,8 +163,7 @@ test('lesson | 中途重開小測驗只會看到學過的讀音', async p => {
   assert.deepEqual((await p.locator('.ac-opts [data-o]').allTextContents()).sort(),['a','i','u']);
   assert.match(await textOf(p), /第\s*2\s*題/);
 });
-const tab = (p, name) => p.locator('#nav a').filter({hasText:name}).first().click();
-test('pages | 課程説明第一步、五十音可發音，旅遊可開手冊', async p => {
+test('pages | 課程說明第一步、五十音可發音，旅遊可開手冊', async p => {
   await home(p,'zero',['kana']); await tab(p,'課程');
   await visible(p,'[data-ct=kana]'); await p.click('[data-ct=kana]');
   await visible(p,'[data-go=kana-quiz]');
@@ -328,7 +272,7 @@ test('simple | 首頁只先給下一步、複習和查字，更多功能可打�
   await p.click('#hm-edit');await visible(p,'.hm-edp');
   await p.click('#hm-edit');await visible(p,'#hm-main');
 });
-test('simple | 字典放大時只先選單字或文法，其他六類可以展開',async p=>{
+test('simple | 辭典放大時只先選單字或文法，其他六類可以展開',async p=>{
   await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p);await tab(p,'辭典');
   await visible(p,'.kb-types');
   assert.equal(await p.locator('.kb-types [data-type]:visible').count(),2);
@@ -364,30 +308,22 @@ test('simple | 練習中可直接求助，返回繼續且不重複記分',async 
   await visible(p,'.ac-card .ac-jp');assert.equal(await p.locator('.ac-card .ac-jp').first().textContent(),'い');
   assert.equal(await p.evaluate(()=>JSON.stringify(App.state.learn)),before);
 });
-// 測試執行器
-const only = process.argv[2] || '';
-const selected = cases.filter(c => !only || c.name.startsWith(only));
-assert.ok(selected.length, '沒有選到任何測試');
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const url = 'http://127.0.0.1:' + server.address().port + '/';
-let browser, failed = 0;
-try {
-  const executablePath = process.env.CHROME_BIN || ['C:/Program Files/Google/Chrome/Application/chrome.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
-  browser = await chromium.launch({ executablePath, headless:true, args:['--mute-audio','--disable-background-networking'] });
-  for (const { name, run } of selected) {
-    const ctx = await browser.newContext({ locale:'zh-TW', viewport:{width:375,height:740}, hasTouch:true, reducedMotion:'reduce', serviceWorkers:'block' });
-    const errors = [];
-    try {
-      await ctx.route('**/*', r => r.request().url().startsWith(url) ? r.continue() : r.abort());
-      const p = await ctx.newPage(); p.setDefaultTimeout(8000);
-      p.on('pageerror', e => errors.push(e.message));
-      await p.goto(url,{waitUntil:'domcontentloaded'}); await visible(p, '#main > *');
-      await run(p);
-      assert.deepEqual(errors, []); assert.doesNotMatch(await textOf(p), /頁面發生錯誤|載入失敗，請確認/);
-      console.log('✓', name);
-    } catch (e) { console.error('✗', name, e.stack.split('\n').slice(0,7).join('\n')); failed++; }
-    finally { await ctx.close(); }
-  }
-} finally { await browser?.close(); server.closeAllConnections(); server.close(); }
-console.log('介面流程', selected.length - failed, '通過，', failed, '失敗');
-if (failed) process.exitCode = 1;
+test('levels | 文法五級不用左右滑，日檢級別和進度不壓在圖上',async p=>{
+  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p,'n5',['exam']);
+  await p.evaluate(()=>App.go('path',{tab:'grammar'}));await visible(p,'.gl-list [data-glv="N1"]');
+  const tabs=await p.locator('.gl-list [data-glv]').evaluateAll(xs=>xs.map(x=>{const b=x.getBoundingClientRect();return b.width>=44 && b.height>=44 && b.left>=0 && b.right<=innerWidth}));
+  assert.deepEqual(tabs,[true,true,true,true,true]);await p.click('[data-glv="N1"]');
+  await p.evaluate(()=>App.go('path',{tab:'exam'}));await visible(p,'.cov');
+  assert.ok(await p.locator('.cov').first().evaluate(x=>{
+    const img=x.querySelector('svg').getBoundingClientRect(),t=x.querySelector('div').getBoundingClientRect(),z=x.getBoundingClientRect();
+    return (img.right<=t.left+1||img.bottom<=t.top+1||img.left>=t.right-1) && t.bottom<=z.bottom+1;
+  }));
+});
+test('levels | 特大字的刷新按鈕完整顯示，平板的今日短文標題不裁掉',async p=>{
+  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p,'n5',['fun']);
+  await p.evaluate(()=>App.go('songs'));await visible(p,'#sgRefresh');
+  assert.ok(await p.locator('#sgRefresh').evaluate(b=>b.getBoundingClientRect().width>=80 && b.getBoundingClientRect().height>=44));
+  await resize(p,768,880);await p.evaluate(()=>App.go('read'));await visible(p,'.mhero');
+  assert.ok(await p.locator('.mhero').first().evaluate(b=>b.scrollHeight<=b.clientHeight+2));
+});
+await runCases();

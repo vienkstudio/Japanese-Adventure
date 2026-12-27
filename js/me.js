@@ -74,6 +74,7 @@
     const kana = window.Learn && Learn.kanaLearned ? Learn.kanaLearned().length : 0;
     const today = new Date().toDateString();
     const trained = Object.values(App.state.learn || {}).filter(e => e && e.reps > 0 && e.last && new Date(e.last).toDateString() === today).length;
+    const progress = window.Partner?.status().today || 0;
     const ach = achievements(sk, C, kana, p), got = ach.filter(a => a[2]).length;
     const daily = G && G.DAILY ? G.DAILY : [];
     const dd = G && G.daily ? G.daily() : { claimed: {} };
@@ -84,9 +85,10 @@
     const expanded = el.querySelector('.my-log')?.open;
     el.innerHTML = `<section class="my">
       <section class="easy-next">
-        <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : '今天還沒練習'}</h2>
-        <button type="button" class="btn primary" data-go="${p.placed ? 'today' : 'home'}">${trained ? '繼續學習' : '開始今天的練習'}</button>
+        <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : progress ? '今天走了 ' + progress + ' 步' : '今天還沒練習'}</h2>
+        <button type="button" class="btn primary" data-go="${p.placed ? 'today' : 'home'}">${trained || progress ? '繼續學習' : '開始今天的練習'}</button>
       </section>
+      ${window.Partner?.ribbon() || ''}
       <details class="easy-more my-log"${expanded ? ' open' : ''}><summary>學習紀錄和月曆</summary>
       <div class="my-n">${num(sk.days, '連續天數')}${zero ? num(C.kana.known, '記住的假名') : num(C.v.known.toLocaleString('en-US'), '記住的字')}${num(ex, '最近模擬考')}</div>
       <p class="my-note">記住句子 ${C.p.known} 句、文法 ${C.g.known} 個${zero ? `、單字 ${C.v.known} 個` : ''}</p>

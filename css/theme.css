@@ -1251,6 +1251,12 @@ body.ob-mode #top .in{max-width:980px;margin:auto}
 #main .ob-confirm .easy-start{margin-top:0}
 .easy-setup button{scroll-margin-block:8px}
 .hm-more .journey-block{margin-top:24px}
+@media(max-width:430px){
+  [data-fs] .hm-more .tiles.t3{grid-template-columns:minmax(0,1fr);gap:6px}
+  [data-fs] .hm-more .tiles.t3 button{display:flex;align-items:center;gap:16px;min-height:64px}
+  [data-fs] .hm-more .tiles.t3 .pic{width:76px;aspect-ratio:1.5;flex:none}
+  [data-fs] .hm-more .tiles.t3 b{margin:0;white-space:normal;overflow-wrap:anywhere}
+}
 .easy-setup .ob-plan{margin:12px 0 0;font-size:var(--t-cap);text-align:left;line-height:1.55}
 .start-options.intent,.start-options.level{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.9rem),1fr))}
 .start-options button{padding:10px 8px;font-size:var(--t-body);color:var(--text);min-height:68px;border-color:var(--easy-line)}
@@ -1531,3 +1537,112 @@ body .pb-full .pb-fsay{font-weight:700;background:var(--text);color:var(--bg)}
   #main .kt-g .kt-c .g{font-size:min(var(--t-big),10vw)}
   #main .kt-g.c3 .kt-c .g{font-size:min(var(--t-big),9vw)}
 }
+
+/* 學習夥伴。首頁保留一行成長提示，詳情頁才顯示換裝選單。 */
+#main button.buddy-link {
+  display:flex;align-items:center;gap:14px;width:100%;min-width:0;min-height:86px;
+  border:1px solid var(--easy-line);border-radius:18px;background:var(--easy-wash);
+  color:var(--text);font:inherit;text-align:left;cursor:pointer;padding:14px;margin:14px 0;
+}
+#main button.buddy-link:active{background:var(--chip)}
+#main button.buddy-link>.ico{width:20px;height:20px;flex:none}
+#main .journey-layout button.buddy-link{margin:0}
+.buddy-copy{flex:1;min-width:0;line-height:1.5}
+.buddy-copy b{font-size:var(--t-body);font-weight:700}
+.buddy-next{display:block;font-size:var(--t-cap);color:var(--easy-ink);line-height:1.55}
+.buddy-bar{display:block;height:8px;border-radius:6px;background:var(--easy-line);overflow:hidden;margin:9px 0 0}
+.buddy-bar i{display:block;height:100%;border-radius:6px;background:var(--text)}
+.buddy-art{position:relative;display:block;width:var(--buddy-size);max-width:100%;aspect-ratio:1;flex:none}
+.buddy-art>svg{position:absolute;inset:0;width:100%;height:100%}
+.partner-room{margin:auto;max-width:680px;text-align:left}
+.buddy-stage{border-radius:22px;text-align:center;padding:16px;background:var(--easy-wash);border:1px solid var(--easy-line)}
+.buddy-stage h1{font-size:var(--t-h);font-weight:740;line-height:1.5;margin:10px 0 4px}
+.buddy-stage .buddy-next{font-size:var(--t-body)}
+.buddy-stage .buddy-bar{max-width:320px;margin:10px auto 2px}
+.buddy-picture{display:flex;justify-content:center;position:relative}
+.buddy-garden{position:absolute;width:min(100%,420px);bottom:0;left:50%;transform:translateX(-50%)}
+.buddy-stage p{margin:8px auto 0;font-size:var(--t-body)}
+.buddy-how{font-size:var(--t-body);line-height:1.7;color:var(--easy-ink);margin:12px 0 20px}
+.buddy-looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:10px;margin:10px 0}
+.buddy-looks button{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px;
+  font:inherit;font-size:var(--t-body);border:2px solid var(--easy-line);color:var(--text);background:var(--card);
+  line-height:1.45;min-height:80px;padding:10px 6px;cursor:pointer;gap:3px;min-width:0}
+.buddy-looks [aria-pressed=true]{border-color:var(--text);background:var(--easy-wash)}
+.buddy-looks small{font-size:var(--t-cap);color:var(--easy-ink)}
+.buddy-looks button:disabled{cursor:default;opacity:1}
+.buddy-looks button:disabled .buddy-art{opacity:.6}
+.buddy-auto{background:none;border:0;min-height:46px;text-decoration:underline;text-underline-offset:4px;font:inherit;font-size:var(--t-body);cursor:pointer;color:var(--text)}
+@media(max-width:370px){
+  #main button.buddy-link{gap:8px;padding:10px}
+  .buddy-link .buddy-art{width:48px}
+  .buddy-stage .buddy-art{width:88px}
+  .buddy-stage{padding:12px}
+}
+
+.buddy-stage h1 span{white-space:nowrap}
+#main .gm-play-card{
+  display:flex;align-items:center;text-align:left;gap:16px;background:var(--easy-paper);
+  color:var(--text);font:inherit;line-height:1.5;border-radius:18px;min-width:0;width:100%;
+  border:1px solid var(--easy-line);padding:12px;margin:0 0 12px;cursor:pointer
+}
+#main .gm-play-card .pic{flex:none;width:clamp(72px,23vw,128px);height:auto;aspect-ratio:1.24;border-radius:12px}
+.gm-play-card>div{min-width:0}
+.gm-play-card b{display:block;font-size:var(--t-h)}
+.gm-play-card span{display:block;color:var(--easy-ink);font-size:var(--t-cap)}
+#main .gm-play-card:hover{border-color:var(--text)}
+.gm-options label{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer}
+.gm-prefs summary{min-height:46px;align-items:center;flex-wrap:wrap}
+@media(max-width:370px){
+  #main .gm-play-card{gap:10px;padding:10px}
+  .gm-play-card b{font-size:var(--t-body)}
+  #main .gm-play-card .pic{width:56px;aspect-ratio:1}
+}
+
+/* 地圖和印章帳也是句子複習的入口。 */
+.stamp-review [data-stamp-review]{
+  display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--easy-line);
+  color:var(--text);font:inherit;text-align:left;line-height:1.55;min-height:60px;width:100%;
+  padding:12px 0;background:none;cursor:pointer
+}
+.stamp-review [data-stamp-review]>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.stamp-review [data-stamp-review] small{display:block;color:var(--easy-ink);font-size:var(--t-cap)}
+.stamp-review .gs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:8px}
+.stamp-review .gs-grid [data-visit]{font:inherit;display:flex;align-items:center;flex-direction:column;gap:4px;padding:10px 4px;color:var(--text);min-height:56px;overflow-wrap:anywhere;border:1px solid var(--easy-line);height:auto;border-radius:12px;opacity:1;background:var(--card);cursor:pointer}
+.stamp-review .gs-grid [data-visit] small{font-size:var(--t-cap);line-height:1.45;white-space:normal}
+.stamp-review .gs-grid [data-visit].ok{border:2px solid var(--text)}
+#gs-words,#jp-chat{min-height:48px;margin-block:12px}
+
+/* 日檢與文章封面保留插圖，級別、進度和文章標題用自己的空間。 */
+#main .gl-list .tabl[aria-label="級數"]{
+  display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px;max-width:470px;
+}
+#main .gl-list .tabl [data-glv]{font-size:var(--t-body);min-height:48px;padding-inline:0}
+#main.route-path .cov,.mhero:has(>svg.pic){
+  display:grid;grid-template-columns:clamp(80px,29%,196px) minmax(0,1fr);gap:16px;align-items:center;
+  height:auto;min-height:0;aspect-ratio:auto;padding:14px;border:1px solid var(--easy-line);
+  background:var(--easy-paper);color:var(--text);isolation:isolate
+}
+#main.route-path .cov>svg.pic,.mhero:has(>svg.pic)>svg.pic{
+  display:block;position:static;width:100%;height:auto;aspect-ratio:1.4;transform:none;border-radius:13px;
+}
+#main.route-path .cov>div,.mhero:has(>svg.pic)>span{position:static;background:none;padding:0;min-width:0;color:var(--text)}
+#main.route-path .cov b,.mhero:has(>svg.pic) b{line-height:1.45;white-space:normal;overflow-wrap:anywhere;font-size:var(--t-h);font-weight:720}
+#main.route-path .cov span,.mhero:has(>svg.pic) small{display:block;color:var(--easy-ink);font-size:var(--t-cap);line-height:1.6}
+#main .sg-hotbar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+#main .sg-hotbar #sgViewsAt{flex:1 1 170px;line-height:1.55}
+#main .sg-hotbar #sgRefresh{flex:none;min-width:84px;min-height:46px;white-space:nowrap}
+@media(max-width:370px){
+  #main.route-path .cov,.mhero:has(>svg.pic){padding:10px;gap:10px;grid-template-columns:68px minmax(0,1fr)}
+  #main.route-path .cov>svg.pic,.mhero:has(>svg.pic)>svg.pic{aspect-ratio:1}
+  #main.route-path .cov b,.mhero:has(>svg.pic) b{font-size:var(--t-body)}
+}
+
+.buddy-today{border-block:1px solid var(--easy-line);margin:12px 0}
+.buddy-today p{font-size:var(--t-cap);line-height:1.6;color:var(--easy-ink);margin:4px 0 12px}
+.buddy-today [data-buddy-goal]{
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto 20px;gap:10px;
+  text-align:left;line-height:1.5;font:inherit;background:none;border:0;width:100%;color:var(--text);
+  min-height:64px;padding:10px 0;border-top:1px solid var(--easy-line);cursor:pointer;
+}
+.buddy-today small{display:block;font-size:var(--t-cap);color:var(--easy-ink)}
+.buddy-today .ico{width:20px;height:20px}

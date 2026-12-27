@@ -31,6 +31,7 @@
 <script src="js/art.js"></script>
 <script src="js/learn.js"></script>
 <script src="js/game.js"></script>
+<script src="js/partner.js"></script>
 <script src="js/home.js"></script>
 <script src="js/kana-guide.js"></script>
 <script src="js/nav.js"></script>
@@ -53,6 +54,8 @@
   L([r('kana-quiz', '假名測驗', '✏️', { navParent: 'path' })], K.concat(['js/kana-lesson.js', 'js/classic.js']), ['css/kana.css']);
   L([r('act', '練習', '▶', { navParent: 'path' })], PH.concat(['js/wash.js', 'js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js']), ['css/activity.css']);
   L([r('lookup', '工具', '🧰', { nav: true, navOrder: 2 })], PH.concat(['data/phrasebook-data.js', 'js/phrasebook.js', 'data/vocab-families.js', 'js/vocab-overlay.js', 'data/mind/conj.js', 'js/deinflect.js', 'js/lookup.js'], GU), ['css/lookup.css'].concat(GUC));
+  L([r('chain', '日語接龍', '🔤', { navParent: 'games' })], ['js/chain.js', 'js/chain-play.js'], ['css/play.css']);
+  L([r('counter', '和店員對話', '💬', { navParent: 'path' })], ['js/shop-scene.js', 'js/counter-scenes.js', 'js/counter.js'], ['css/shop-scene.css', 'css/play.css']);
   L([r('games', '遊戲', '🎮', { nav: true, navOrder: 3 }), r('game', '遊戲', '🎮', { navParent: 'games' })], ['data/drills.js', 'data/phrasebook-data.js', 'js/games.js'], ['css/games.css']);
   L([r('me', '我的', '👤', { nav: true, navOrder: 5 })], ['js/me.js'], ['css/lookup.css']);
   L([r('offline', '離線準備', '📥', { navParent: 'lookup' })], ['js/offline.js']);

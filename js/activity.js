@@ -268,7 +268,7 @@
     const title = opts.title || (steps[0] && steps[0].title) || '練習';
     return new Promise(done => {
       let closed = false;
-      const all = [], recorded = new Set(), byId = {}, metas = [];
+      const all = [], recorded = new Set(), reviewed = new Set(), byId = {}, metas = [];
       // 同一 session 的例句只出現一次（新學卡、選選看、排句子、小考共用）
       const exUsed = new Set(), exRaw = [];
       const exKey = s => String(s || '').replace(/<[^>]*>/g, '').replace(/[\s　。．.！!？?、，,「」『』（）()〜～_＿]/g, '');
@@ -332,6 +332,11 @@
         try {
           const m = it ? { jp: it.jp, kana: it.kana, romaji: it.romaji || romaji(it), zh: it.zh, hint: it.hint, emoji: it.emoji, source: it.source, lv: it.lv } : null;
           Learn.record(id, g, { src, item: m, type: it && it.type, retryAt: g ? 0 : tomorrow(), self: !!r.self });
+          // 同一輪可能在選擇題後改用字卡。每個複習項目只記第一次實際作答。
+          if ((steps[k]?.review || opts.back?.route === 'review') && !reviewed.has(id)) {
+            reviewed.add(id);
+            gcall('bump','review');
+          }
           // 只有本場真的作答才推進課程，收藏、加字卡與其他場的記錄不計。
           if (typeof opts.onAnswer === 'function') opts.onAnswer(id, g, steps[k].type);
         } catch (e) { console.warn('Learn.record', e); }
