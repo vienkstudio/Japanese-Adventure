@@ -168,9 +168,9 @@
     const all = views();
     if (!all.length) {
       el.innerHTML = `<div class="panel rv-empty"><div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
-        <h2>還沒有要複習的</h2><p>背過、考過的字會自動排進來。</p>
-        <button type="button" class="btn primary" id="rvLearn">去背單字</button></div>`;
-      el.querySelector('#rvLearn').onclick = () => App.go('kb', { p: 'db', kind: 'word' });
+        <h2>還沒有要複習的字</h2><p>先學幾個字。練過的字會自動放在這裡。</p>
+        <button type="button" class="btn primary" id="rvLearn">開始今天的練習</button></div>`;
+      el.querySelector('#rvLearn').onclick = () => App.go(App.profile().placed ? 'today' : 'home');
       return;
     }
     const due = Learn.dueCount(), r = runIds(), n = r.ids.length, nd = r.early ? nextDue() : null;
@@ -178,7 +178,9 @@
     if (ui.k && !c[ui.k]) ui.k = '';
     const d = nd ? new Date(nd.due) : null;
     el.innerHTML = `<div class="rv">
-      <div class="rv-k" role="group" aria-label="熟度">${Learn.LEVELS.slice(0, 3).map(([k, name]) => `<button type="button" data-k="${k}" class="${ui.k === k ? 'on' : ''}" aria-pressed="${ui.k === k}"><b>${c[k]}</b>${name}</button>`).join('')}</div>
+      <h2 class="sh noprint">${due ? '今天有 ' + due + ' 個要複習' : '今天的複習已完成'}</h2>
+      <p class="easy-hint noprint">點下方的數字，挑出想再練的字。</p>
+      <div class="rv-k" role="group" aria-label="熟悉程度">${Learn.LEVELS.slice(0, 3).map(([k, name]) => `<button type="button" data-k="${k}" class="${ui.k === k ? 'on' : ''}" aria-pressed="${ui.k === k}"><b>${c[k]}</b>${name}</button>`).join('')}</div>
       <div class="rv-pick"></div>
       <div class="rv-printhead"><h2>日語複習清單</h2><div class="muted" id="rvPrintInfo"></div></div>
       <div class="rv-list" id="rvList"></div>

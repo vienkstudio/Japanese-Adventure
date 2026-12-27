@@ -5,7 +5,7 @@
      mix：假名→kana、同形漢字→read、文法→form（不能挖空→jp2zh）、其他輪流 jp2zh／zh2jp
    干擾項：同型別同等級（再放寬到同型別）、唯一正解（中文不同義、日文不互相包含、不同音）；N3 以上作答前不附中文
    答錯的在最後重考一次：第一次答對 2、答錯 0；重考答對 1
-   答對 0.6 秒自動下一題；答錯才停下、顯示正解與「繼續 ▶」（固定在底部導覽之上）
+   答題結果保留在畫面上，學員讀完再按「下一題」
    例句去重：同一 session 已出現的例句（字卡、其他題）不再拿來挖空／出句意題
    params：{mode?, pool?:[item…] 額外干擾來源, retry?:bool（預設 true）} */
 (function () {
@@ -196,7 +196,7 @@
     return src.reduce((p, s) => p.then(() => App.loadScript(s).catch(() => { })), Promise.resolve());
   }
 
-  const ASK = { jp2zh: '是什麼意思？', zh2jp: '日文是哪一個？', pic: '這個日文怎麼說？', listen: '聽到的是哪一個？', kana: '怎麼念？', read: '怎麼念？', form: '（　　）裡放什麼最適合？', cloze: '原句（　　）裡是哪個詞？' };
+  const ASK = { jp2zh: '選出正確的中文意思', zh2jp: '選出對應的日文', pic: '看圖選出日文', listen: '聽一遍，選出你聽到的日文', kana: '選出這個字的讀音', read: '選出正確的讀音', form: '（　　）裡放什麼最適合？', cloze: '原句（　　）裡是哪個詞？' };
   function stemHTML(it, q, ctx, noVoice) {
     const esc = ctx.esc, hz = ctx.hideZh(it);
     if (q.mode === 'zh2jp') return `<p class="ac-zh-big">${esc(it.zh)}</p>`;
@@ -268,8 +268,8 @@
           if (!ok && retry && !cur.second) qs.push({ q: Object.assign({}, q), second: true });
           const fb = el.querySelector('.ac-fb');
           fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-          fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + esc(q.opts[q.ans]) + '」'}</p>${ok ? '' : '<span class="ac-later">已放進複習</span>'}${!ok && q.explain ? `<div class="ac-exp ac-chal-exp">${q.explain}</div>` : ''}`;
-          ctx.advance(ok, el, () => { n++; show(); });
+          fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + esc(q.opts[q.ans]) + '」'}</p>${ok ? '' : '<span class="ac-later">已記下來，之後會再練習。</span>'}${!ok && q.explain ? `<div class="ac-exp ac-chal-exp">${q.explain}</div>` : ''}`;
+          ctx.advance(ok, el, () => { n++; show(); }, null, n + 1 === qs.length);
         });
       };
       show();
@@ -300,11 +300,12 @@
           ctx.progress(n, queue.length);
           const it = cur.it, voiceOK = ctx.voice;
           const mode = cur.mode || (cur.mode = pickMode(it, cur.i, want, voiceOK));
-          const q = question(it, mode, pool) || (mode !== 'jp2zh' ? question(it, 'jp2zh', pool) : null);
+          const local = mode === 'kana' && Array.isArray(p.lessonKana) && question(it, mode, p.lessonKana);
+          const q = local || question(it, mode, pool) || (mode !== 'jp2zh' ? question(it, 'jp2zh', pool) : null);
           if (!q) { n++; return show(); }   // 干擾項不足：跳過，不記錄
           const noVoice = q.mode === 'listen' && voiceOK === false;
           const jpOpt = q.mode === 'zh2jp' || q.mode === 'pic' || q.mode === 'listen' || q.mode === 'read' || q.mode === 'form' || q.mode === 'cloze';
-          el.innerHTML = `<p class="ac-ask">${cur.second ? '再一次：' : ''}${ASK[q.mode]}</p><div class="ac-card q">${stemHTML(it, q, ctx, noVoice)}${q.mode !== 'listen' && q.mode !== 'zh2jp' && q.mode !== 'pic' && q.mode !== 'read' ? '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>' : ''}</div>
+          el.innerHTML = `<p class="ac-ask">${cur.second ? '再一次：' : ''}${ASK[q.mode]}</p><div class="ac-card q">${stemHTML(it, q, ctx, noVoice)}${q.mode !== 'listen' && q.mode !== 'zh2jp' && q.mode !== 'pic' && q.mode !== 'read' ? '<button type="button" class="ac-say" aria-label="聽發音"><span aria-hidden="true">🔊</span> 聽發音</button>' : ''}</div>
             <div class="ac-opts">${q.opts.map((o, k) => `<button type="button" class="btn block${jpOpt ? ' jp' : ''}" data-o="${k}"${jpOpt ? ' lang="ja"' : ''}>${ctx.esc(o)}</button>`).join('')}</div>
             <div class="ac-fb" aria-live="polite"></div>`;
           const play = el.querySelector('.ac-play'); if (play) play.onclick = () => ctx.say(it);
@@ -321,9 +322,9 @@
             if (!ok && retry && !cur.second) queue.push({ it, i: cur.i, second: true, mode: q.mode });
             const fb = el.querySelector('.ac-fb');
             fb.className = 'ac-fb ' + (ok ? 'ok' : 'ng');
-            fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + ctx.esc(q.ans) + '」'}</p>${ok ? '' : '<span class="ac-later">已放進複習</span>' + explainHTML(it, ctx) + pickedHTML(it, q, q.opts[+b.dataset.o], pool, ctx)}`;
+            fb.innerHTML = `<p>${ok ? '答對了' : '答案是「' + ctx.esc(q.ans) + '」'}</p>${ok ? '' : '<span class="ac-later">已記下來，之後會再練習。</span>' + explainHTML(it, ctx) + pickedHTML(it, q, q.opts[+b.dataset.o], pool, ctx)}`;
             if (q.mode !== 'form' && !ok) ctx.say(it);
-            ctx.advance(ok, el, () => { n++; show(); });
+            ctx.advance(ok, el, () => { n++; show(); }, null, n + 1 === queue.length);
           });
         };
         show();

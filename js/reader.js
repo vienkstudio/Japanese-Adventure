@@ -116,7 +116,7 @@
     const nc = LinkImport.NEWS_CATS.some(c => c.id === (params.news || newsCat)) ? params.news || newsCat : 'wp';
     const sec = params.sec === 'news' || params.sec === 'art' ? params.sec : readSec || 'art'; readSec = sec;
     el.innerHTML = `<div class="rd-home">
-      ${window.NAV && NAV.media ? NAV.media('read', `<select class="kb-s m-sel" data-rdsec aria-label="類別">${[['art', '短文'], ['news', '新聞']].map(([k, n]) => `<option value="${k}"${k === sec ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" data-act="paste" aria-label="貼上文章">＋</button>') : Reader.sectTabs(sec)}
+      ${window.NAV && NAV.media ? NAV.media('read', `<select class="kb-s m-sel" data-rdsec aria-label="類別">${[['art', '短文'], ['news', '新聞']].map(([k, n]) => `<option value="${k}"${k === sec ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" data-act="paste"><span aria-hidden="true">＋</span>加入文章</button>') : Reader.sectTabs(sec)}
       <section class="rd-news"${sec === 'news' ? '' : ' hidden'}>
         <div class="rd-sech"><h3 class="rd-h3" id="rdNewsH">🗞️ 最近的新聞</h3><button type="button" class="btn sm ghost" id="rdNewsRe" aria-label="重新整理">🔄</button></div>
         <div class="tabs rd-tabs rd-ncat" role="tablist">${LinkImport.NEWS_CATS.filter(c => !c.hide).map(c => `<button type="button" data-ncat="${c.id}" class="${c.id === nc ? 'on' : ''}" role="tab" aria-selected="${c.id === nc}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>

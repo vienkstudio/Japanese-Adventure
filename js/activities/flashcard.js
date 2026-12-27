@@ -50,9 +50,9 @@
           // 自評按鈕：記得（≥1）＝小音效；忘了＝溫和、不懲罰。和滑卡同一個動畫
           el.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { if (busy) return; const g = +x.dataset.g; mark(g, x); sw.go(g >= 1); });
         };
-        const TIP = '<p class="ac-tip">左滑要學・右滑會了</p>';
+        const TIP = '<p class="ac-tip">也可以左滑再練，右滑繼續</p>';
         const look = (it, o, last) => {   // 只看答案：左右滑或按鈕都是下一張
-          el.innerHTML = `<div class="ac-sw">${Activity.card(it, Object.assign({ face: 'back', ex: pickEx(it, ctx) }, o))}</div>
+          el.innerHTML = `<p class="ac-tip">${p.teachOnly ? '看著字，跟著念一遍' : '再看一次剛才不熟的字'}</p><div class="ac-sw">${Activity.card(it, Object.assign({ face: 'back', ex: pickEx(it, ctx) }, o))}</div>
               <div class="ac-act ac-dock"><button type="button" class="btn primary block" id="acNext">${last}</button></div>`;
           const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
           const sw = App.swipe(el.querySelector('.ac-sw'), { left: next, right: next }, peekNext);
@@ -63,14 +63,18 @@
         const show = () => {
           if (!ctx.alive()) return resolve({ results: ctx.results });
           const it = items[i], re = again[i - N];
-          if (re) { ctx.progress(N - 1, N); return look(re, {}, i - N === again.length - 1 ? '看完了' : '下一張'); }
+          if (re) { ctx.progress(N - 1, N); return look(re, {}, i - N === again.length - 1 ? (p.guided ? '開始小測驗' : '看完了') : '下一張'); }
           if (!it) return resolve({ results: ctx.results, meta: { n: N } });
           ctx.progress(i, N);
           if (p.teachOnly) return look(it, { isNew: !seen(it.id) }, i === N - 1 ? '開始小考' : '下一張');
           if (teach[it.id]) {
-            // 先教：直接看答案
+            // 初學者不用先判斷自己是否早就認得這個字。稍後再看等同左滑，這輪末尾會再顯示。
+            const nextLabel = i + 1 < N ? '下一張' : again.length ? '再看不熟的字' : '開始小測驗';
+            const actions = p.guided
+              ? btn(0, '', '稍後再看') + btn(1, '', nextLabel, true)
+              : btn(3, '', '早就會了') + btn(1, '', '記住了，繼續', true);
             el.innerHTML = `<div class="ac-sw">${Activity.card(it, { face: 'back', isNew: true, ex: pickEx(it, ctx) })}</div>${TIP}
-              <div class="ac-act ac-dock"><div class="ac-grade two">${btn(3, '😊', '早就會了')}${btn(1, '✓', '記住了，下一張', true)}</div></div>`;
+              <div class="ac-act ac-dock"><div class="ac-grade two">${actions}</div></div>`;
             bind(it, 0, 1); if (autoSay) ctx.say(it);
             return;
           }
@@ -83,7 +87,7 @@
             <div class="ac-act ac-dock">
               <div class="ac-grade two"><button type="button" class="btn ac-flip">看答案</button>${btn(2, '😊', '記得', true)}</div>
             </div>
-            ${p.tog === false ? '' : `<button type="button" class="ac-tog" aria-pressed="${zhFirst}">${zhFirst ? '✓ ' : ''}中文先</button>`}`;
+            ${p.tog === false ? '' : `<button type="button" class="ac-tog" aria-pressed="${zhFirst}">${zhFirst ? '✓ ' : ''}先看中文</button>`}`;
           bind(it, 0, 2, flip);
           if (!zhFirst && autoSay) ctx.say(it);
           const tg = el.querySelector('.ac-tog'); if (tg) tg.onclick = () => { zhFirst = !zhFirst; setPref(zhFirst); show(); };

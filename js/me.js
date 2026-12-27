@@ -81,17 +81,24 @@
     const row = (ic, t, v, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b></span>${v ? `<em>${v}</em>` : ''}${App.ico('go', 'wr-go')}</button>`;
     const hist = ((App.state.chal || {}).hist || []), ex = Array.isArray(hist) && hist.length ? Math.round(hist[hist.length - 1].pt / 1.8) + '%' : '—';
     const lvs = Object.entries(LV_N).map(([l, n]) => { const k = Learn.stats({ lv: l, type: 'v' }).known, p = k ? Math.max(1, Math.min(100, Math.round(k / n * 100))) : 0; return `<div>${Learn.bar(l, '', { pct: p, label: `${l} 記住 ${k}／${n}` })}<b>${l}</b><small>${p}%</small></div>`; }).join('');
+    const expanded = el.querySelector('.my-log')?.open;
     el.innerHTML = `<section class="my">
+      <section class="easy-next">
+        <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : '今天還沒練習'}</h2>
+        <button type="button" class="btn primary" data-go="${p.placed ? 'today' : 'home'}">${trained ? '繼續學習' : '開始今天的練習'}</button>
+      </section>
+      <details class="easy-more my-log"${expanded ? ' open' : ''}><summary>學習紀錄和月曆</summary>
       <div class="my-n">${num(sk.days, '連續天數')}${zero ? num(C.kana.known, '記住的假名') : num(C.v.known.toLocaleString('en-US'), '記住的字')}${num(ex, '最近模擬考')}</div>
-      <p class="my-note">記住句子 ${C.p.known} 句、文法 ${C.g.known} 個${zero ? `、單字 ${C.v.known} 個` : ''}，今天練過 ${trained} 個</p>
+      <p class="my-note">記住句子 ${C.p.known} 句、文法 ${C.g.known} 個${zero ? `、單字 ${C.v.known} 個` : ''}</p>
       <h2 class="sh">各級單字</h2><div class="lvs">${lvs}</div>
       ${calHTML(sk)}
       ${weakHTML(p)}
+      </details>
       <h2 class="sh">單字本<button type="button" data-a="wl">新增</button></h2><div class="rows">
         ${App.WLists.lists().map(l => row('list', esc(l.name), App.WLists.items(l.id).length + ' 個', `data-go="cards" data-deck="ul:${esc(l.id)}"`)).join('')}
         ${row('paste', '寫過備註的字', App.Notes.all().length + ' 個', 'data-go="cards" data-deck="notes"')}</div>
 
-      <h2 class="sh">其他</h2>
+      <h2 class="sh">成就與設定</h2>
       <details class="st-group"><summary>${App.ico('trophy')}<b>成就</b><small>${got}／${ach.length}</small></summary>
         ${daily.length ? `<ul class="my-daily">${daily.map(m => { const v = Math.min(m.goal, G.prog(m.id)); return `<li class="${dd.claimed && dd.claimed[m.id] ? 'ok' : ''}">${esc(m.name)}<i><b style="width:${v / m.goal * 100}%"></b></i><small>${v}/${m.goal}</small></li>`; }).join('')}</ul>` : ''}
         <ul class="my-ach">${ach.map(([i, n, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? App.ico('ok') : '<i></i>'}<span>${esc(n)}</span>${ok ? '<small>達成</small>' : ''}</li>`).join('')}</ul>

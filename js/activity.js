@@ -256,8 +256,9 @@
   /* ---------------- runner ---------------- */
   function frameHTML(title) {
     return `<section class="ac" aria-label="${esc(title)}">
-      <div class="ac-top"><div class="ac-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div><span class="ac-combo" aria-hidden="true" hidden></span><span class="ac-n" aria-live="polite"></span></div>
-      <p class="ac-t"></p>
+      <div class="ac-top"><div class="ac-bar" role="progressbar" aria-label="練習進度" aria-valuemin="0" aria-valuemax="100"><div></div></div><span class="ac-combo" aria-hidden="true" hidden></span><span class="ac-n" aria-live="polite"></span></div>
+      <p class="ac-t" aria-live="polite"></p>
+      <p class="ac-voice" role="status" hidden></p>
       <div class="ac-stage"></div>
     </section>`;
   }
@@ -278,7 +279,8 @@
         const off = n && steps[k] && steps[k].off || 0, k0 = opts.k0 || 0; i += off; n = n ? n + off : n;   // 續題：接著上次的進度數（off＝這一步已做完的題數、k0＝已做完的步數）
         const f = steps.length ? (k + k0 + (n ? Math.min(i, n) / n : 0)) / (steps.length + k0) : 1;
         bar.firstElementChild.style.width = Math.round(f * 100) + '%'; bar.setAttribute('aria-valuenow', Math.round(f * 100));
-        el.querySelector('.ac-n').textContent = n ? `${Math.min(i + 1, n)}／${n}` : '';
+        const unit = ['flashcard', 'swipe'].includes(steps[k]?.type) ? '張' : '題';
+        el.querySelector('.ac-n').textContent = n ? `第 ${Math.min(i + 1, n)} ${unit}，共 ${n} ${unit}` : '';
       };
       const finish = quit => {
         if (closed) return null; closed = true;
@@ -339,7 +341,7 @@
         if (closed || !root.isConnected) return;
         if (k >= steps.length) return end();
         const st = steps[k], src = st.title || title;
-        el.querySelector('.ac-t').textContent = st.title && steps.length > 1 ? st.title : title;
+        el.querySelector('.ac-t').textContent = st.instruction || (st.title && steps.length > 1 ? st.title : title);
         stage.innerHTML = '<p class="ac-load">載入中…</p>';
         setBar(k, 0, 0);
         Promise.all([need(st.type), st.items || st.ids ? itemsOf((st.items || []).concat(st.ids || []), Object.assign({}, st.params, { lv: (st.params && st.params.lv) || opts.lv })) : Promise.resolve([])]).then(([def, items]) => {
@@ -376,14 +378,22 @@
               return false;
             },
             alive: () => !closed && root.isConnected,
-            // 作答後：答對 ms 毫秒（預設 600）自動下一題；答錯停下，在 host 底部放固定的「繼續 ▶」
-            advance(ok, host, go, ms) {
+            // 選擇題等學員讀完再前進，其他活動沿用自己的節奏。
+            advance(ok, host, go, ms, last) {
               let gone = false;
-              const g = () => { if (gone || closed || !root.isConnected) return; gone = true; go(); };
-              if (ok) { const f = host.querySelector('.ac-fb.ok'); if (f && App.mascot && !f.querySelector('.mascot')) f.insertAdjacentHTML('afterbegin', App.mascot('ok', 48)); setTimeout(g, ms || 600); return; }
+              const g = () => {
+                if (gone || closed || !root.isConnected) return;
+                gone = true;
+                if (st.type === 'choice' && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+                go();
+              };
+              const fb = host.querySelector(ok ? '.ac-fb.ok' : '.ac-fb.ng');
+              if (fb && App.mascot && !fb.querySelector('.mascot')) fb.insertAdjacentHTML('afterbegin', App.mascot(ok ? 'ok' : 'ng', 48));
+              if (ok && st.type !== 'choice') { setTimeout(g, ms || 600); return; }
               const d = document.createElement('div'); d.className = 'ac-act ac-dock';
-              d.innerHTML = '<button type="button" class="btn primary block ac-go">繼續</button>';
-              { const fb = host.querySelector('.ac-fb.ng'); (fb || host).appendChild(d); if (fb && App.mascot && !fb.querySelector('.mascot')) fb.insertAdjacentHTML('afterbegin', App.mascot('ng', 48)); }   // V3.41.0 練習模板：「繼續」放進底部滑出的回饋條
+              const label = st.type === 'choice' ? (last ? (k === steps.length - 1 ? '看練習結果' : '繼續練習') : '下一題') : '繼續';
+              d.innerHTML = `<button type="button" class="btn primary block ac-go">${label}</button>`;
+              (fb || host).appendChild(d);
               const b = d.querySelector('.ac-go'); b.onclick = g;
               try { b.focus({ preventScroll: true }); } catch (e) { }
             }
@@ -528,13 +538,13 @@
     if (!it) return '';
     const face = o.face === 'front' ? 'front' : 'back', jp = jpOfCard(it), long = String(jp).length > 8 ? ' long' : '';
     const pic = App.wash && (it.type === 'vocab' || it.type === 'phrase' || it.type === 'word');   // V3.56.0 單字、句子：上半張是水彩插圖（js/wash.js），不再用小圖示
-    const say = o.say === false ? '' : '<button type="button" class="ac-say" aria-label="播放發音">🔊</button>', kana = face === 'back' && it.type === 'kana';
+    const say = o.say === false ? '' : '<button type="button" class="ac-say" aria-label="聽發音"><span aria-hidden="true">🔊</span> 聽發音</button>', kana = face === 'back' && it.type === 'kana';
     let body;
     // V3.54.0 五十音：發音鍵在字旁邊、讀音只寫一次，讓字、發音鍵、筆順圖在小手機上不用捲就看得到
     if (kana) body = `<div class="ac-kh"><p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${say}</div>
         <p class="ac-zh">${esc(it.zh)}</p>
         ${it.hint ? `<p class="ac-hint">${esc(it.hint)}</p>` : ''}
-        <div data-stk="${esc(it.jp)}"></div>`;
+        <details class="ac-write"><summary>看這個字怎麼寫</summary><div data-stk="${esc(it.jp)}"></div></details>`;
     else if (face === 'front' && o.zhFirst) body = `<p class="ac-zh-big">${esc(it.type === 'kana' ? romaji(it) : it.zh)}</p><p class="ac-ask">${esc(o.ask || askOf(it, true))}</p>`;
     else if (face === 'front') { const own = (it.ex || []).find(e => e.own); body = `<p class="ac-jp jp${long}" lang="ja">${esc(jp)}</p>${own ? exHTML(own, it, true) : ''}<p class="ac-ask">${esc(o.ask || askOf(it, false))}</p>`; }
     else {

@@ -179,7 +179,7 @@
     if (CATS.some(c => c[0] === tab)) TAB = tab;
     const T = TAB, lv = String((App.profile() || {}).lv || '').toUpperCase(), me = lv === 'ZERO' ? 0 : LV.indexOf(lv), far = r => { const d = LV.indexOf(r[2]) - me; return me < 0 ? d : Math.abs(d) * 2 + (d > 0 ? 1 : 0); }, rows = all().filter(r => r[1] === T).sort((a, b) => far(a) - far(b) || hard(a) - hard(b));   // 自己的程度排前面，再由近到遠；同一級由易到難
     el.innerHTML = `<div class="sg-home vd-home">
-      ${window.NAV && NAV.media ? NAV.media('videos', `<select class="kb-s m-sel" data-vt aria-label="類別">${CATS.map(([k, n]) => `<option value="${k}"${k === T ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm" aria-label="加影片">＋</button>') : '<button type="button" class="sg-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm">＋ 加影片</button>'}
+      ${window.NAV && NAV.media ? NAV.media('videos', `<select class="kb-s m-sel" data-vt aria-label="類別">${CATS.map(([k, n]) => `<option value="${k}"${k === T ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm"><span aria-hidden="true">＋</span>加入影片</button>') : '<button type="button" class="sg-add" id="vdAdd" aria-expanded="false" aria-controls="vdForm">＋ 加影片</button>'}
       <form id="vdForm" class="rd-box" hidden>
         <label class="rd-lbl">YouTube 網址<input class="rd-in" type="url" id="vdLink" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label>
         <div class="rd-row"><button type="submit" class="btn primary" id="vdGo">加入這支影片</button><label class="btn vd-file">選電腦或手機裡的影片檔<input type="file" id="vdFile" accept="video/*,.mkv"></label></div>

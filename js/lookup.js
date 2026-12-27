@@ -287,7 +287,7 @@
 
   const TRIP = [['🚃', '交通', 'c', 'move'], ['🏨', '住宿', 'c', 'stay'], ['🥜', '過敏', 's', '過敏'], ['🛂', '遺失', 's', 'なくしました'], ['🚻', '廁所', 's', '廁所'], ['💧', '喝水', 's', 'お水']];
   // 搜尋框範例依目的（第一個目的優先）
-  const HINT = '日文、假名、羅馬字或中文';   // V3.36.3：375 寬不截字（備註也查得到）
+  const HINT = '也可以輸入羅馬字';   // V3.36.3：375 寬不截字（備註也查得到）
   // 功能卡（js/nav.js 的 NAV.TOOLS）：data-nv＝工具 id；推薦卡第 4 格「上次用的」帶參數（data-last）
   const NV = () => window.NAV || null;
   const navCard = (t, cls) => `<button type="button" class="lk-tool${cls ? ' ' + cls : ''}" data-nv="${esc(t.id)}"${t.last ? ' data-last="1"' : ''}><span class="i" aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b><small>${esc(t.last ? t.lastTxt || '上次用的' : t.desc)}</small></span></button>`;
@@ -484,8 +484,11 @@
     // 隨時能從工具頁接續最近一次確實作答的練習。
     const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
     el.innerHTML = `<section class="lk"><h1 class="vh">查日文</h1>
-      <div class="lk-sbar"><input class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}" aria-label="搜尋">
-      <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>${cont}${TOOLBAR}
+      <label class="easy-label" for="lkQuery">輸入中文或日文</label>
+      <div class="lk-sbar"><input id="lkQuery" class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}">
+      <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
+      <div class="easy-examples" role="group" aria-label="查詢範例">試試看${['車站', '謝謝', '水'].map(w => `<button type="button" data-example="${w}">${w}</button>`).join('')}</div>
+      ${cont}${TOOLBAR}
       <div id="lk-box"></div></section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
     const lc = el.querySelector('#lkCont'); if (lc) lc.onclick = () => App.go(C.name, C.params || {});
@@ -517,6 +520,9 @@
       if (!changed && last === UI.q.trim() && box.childElementCount) return;
       kick(); paint(true); keepQ();
     };
+    el.querySelectorAll('[data-example]').forEach(b => b.onclick = () => {
+      composing = false; inp.value = b.dataset.example; run(); inp.blur();
+    });
     inp.addEventListener('compositionstart', () => { composing = true; clearTimeout(t); });
     inp.addEventListener('compositionend', () => { composing = false; run(); });
     inp.oninput = e => {

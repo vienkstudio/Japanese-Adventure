@@ -14,6 +14,7 @@
   /* ---- 單一程度 profile（取代 world.lv、trip.level、L1–L4）與外觀 ui ---- */
   const LV_IDS = ['zero', 'n5', 'n4', 'n3', 'n2', 'n1'];
   const LV_NAMES = { zero: '入門', n5: 'N5', n4: 'N4', n3: 'N3', n2: 'N2', n1: 'N1' };   // V3.48.0 級數只有這一套說法（入門、N5–N1）
+  const LV_HINT = { N5: '日檢入門', N4: '初級會話', N3: '日常對話', N2: '進階閱讀', N1: '高階閱讀' };
   const LV_DESC = { zero: '從五十音開始，每個字都有讀音和中文', n5: '看得懂假名，想學旅行常用句', n4: '會說簡單的句子，想更自然', n3: '能日常對話，想聽懂店員的各種說法', n2: '能用敬語，想練交涉與正式場合', n1: '幾乎沒問題，想挑戰言外之意' };
   const ASSIST_DEF = { zero: 'full', n5: 'full', n4: 'some', n3: 'some', n2: 'none', n1: 'none' };   // N3 仍給讀音（N2 以上漢字多），中文收在提示
   const OLD2LV = { K0: 'zero', N5: 'n5', N4: 'n4', N3: 'n3', N2: 'n2', N1: 'n1' };
@@ -281,9 +282,16 @@
   let warned = false;
   const VOICE_TIP = '🔇 這台裝置沒有<b>日文語音</b>，聽力題會改成看文字。<details class="vw-how"><summary>怎麼安裝日文語音</summary>Android「設定→語言→文字轉語音→Google 語音→安裝日文」；iPhone「設定→輔助使用→朗讀內容→聲音→日文」；Windows「設定→時間與語言→語音→新增日文」。</details>';   // V3.36.3：安裝步驟收合，不佔半個畫面
   function voiceWarn() {
-    if (warned || voiceOK() !== false) return;
+    if (voiceOK() !== false) return;
+    const inline = document.querySelector('.ac-voice');
+    if (inline) {
+      inline.textContent = '這台裝置沒有日文語音，可以先看文字練習。';
+      inline.hidden = false;
+      return;
+    }
+    if (warned) return;
     warned = true;
-    toast('🔇 找不到日文語音：聽力題改成看文字（手冊、特訓頁上方有安裝方法）');
+    toast('沒有日文語音，聽力題會改用文字。');
   }
   function voiceHTML() { return voiceOK() === false ? `<div class="voice-warn">${VOICE_TIP}</div>` : ''; }
   /* ---- 語音包：S.voice = {pack, voiceURI, rate, pitch}（rate／pitch 是使用者微調倍率，預設 1） ---- */
@@ -499,7 +507,11 @@
     if (t.caption) document.querySelectorAll('.toast.tts-cap').forEach(e => e.remove());
     if (t.caption) toast(`🔊 ${esc(text)}`, 'tts-cap');
   }
-  try { speechSynthesis.addEventListener('voiceschanged', () => document.dispatchEvent(new CustomEvent('voiceschange'))); } catch (e) { }
+  try { speechSynthesis.addEventListener('voiceschanged', () => {
+    const note = document.querySelector('.ac-voice');
+    if (note && voiceOK()) note.hidden = true;
+    document.dispatchEvent(new CustomEvent('voiceschange'));
+  }); } catch (e) { }
 
   function stopSpeak() { CLIP.req++; try { if (CLIP.au) CLIP.au.pause(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } }
 
@@ -908,10 +920,10 @@
     if (pc) {
       // V3.48.0 左上角只有一顆：級數・目的，選一次全站跟著變。Lv.、XP、連續天數只在「我的」
       const mn = window.Home && Home.modeName ? Home.modeName() : '', now = LV_NAMES[(S.profile || {}).lv] + (mn ? '・' + mn : '');
-      pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(now)}</b><i aria-hidden="true"></i></button>`;
+      pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(LV_NAMES[(S.profile || {}).lv])}${mn ? `<span class="pc-mode">${esc(mn)}</span>` : ''}</b><i aria-hidden="true"></i></button>`;
       document.getElementById('lvBtn').onclick = () => window.Home && Home.pick && Home.pick();
       let bk = document.getElementById('backBtn');
-      if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.setAttribute('aria-label', '回上一頁'); bk.innerHTML = ico('back'); const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
+      if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.setAttribute('aria-label', '回上一頁'); bk.innerHTML = ico('back') + '<b>返回</b>'; const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
       bk.hidden = window.NAV && NAV.isMain ? NAV.isMain(cur0, parseHash().params) : !!routes[cur0]?.nav;   // 首頁不顯示（不留空位，logo 貼齊左緣）；#backBtn 是全站唯一返回鍵，頁內不再放 ←
     }
   }
@@ -1060,7 +1072,7 @@
       const ex = LN().get(item.id), was = !!(ex && LN().inList(item.id) && ex.s !== 'mastered');
       if (was) return false;
       LN().star(item.id, true, { item, src: 'review' });
-      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯或不熟的字會收進複習，到「學習 › 練習 › 複習」就能再考', 'ok'), 1500); }
+      if (!S.trackHelp) { S.trackHelp = 1; save(); setTimeout(() => toast('📌 答錯的字會自動記下來，回首頁按「今天複習」就能再練', 'ok'), 1500); }
       if (!silent) toast(`📌 已加入複習：${esc(item.jp)}`);
       return true;
     },
@@ -1352,7 +1364,7 @@
     get saveStatus() { return CL.status; },
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
-    ico, mascot, profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, PALETTES,
+    ico, mascot, profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, LV_HINT, PALETTES,
     trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, stroke, strokeFold, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）

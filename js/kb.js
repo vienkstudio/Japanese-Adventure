@@ -300,7 +300,15 @@
     if (t === 'conj') return App.go('kb', { p: t });
     App.go('cards', { deck: t });
   }
-  const typeTabs = cur => `<nav class="tabl kb-types" aria-label="種類">${TYPES.map(t => `<button type="button" data-type="${t[0]}"${t[0] === cur ? ' class="on" aria-current="page"' : ''}>${t[1]}</button>`).join('')}</nav>`;
+  function typeTabs(cur) {
+    const tab = ([k, name]) => `<button type="button" data-type="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${name}</button>`;
+    const more = TYPES.slice(2), open = more.some(([k]) => k === cur);
+    return `<nav class="tabl kb-types" aria-label="種類">
+      ${TYPES.slice(0, 2).map(tab).join('')}
+      <button type="button" data-a="types" aria-expanded="${open}" aria-controls="kb-more-types">更多分類</button>
+      <div id="kb-more-types"${open ? '' : ' hidden'}>${more.map(tab).join('')}</div>
+    </nav>`;
+  }
   const N_MEM = 6, N_QUIZ = 10;
   // 收藏、最近看過跨級數：選了就把級數放到「全部」，離開時換回原來的
   function setOnly(f, val) {
@@ -324,8 +332,10 @@
     const lvO = [...(mine.length > 1 ? [['me', mine.join('・')]] : []), ...LV.map(l => [l, l]), ['all', '全部']];
     const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, null);
     DB.lvO = lvO;
-    c.innerHTML = `${TOPIC ? '' : typeTabs(kind)}<div class="flt kb-top"><span class="flt-in" role="group" aria-label="記得多少"></span><button type="button" class="kb-fbtn" data-a="fpanel" aria-expanded="false"></button></div>
-      <div class="kb-fp" hidden></div>${Learn.barKey()}
+    const search = `<button type="button" class="easy-search" data-a="find">${App.ico('lookup')}<span><b>查單字和句子</b><small>輸入中文或日文</small></span>${App.ico('go', 'wr-go')}</button>`;
+    c.innerHTML = `${TOPIC ? '' : search + typeTabs(kind)}
+      <div class="kb-top"><button type="button" class="kb-fbtn" data-a="fpanel" aria-expanded="false" aria-controls="kb-filter"></button><span class="kb-cnt"></span></div>
+      <div class="kb-fp" id="kb-filter" hidden></div>
       <div class="kb-body"><p class="muted center">載入中…</p></div>
       <div class="kb-do" hidden><button type="button" class="btn primary" data-a="mem"></button></div>
       <p class="kb-foot muted">詞彙清單：open-anki-jlpt-decks（MIT，源自 tanos.co.uk JLPT 清單，CC BY）。JLPT 官方 2010 年後未公布清單，分級僅供參考。「核心」＝在本站出現過的字。</p>`;
@@ -382,9 +392,11 @@
   }
   function chips() {
     const b = ROOT && ROOT.querySelector('.kb-fbtn'); if (!b || !DB || DB.special) return;
-    const f = VS(DB.kind).f, on = [f.only && !FL.some(x => x[0] === f.only) && onlyOpts(DB.kind).find(o => o[0] === f.only)[1], f.sc[0] && (f.sc[0] === '*tr' ? '旅遊' : SCc[f.sc[0]].name), f.pos[0] && M.POS[f.pos[0]], f.cat[0]].filter(Boolean);
+    const f = VS(DB.kind).f, on = [f.only && onlyOpts(DB.kind).find(o => o[0] === f.only)?.[1], f.sc[0] && (f.sc[0] === '*tr' ? '旅遊' : SCc[f.sc[0]].name), f.pos[0] && M.POS[f.pos[0]], f.cat[0]].filter(Boolean);
     const ls = ROOT.querySelector('[data-lvsel]'); if (ls && f.lv) ls.value = lvCur(f);
-    b.innerHTML = App.ico('tune') + (on.length ? `<span>${esc(on.slice(0, 2).join('・') + (on.length > 2 ? ` ＋${on.length - 2}` : ''))}</span>` : ''); b.setAttribute('aria-label', '篩選' + (on.length ? '：' + on.join('、') : ''));
+    const level = wide(f) || lvCur(f) === 'all' ? '全部程度' : f.lv.join('、');
+    const label = ['篩選', ...on, level].join(' · ');
+    b.innerHTML = App.ico('tune') + `<span>${esc(label)}</span>`;
     b.classList.toggle('on', !!on.length);
     const fp = ROOT.querySelector('.kb-fp'); if (fp && !fp.hidden) fpanel(fp);
   }
@@ -392,12 +404,13 @@
     const kind = DB.kind, v = VS(kind), f = v.f;
     const sel = (k, name, opts, cur) => `<label>${name}<select class="kb-s" data-f="${k}">${opts.map(o => `<option value="${esc(o[0])}"${String(o[0]) === String(cur || '') ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
     const all = [['', '全部']];
-    fp.innerHTML = `<div class="kb-fg"><label>級數<select class="kb-s" data-lvsel>${(DB.lvO || []).map(o => `<option value="${o[0]}"${o[0] === lvCur(f) ? ' selected' : ''}>${o[0] === 'me' ? o[1] + '（預設）' : o[1]}</option>`).join('')}</select></label>${sel('only', '記得多少', onlyOpts(kind), f.only)}
+    fp.innerHTML = `<div class="flt"><span class="flt-in" role="group" aria-label="記得多少"></span></div>
+      <div class="kb-fg"><label>級數<select class="kb-s" data-lvsel>${(DB.lvO || []).map(o => `<option value="${o[0]}"${o[0] === lvCur(f) ? ' selected' : ''}>${o[0] === 'me' ? o[1] + '（預設）' : o[1]}</option>`).join('')}</select></label>${sel('only', '記得多少', onlyOpts(kind), f.only)}
       ${kind === 'word' ? sel('sc', '場景', [...all, ['*tr', '旅遊必備'], ...M.SCENES.map(s => [s.id, s.name])], f.sc[0]) + sel('pos', '詞類', [...all, ...Object.keys(M.POS).map(k => [k, M.POS[k]])], f.pos[0])
         : sel('cat', '類別', [...all, ...M.GCAT.map(c => [c, c])], f.cat[0])}
       ${sel('view', '顯示', VIEWS, v.view)}</div>
       <div class="kb-fe"><button type="button" class="btn sm ghost" data-a="freset">清除</button><button type="button" class="btn sm ghost" data-a="quiz">直接測驗 ${N_QUIZ} 題</button><button type="button" class="btn sm primary" data-a="fpanel">看結果 <span class="kb-cnt"></span></button></div>`;
-    cnt();
+    cnt(); levelBar();
   }
   let CNT = 0;
   const cnt = () => {
@@ -405,7 +418,7 @@
     ROOT.querySelectorAll('.kb-cnt').forEach(e => { e.textContent = CNT + ' 個'; });
     const d = ROOT.querySelector('.kb-do'); if (!d) return;
     d.hidden = !CNT;   // 篩出 0 個：沒東西可背、可考
-    d.querySelector('[data-a="mem"]').textContent = `背 ${Math.min(N_MEM, CNT)} 個`;
+    d.querySelector('[data-a="mem"]').textContent = `用字卡學 ${Math.min(N_MEM, CNT)} 個${DB.kind === 'gram' ? '文法' : '單字'}`;
   };
   function body() {
     if (!ROOT || !DB || DB.special) return;
@@ -591,6 +604,12 @@
     if (d.page) { PAGE = +d.page; body(); const b = ROOT.querySelector('.kb-body'); if (b) b.scrollIntoView({ block: 'start' }); return; }
     if (d.sortby) { VS(DB.kind).sort = d.sortby; savePR(); return body(); }
     const a = d.a;
+    if (a === 'types') {
+      const group = ROOT.querySelector('#kb-more-types');
+      group.hidden = !group.hidden; t.setAttribute('aria-expanded', String(!group.hidden));
+      return;
+    }
+    if (a === 'find') return App.go('lookup', { focus: 1 });
     if (a === 'drawer') {
       const open = ROOT.classList.toggle('drawer');
       ROOT.querySelector('.kb-menu')?.setAttribute('aria-expanded', String(open));
@@ -599,7 +618,15 @@
     }
     if (a === 'peekx') return closePeek();
     if (a === 'mem' || a === 'quiz') return run(a, t);
-    if (a === 'fpanel') { const fp = ROOT.querySelector('.kb-fp'); fp.hidden = !fp.hidden; ROOT.querySelector('.kb-fbtn').setAttribute('aria-expanded', String(!fp.hidden)); if (!fp.hidden) fpanel(fp); return; }
+    if (a === 'fpanel') {
+      const fp = ROOT.querySelector('.kb-fp'), btn = ROOT.querySelector('.kb-fbtn');
+      fp.hidden = !fp.hidden; btn.setAttribute('aria-expanded', String(!fp.hidden));
+      if (!fp.hidden) {
+        fpanel(fp);
+        if (fp.getBoundingClientRect().top > window.innerHeight / 2) btn.scrollIntoView({ block: 'start' });
+      } else if (fp.contains(t)) btn.focus();
+      return;
+    }
     if (a === 'freset') { const v = VS(DB.kind); setOnly(v.f, ''); Object.assign(v, defV(DB.kind), { f: { lv: v.f.lv } }); CUR = here(DB.kind); App.replaceEntry('kb', CUR); savePR(); LIM = {}; PAGE = 0; chips(); return body(); }
     if (a === 'to3d') return App.go('tree', { focus: d.id });
     if (a === 'lvknown') {

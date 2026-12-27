@@ -330,7 +330,15 @@
     // 右上角：放大鏡＝查詞句、人像＝我的（主頁面）；最右邊固定是緊急求助，每一頁都有（使用者 12-23 決定，改版不能拿掉）
     if (!document.getElementById('nvMe')) {
       const box = document.createElement('span'); box.className = 'nv-fix';
-      box.innerHTML = '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查詞句（搜尋）">' + App.ico('lookup') + '</button><button type="button" id="nvMe" class="icon-btn nv-fb" aria-label="我的">' + App.ico('me') + '</button><button type="button" id="nvSos" class="icon-btn nv-fb" aria-label="緊急求助">' + App.ico('sos') + '<b>SOS</b></button>';
+      box.innerHTML = '<button type="button" id="nvSize" class="icon-btn">放大字</button>'
+        + '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查單字和句子">' + App.ico('lookup') + '<b>查字</b></button>'
+        + '<button type="button" id="nvMe" class="icon-btn nv-fb" aria-label="我的">' + App.ico('me') + '<b>我的</b></button>'
+        + '<button type="button" id="nvSos" class="icon-btn nv-fb" aria-label="緊急求助">' + App.ico('sos') + '<b>求助</b></button>';
+      const size = box.querySelector('#nvSize');
+      const updateSize = () => { size.textContent = ['l', 'xl'].includes(App.state.ui?.fs) ? '標準字' : '放大字'; };
+      size.onclick = () => { App.setTheme(null, null, ['l', 'xl'].includes(App.state.ui?.fs) ? 'm' : 'l'); updateSize(); };
+      updateSize();
+      document.addEventListener('themechange', updateSize);
       box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
       box.querySelector('#nvFind').onclick = () => App.go('lookup', { focus: 1 });
       box.querySelector('#nvMe').onclick = () => App.go(curName === 'me' ? 'settings' : 'me');
@@ -339,7 +347,7 @@
     // 子頁頂列只留「返回＋標題＋緊急求助」；放大鏡、人像只在底列五格的主頁面
     const sub = !isMain(curName, curP), md = learnTab(curName, curP) === 'media';
     if (md && st().media !== curName) { st().media = curName; App.save(); }   // 下次按「影音」回到上次看的那一種
-    { const b = document.getElementById('nvMe'), on = curName === 'me'; if (b && b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = App.ico(on ? 'settings' : 'me'); b.setAttribute('aria-label', on ? '設定' : '我的'); } }
+    { const b = document.getElementById('nvMe'), on = curName === 'me'; if (b && b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = App.ico(on ? 'settings' : 'me') + (on ? '<b>設定</b>' : '<b>我的</b>'); b.setAttribute('aria-label', on ? '設定' : '我的'); } }
     document.body.classList.toggle('nv-sub', sub); document.body.classList.toggle('nv-home', curName === 'home');
     let cb = document.getElementById('nvCrumb');
     const logo = top.querySelector('.logo');
