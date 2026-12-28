@@ -16,10 +16,44 @@
 
   // 例句：同一 session 用過的換下一句；都用過就不顯示
   function pickEx(it, ctx) {
-    const ex = (it.ex || []).filter(e => e && e.jp && !(ctx.exUsed && ctx.exUsed(e.jp)));
+    const pool=it.ex?.length?it.ex:window.Path?.exOf?.(it,it.lv);
+    const ex = (pool || []).filter(e => e && e.jp && !(ctx.exUsed && ctx.exUsed(e.jp)));
     const e = ex[0] || null;
     if (e && ctx.useEx) ctx.useEx(e.jp);
     return e || false;
+  }
+  // 只增強答案面。看題時不洩漏讀音或中文。
+  function interactive(root,it){
+    const card=root.querySelector('.ac-card.flip'), w=window.WordCards;
+    if(!card||!w)return;
+    const jp=card.querySelector('.ac-jp');
+    if(!jp)return;
+    if(it.type==='kana'){
+      const c=it.kana||it.jp, sample=window.LessonNotes?.words.get(c);
+      if(!sample)return;
+      const kat=c.replace(/[ぁ-ゖ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+96));
+      const coach=LessonNotes.sounds[c];
+      const note=document.createElement('div');note.className='ac-mini-lesson';
+      note.innerHTML=`<p>平假名 <b lang="ja">${App.esc(c)}</b> 和片假名 <b lang="ja">${App.esc(kat)}</b> 同音</p>
+        ${coach?`<p>${App.esc(coach)}</p>`:''}
+        <button type="button" data-kana-sample><b lang="ja">${App.esc(sample.kana)}</b>　${App.esc(sample.zh)} · 看單字</button>`;
+      note.querySelector('button').onclick=()=>w.show(sample);
+      const hint=card.querySelector('.ac-hint');
+      if(hint)hint.replaceWith(note);else (card.querySelector('.ac-zh')||jp).after(note);
+    }else if(it.type==='phrase'){
+      jp.innerHTML=w.line(it,it.source||'練習');w.bind(jp);
+    }else if(it.type==='vocab'&&it.zh){
+      const b=document.createElement('button');b.className='ac-term';b.type='button';
+      b.innerHTML=jp.innerHTML;b.onclick=()=>w.show(it);
+      jp.replaceChildren(b);
+      card.querySelector('.ac-zh')?.insertAdjacentHTML('afterend',App.trackBtn(it,true));
+    }
+    const ex=card.querySelector('.ac-ex .jp'),zh=card.querySelector('.ac-ex small:not(.ac-exsrc)');
+    if(ex){
+      const text=ex.textContent.replace(/^(原句|例)：/,'');
+      if(!text)return;
+      ex.innerHTML=w.line({jp:text,zh:zh?.textContent||''},it.source||'課堂例句');w.bind(ex);
+    }
   }
   const seen = id => { try { const e = Learn.get(id); return !!(e && (e.reps || e.s !== 'new')); } catch (e) { return false; } };
   const btn = (g, emo, t, pri) => `<button type="button" class="btn${pri ? ' primary' : ''}" data-g="${g}">${t}</button>`;
@@ -41,6 +75,7 @@
         const peekNext = () => { const n = i + 1, r = n >= N, x = r ? again[n - N] : items[n]; return x ? Activity.card(x, { face: r || p.teachOnly || teach[x.id] ? 'back' : 'front', zhFirst, ex: false }) : ''; };
         // l、r＝左滑、右滑各算幾分；tap＝點卡片
         const bind = (it, l, r, tap) => {
+      interactive(el,it);
           App.stroke(el);   // 假名卡答案面附筆順
           const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
           let busy = false;
@@ -54,7 +89,8 @@
         const look = (it, o, last) => {   // 只看答案：左右滑或按鈕都是下一張
           el.innerHTML = `<p class="ac-tip">${p.teachOnly ? '看著字，跟著念一遍' : '再看一次剛才不熟的字'}</p><div class="ac-sw">${Activity.card(it, Object.assign({ face: 'back', ex: pickEx(it, ctx) }, o))}</div>
               <div class="ac-act ac-dock"><button type="button" class="btn primary block" id="acNext">${last}</button></div>`;
-          const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
+          interactive(el,it);
+        const b = el.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
           const sw = App.swipe(el.querySelector('.ac-sw'), { left: next, right: next }, peekNext);
           el.querySelector('#acNext').onclick = () => sw.go(false);
           if (autoSay) ctx.say(it);
@@ -122,7 +158,8 @@
           const nextCard = () => { const n = i + 1, r = n >= N, x = r ? again[n - N] : items[n]; return x ? Activity.card(x, { face: r ? 'back' : 'front', ex: false }) : ''; };
           const face = () => {
             box.innerHTML = Activity.card(it, { face: back ? 'back' : 'front', ex: back ? pickEx(it, ctx) : false });
-            App.stroke(box);
+            if(back)interactive(box,it);
+          App.stroke(box);
             const b = box.querySelector('.ac-say'); if (b) b.onclick = () => ctx.say(it);
           };
           const flip = () => { if (re) return; back = !back; peek = true; face(); if (back && auto) ctx.say(it); };

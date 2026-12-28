@@ -261,14 +261,16 @@
       // 和自己程度的距離：片語和自己的程度先，再往上，最後才是已經會的簡單字
       const near = x => { if (x.k === 'p') return 0; const d = x.it.lv ? LV.indexOf(x.it.lv) - me : 1.5; return d < 0 ? 5 - d : d; };
       let k = store('jpq.video.f') || 'all'; if (!F.some(f => f[0] === k)) k = 'all';
-      sec.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-vf aria-label="顯示哪些單字和文法">${F.map(f => `<option value="${f[0]}"${f[0] === k ? ' selected' : ''}>${f[1]} ${f[2].length} 個</option>`).join('')}</select><span class="sf-act"><button type="button" class="btn sm" data-vstudy></button><button type="button" class="btn sm" data-vadd>全部加入</button></span></div><div class="vd-list"></div>`;
+      sec.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-vf aria-label="顯示哪些單字和文法">${F.map(f => `<option value="${f[0]}"${f[0] === k ? ' selected' : ''}>${f[1]} ${f[2].length} 個</option>`).join('')}</select><span class="sf-act"><button type="button" class="btn sm" data-vstudy></button><button type="button" class="btn sm" data-vadd>存成字卡</button></span></div><div class="vd-list"></div>`;
       const list = $('.vd-list'); let L = [];
       const draw = () => {
         L = F.find(f => f[0] === k)[2]; const on = new Set(L), at = [];
         list.innerHTML = B.map((b, i) => { const xs = b.xs.filter(x => on.has(x)); if (!xs.length) return ''; at.push(i); return `<section class="sf-g vb"><button type="button" class="vd-at" data-at="${b.t}" aria-label="從 ${mm(b.t)} 播放">${mm(b.t)}</button><div>${xs.map(Songs.wordRow).join('')}</div></section>`; }).join('');
+        Reader.bindTerms(list,L.filter(x=>x.k==='w').map(x=>x.it));
         const els = [...list.children], long = els.length > 60; list.classList.toggle('long', long);
         V.WB = { els, at, beats: B.map(b => b.t), on: -2, long }; if (!root.classList.contains('sf-on')) V.W = V.WB;   // 貼了整份字幕就用字幕那份清單
         const n = L.filter(x => x.k !== 'g').length, sb = $('[data-vstudy]'); sb.hidden = !n; sb.textContent = `背 ${Math.min(6, n)} 個字`;
+        $('[data-vadd]').hidden = !L.some(x => x.k === 'w');
       };
       draw();
       $('[data-vf]').onchange = e => { k = e.target.value; store('jpq.video.f', k); draw(); Songs.follow(V); };
@@ -279,7 +281,7 @@
         else if (b) { V.looked = true; V.held = 0; V.P2.seek(+b.dataset.at); V.P2.play(); setTimeout(() => H.sync(V), 60); }
       };
       $('[data-vstudy]').onclick = () => Reader.study(L.filter(x => x.k !== 'g').sort((a, b) => near(a) - near(b)).map(x => x.it), { route: 'video', params: { id: s.id }, label: '回影片' });
-      $('[data-vadd]').onclick = () => Songs.addAll(V, L.map(x => x.it));
+      $('[data-vadd]').onclick = () => Songs.addAll(V, L.filter(x => x.k === 'w').map(x => x.it));
       // 自己在捲清單時先不要跟著影片跳
       ['wheel', 'touchmove'].forEach(t => list.addEventListener(t, () => { V.held = Date.now(); }, { passive: true }));
       // 影片下方：現在這一組的單字和文法，像字幕一樣一組換一組；放不下時先留自己程度的

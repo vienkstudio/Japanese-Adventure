@@ -241,6 +241,11 @@
   const chosen = () => allOf(SET.rows.slice().sort((a, b) => a - b).map(setRow));
   const glyphs = () => chosen().flatMap(h => { const k = rowOf(h); return SET.t === 'm' ? [k[0], k[1]] : [SET.t === 'k' ? k[1] : k[0]]; });
   function train(el, params) {
+    const saved=App.state?.kanaTraining;
+    SET.t=['h','k','m'].includes(saved?.t)?saved.t:'h';
+    SET.rows=Array.isArray(saved?.rows)?saved.rows.filter(r=>Number.isInteger(r)&&r>=0&&r<=12):[0];
+    if(!SET.rows.length)SET.rows=[0];
+    const keep=()=>{App.state.kanaTraining={t:SET.t,rows:[...SET.rows]};App.save();};
     params = params || {};
     if (params.m === 'write') return load(el, () => write(el, params));
     if (params.m === 'print') return load(el, () => sheet(el, params));
@@ -258,9 +263,9 @@
           <h2 class="sh">怎麼練<small>選了 ${n} 個字</small></h2><div class="rows">
           ${[['cards', '認字卡＋小考', '看字想念法，左右滑；接著考同一批', 'card'], ['speaker', '聽音小考', '聽發音選字、看字選念法', 'quiz'], ['pen', '手寫', '照著底字寫，可以看筆順', 'write'], ['paste', '列印練習紙', '描紅格和空白格', 'print']].map(x => `<button type="button" class="row" data-m="${x[3]}">${App.ico(x[0])}<span><b>${x[1]}</b><small>${x[2]}</small></span>${App.ico('go', 'wr-go')}</button>`).join('')}</div></section>
           <div class="kg-next"><button type="button" class="btn primary block" data-n="go">${esc(startTxt)}</button></div>`;
-        el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SET.t = b.dataset.t; draw(); });
-        el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const r = +b.dataset.r; SET.rows = SET.rows.includes(r) ? SET.rows.filter(x => x !== r) : SET.rows.concat(r); if (!SET.rows.length) SET.rows = [r]; draw(); });
-        el.querySelector('[data-all]').onclick = () => { SET.rows = SET.rows.length === 13 ? [0] : RN().map((x, i) => i); draw(); };
+        el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SET.t = b.dataset.t; keep();draw(); });
+        el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const r = +b.dataset.r; SET.rows = SET.rows.includes(r) ? SET.rows.filter(x => x !== r) : SET.rows.concat(r); if (!SET.rows.length) SET.rows = [r]; keep();draw(); });
+        el.querySelector('[data-all]').onclick = () => { SET.rows = SET.rows.length === 13 ? [0] : RN().map((x, i) => i); keep();draw(); };
         el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
           const m = b.dataset.m; KanaPrep.mark('drill');
           if (m === 'quiz') return App.go('kana-quiz', { sc: SET.t, qp: SET.rows.length === 1 && SET.rows[0] === 11 ? 'daku' : SET.rows.length === 1 && SET.rows[0] === 12 ? 'yoon' : 'set', rows: SET.rows.slice() });
@@ -274,7 +279,8 @@
   }
   // 手寫：描在底字上；不打分數，寫完自己和底字比
   function write(el, params) {
-    const L = glyphs(); let i = 0, ink = [], base = true, seen = false;
+    const letters=Array.isArray(params.letters)?params.letters.filter(c=>typeof c==='string'&&/^[ぁ-んァ-ン]{1,2}$/.test(c)):[];
+    const L = letters.length?letters:glyphs(); let i = 0, ink = [], base = true, seen = false;
     el.innerHTML = `<section class="kg ls ls-wr"><div class="kg-prog"><i></i></div><h1 class="vh">手寫</h1><div class="ls-wh"><b lang="ja"></b><span></span><button type="button" class="ac-say" data-hear aria-label="播放發音">${App.ico('speaker')}</button></div>
       <div class="ls-pad"><div class="ls-under" aria-hidden="true"></div><canvas aria-label="在這裡寫字"></canvas></div>
       <div class="ls-tools"><button type="button" class="btn sm" data-undo>退一筆</button><button type="button" class="btn sm" data-clear>清掉</button><button type="button" class="btn sm" data-base aria-pressed="true">藏底字</button><button type="button" class="btn sm" data-order>看筆順</button></div><div class="ls-order"></div></section>
@@ -288,7 +294,7 @@
     const show = () => {
       const c = L[i], k = rowOf(toH(c)) || DAKU.concat(YOON).find(x => x[1] === c) || [c, c, '', '']; ink = []; seen = false;
       q('.kg-prog i').style.width = Math.round((i + 1) / L.length * 100) + '%'; q('.ls-wh b').textContent = c; q('.ls-wh span').textContent = `${k[2]}　${i + 1}／${L.length}`;
-      q('[data-p]').disabled = !i; q('[data-nx]').textContent = i === L.length - 1 ? '寫完了' : '下一個'; q('.ls-order').innerHTML = '';
+      q('[data-p]').disabled = !i; q('[data-nx]').textContent = i === L.length - 1 ? (params.lesson?'回到這一課':params.table?'回五十音表':'寫完了') : '下一個'; q('.ls-order').innerHTML = '';
       const under = q('.ls-under'); under.innerHTML = `<span lang="ja">${esc(c)}</span>`;
       if ([...c].length === 1) App.loadScript('js/stroke.js').then(() => Stroke.get(c)).then(P => { if (P.length && L[i] === c && under.isConnected) under.innerHTML = `<svg viewBox="0 0 109 109">${P.map(d => `<path d="${esc(d)}"/>`).join('')}</svg>`; }).catch(() => { });   // 和筆順動畫同一套字形；載不到就用字型
       paint(); App.speak(k[0]);
@@ -302,7 +308,7 @@
     q('[data-order]').onclick = () => { seen = !seen; q('.ls-order').innerHTML = seen ? `<div data-stk="${esc(L[i])}"></div>` : ''; if (seen) { App.stroke(el); setTimeout(() => q('.ls-order').scrollIntoView({ block: 'nearest' }), 300); } };
     q('[data-hear]').onclick = () => App.speak((rowOf(toH(L[i])) || DAKU.concat(YOON).find(x => x[1] === L[i]) || [L[i]])[0]);
     q('[data-p]').onclick = () => { i = Math.max(0, i - 1); show(); };
-    q('[data-nx]').onclick = () => { if (i === L.length - 1) return App.go('kana-drill', params.then ? { then: params.then } : {}); i++; show(); top(); };
+    q('[data-nx]').onclick = () => { if (i === L.length - 1 && (params.lesson||params.table)) return App.back(); if (i === L.length - 1) return App.go('kana-drill', params.then ? { then: params.then } : {}); i++; show(); top(); };
     const rs = () => { if (!cv.isConnected) return removeEventListener('resize', rs); paint(); }; addEventListener('resize', rs);
     show();
   }

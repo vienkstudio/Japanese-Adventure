@@ -162,7 +162,7 @@
     const G = (g, o) => Object.assign({ sec: SECTIONS.find(x => (x.goals || []).some(y => y.id === g)) || sec(g), goal: goal(g) }, o || {});
     const T = (id, o) => Object.assign({ tool: byId(id) }, o || {});
     if (name === 'home') return { sec: sec('home') };
-    if (name === 'partner') return G('me', { sub:'學習夥伴' });
+    if (name === 'partner') return G('me', { sub:'學習成果' });
     if (name === 'counter') return G('drill', { sub:'和店員對話' });
     if (name === 'chain') return G('drill', { sub:'日語接龍' });
     if (name === 'games' || name === 'game') return G('drill', T('games'));
@@ -173,6 +173,7 @@
     if (name === 'cards' && /^(ul:|notes$)/.test(p.deck || '')) return { sec: sec('me'), tool: Object.assign({}, byId('cards'), { name: '單字本' }) };   // 單字本的家在「我的」
     if (name === 'cards') return /^(hira|kata|daku|yoon)/.test(p.deck || '') ? G('kana', { tool: byId('cards') }) : G('dict', T('cards'));
     if (name === 'path') { const tab = p.tab || p.goal; if (tab === 'exam' && p.k === 'seq') return G('exam', { sub: '照順序學' }); if (tab === 'drill' && p.k === 'place') return G('drill', { sub: '情境任務' }); return goal(tab) ? G(tab, { sub: '' }) : { sec: sec(tab === 'drill' ? 'drill' : 'course') }; }
+    if (name === 'lesson') return G(p.tab || 'kana', {sub: '上課'});
     if (name === 'path-unit') {
       const id = String(p.id || '');
       if (/^kana-/.test(id)) return G('kana', { sub: '依行學' });
@@ -201,7 +202,7 @@
     if (name === 'kb' && p.sc) return G('exam', { sub: p.t || '主題' });
     if (/^(kb|kb-page|mind|mind3d|tree)$/.test(name) || (name === 'lookup' && /^(gram|keigo)$/.test(p.view || ''))) return G('dict');
     if (name === 'phrasebook') return G('travel', p.cat === 'emer' ? { tool: Object.assign({}, byId('phrasebook'), { name: '緊急求助' }) } : T('phrasebook'));
-    if (name === 'lookup') return G('dict', { sub: '查詞句' });
+    if (name === 'lookup') return G('dict', { sub: p.tools ? '工具' : '查詞句' });
     if (name === 'offline') return { sec: sec('me'), sub: '離線下載' };
     if (name === 'settings') return { sec: sec('me'), tool: byId('settings') };
     if (name === 'me') return { sec: sec('me') };
@@ -380,6 +381,70 @@
     const mid = gs.concat(all.filter(g => !gs.includes(g)));
     return p.lv === 'zero' ? ['kana'].concat(mid) : mid.concat(['kana']);
   }
+  // 這四個入口共用同一段歷史。跨工具探索後，返回會回到出發處。
+  const jumps = {
+    kana:['五十音','aiu','path',{tab:'kana'}],
+    map:['地圖','play','play',{}],
+    games:['遊戲','games','games',{}],
+    tools:['工具','lookup','lookup',{tools:true}]
+  };
+  function resume() {
+    const live=App.state.lessons?.live;
+    if(!live||!App.state.lessons.progress?.[live.id])return '';
+    const compact=live.subject&&[...String(live.title||'')].length>6;
+    return `<button type="button" class="resume-lesson${compact?' has-subject':''}" data-resume-lesson title="${esc(live.title)}">
+      ${App.ico('back')}<b>回到這一課</b><span>${esc(live.title)}</span>
+      ${compact?`<small>回到 ${esc(live.subject)}</small>`:''}</button>`;
+  }
+  function hops(active, loading=false) {
+    return `<nav class="study-hops" aria-label="常用功能">${Object.entries(jumps).map(([k,[title,icon]])=>{
+      const here=k===active && (loading||k!=='kana');
+      return `<button type="button" data-hop="${k}" ${here?'aria-current="page" disabled':''}>
+        ${App.ico(icon)}<span>${k==='kana'&&active==='kana'&&!loading?'假名表':title}</span></button>`;
+    }).join('')}</nav>${active==='home'||(active==='kana'&&App.state.lessons?.live?.tab==='kana')?'':resume()}`;
+  }
+  // 切換途中也要能改選其他功能。只在四個捷徑打開的主畫面使用。
+  function waiting(name, params, failed=false) {
+    if(!params?.quick)return '';
+    const key=Object.keys(jumps).find(k=>jumps[k][2]===name);
+    if(!key)return '';
+    const bar=hops(key,true);
+    return failed?bar:`<div>${bar}<p class="center muted" role="status">正在開啟${jumps[key][0]}…</p></div>`;
+  }
+  function playCards(back='games'){
+    const items=Learn.savedCards().slice(0,10).map(it=>({
+      id:it.id,jp:it.jp,zh:it.zh,kana:it.kana||it.jp,
+      type:it.id.startsWith('kana:')?'kana':'vocab',romaji:it.romaji||'',lv:/^N[1-5]$/.test(it.lv)?it.lv:'N5'
+    }));
+    if(!items.length)return App.go('cards',{deck:'saved'});
+    App.go('act',{type:'choice',title:'我的字卡挑戰',items,params:{mode:'zh2jp',retry:true},
+      back:back==='cards'?{route:'cards',params:{deck:'saved'},label:'回我的字卡'}:{route:'games',params:{},label:'回遊戲'}});
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-hop],[data-resume-lesson],[data-open-saved],[data-play-cards]');
+    if(!b||b.disabled)return;
+    if(b.hasAttribute('data-resume-lesson')){
+      const live=App.state.lessons?.live;
+      if(live)App.backTo('lesson',{id:live.id,tab:live.tab,lv:live.lv});
+      return;
+    }
+    if(b.hasAttribute('data-open-saved'))return App.go('cards',{deck:'saved'});
+    if(b.hasAttribute('data-play-cards'))return playCards(b.dataset.playCards);
+    const key=b.dataset.hop;
+    const tableTitle=key==='kana'&&document.getElementById('kana-table-title');
+    if(tableTitle){
+      // 說明在大字時會換行，直接定位標題，避免第一行被頁首遮住。
+      tableTitle.scrollIntoView({block:'start'});tableTitle.focus({preventScroll:true});
+      return;
+    }
+    if(!Object.hasOwn(jumps,key))return;
+    const [,,name,p]=jumps[key];
+    const params={...p,quick:true};
+    if(curP?.quick){
+      App.replaceEntry(name,params);App.go(name,params,true);
+    }else App.go(name,params);
+  });
   window.NAV = {
+    hops, waiting, resume, playCards,
     goalOrder, isMain, learnTab, BAR, bar, title, media: mediaHTML, TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
 })();

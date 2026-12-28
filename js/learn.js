@@ -244,6 +244,61 @@
     if (on === false) delete e.fav; else e.fav = 1;
     App.save(); emit(id, e); return e;
   }
+  // 我的字卡只是把詞留下來，不等同「還不會」。不更改排程、答題、自評、辭典收藏或過去原句。
+  function cardId(it) {
+    if (!it || typeof it.jp !== 'string' || !it.jp.trim() || /^(phrase|grammar|sentence|p|g)$/.test(it.type)) return null;
+    const id = it.id && idOf(it.id);
+    if (id && /^(p|g):/.test(id)) return null;
+    if (id && /^(kana:|v:[^|]+\|)/.test(id)) return id;
+    return idOf({jp:it.jp,kana:it.kana},it.type === 'kana' ? 'kana' : 'vocab');
+  }
+  function addToDeck(it) {
+    const id = cardId(it);
+    if (!id || typeof it.zh!=='string' || !it.zh.trim() || it.zh==='（自填）') return false;
+    const target = L()[id];
+    if (target?.card) return false;
+    const e = ensure(id,{src:'card'});
+    const example = Array.isArray(it.ex) ? it.ex[0] : null;
+    const ex = example?.jp || (typeof it.ex==='string' ? it.ex : '');
+    const item = {...it,ex,exz:example?.zh||it.exz,exw:it.exw||example?.focus?.s,from:it.from||it.source};
+    // 保留在其他文章遇到的原文。這張卡的例句、意思與出處獨立保留。
+    if (!e.m) e.m = {};
+    const old = {...e.m};
+    putMeta(e,item,id);
+    Object.assign(e.m,old);
+    const card = {at:Date.now()};
+    for (const k of ['jp','kana','zh','ex','exw','exz','from','source','lv']) {
+      if (typeof item[k] === 'string' && item[k]) card[k] = item[k].slice(0,k==='ex'?200:120);
+    }
+    e.card=card;
+    return id;
+  }
+  // 批次收藏只存檔一次。保留每個字原有的學習資料，且不觸發作答獎勵。
+  function saveCards(items) {
+    const ids=[];
+    for(const it of items){const id=addToDeck(it);if(id)ids.push(id);}
+    if(ids.length){App.save();for(const id of ids)emit(id,L()[id]);}
+    return ids.length;
+  }
+  function saveCard(it) { return saveCards([it])===1; }
+  function removeCard(id) {
+    id=idOf(id);
+    const e=L()[id];if (!e?.card) return false;
+    delete e.card;
+    App.save();emit(id,e);return true;
+  }
+  function savedCards() {
+    const entries=L();
+    return Object.keys(entries).filter(id=>entries[id]?.card && /^(v|kana):/.test(id))
+      .sort((a,b)=>entries[b].card.at-entries[a].card.at)
+      .map(id=>{const c=entries[id].card,v=view(id);
+        for(const k of ['jp','kana','zh','ex','exw','exz','from','source','lv']) if(typeof c[k]==='string') v[k]=c[k];
+        return v;
+      });
+  }
+  function carryCard(keep,other) {
+    if (other.card && (!keep.card || keep.card.at < other.card.at)) keep.card=other.card;
+  }
   const inList = e => !!e && (!!e.star || (e.lapses || 0) > (e.ack || 0));
   const isDue = (e, now) => e.s !== 'new' && (e.reps > 0 || e.star || e.lapses) && (e.due || 0) <= now;
   // 今天到期數：首頁、我的、導覽紅點共用這一個
@@ -779,7 +834,7 @@
       const o = LL[nk]; if (!o) { LL[nk] = e; return; }
       // 與 migrateAlias 同規則：狀態較前（mastered > review…）優先，同狀態比 reps
       const keep = ST_ORDER[e.s] > ST_ORDER[o.s] || (ST_ORDER[e.s] === ST_ORDER[o.s] && (e.reps || 0) > (o.reps || 0)) ? e : o, other = keep === e ? o : e;
-      if (other.star) keep.star = 1; if (other.fav) keep.fav = 1;
+      if (other.star) keep.star = 1; if (other.fav) keep.fav = 1; carryCard(keep,other);
       keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nk] = keep;
     });
     return true;
@@ -792,7 +847,7 @@
       const e = LL[k], jp = k.slice(k.indexOf(':') + 1), nk = LL['p:' + normP(jp)] ? 'p:' + normP(jp) : 'v:' + jp0(jp), t = LL[nk]; delete LL[k]; if (!e) return;
       if (!t) { LL[nk] = e; return; }
       const keep = R[levelE(e)] < R[levelE(t)] ? e : t, other = keep === e ? t : e;
-      if (other.fav) keep.fav = 1; keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nk] = keep;
+      if (other.fav) keep.fav = 1; carryCard(keep,other); keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nk] = keep;
     });
     return old.length > 0;
   }
@@ -821,7 +876,7 @@
       if (!t) LL[nw] = e;
       else {   // 新舊都有：留進度較多的那筆，合併星號、收藏與顯示資料
         const keep = ST_ORDER[e.s] > ST_ORDER[t.s] || (ST_ORDER[e.s] === ST_ORDER[t.s] && (e.reps || 0) > (t.reps || 0)) ? e : t, other = keep === e ? t : e;
-        if (other.star) keep.star = 1; if (other.fav) keep.fav = 1;
+        if (other.star) keep.star = 1; if (other.fav) keep.fav = 1; carryCard(keep,other);
         keep.m = Object.assign({}, other.m || {}, keep.m || {}); LL[nw] = keep;
       }
       delete LL[o]; n++;
@@ -833,6 +888,7 @@
   if (App.onMigrate) App.onMigrate(() => { if (window.LEARN_ALIAS) migrateAlias(); return false; });
 
   window.Learn = {
+    cardId, saveCard, saveCards, removeCard, savedCards,
     idOf, kbIdOf, jp0, normP, lexForm, vid, rowId,
     record, right, level, LEVELS, bar, barKey, FAM_N, setLevel, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),
     due, dueCount, dueTomorrow, freshBudget, DUE_CAP, learnedCount, isLearned: id => learnedE(get(id)), queue, prepare, stats, axes, memSteps, view, views, kanaLearned,

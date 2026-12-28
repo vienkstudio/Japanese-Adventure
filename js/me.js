@@ -85,7 +85,7 @@
     const expanded = el.querySelector('.my-log')?.open;
     el.innerHTML = `<section class="my">
       <section class="easy-next">
-        <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : progress ? '今天走了 ' + progress + ' 步' : '今天還沒練習'}</h2>
+        <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : progress ? '今天完成了 ' + progress + ' 項練習' : '今天還沒練習'}</h2>
         <button type="button" class="btn primary" data-go="${p.placed ? 'today' : 'home'}">${trained || progress ? '繼續學習' : '開始今天的練習'}</button>
       </section>
       ${window.Partner?.ribbon() || ''}

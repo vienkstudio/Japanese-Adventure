@@ -60,7 +60,7 @@ const dataFiles = [
   ['data/quiz-bank.js', 'self'], ['data/learn-alias.js', 'self'],
   ['data/vocab-families.js', 'jmdict'],   // V3.36.0 詞族與語言單位（tools/import-vocab-families.mjs 產生；每列另有 attribution）
   ...['grammar-match', 'grammar-lookup', 'grammar-expect', 'grammar-extra', 'grammar-core'].map(f => ['data/' + f + '.js', 'self']),   // V3.37.0 文法系統套件（grammar-system-pack-20261211；DB 表見 db/001-grammar-match.sql）
-  ['data/grammar-course.js', 'self'], ['data/word-pairs.js', 'self'],
+  ['data/grammar-course.js', 'self'], ['data/course-practice.js', 'self'], ['data/word-pairs.js', 'self'],
   ['data/travel-dict.js', 'jmdict'], ['data/reading/lyric-lex.js', 'jmdict'], // 保留原有檔頭，中文釋義與自編內容來源見 docs/資料來源.md
   ['data/videos.js', 'self'], ['data/video-words.js', 'self'], // 本站整理的片單及詞彙標註
   ['kana-data.js', 'self'],

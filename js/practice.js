@@ -170,7 +170,7 @@
   }
   const menusOf = id => { const m = (window.MENUS || {})[id]; return Array.isArray(m) ? m : m ? [m] : []; };
   /* ---- 🎴 分級字卡 ---- */
-  const DECKS = [['hira', 'あ', '平假名'], ['kata', 'ア', '片假名'], ['daku', '゛', '濁音・拗音'], ['mine', '😵', '還不會（全部）'], ['sent', '🃏', '冒險句卡'], ['word', '📚', '場景單字'], ['phrase', '💬', '會話句'], ['adj', '🎨', '形容詞'], ['idiom', '🧩', '片語'], ['proverb', '📜', '諺語']];
+  const DECKS = [['saved', '📖', '我的字卡'], ['hira', 'あ', '平假名'], ['kata', 'ア', '片假名'], ['daku', '゛', '濁音・拗音'], ['mine', '😵', '還不會（全部）'], ['sent', '🃏', '冒險句卡'], ['word', '📚', '場景單字'], ['phrase', '💬', '會話句'], ['adj', '🎨', '形容詞'], ['idiom', '🧩', '片語'], ['proverb', '📜', '諺語']];
   const KANA_DECK = { hira: 1, kata: 1, daku: 1 };
   // 五十音字卡：正面假名，背面讀音、諧音、聯想、字源
   function kanaCards(k) {
@@ -185,6 +185,7 @@
   const allDecks = () => DECKS.concat(App.Notes && App.Notes.all().length ? [['notes', '📝', '有備註']] : [], App.WLists ? App.WLists.lists().map(L => ['ul:' + L.id, '📂', L.name]) : []);
   const noteCard = (n, kind) => ({ id: Learn.idOf({ jp: n.jp, kana: n.kana }) || (kind || 'note') + ':' + n.jp, kind: 'mine', jp: n.jp, kana: n.kana || '', romaji: '', zh: n.zh || '', hint: n.t || '', ex: '', exzh: '', emoji: '', lv: window.CARDS && CARDS.levelOf ? CARDS.levelOf(n.jp, 'word') : 'x' });
   function deckCards(k) {
+    if (k === 'saved') return Learn.savedCards().map(v=>({...v,kind:v.id.startsWith('kana:')?'kana':'word',exzh:v.exz,lv:v.lv||'x'}));
     if (k === 'notes') return App.Notes ? App.Notes.all().map(n => noteCard(n)) : [];
     if (String(k).startsWith('ul:')) return App.WLists ? App.WLists.items(k.slice(3)).map(n => Object.assign(noteCard(n, 'ul'), { hint: App.Notes ? App.Notes.get(n) : '' })) : [];
     if (KANA_DECK[k]) return kanaCards(k);
@@ -233,18 +234,20 @@
     const opt = (v, n, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`;
     const empty = UI.dF !== 'all' || UI.lvF !== 'all' ? '沒有符合的字卡。<button type="button" id="cReset" class="btn block">看全部</button>'
       : UI.deck === 'sent' ? '到冒險地圖的店裡說對一句，就能收集句卡。'
-      : UI.deck === 'mine' ? '目前沒有還不會的。答錯的、或按「＋ 加入複習」的會放在這裡。'
+      : UI.deck === 'mine' ? '答錯的和標記為還不會的項目會放在這裡。'
+      : UI.deck === 'saved' ? '還沒有存單字。點對話裡的日文，再按「加入字卡」。<button type="button" class="btn primary block" data-card-start>去便利商店試試</button>'
       : '還沒有字卡。<button type="button" id="cFind" class="btn block">去查詞</button>';
-    body.innerHTML = `<div class="card-pickers">
+    body.innerHTML = `${window.NAV?.resume?.()||''}<div class="card-pickers">
         <select id="deck-picker" aria-label="牌組">${decks.map(([k, , name]) => opt(k, name, UI.deck)).join('')}</select>
         <select id="fam-picker" aria-label="熟度">${FAM.map(([k, n]) => opt(k, n, UI.dF)).join('')}</select>
       </div>
       ${c ? `<div class="c-card" id="cCard" role="button" tabindex="0" aria-label="${esc(c.jp)}，翻面並聽讀音" aria-pressed="false">${faceHTML(c, UI.ci, list.length)}</div>
-        <p class="ac-tip">左滑要學・右滑會了，點一下看意思</p>
         <div class="c-two"><button type="button" class="btn" id="cNo">要學</button><button type="button" class="btn ghost" id="cSay" aria-label="播放讀音">🔊</button><button type="button" class="btn primary" id="cYes">會了</button></div>
+        <p class="ac-tip">點卡片翻面，左滑要學，右滑會了</p>
         <div class="c-nav"><button type="button" class="btn sm ghost" id="cPrev">上一張</button><button type="button" class="btn sm ghost" id="cNext">先跳過</button></div>${c.kind === 'kana' ? `<div data-stk="${esc(c.jp)}"></div>` : App.strokeFold(c.jp)}`
         : `<div class="panel center muted" role="status">${empty}</div>`}
       ${list.length ? `<div class="c-go c-more"><button type="button" class="btn" id="cRev">背 ${Math.min(N_MEM, list.length)} 張</button>${all.length >= 4 ? `<button type="button" class="btn" id="cQuiz">考 ${Math.min(N_QUIZ, list.length)} 題</button>` : ''}</div>` : ''}
+      ${c && UI.deck==='saved' ? `<button type="button" class="study-pick" data-play-cards="cards">用我的字卡玩</button><div class="wc-meta"><span>${esc(c.from || c.source || '')}</span><button type="button" class="btn sm ghost" data-card-remove>移出我的字卡</button></div>` : ''}
       ${wid ? `<div class="wl-ctl"><button type="button" class="btn sm" id="wlRen">✏️ 改名</button><button type="button" class="btn sm ghost" id="wlDel">🗑 刪除這本</button></div>` : ''}`;
     const q = x => body.querySelector(x);
     const re = selector => { cardsView(body); App.replaceEntry('cards', state()); if (selector) q(selector)?.focus({ preventScroll: true }); };
@@ -256,6 +259,10 @@
     q('#deck-picker').onchange = e => { UI.deck = e.target.value; UI.lvF = 'all'; UI.dF = 'all'; UI.ci = 0; re('#deck-picker'); };
     if (q('#level-picker')) q('#level-picker').onchange = e => { UI.lvF = e.target.value; UI.ci = 0; re('#level-picker'); };
     q('#fam-picker').onchange = e => { UI.dF = e.target.value; UI.ci = 0; re('#fam-picker'); };
+    if(q('[data-card-start]'))q('[data-card-start]').onclick=()=>App.go('counter',{id:'konbini'});
+    if(q('[data-card-remove]'))q('[data-card-remove]').onclick=()=>App.modal(
+      `<h2>移出「${esc(c.jp)}」？</h2><p>只從我的字卡移出，保留作答與學習紀錄。</p>`,
+      [{label:'取消'},{label:'移出字卡',cls:'primary',onClick:()=>{Learn.removeCard(c.id);re('#deck-picker');}}]);
     if (q('#cReset')) q('#cReset').onclick = () => { UI.lvF = 'all'; UI.dF = 'all'; UI.ci = 0; re('#cCard'); };
     if (q('#cFind')) q('#cFind').onclick = () => App.go('lookup', { focus: 1 });
     if (!c) return;
@@ -305,7 +312,7 @@
     if (req.deck === 'jlpt') { const to = { p: 'db', kind: 'word', ...(/^N[1-5]$/.test(req.lv) ? { lv: req.lv } : {}) }; App.replaceEntry('kb', to); return App.go('kb', to, true); }
     const decks = allDecks(), ok = k => decks.some(d => d[0] === k);
     if (ok(req.deck) || !ok(UI.deck) || UI.owner !== profile.lv + ':' + profile.goals[0]) {
-      UI.deck = ok(req.deck) ? req.deck : profile.goals[0] === 'kana' || profile.lv === 'zero' ? 'hira' : 'word';
+      UI.deck = ok(req.deck) ? req.deck : Learn.savedCards().length ? 'saved' : profile.goals[0] === 'kana' || profile.lv === 'zero' ? 'hira' : 'word';
       UI.lvF = /^(N[1-5]|x|all)$/.test(req.lv) ? req.lv : 'all';
       UI.dF = FAM.some(x => x[0] === req.familiarity) ? req.familiarity : 'all';
       UI.ci = Number.isInteger(req.index) && req.index >= 0 ? req.index : 0;

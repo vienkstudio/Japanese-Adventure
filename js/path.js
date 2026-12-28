@@ -29,7 +29,10 @@
   const LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const lvI = L => LVS.indexOf(String(L || '').toUpperCase());
   const W_PER = 8, G_PER = 2, Q_N = 5, CARD = 10, SHOW = 8;
-  const seq = list => list.reduce((p, s) => p.then(() => App.loadScript(s)), Promise.resolve());
+  const seq = list => {
+    App.preloadScripts?.(list);
+    return list.reduce((p, s) => p.then(() => App.loadScript(s)), Promise.resolve());
+  };
   const jp0 = s => window.Learn && Learn.jp0 ? Learn.jp0(s) : String(s || '');
   const normP = s => window.Learn && Learn.normP ? Learn.normP(s) : String(s || '');
   // 學會：最後一次作答答對（答錯、小考沒過的不算），或已進入複習／掌握
@@ -219,26 +222,48 @@ function stageLine(ids) {
     return (EXB[L] = { sig, L, words, grams, units, extra, sup: Math.ceil(extra.length / W_PER) });
   }
   /* ---- 例句：以詞為單位（JPText 斷詞後比對原形／表層），例句來源的等級 ≤ 單元等級 ---- */
-  const EXI = {};
-  let jpOK = { base: false, full: false };
-  function exIndex(L) {
-    if (EXI[L]) return EXI[L];
-    const J = window.JPText, M = window.MIND;
-    if (!J || typeof J.tokenize !== 'function' || !(lvI(L) >= 3 ? jpOK.full : jpOK.base) || !M || !Array.isArray(M.gram)) return null;
+  const EXI = {}, indexing = {};
+  function exSource(L) {
+    const M = window.MIND;
+    if (!M || !Array.isArray(M.gram)) return [];
     const src = [];
     M.gram.forEach(g => { if (g.ex && g.ex[0] && lvI(g.lv) >= 0 && lvI(g.lv) <= lvI(L) && g.ex[0].length <= 45) src.push({ jp: g.ex[0], zh: g.ex[1] || '' }); });
     const R = window.READING;
     arr(R && R.daily).forEach(a => { const al = String(a.lv || '').toUpperCase(); if (lvI(al) < 0 || lvI(al) > lvI(L)) return; arr(a.p).forEach(p => { if (p[0] && p[0].length <= 45 && !/\s/.test(p[0])) src.push({ jp: p[0], zh: p[1] || '' }); }); });
+    return src;
+  }
+  function indexRows(L, src, rows) {
     const map = new Map();
     src.forEach((s, i) => {
-      try { s.tk = J.tokenize(s.jp).filter(t => !t.sym); } catch (e) { s.tk = []; }
+      s.tk = (rows[i] || []).filter(t => !t.sym);
       new Set([].concat(...s.tk.map(t => [t.s, t.base]))).forEach(k => { if (k) { if (!map.has(k)) map.set(k, []); map.get(k).push(i); } });
     });
     return (EXI[L] = { src, map });
   }
+  // 只在進入課程時排入例句比對。整本詞庫和大量句子的處理留在背景。
+  async function indexExamples(L) {
+    if (EXI[L]) return EXI[L];
+    if (indexing[L]) return indexing[L];
+    const src = exSource(L);
+    if (!src.length) return;
+    const full = lvI(L) >= 3;
+    indexing[L] = (async () => {
+      let rows;
+      if (window.WordCards && WordCards.analyse) rows = await WordCards.analyse(src.map(s => s.jp), full, true);
+      else {
+        await App.loadScript('js/jp-text.js');
+        const J = window.JPText;
+        if (!J || !J.tokenize) return;
+        if (J.ready) await J.ready(full);
+        rows = src.map(s => J.tokenize(s.jp));
+      }
+      return indexRows(L, src, rows);
+    })();
+    try { return await indexing[L]; } finally { delete indexing[L]; }
+  }
   const KANA_W = /^[ぁ-ゟァ-ヿー]+$/;
   function exFor(w, L, used) {
-    const X = exIndex(L); if (!X) return null;
+    const X = EXI[L]; if (!X) return null;
     if (!w || !w.jp || (KANA_W.test(w.jp) && w.jp.length < 2)) return [];
     const kanaOnly = KANA_W.test(w.jp);
     const ok = arr(X.map.get(w.jp)).map(i => X.src[i]).filter(s => !(used && used.has(s.jp)) && s.tk.some(t => (t.base === w.jp || t.s === w.jp) && t.pos !== 'part' && (!kanaOnly || !t.zh || !w.zh || zhClash(t.zh, w.zh))));
@@ -266,9 +291,8 @@ function stageLine(ids) {
     out.forEach(x => { if (x.type !== 'vocab') return; const e = exFor(x, L, used); x.ex = e || []; if (e && e[0]) used.add(e[0].jp); });
     return out;
   }
-  const examNeed = L => seq(['data/mind/grammar.js'].concat(LVS.slice(0, lvI(L) + 1).reverse().map(l => 'data/mind/lex-' + l.toLowerCase() + '.js'), ['data/reading/daily.js', 'js/jp-text.js']))
-    .then(() => window.JPText && JPText.ready ? JPText.ready(lvI(L) >= 3) : 0)
-    .then(() => { jpOK.base = true; if (lvI(L) >= 3) jpOK.full = true; Object.keys(EXI).forEach(k => { if (lvI(k) >= 3 && !jpOK.full) delete EXI[k]; }); });
+  const examFiles = L => ['data/mind/grammar.js'].concat(LVS.slice(0, lvI(L) + 1).reverse().map(l => 'data/mind/lex-' + l.toLowerCase() + '.js'));
+  const examNeed = L => seq(examFiles(L).concat('data/reading/daily.js')).then(() => indexExamples(L));
 
   /* ---------------- 商務：BIZ 單元 → 小單元 ---------------- */
   function bizParts(u) {
@@ -429,11 +453,11 @@ function stageLine(ids) {
       const out = [];
       for (let i = 0; i < B.units; i++) {
         const gs = B.grams.slice(i * G_PER, i * G_PER + G_PER), ws = B.words.slice(i * W_PER, i * W_PER + W_PER);
-        out.push(Object.assign(row(L.toLowerCase() + '-u' + (i + 1), '📝', examName(L, i), (gs.map(x => String(x.zh || '').split(/[；;（(]/)[0]).filter(Boolean).join('／') || '') + '・' + ws.length + ' 個單字', gs.concat(ws).map(x => x.id)), { gram: gs.length > 0 }));
+        out.push(Object.assign(row(L.toLowerCase() + '-u' + (i + 1), '📝', examName(L, i), (gs.map(x => String(x.zh || '').split(/[；;（(]/)[0]).filter(Boolean).join('／') || '') + '・' + ws.length + ' 個單字', gs.concat(ws).map(x => x.id)), { gram: gs.length > 0, meanings: ws.slice(0,2).map(w=>w.zh) }));
       }
       for (let i = 0; i < B.sup; i++) {
         const ws = B.extra.slice(i * W_PER, i * W_PER + W_PER);
-        out.push(row(L.toLowerCase() + '-x' + (i + 1), '📎', examName(L, i, true), '寒暄・語氣・接尾等：' + ws.slice(0, 3).map(x => x.jp).join('・'), ws.map(x => x.id), { sup: true }));
+        out.push(row(L.toLowerCase() + '-x' + (i + 1), '📎', examName(L, i, true), '寒暄・語氣・接尾等：' + ws.slice(0, 3).map(x => x.jp).join('・'), ws.map(x => x.id), { sup: true, meanings: ws.slice(0,2).map(w=>w.zh) }));
       }
       out.push(row(L.toLowerCase() + '-mock', '🏁', L + ' 20 分鐘模擬考', '四科・參考分數（不是正式成績）', null, { route: 'challenge-play', params: { lv: L, t: 'mock' }, stars: App.stars ? App.stars('chal:' + L + ':mock') : 0, noNext: true }));
       return out;
@@ -457,8 +481,7 @@ function stageLine(ids) {
     if (goal === 'kana') return seq(KN);
     if (goal === 'exam') {
       const L = String(opt.lv || lvNow()).toUpperCase();
-      // 對抗補測 11：日檢分頁清單只要文法＋詞表就能畫（例句斷詞 JPText 等進單元才需要，背景先載）
-      if (opt.list) return seq(['data/mind/grammar.js'].concat(LVS.slice(0, lvI(L) + 1).reverse().map(l => 'data/mind/lex-' + l.toLowerCase() + '.js'))).then(() => { setTimeout(() => examNeed(L).catch(() => { }), 1200); });
+      if (opt.list) return seq(examFiles(L));
       return examNeed(L);
     }
     if (goal === 'work') return App.loadScript('js/biz.js').then(() => BIZ.load());
@@ -497,7 +520,7 @@ function stageLine(ids) {
 
   /* ---------------- 路線頁 ---------------- */
   const UI = { tab: null, course: null, more: {}, bz: null };
-  document.addEventListener('profilechange', () => { UI.tab = null; UI.course = null; UI.bz = null; UI.glv = null; });
+  document.addEventListener('profilechange', () => { UI.tab = null; UI.course = null; UI.bz = null; UI.glv = null; UI.elv = null; });
   // 課程五個分頁：五十音、文法（V3.56.0）、日檢、旅遊、商務，預設依首頁左上角的目的
   const COURSES = [['kana', '五十音', '平假名、片假名、發音'], ['grammar', '文法', 'N5–N1 分章講義和小考'], ['exam', '日檢', 'N5–N1 單字與文法'], ['travel', '旅遊', '店家、車站、飯店的對話'], ['work', '商務', '敬語、電話、Email、開會']];
   const isCourse = t => COURSES.some(c => c[0] === t);
@@ -540,22 +563,33 @@ function stageLine(ids) {
     UI.tab = tab;
     if (window.NAV && NAV.refresh) NAV.refresh('path', Object.assign({}, params, { tab }));   // 麵包屑、側邊樹跟著畫面上的分頁
     const seqv = tab === 'exam' && params.k === 'seq';
-    el.innerHTML = `<div class="pa">${tab === 'drill' || seqv ? '' : courseTabs(tab)}
-      <div class="pa-body"><p class="center muted pa-load">載入中…</p></div></div>`;
-    const body = el.querySelector('.pa-body'), lv = lvNow();
+    const quickKana = tab === 'kana' && params.quick && window.NAV?.hops;
+    el.innerHTML = `<div class="pa">${quickKana ? '<div class="pa-shortcuts">' + NAV.hops('kana', true) + '</div>' : ''}${tab === 'drill' || seqv ? '' : courseTabs(tab)}
+      <div class="pa-body"><p class="center muted pa-load" role="status">${quickKana ? '正在開啟五十音…' : '載入中…'}</p></div></div>`;
+    if(lvI(params.lv)>=0){
+      if(tab==='exam') UI.elv=String(params.lv).toUpperCase();
+      if(tab==='grammar') UI.glv=String(params.lv).toUpperCase();
+    }
+    const body = el.querySelector('.pa-body'), lv = tab==='exam' && UI.elv || lvNow();
     if (tab === 'drill') return drillPaint(body, lv, params);
     el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { UI.course = b.dataset.ct; App.replaceEntry('path', { tab: b.dataset.ct }); App.render(); });
     if (tab === 'grammar') {   // 講義清單自己管級數分頁和點擊（js/grammar-course.js）
-      gramCourse().then(() => { if (body.isConnected && UI.tab === tab) GrammarCourse.list(body, UI.glv || GrammarCourse.lvNow(), true, x => { UI.glv = x; }); }).catch(() => { if (body.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
+      gramCourse().then(() => { if (body.isConnected && UI.tab === tab) GrammarCourse.list(body, UI.glv || GrammarCourse.lvNow(), true, x => { UI.glv = x; App.replaceEntry('path',{tab,lv:x}); }); }).catch(() => { if (body.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
       return;
     }
+    if(tab==='exam'&&!seqv)App.preloadScripts?.(['data/mind/taxonomy.js']);
     load(tab, { lv, list: true }).then(() => tab === 'exam' && !seqv ? App.loadScript('data/mind/taxonomy.js') : 0).then(() => { if (body.isConnected && UI.tab === tab) paint(body, tab, seqv); })
       .catch(() => { if (body.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
     body.addEventListener('click', e => {
-      const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz],[data-sc],[data-pbc],[data-lvpick]'); if (!b) return;
+      const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz],[data-sc],[data-pbc],[data-elv]'); if (!b) return;
       if (b.dataset.sc) return App.go('kb', { p: 'db', kind: 'word', lv, sc: b.dataset.sc, t: b.dataset.t });
       if (b.dataset.pbc) return App.go('phrasebook', { cat: b.dataset.pbc });
-      if (b.dataset.lvpick !== undefined) return window.Home && Home.pick && Home.pick();
+      if (b.dataset.elv) {
+        if (b.dataset.elv !== lv) {
+          App.replaceEntry('path',{tab:'exam',lv:b.dataset.elv}); App.render();
+        }
+        return;
+      }
       if (b.dataset.more) { UI.more[b.dataset.more] = (UI.more[b.dataset.more] || 0) + 1; paint(body, UI.tab); return; }
       if (b.dataset.bz) { UI.bz = UI.bz === b.dataset.bz ? '' : b.dataset.bz; paint(body, UI.tab); return; }
       if (b.dataset.go === 'path' && b.dataset.tab) { App.go('path', { tab: b.dataset.tab }); return; }
@@ -609,15 +643,17 @@ function stageLine(ids) {
     if (zero) L.unshift(kana); else L.splice(7, 0, kana);
     const group = (title, keys) => `<h2 class="sh">${title}</h2><div class="rows">${L.map((x, i) => keys.includes(x[0]) ?
       `<button type="button" class="row" data-dr="${i}">${App.ico(x[0])}<span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span>${App.ico('go', 'wr-go')}</button>` : '').join('')}</div>`;
-    body.innerHTML = `<section class="pa-rv easy-next"><h2>${due ? '今天有 ' + due + ' 個要複習' : '今天沒有要複習的字'}</h2>
+    body.innerHTML = `${window.NAV?.hops?.('drill')||''}<section class="pa-rv easy-next"><h2>${due ? '今天有 ' + due + ' 個要複習' : '今天沒有要複習的字'}</h2>
       <button type="button" class="btn primary" data-rv>${due ? '查看複習清單' : '開始今天的練習'}</button></section>
       <div class="rows play-entries">
-        ${navRow('aiu', '日語接龍', '選一個中文意思，再填日文假名', 'data-play-now="chain"')}
+        ${navRow('cards','我的字卡','看自己收藏的單字和例句','data-saved-deck')}
+      ${navRow('aiu', '日語接龍', '選一個中文意思，再填日文假名', 'data-play-now="chain"')}
         ${navRow('chat', '和店員對話', '選你想說的話，練習點餐和買東西', 'data-play-now="counter"')}
       </div>
       ${group('認字和讀音', ['aiu', 'cards', 'pic'])}
       ${group('聽和說', ['speaker', 'mic', 'sort'])}
       ${group('生活應用', ['sign', 'shop', 'games'])}`;
+    body.querySelector('[data-saved-deck]').onclick=()=>App.go('cards',{deck:'saved'});
     body.querySelectorAll('[data-play-now]').forEach(b => b.onclick = () => App.go(b.dataset.playNow));
     body.querySelector('[data-rv]').onclick = e => { e.stopPropagation(); App.go(due ? 'review' : 'today', {}); };
     body.querySelectorAll('[data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = L[+b.dataset.dr]; App.go(x[3], Object.assign({}, x[4])); });
@@ -659,9 +695,9 @@ function stageLine(ids) {
     const G = M.gram.filter(g => g.lv === lv), gk = G.filter(g => Learn.level(g.id) === 'ok').length, dn = lessons.filter(u => u.complete).length, f = n => n.toLocaleString('en-US');
     const sc = (M.SCENES || []).filter(s => by[s.id]).sort((a, b) => (a.id === 'abs') - (b.id === 'abs')), P = (a, b) => b ? a / b * 100 : 0;
     return `<div class="cov">${App.pic('toriiR')}<div><b>${esc(lv)} ${App.LV_HINT?.[lv] || ''} </b><span>已記住 ${f(known)}／${f(rows.length)} 個單字</span></div></div>
-      <h2 class="sh">照主題學<button type="button" data-lvpick>換級數</button></h2><div class="rows">${sc.map(s => wrow({ at: `data-sc="${s.id}" data-t="${esc(s.name)}"`, lv, pct: P(by[s.id][0], by[s.id][1]), t: s.name, n: by[s.id][0] + '／' + by[s.id][1] })).join('')}</div>
+      <h2 class="sh">照主題學</h2><div class="rows">${sc.map(s => wrow({ at: `data-sc="${s.id}" data-t="${esc(s.name)}"`, lv, pct: P(by[s.id][0], by[s.id][1]), t: s.name, n: by[s.id][0] + '／' + by[s.id][1] })).join('')}</div>
       <h2 class="sh">文法和考題</h2><div class="rows">${wrow({ at: `data-go="glesson" data-p='{"lv":"${lv}"}'`, lv, pct: P(gk, G.length), t: '文法講義', d: '分章講解、常錯、小考' })}${wrow({ at: `data-go="kb" data-p='${JSON.stringify({ p: 'db', kind: 'gram', lv })}'`, lv, pct: P(gk, G.length), t: '查文法', d: '句型和接法', n: gk + '／' + G.length })}
-        ${wrow({ at: `data-go="path" data-p='{"tab":"exam","k":"seq"}'`, lv, pct: P(dn, lessons.length), t: '照順序學', d: '單字和文法排好順序，一次一小組', n: dn + '／' + lessons.length })}
+        ${wrow({ at: `data-go="path" data-p='{"tab":"exam","k":"seq","lv":"${lv}"}'`, lv, pct: P(dn, lessons.length), t: '照順序學', d: '單字和文法排好順序，一次一小組', n: dn + '／' + lessons.length })}
         ${wrow({ at: 'data-go="challenge"', lv, pct: 0, t: '日檢考題', d: '小卷、分科、整套' })}</div>`;
   }
   // 旅遊：手冊六格（有圖）→ 地點 → 冒險地圖
@@ -678,7 +714,7 @@ function stageLine(ids) {
         <div class="rows"><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區、進店對話</small></span>${App.ico('go', 'wr-go')}</button></div>
       </details>`;
   function paint(body, tab, seqv) {
-    const lv = lvNow();
+    const lv = tab==='exam' && UI.elv || lvNow();
     const list = units(tab, { lv });
     body._list = list;
     if (!list.length) { body.innerHTML = '<p class="center muted pa-load">這裡還沒有內容</p>'; return; }
@@ -710,10 +746,18 @@ function stageLine(ids) {
       if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——手冊六格、到店練習、冒險地圖；地點清單只有名稱與 ★（不鎖、不排順序）
         html = travelHome(list);   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
       }
-      if (tab === 'kana') html = '<div class="rows">' + navRow('book', '認識日文字', '讀五十音講義，從最基本的發音開始', 'data-go="kana-guide"') + navRow('pen', '練聽力和手寫', '聽音選字、照著寫、列印練習紙', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '平假名、片假名翻卡', 'data-go="cards" data-deck="hira"') + '</div><h2 class="sh">五十音表</h2><p class="easy-hint">點一個字，聽發音、看筆順。</p><div class="pa-kt"></div>' + (nx ? `<div class="cta"><button type="button" class="btn" data-go="kana-quiz">小測驗</button><button type="button" class="btn primary" data-u="${esc(nx.id)}">學 ${Math.max(1, (nx.total || 5) - (nx.done || 0)) || 5} 個發音</button></div>` : '<div class="cta"><button type="button" class="btn primary" data-go="kana-quiz">小測驗</button></div>');   // 五十音表的行首就是各單元入口，不再重列單元卡；講義、訓練是選讀，不擋課
+      if (tab === 'kana') html = '<div class="rows">' + navRow('book', '認識日文字', '讀五十音講義，從最基本的發音開始', 'data-go="kana-guide"') + navRow('pen', '練聽力和手寫', '聽音選字、照著寫、列印練習紙', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '平假名、片假名翻卡', 'data-go="cards" data-deck="hira"') + '</div><h2 class="sh" id="kana-table-title" tabindex="-1">五十音表</h2><p class="easy-hint">點一個字，聽發音、看筆順。</p><div class="pa-kt"></div>' + '<button type="button" class="btn block" data-go="kana-quiz">五十音小測驗</button>';
     }
     if (tab === 'work') html += '<h2 class="sh">其他</h2><div class="rows">' + navRow('read', '商務閱讀', '公司公告、Email、報告', 'data-go="biz"') + navRow('chat', '敬語', '尊敬、謙讓、丁寧', 'data-go="lookup" data-p=\'{"view":"keigo"}\'') + '</div>';
     body.innerHTML = html;
+    if (!seqv && window.Lessons) Lessons.lead(body, tab, list, lv);
+    if(tab==='exam' && !seqv) body.insertAdjacentHTML('afterbegin',`<nav class="ls-level" aria-label="日檢級數">${LVS.map(x=>
+      `<button type="button" data-elv="${x}"${x===lv?' aria-current="true"':''}>${x}</button>`).join('')}</nav>`);
+    if (tab==='kana' && window.NAV?.hops) {
+      const shortcuts=body.parentElement?.querySelector('.pa-shortcuts');
+      if(shortcuts)shortcuts.innerHTML=NAV.hops('kana');
+      else body.querySelector('.ls-lead')?.insertAdjacentHTML('afterend',NAV.hops('kana'));
+    }
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
     if (tab === 'exam' && seqv) extras(body, 'exam', lv.toLowerCase());
     if (tab === 'kana') {   // 五十音表：以前這裡沒有呼叫，分頁上只剩講義與測驗
@@ -728,7 +772,7 @@ function stageLine(ids) {
     const p = packOf(u.pack), S = p ? packSubs(p) : null;
     const all = u.items.concat(S ? S.P : []), voc = S ? S.V : [];
     if (!all.length && !voc.length) return '';
-    const li = x => `<li><button type="button" class="pa-say" data-ks="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button><span class="pa-jp"><b lang="ja">${App.ruby(x.jp, x.kana)}</b></span><span class="pa-zh">${esc(x.zh)}</span>${App.trackBtn ? App.trackBtn(x, true) : ''}</li>`;
+    const li = x => `<li><button type="button" class="pa-say" data-ks="${esc(x.kana || x.jp)}" aria-label="聽">🔊</button><span class="pa-jp"><b lang="ja">${x.type==='phrase'&&window.WordCards?WordCards.line(x,u.title):App.ruby(x.jp,x.kana)}</b></span><span class="pa-zh">${esc(x.zh)}</span>${x.type!=='phrase'&&App.trackBtn ? App.trackBtn(x, true) : ''}</li>`;
     return `<details class="pa-more-d pa-tips"><summary>💡 這裡會用到的話（${all.length} 句・${voc.length} 個字）</summary>
       <ul class="pa-items">${all.map(li).join('')}</ul>${voc.length ? `<h4 class="pa-xh">🔤 單字</h4><ul class="pa-items">${voc.map(li).join('')}</ul>` : ''}</details>`;
   }
@@ -737,7 +781,20 @@ function stageLine(ids) {
     const request = ++unitRequest, here = () => request === unitRequest && el.isConnected && el.className === 'route-path-unit';
     const id = params && params.id;
     el.innerHTML = '<p class="center muted pa-load">載入中…</p>';
-    loadUnit(id).then(u => { if (here()) drawUnit(el, u); })
+    // 課名、單字和文法可以直接讀。選用例句的比對與載入不阻塞開始按鈕。
+    const kind=parse(id);
+    const requestUnit=kind?.kind==='exam'?load('exam',{lv:kind.L,list:true}).then(()=>unit(id)):
+      kind?.kind==='biz'?load('work').then(()=>unit(id)):loadUnit(id);
+    requestUnit.then(u=>{
+      if(!here())return;
+      drawUnit(el,u);
+      if(!u||!['exam','biz'].includes(u.kind)||lvI(u.lv)<0)return;
+      examNeed(u.lv).then(()=>{
+        if(!here())return;
+        const enriched=unit(id);
+        if(enriched)Object.assign(u,enriched);
+      }).catch(()=>{ /* 單元內容仍然完整，只有額外例句尚未備妥。 */ });
+    })
       .catch(() => { if (here()) {
         el.innerHTML = '<section class="center pa-load" role="alert"><p>內容載入失敗。</p><button type="button" class="btn" data-unit-retry>重新載入</button> <button type="button" class="btn" data-unit-offline>查看離線準備</button></section>';
         el.querySelector('[data-unit-retry]').onclick = () => renderUnit(el, params);
@@ -780,6 +837,7 @@ function stageLine(ids) {
       ${nxt && u.kind !== 'travel' ? `<button type="button" class="btn block pa-next" data-u="${esc(nxt.id)}">下一個：${esc(nxt.title)} ›</button>` : ''}
       ${sibs}
     </div>`;
+      window.WordCards?.bind(el);
     const root = el.querySelector('.pa-unit');
     if (window.KanaPrep) KanaPrep.bind(root, u.id, () => drawUnit(el, u));   // 初學者：先講義、訓練表
     if (root.querySelector('#pa-chat')) root.querySelector('#pa-chat').onclick = () => App.go('counter', {id:u.pack.slice(3)});
@@ -834,5 +892,5 @@ function stageLine(ids) {
 
   App.register('path', { title: '學習', icon: '🧭', nav: true, navOrder: 4, render: renderPath });
   App.register('path-unit', { title: '學習', icon: '🧭', nav: false, navParent: 'path', render: renderUnit });
-  window.Path = { units, load, unit, loadUnit, nextUnit, prepare, exOf, region, shopFor, PACKS };
+  window.Path = { units, load, unit, loadUnit, nextUnit, prepare, exOf, examNeed, region, shopFor, PACKS };
 })();

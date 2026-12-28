@@ -58,7 +58,7 @@ async function counter(p,id='konbini'){
   await visible(p,'.counter-menu');await p.click('[data-shop="'+id+'"]');await visible(p,'.counter-choices');
 }
 const reply=async(p,i)=>p.click('[data-reply="'+i+'"]');
-test('counter | 不用走地圖。便當加熱、要袋子、現金找零、重聽和收藏句子', async p=>{
+test('counter | 不用走地圖。便當加熱、要袋子、現金找零、重聽和收藏單字', async p=>{
   await counter(p);assert.match(await textOf(p),/加熱/);
   await p.evaluate(()=>{window.listened=[];App.speak=(text,rate)=>window.listened.push({text,rate});});
   await p.click('#counter-slow');assert.ok(await p.evaluate(()=>window.listened[0].rate<0.9));
@@ -67,8 +67,11 @@ test('counter | 不用走地圖。便當加熱、要袋子、現金找零、重�
   await reply(p,0);await visible(p,'.counter-result');assert.match(await textOf(p),/477/);
   const xp=await p.evaluate(()=>App.state.xp);assert.ok(xp>0);
   await p.reload();await visible(p,'.counter-result');assert.equal(await p.evaluate(()=>App.state.xp),xp);
-  await p.click('.counter-history summary');assert.equal(await p.locator('.counter-history .track-btn').count(),7);
-  const btn=p.locator('.counter-history .track-btn').first();await btn.click();assert.match(await btn.innerText(),/在複習中/);
+  await p.click('.counter-history summary');await visible(p,'.counter-history [data-word]');
+  assert.equal(await p.locator('.counter-history .ct-review').count(),7);
+  assert.equal(await p.locator('.counter-history [data-track^="phrase:"]').count(),0);
+  await p.locator('.counter-history [data-word]').first().click();await p.click('[data-card-save]');
+  assert.equal(await p.evaluate(()=>Learn.savedCards().length),1);await p.keyboard.press('Escape');
   await p.click('#counter-again');await visible(p,'.counter-choices');assert.match(await textOf(p),/加熱/);
 });
 test('counter | 中途重開、上一句、不要袋子刷卡，尊重選擇沒有對錯',async p=>{
@@ -89,7 +92,7 @@ test('counter | 課程旅遊和遊戲都有捷徑，地圖和印章可另外開�
   assert.equal(await p.locator('.gm-memory').evaluate(e=>e.open),false);
   await p.click('#gm-counter');await visible(p,'.counter-menu');
 });
-test('growth | 新手完成第一課就長出新芽，可換造型，重開後保留',async p=>{
+test('growth | 只有真實成果和任務，沒有換裝，舊進度仍可讀取',async p=>{
   assert.equal(await p.locator('[data-partner]').count(),0);
   await start(p);
   for(let i=0;i<3;i++){await visible(p,'.ac-card .ac-jp');await p.click('.ac-dock .primary')}
@@ -98,14 +101,16 @@ test('growth | 新手完成第一課就長出新芽，可換造型，重開後�
     await p.locator('.ac-opts button:not(:disabled)').filter({hasText:new RegExp('^'+letter+'$')}).click();await p.click('.ac-go');
   }
   await visible(p,'#tdHome');await visible(p,'[data-partner]');
-  assert.match(await p.locator('[data-partner]').innerText(),/新芽/);
+  assert.match(await p.locator('[data-partner]').innerText(),/答對 3/);
   await p.click('#tdHome');await visible(p,'#hm-main');await p.click('[data-partner]');await visible(p,'.partner-room');
-  assert.equal(await p.getAttribute('[data-wear="1"]','aria-pressed'),'true');
-  assert.ok(await p.locator('[data-wear="2"]').isDisabled());
-  await p.click('[data-wear="0"]');await p.reload();await visible(p,'.partner-room');
-  assert.equal(await p.getAttribute('[data-wear="0"]','aria-pressed'),'true');
-  await p.click('[data-wear="1"]');await p.evaluate(()=>App.go('me'));await visible(p,'.my [data-partner]');
-  assert.match(await textOf(p),/富士爪/);
+  const total=await p.evaluate(()=>{App.state.growth.wear=5; App.state.growth.newItem=6;App.save();return Partner.status().total;});
+  await p.reload();await visible(p,'.partner-room');
+  assert.equal(await p.evaluate(()=>Partner.status().total),total);
+  assert.equal(await p.locator('[data-wear],.buddy-art,.buddy-looks,.buddy-auto').count(),0);
+  assert.doesNotMatch(await textOf(p),/富士爪|造型|換裝|新芽|櫻花|圍巾|皇冠/);
+  assert.match(await textOf(p),/今天答對|答對 3/);
+  await p.evaluate(()=>App.go('me'));await visible(p,'.my [data-partner]');
+  assert.match(await textOf(p),/學習成果/);
 });
 test('growth | 同一天重練同一份對話只算一次，答錯、收藏與自評不會長大', async p=>{
   await counter(p,'cafe');for(let i=0;i<3;i++)await reply(p,1);await visible(p,'.counter-result [data-partner]');
@@ -116,7 +121,7 @@ test('growth | 同一天重練同一份對話只算一次，答錯、收藏與�
   assert.equal(await p.evaluate(()=>Partner.status().today),1);
   await p.evaluate(()=>Learn.record('v:水',2));await p.reload();await visible(p,'.counter-result');
   assert.equal(await p.evaluate(()=>Partner.status().today),2);
-  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await p.click('[data-partner]');await visible(p,'.partner-room');await fits(p,'大字換裝');
+  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await p.click('[data-partner]');await visible(p,'.partner-room');await fits(p,'大字學習成果');
 });
 test('growth | 接龍作答和完成遊戲都會累積，沒有新增貨幣', async p=>{
   await openChain(p);for(let i=0;i<3;i++){
@@ -124,7 +129,7 @@ test('growth | 接龍作答和完成遊戲都會累積，沒有新增貨幣', as
     await p.fill('.chain-input',await p.evaluate(()=>App.state.chain.round.selected));await p.click('#chain-check');await p.click('#chain-next');
   }
   await visible(p,'.chain-result [data-partner]');assert.equal(await p.evaluate(()=>Partner.status().today),4);
-  assert.match(await p.locator('[data-partner]').innerText(),/新芽/);
+  assert.match(await p.locator('[data-partner]').innerText(),/答對 3/);
 });
 test('easyPlay | 大字時圖和字分開，作答時不擋按鍵，上方仍能返回和求助',async p=>{
   await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p,'zero',['kana']);
@@ -145,14 +150,17 @@ test('easyPlay | 大字時圖和字分開，作答時不擋按鍵，上方仍能
   await p.click('#gm-counter');await p.click('[data-shop=konbini]');await visible(p,'.counter-choices');
   assert.equal(await p.locator('#nav').isVisible(),false);await visible(p,'#backBtn');await visible(p,'#nvSos');
 });
-test('book | 對話結束後能再看自己選的三句並加入複習，換答案時保留上一份完整記錄',async p=>{
+test('book | 對話結束後能再看自己選的三句並從中選一個字加入字卡，換答案時保留上一份完整記錄',async p=>{
   await counter(p);for(let i=0;i<3;i++)await reply(p,1);
   await p.click('#counter-again');await reply(p,0);await p.click('#backBtn');await visible(p,'.counter-menu');
   const xp=await p.evaluate(()=>App.state.xp), growth=await p.evaluate(()=>Partner.status().total);
   await p.click('#counter-book');await visible(p,'.counter-book');
   assert.match(await textOf(p),/袋は|不用袋子/);assert.match(await textOf(p),/刷卡/);
   assert.equal(await p.locator('.counter-book [data-replay]').count(),3);
-  await p.locator('.counter-book .track-btn').first().click();
+  await p.locator('.counter-book [data-word]').first().click();
+  await p.click('[data-card-save]');await visible(p,'[data-card-deck]');await p.keyboard.press('Escape');
+  const saved=await p.evaluate(()=>Learn.savedCards());
+  assert.equal(saved.length,1);assert.ok(saved[0].ex.includes(saved[0].exw));assert.notEqual(saved[0].jp,saved[0].ex);
   assert.equal(await p.evaluate(()=>App.state.xp),xp);assert.equal(await p.evaluate(()=>Partner.status().total),growth);
   await p.click('[data-practice="konbini"]');await visible(p,'.counter-choices');assert.match(await textOf(p),/袋/);
 });
@@ -256,9 +264,9 @@ test('trial | 第一次打開就能試玩，不必選級別或先完成課程',a
   assert.equal(await p.evaluate(()=>App.profile().placed),false,'試玩不代選程度');
   await start(p);await visible(p,'.ac-card');assert.ok(await p.evaluate(()=>App.isCleared('counter:cafe')));
 });
-test('trial | 還原舊進度時保留收藏、對話、接龍、夥伴造型與歷史獎勵',async p=>{
+test('trial | 還原舊進度時保留收藏、對話、接龍、答題成果與歷史獎勵',async p=>{
   await counter(p);for(let i=0;i<3;i++)await reply(p,0);await visible(p,'.counter-result');
-  await p.click('.counter-history summary');await p.locator('.counter-history [data-track]').first().click();
+  await p.click('.counter-history summary');await p.locator('.counter-history [data-word]').first().click();await p.click('[data-card-save]');await p.keyboard.press('Escape');
   await p.evaluate(()=>App.go('chain'));await visible(p,'.chain-picks');await p.locator('.chain-picks button').first().click();
   await p.locator('.chain-pad button').first().click();
   const info=()=>p.evaluate(()=>JSON.stringify([App.state.chain,App.state.counter,App.state.growth,App.state.xp,App.state.cleared,Object.keys(App.state.learn)]));
@@ -288,7 +296,7 @@ test('book | 地圖商店的中文和羅馬字在淺灰底上仍清楚',async p=
   await p.evaluate(()=>{App.setTheme('light','mono','m');App.go('play',{r:'tokyo',d:'ueno',s:'ueno-konbini'})});
   await visible(p,'.wd-quick small');await visible(p,'.wd-quick i');
   const measures=await p.evaluate(()=>[...document.querySelectorAll('.wd-quick small,.wd-quick i')].map(el=>{
-    const text=getComputedStyle(el),bg=getComputedStyle(el.closest('button')).backgroundColor;
+    const text=getComputedStyle(el),bg=getComputedStyle(el.closest('.wd-quick')).backgroundColor;
     function brightness(color) {
       const rgb=color.match(/[\d.]+/g).slice(0,3).map(x=>Number(x)/(color.startsWith('color(srgb')?1:255));
       return rgb.map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);
@@ -297,5 +305,31 @@ test('book | 地圖商店的中文和羅馬字在淺灰底上仍清楚',async p=
     return [(Math.max(a,b)+.05)/(Math.min(a,b)+.05),parseFloat(text.fontSize)];
   }));
   assert.ok(measures.every(([ratio,size])=>ratio>=4.5&&size>=14),JSON.stringify(measures));
+});
+test('chainCard | 接龍解答點字收藏，不會誤聽發音、重複計分或提前換題',async p=>{
+  await openChain(p);await p.locator('.chain-picks button').first().click();await visible(p,'.chain-input');
+  await p.fill('.chain-input',await p.evaluate(()=>App.state.chain.round.selected));
+  await p.click('#chain-check');await visible(p,'#chain-next');
+  const before=await p.evaluate(()=>[App.state.chain.round.played.slice(),App.state.xp]);
+  await p.evaluate(()=>{window.voiceCalls=0;App.speak=()=>window.voiceCalls++;});
+  await p.click('.chain-word');assert.equal(await p.evaluate(()=>voiceCalls),0);
+  await visible(p,'.wc-detail');await p.click('[data-card-save]');await p.keyboard.press('Escape');
+  await p.click('#chain-repeat');assert.equal(await p.evaluate(()=>voiceCalls),1);
+  assert.equal(await p.evaluate(()=>Learn.savedCards().length),1);
+  assert.deepEqual(await p.evaluate(()=>[App.state.chain.round.played.slice(),App.state.xp]),before);
+  await p.click('#chain-next');await visible(p,'.chain-picks');
+});
+test('noOutfit | 設定與旅程印章帳都不再引導更換頭像，重開仍保留舊資料',async p=>{
+  await home(p);await p.evaluate(()=>{
+    Object.assign(App.state,{avatar:'🐈',avatarsOwned:['🐈'],growth:{day:App.today(),total:22,wear:'gold',keys:[]}});
+    App.save();App.go('settings');
+  });
+  await visible(p,'.st-index');assert.equal(await p.locator('#st-av').count(),0);
+  assert.doesNotMatch(await textOf(p),/換頭像|造型|換裝|頭像/);
+  await p.evaluate(()=>App.go('play'));await visible(p,'#jp-gs');await p.click('#jp-gs');await visible(p,'.modal');
+  assert.doesNotMatch(await p.locator('.modal').innerText(),/換頭像|造型|換裝|頭像/);
+  await p.keyboard.press('Escape');await p.reload();await visible(p,'#jp-gs');
+  const old=await p.evaluate(()=>[App.state.avatar,App.state.avatarsOwned,App.state.growth.wear,Partner.status().total,!!Game.pickAvatar]);
+  assert.deepEqual(old,['🐈',['🐈'],'gold',22,false]);
 });
 await runCases();

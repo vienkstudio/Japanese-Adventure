@@ -1,17 +1,45 @@
 // 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
 const VERSION = 'jpq-v3.56.0';
-// 外殼：一定要全部存好才算安裝成功（失敗＝這次不更新，舊版繼續用、下次開啟再試）
-const FILES = ['./', './index.html', './css/tokens.css', './css/app.css', './css/theme.css', './js/core.js', './js/art.js', './js/learn.js', './js/game.js', './js/partner.js', './js/home.js', './js/encounter.js', './js/kana-guide.js', './js/nav.js', './js/swipe.js', './js/wash.js', './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png', './offline-manifest.json'];
+// 首頁、第一課與五科課表要一起安裝，任何一檔下載失敗都保留舊版和原進度。
+const FILES = [
+  './', './index.html', './css/tokens.css', './css/app.css',
+  './css/theme.css', './js/core.js', './js/art.js', './js/learn.js',
+  './js/game.js', './js/partner.js', './js/home.js', './js/encounter.js',
+  './js/kana-guide.js', './js/nav.js', './js/swipe.js', './js/wash.js',
+  './js/offline.js', './日文講義.html', './50音訓練表.html', './kana-data.js',
+  './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png',
+  './offline-manifest.json', './js/word-cards.js', './js/classic.js', './js/path.js',
+  './js/counter-scenes.js', './js/counter-words.js', './data/course-practice.js', './js/lesson-notes.js',
+  './js/lessons.js', './js/lesson-match.js', './js/lesson-room.js', './css/path.css',
+  './css/kana.css', './css/lessons.css', './data/mind/grammar.js', './data/mind/grammar-ex.js',
+  './data/grammar-course.js', './js/grammar-course.js', './js/phrase.js', './js/activity.js',
+  './js/activities/flashcard.js', './js/activities/choice.js', './js/activities/wordbank.js', './js/activities/listen.js',
+  './js/study-worker.js', './js/jp-text.js', './js/kana-lesson.js', './css/activity.css',
+  './js/stroke.js', './data/stroke/kana.json', './data/mind/lex-n5.js', './data/mind/lex-n4.js',
+  './data/mind/lex-n3.js', './data/mind/lex-n2.js', './data/mind/lex-n1.js', './data/mind/taxonomy.js',
+  './data/scenes-1.js', './data/scenes-2.js', './data/scene-ext.js', './data/world/index.js',
+  './js/biz.js', './css/biz.css', './data/reading/biz.js', './data/biz/units-1.js',
+  './data/biz/units-2.js', './data/biz/units-3.js', './data/biz/units-4.js'
+];
 // 旅遊手冊＋查（必備句、🆘 緊急句、各情境句）加上查詞用的五級單字和外來語，第一次安裝就預快取（盡量存、失敗不擋安裝）：沒進過手冊、到日本才開飛航也能看緊急句。
 // 和 js/phrasebook.js 的 OFFLINE_BASE 同一份；完整的「旅遊必備包」「完整詞典」由使用者在首頁「📥 離線準備」下載並逐檔核對（js/offline.js）
 const TRAVEL = ['./js/phrase.js', './data/phrasebook-data.js', './js/phrasebook.js', './data/world/index.js', './data/scenes-1.js', './data/scenes-2.js', './data/scene-ext.js', './data/vocab-families.js', './data/grammar-match.js', './data/grammar-lookup.js', './data/grammar-expect.js', './data/grammar-extra.js', './data/grammar-core.js', './js/grammar-sys.js', './js/lyric-translate.js', './css/grammar-sys.css', './js/vocab-overlay.js', './data/mind/conj.js', './js/deinflect.js', './js/lookup.js', './css/lookup.css', './js/grammar-ui.js', './js/dict-catalog.js', './data/mind/lex-n5.js', './data/mind/lex-n4.js', './data/mind/lex-n3.js', './data/mind/lex-n2.js', './data/mind/lex-n1.js', './data/loan.js', './data/travel-dict.js'];
-// 第一課與筆順也先存好。這些是選用功能，單檔失敗不影響既有安裝。
-const FIRST = ['./js/games.js','./css/games.css','./data/drills.js',
-  './js/shop-scene.js', './js/counter-scenes.js', './js/counter.js', './js/chain.js', './js/chain-play.js', './css/play.css', './js/classic.js', './css/path.css', './css/kana.css', './js/path.js', './js/kana-lesson.js', './js/activity.js', './js/activities/flashcard.js', './js/activities/choice.js',
-  './js/activities/wordbank.js', './js/activities/listen.js', './css/activity.css', './css/shop-scene.css', './js/stroke.js', './data/stroke/kana.json',
-  './data/learn-alias.js', './data/voice/voices.json', './data/voice/alias.json',
-  './data/voice/vv-ryusei.json', './data/voice/vv-takehiro.json', './data/voice/vv-sorin.json'];
+// 地圖場景、補充字典與其他選用檔案分批加入，不阻擋核心課程。
+const FIRST = [
+  './js/review.js', './js/challenge.js', './css/challenge.css', './js/world-art.js',
+  './js/world.js', './js/world-quest.js', './data/reading/dict-big-1.js', './data/reading/dict-big-2.js',
+  './data/reading/dict-big-3.js', './data/reading/dict-big-4.js', './data/world/hokkaido-2.js', './data/world/hokkaido-3.js',
+  './data/world/hokkaido.js', './data/world/kyoto-2.js', './data/world/kyoto-3.js', './data/world/kyoto.js',
+  './data/world/okinawa-2.js', './data/world/okinawa.js', './data/world/osaka-2.js', './data/world/osaka-3.js',
+  './data/world/osaka.js', './data/world/tokyo-1.js', './data/world/tokyo-2.js', './data/world/tokyo-3.js',
+  './data/world/tokyo-3b.js', './data/world/tokyo-4.js', './data/world/tokyo-4b.js', './data/world/tokyo-5.js',
+  './data/world/tokyo-6.js', './data/world/tokyo-7.js', './data/world/tokyo-8.js', './data/reading/daily.js',
+  './data/reading/dict-news.js', './data/reading/dict-fill.js', './js/practice.js', './data/cards.js',
+  './css/world.css', './js/games.js', './css/games.css', './data/drills.js',
+  './js/shop-scene.js', './js/counter.js', './js/chain.js', './js/chain-play.js',
+  './css/play.css', './css/shop-scene.css', './data/learn-alias.js', './data/voice/voices.json',
+  './data/voice/alias.json', './data/voice/vv-ryusei.json', './data/voice/vv-takehiro.json', './data/voice/vv-sorin.json'
+];
 const MAN = 'offline-manifest.json';
 const SCOPE = new URL(self.registration.scope).pathname;
 const rel = u => { try { const p = decodeURI(new URL(u).pathname); return p.startsWith(SCOPE) ? (p.slice(SCOPE.length) || './') : null; } catch (e) { return null; } };
@@ -46,11 +74,29 @@ async function carry(cache) {
   }
 }
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(async c => {
-    await c.addAll(FILES.map(f => absOf(f.replace(/^\.\//, '') || './')));
-    await Promise.all(TRAVEL.concat(FIRST).map(f => c.add(absOf(f.replace(/^\.\//, ''))).catch(() => { })));
-    await carry(c);
-  }).then(() => self.skipWaiting(), err => caches.delete(VERSION).then(() => { throw err; })));   // 安裝失敗：刪掉半成品，舊版照用
+  e.waitUntil((async()=>{
+    // 同版本的本機試用也會更新。只清除本次建立的快取，原有的離線教材留給上一版。
+    const existing=(await caches.keys()).includes(VERSION);
+    try {
+      const c=await caches.open(VERSION);
+      await c.addAll(FILES.map(f => absOf(f.replace(/^\.\//, '') || './')));
+      // 旅遊選用包與課程部分共用檔案。避免同一檔案重抓，也避免大批請求同時擠住第一個畫面。
+      const optional=[...new Set([...TRAVEL,...FIRST])].filter(f=>!FILES.includes(f));
+      let at=0;
+      const fill=async()=>{
+        while(at<optional.length){
+          const f=optional[at++];
+          try { await c.add(absOf(f.slice(2))); } catch { /* 完整包可從離線準備重試。 */ }
+        }
+      };
+      await Promise.all(Array.from({length:6},fill));
+      await carry(c);
+      await self.skipWaiting();
+    } catch(err) {
+      if(!existing)await caches.delete(VERSION);
+      throw err;
+    }
+  })());
 });
 // 頁面問目前版本的快取名稱（js/offline.js 下載時要放進同一個快取）
 self.addEventListener('message', e => { if (e.data === 'jpq-cache' && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION); });

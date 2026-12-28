@@ -25,6 +25,7 @@
   function load() {
     ensureCss();
     if (ready()) return Promise.resolve();
+    App.preloadScripts?.(SRC);
     if (!loading) loading = SRC.reduce((p, s) => p.then(() => App.loadScript(s)), Promise.resolve()).then(() => { loading = null; }, e => { loading = null; throw e; });
     return loading;
   }
@@ -58,13 +59,15 @@
   function txt(o, cls) {
     const a = AS(), k = !!o.kana && o.kana !== o.jp;
     const r = a.rom && o.kana ? rom(o.kana, o.jp) : '';
-    let h = `<div class="bz-t ${cls || ''}"><div class="bz-jp jp${a.kana ? '' : ' no-rt'}" lang="ja">${App.ruby(o.jp, o.kana)}</div>`;
+    const term=cls==='big'?`<button type="button" data-biz-word>${App.ruby(o.jp,o.kana)}</button>`:WordCards.line(o,'商務日語');
+    let h = `<div class="bz-t ${cls || ''}"><div class="bz-jp jp${a.kana ? '' : ' no-rt'}" lang="ja">${term}</div>`;
     if (r) h += `<div class="bz-rom">${esc(r)}</div>`;
     if (o.zh) h += `<div class="bz-zh"${a.zh ? '' : ' hidden'}>${esc(o.zh)}</div>`;
     if ((k && !a.kana) || (o.zh && !a.zh)) h += `<button type="button" class="bz-hint" data-hint>💡 提示</button>`;
     return h + '</div>';
   }
   function bindCommon(el) {
+    WordCards.bind(el);
     el.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); App.speak(b.dataset.say); });
     el.querySelectorAll('[data-hint]').forEach(b => b.onclick = e => { e.stopPropagation(); b.parentElement.querySelectorAll('[hidden]').forEach(x => x.hidden = false); b.parentElement.querySelectorAll('.no-rt').forEach(x => x.classList.remove('no-rt')); b.remove(); });
   }
@@ -343,6 +346,8 @@
     }
     el.innerHTML = `<div class="bz bz-run">${head}${body}<p class="bz-count muted">${R.cur + 1}/${R.secs.length}・${R.i - S0.from + 1} / ${S0.to - S0.from}</p></div>`;
     bindCommon(el);
+    const term=el.querySelector('[data-biz-word]');
+    if(term)term.onclick=()=>WordCards.show({...itemOf(u,'v:'+s.d.jp),type:'vocab',source:u.title});
     const nb = el.querySelector('[data-next]'); if (nb) nb.onclick = () => go(R.i + 1);
     el.querySelectorAll('[data-skipcards]').forEach(b => b.onclick = skipCards);
     el.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
@@ -393,17 +398,17 @@
         <div class="bz-trk">${App.trackBtn(it, true)}</div></div>`;
     }
     if (s.k === 'p') {
-      const it = itemOf(u, 'p:' + d.jp);
+
       return `<div class="card bz-card bz-flash"><span class="bz-kind">💬 句子</span>${spk(d.jp)}
         ${txt({ jp: d.jp, kana: d.kana, zh: d.zh })}
         <div class="bz-when"><span>🕒 ${esc(d.when)}</span>${polB(d.pol)}</div>
-        <div class="bz-trk">${App.trackBtn(it, true)}</div></div>`;
+        <p class="muted">點日文裡的單字，就能加入字卡。</p></div>`;
     }
     return `<div class="card bz-card bz-gram"><span class="bz-kind">📐 句型</span>
       <h3 class="jp bz-pat">${esc(d.pat)}</h3>
       <p class="bz-conn"><b>接續</b> <span class="jp">${esc(d.conn)}</span></p>
       <p>${esc(d.zh)}</p>
-      <div class="bz-exs">${d.ex.map(e => `<div class="bz-ex">${spk(e[0])}<div><div class="jp bz-jp">${esc(e[0])}</div><div class="bz-zh">${esc(e[1])}</div></div></div>`).join('')}</div>
+      <div class="bz-exs">${d.ex.map(e => `<div class="bz-ex">${spk(e[0])}<div><div class="jp bz-jp">${WordCards.line({jp:e[0],zh:e[1]},u.title)}</div><div class="bz-zh">${esc(e[1])}</div></div></div>`).join('')}</div>
       ${d.gid ? `<button type="button" class="btn sm" data-kb="${esc(d.gid)}">📘 在辭典看這個句型</button>` : ''}</div>`;
   }
   function choiceBtns(s, list, fbOf) {
@@ -411,7 +416,7 @@
       const c = list[k], tried = s.tried.includes(k), good = tried && (s.k === 'd' ? c.correct : k === 0);
       const cls = tried ? (good ? ' ok' : ' bad') : (s.done ? ' dim' : '');
       return `<button type="button" class="bz-opt${cls}" data-opt="${k}"${s.done ? ' disabled' : ''}>${typeof c === 'string' ? `<span${hasKana(c) ? ' class="jp"' : ''}>${esc(c)}</span>` : optTxt(c, tried || s.done)}</button>`;
-    }).join('')}</div>${s.last != null ? `<div class="bz-fb ${s.done ? 'ok' : 'bad'}" aria-live="polite">${s.done ? '⭕ ' : '❌ '}${esc(fbOf(s.last))}${s.done ? '' : '<br><small>再選一次。</small>'}</div>` : ''}`;
+    }).join('')}</div>${s.last != null ? `<div class="bz-fb ${s.done ? 'ok' : 'bad'}" aria-live="polite">${s.done ? '⭕ ' : '❌ '}${typeof list[s.last]==='object'?WordCards.line(list[s.last],'商務對話'):''}${esc(fbOf(s.last))}${s.done ? '' : '<br><small>再選一次。</small>'}</div>` : ''}`;
   }
   // 選項內不能放按鈕（button 不可巢狀）：讀音依 assist；中文只在選過或答對後顯示
   function optTxt(c, open) {
@@ -510,7 +515,7 @@
         <div class="bz-head"><div class="bz-head-t"><span>${A.icon} 商務閱讀</span>${lvB(A.lv.toUpperCase())}</div>${tg}</div>
         <h2 class="jp bz-rt">${esc(A.title)}</h2><p class="muted">${esc(A.zh)}</p>
         ${A.w && A.w.length ? `<details class="bz-gl"${a.kana ? ' open' : ''}><summary>📒 生詞 ${A.w.length} 個</summary><div class="bz-gl-l">${A.w.map(w => `<span class="bz-gw"><b class="jp" lang="ja">${App.ruby(w[0], w[1])}</b><small>${esc(w[2])}</small></span>`).join('')}</div></details>` : ''}
-        ${R ? `<p class="muted bz-tip">👆 點任何一個詞：看讀音、中文，加入複習</p>
+        ${R ? `<p class="muted bz-tip">👆 點單字查看讀音和中文，可加入字卡</p>
         <div class="card bz-card bz-paras rd-doc daily${P.y ? ' y' : ''}${P.r ? ' r' : ''}${P.z ? ' z' : ''}" lang="ja">${A.p.map((p, k) => `<div class="bz-para">${spk(p[0])}<div><p class="rd-p bz-pj">${Reader.tokensHTML(S.tk[k], k)}</p><p class="rd-zh bz-zh">${esc(p[1])}</p></div></div>`).join('')}</div>`
         : `<div class="card bz-card bz-paras">${A.p.map(p => `<div class="bz-para">${spk(p[0])}<div><p class="jp bz-pj">${esc(p[0])}</p><p class="bz-zh"${a.zh ? '' : ' hidden'}>${esc(p[1])}</p>${a.zh ? '' : '<button type="button" class="bz-hint" data-hint>中文</button>'}</div></div>`).join('')}</div>`}
         <div class="bz-nav"><button type="button" class="btn primary" data-start>讀完了，作答（${S.qs.length} 題）➜</button></div></div>`;

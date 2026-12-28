@@ -93,9 +93,15 @@
     const gsPrefs = GS(), free = gsPrefs.free !== false, quiet = !!gsPrefs.quiet;
     const pace = free ? '不限時' : '每題 ' + DIFF[pickD][2] + ' 秒，聽寫加倍';
     const cues = quiet ? '不出聲，看字作答' : pickD === 'easy' ? '有字幕和提示' : pickD === 'std' ? '可以打開字幕' : '說得比較快';
+    const cards=window.Learn?.savedCards?.()||[];
+    const lessons=App.state.lessons||{};
+    const current=lessons.live||lessons.last;
     el.innerHTML = `<section class="gm">
+      ${window.NAV?.hops?.('games')||''}
       <button type="button" class="gm-play-card" id="gm-chain">${App.pic('fuji')}<div><b>日語接龍</b><span>看中文，拼出假名</span></div></button>
       <button type="button" class="gm-play-card" id="gm-counter">${App.pic('shop')}<div><b>和店員對話</b><span>選 3 句日文，練習買東西</span></div></button>
+      ${cards.length?`<button type="button" class="study-pick" id="gm-cards" data-play-cards="games">${App.ico('cards')}用我的 ${Math.min(cards.length,10)} 張字卡玩</button>`:''}
+      ${current?.playable?`<button type="button" class="study-pick" id="gm-match">${App.ico('games')}本課配對 · ${esc(current.title)}</button>`:''}
       <h2 class="sh">聽力遊戲</h2>
       <div class="flt gm-diff" role="group" aria-label="時間">${Object.entries(DIFF).map(([k, v]) => `<button type="button" data-d="${k}" class="${pickD === k ? 'on' : ''}" aria-pressed="${pickD === k}">${v[1]}</button>`).join('')}</div>
       <details class="gm-prefs"${el.querySelector('.gm-prefs')?.open ? ' open' : ''}>
@@ -116,6 +122,8 @@
     </section>`;
     el.querySelector('#gm-counter').onclick = () => App.go('counter');
     el.querySelector('#gm-chain').onclick = () => App.go('chain');
+    const match=el.querySelector('#gm-match');
+    if(match) match.onclick=()=>App.go('lesson',{id:current.id,tab:current.tab,lv:current.lv,match:true,anchor:current.anchor||0});
     for (const key of ['free', 'quiet']) {
       el.querySelector('#gm-' + key).onchange = e => {
         GS()[key] = e.target.checked;

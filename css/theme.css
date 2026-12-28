@@ -1046,6 +1046,20 @@ html:has(.sw){overflow-x:clip}
 #pBody .c-nav{justify-content:space-between;margin:4px auto 0}
 .c-go.c-more{max-width:600px;margin:22px auto 0}
 @media(max-height:640px){.c-pic,.ac-card.pc>.ac-pic{height:120px}#pBody .c-in.pc .c-face,.ac-card.pc{min-height:270px}}
+/* 我的字卡把原句和三顆按鍵留在第一屏。 */
+#pBody:has(.wc-meta) .c-in.pc .c-face{min-height:min(40vh,365px);padding-bottom:12px}
+#pBody:has(.wc-meta) .c-in.pc .c-pic{height:clamp(84px,calc(40vh - 150px),220px);margin-bottom:6px}
+#pBody:has(.wc-meta) .c-face .c-jp:not(.long){font-size:clamp(32px,12vw,3rem);line-height:1.42}
+#pBody:has(.wc-meta) .c-in.pc .c-face .c-ex{line-height:1.46;margin-top:5px}
+#pBody .c-two{margin:6px auto}
+#pBody .c-two .btn{margin:0;min-height:48px}
+@media(max-height:700px){
+  #pBody:has(.wc-meta) .c-in.pc .c-pic{height:clamp(48px,10vh,72px)}
+  #pBody:has(.wc-meta) .c-in.pc .c-face{min-height:245px;padding-bottom:9px}
+  #pBody:has(.wc-meta) .resume-lesson{margin:0 0 5px;min-height:45px;padding:4px 6px}
+  #pBody:has(.wc-meta) .c-zh{font-size:1.1rem;margin:2px 0}
+  #pBody:has(.wc-meta) .c-ex{padding:4px 6px}
+}
 
 /* V3.56.0 講義（五十音 js/kana-guide.js、文法 js/grammar-course.js 共用） */
 .ls h1{margin:6px 0 10px;font-size:var(--t-big);line-height:1.35}
@@ -1538,10 +1552,10 @@ body .pb-full .pb-fsay{font-weight:700;background:var(--text);color:var(--bg)}
   #main .kt-g.c3 .kt-c .g{font-size:min(var(--t-big),9vw)}
 }
 
-/* 學習夥伴。首頁保留一行成長提示，詳情頁才顯示換裝選單。 */
+/* 以真實的答題和活動次數呈現成果。 */
 #main button.buddy-link {
-  display:flex;align-items:center;gap:14px;width:100%;min-width:0;min-height:86px;
-  border:1px solid var(--easy-line);border-radius:18px;background:var(--easy-wash);
+  display:flex;align-items:center;gap:14px;width:100%;min-width:0;min-height:68px;
+  border:1px solid var(--easy-line);border-radius:16px;background:var(--easy-paper);
   color:var(--text);font:inherit;text-align:left;cursor:pointer;padding:14px;margin:14px 0;
 }
 #main button.buddy-link:active{background:var(--chip)}
@@ -1550,36 +1564,12 @@ body .pb-full .pb-fsay{font-weight:700;background:var(--text);color:var(--bg)}
 .buddy-copy{flex:1;min-width:0;line-height:1.5}
 .buddy-copy b{font-size:var(--t-body);font-weight:700}
 .buddy-next{display:block;font-size:var(--t-cap);color:var(--easy-ink);line-height:1.55}
-.buddy-bar{display:block;height:8px;border-radius:6px;background:var(--easy-line);overflow:hidden;margin:9px 0 0}
-.buddy-bar i{display:block;height:100%;border-radius:6px;background:var(--text)}
-.buddy-art{position:relative;display:block;width:var(--buddy-size);max-width:100%;aspect-ratio:1;flex:none}
-.buddy-art>svg{position:absolute;inset:0;width:100%;height:100%}
-.partner-room{margin:auto;max-width:680px;text-align:left}
-.buddy-stage{border-radius:22px;text-align:center;padding:16px;background:var(--easy-wash);border:1px solid var(--easy-line)}
-.buddy-stage h1{font-size:var(--t-h);font-weight:740;line-height:1.5;margin:10px 0 4px}
-.buddy-stage .buddy-next{font-size:var(--t-body)}
-.buddy-stage .buddy-bar{max-width:320px;margin:10px auto 2px}
-.buddy-picture{display:flex;justify-content:center;position:relative}
-.buddy-garden{position:absolute;width:min(100%,420px);bottom:0;left:50%;transform:translateX(-50%)}
-.buddy-stage p{margin:8px auto 0;font-size:var(--t-body)}
+.partner-room{margin:auto;max-width:660px;text-align:left}
+.partner-room h1{font-size:var(--t-h);line-height:1.5;margin:12px 0}
+.study-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.study-totals span{padding:16px 12px;background:var(--easy-wash);border-radius:16px;line-height:1.6}
+.study-totals b{display:block;font-size:var(--t-h)}
 .buddy-how{font-size:var(--t-body);line-height:1.7;color:var(--easy-ink);margin:12px 0 20px}
-.buddy-looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:10px;margin:10px 0}
-.buddy-looks button{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px;
-  font:inherit;font-size:var(--t-body);border:2px solid var(--easy-line);color:var(--text);background:var(--card);
-  line-height:1.45;min-height:80px;padding:10px 6px;cursor:pointer;gap:3px;min-width:0}
-.buddy-looks [aria-pressed=true]{border-color:var(--text);background:var(--easy-wash)}
-.buddy-looks small{font-size:var(--t-cap);color:var(--easy-ink)}
-.buddy-looks button:disabled{cursor:default;opacity:1}
-.buddy-looks button:disabled .buddy-art{opacity:.6}
-.buddy-auto{background:none;border:0;min-height:46px;text-decoration:underline;text-underline-offset:4px;font:inherit;font-size:var(--t-body);cursor:pointer;color:var(--text)}
-@media(max-width:370px){
-  #main button.buddy-link{gap:8px;padding:10px}
-  .buddy-link .buddy-art{width:48px}
-  .buddy-stage .buddy-art{width:88px}
-  .buddy-stage{padding:12px}
-}
-
-.buddy-stage h1 span{white-space:nowrap}
 #main .gm-play-card{
   display:flex;align-items:center;text-align:left;gap:16px;background:var(--easy-paper);
   color:var(--text);font:inherit;line-height:1.5;border-radius:18px;min-width:0;width:100%;
@@ -1646,3 +1636,149 @@ body .pb-full .pb-fsay{font-weight:700;background:var(--text);color:var(--bg)}
 }
 .buddy-today small{display:block;font-size:var(--t-cap);color:var(--easy-ink)}
 .buddy-today .ico{width:20px;height:20px}
+
+/* 行內日文保留讀音。說話、聽音與收藏是不同的按鈕。 */
+:root {--study-ink:#125e59;--study-soft:#e8f4ef;--study-action:#0f6058;--study-on:#fff}
+[data-theme="dark"],body.dark,html.dark{--study-ink:#92e5cf;--study-soft:#143631;--study-action:#9fe9d4;--study-on:#0d2b28}
+.wc-line{display:inline;overflow-wrap:anywhere;line-height:2.15;word-break:normal;pointer-events:auto}
+#main .wc-line button:not(.btn),.modal .wc-line button:not(.btn){
+  font:inherit;border:none;cursor:pointer;padding:.14em .09em;box-shadow:none;
+  display:inline-block;vertical-align:baseline;min-height:42px;min-width:1.35em;
+  border-radius:5px;margin:0;line-height:1.65;background:transparent;max-width:100%;
+  color:inherit;white-space:normal;overflow-wrap:anywhere;text-align:inherit;
+  text-decoration-line:underline;text-decoration-color:color-mix(in srgb, currentColor 40%,transparent);
+  text-underline-offset:.27em;text-decoration-thickness:1.5px;
+}
+#main .wc-line button:not(.btn):is(:active,:focus-visible),.modal .wc-line button:active{
+  background:var(--study-soft);color:var(--study-ink);text-decoration-color:currentColor
+}
+.wc-line button rt{text-decoration:none;letter-spacing:0}
+.wc-line[aria-busy=true]{background:var(--study-soft);color:var(--study-ink);cursor:progress}
+.wc-line[aria-busy=true]::after{content:' 查詞中…';font-size:.9em}
+#main .bz .bz-jp button[data-biz-word]{font:inherit;line-height:1.65;min-height:46px;color:inherit;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+#main .bz .bz-fb .wc-line{display:block;font-size:1.1em;margin:6px 0}
+.wc-detail h2,.wc-pick h2{font-size:1.45rem;line-height:1.75;overflow-wrap:anywhere}
+.wc-detail p,.wc-pick p{line-height:1.65;margin:8px 0;overflow-wrap:anywhere}
+.wc-detail .wc-zh{font-size:1.12rem;font-weight:650}
+.wc-detail blockquote{line-height:1.7;padding:10px 14px;background:var(--easy-wash);border-radius:14px;margin:14px 0 0;text-align:start;overflow-wrap:anywhere}
+.wc-detail blockquote small{font-size:var(--t-cap);display:block;color:var(--easy-ink)}
+.wc-detail .wc-state{color:var(--study-ink);font-weight:700}
+.wc-detail input{font:inherit;width:100%;padding:10px;color:var(--text);background:var(--easy-paper);border:1px solid currentColor;border-radius:10px}
+.modal:has(.wc-detail) .modal-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px}
+.modal:has(.wc-detail) .modal-btns button{white-space:normal;min-height:48px;line-height:1.5;padding:9px}
+.wc-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+.wc-meta span{font-size:var(--t-cap);color:var(--easy-ink);overflow-wrap:anywhere}
+/* 詞表要同時看懂字義和按鈕。舊版的＋圖示不能蓋到「加入字卡」文字。 */
+#main .sf-w .track-btn::before{content:none}
+#main .sf-w .track-btn,#main .rd-li .track-btn{
+  width:auto;min-width:44px;min-height:44px;max-width:100%;margin:0;padding:6px 10px;
+  background:var(--chip);color:var(--text);border-radius:12px;font-size:var(--t-cap);line-height:1.45;white-space:normal
+}
+#main .sf-w>.rd-say{width:44px;min-width:44px;min-height:44px;margin:0}
+#main .rd-sech:has([data-all],[data-vadd]){flex-wrap:wrap;gap:8px}
+#main .rd-sech .sf-act{display:flex;flex-wrap:wrap;gap:6px}
+#main .rd-sech :is([data-study],[data-all],[data-vstudy],[data-vadd]){min-height:44px;white-space:nowrap}
+@media(max-width:560px){
+  #main .rd-sech:has([data-all])>h3{flex-basis:100%;margin-bottom:0}
+  #main .sf-w{
+    display:grid;grid-template-columns:4px 44px minmax(0,1fr);
+    gap:5px 10px;align-items:center;padding-block:8px;border-bottom:1px solid var(--line)
+  }
+  #main .sf-w>.lvbar{grid-column:1;grid-row:1}
+  #main .sf-w>.vd-wt{grid-column:2/-1;grid-row:1;min-width:0;overflow-wrap:anywhere}
+  #main .sf-w>.rd-say{grid-column:2;grid-row:2}
+  #main .sf-w>.track-btn{grid-column:3;grid-row:2;justify-self:start}
+  #main .sf-w:not(:has(.rd-say))>.track-btn{grid-column:2/-1}
+}
+#main button[data-reader-term]{background:none;border:0;color:inherit;font:inherit;line-height:1.6;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere;text-align:start;padding:2px 0;cursor:pointer}
+#main [data-reader-term] b{text-decoration:underline;text-decoration-color:var(--study-action);text-underline-offset:.22em}
+#main [data-reader-term]:focus-visible{outline:3px solid var(--study-action);outline-offset:2px}
+#main .track-btn[data-card-id]{font-size:var(--t-cap);min-height:44px;cursor:pointer}
+#main .track-btn[data-card-id].on{color:var(--study-ink);background:var(--study-soft)}
+#main .kb-item>.track-btn[data-card-id]{display:block;margin:10px 0 16px;padding:10px 20px}
+/* 常用入口和單字卡挑戰 */
+#main .study-hops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0 16px}
+#main .study-hops button,#main .resume-lesson,#main .study-pick {
+  border:0;background:var(--chip);color:var(--text);border-radius:13px;
+  display:flex;align-items:center;justify-content:center;min-height:50px;padding:9px 6px;
+  font:inherit;font-size:1rem;line-height:1.43;font-weight:650;cursor:pointer
+}
+#main .study-hops button{gap:5px;flex-direction:column;white-space:normal;min-width:0;overflow-wrap:anywhere}
+#main .study-hops button[aria-current]{color:var(--study-ink);background:var(--study-soft);opacity:1;cursor:default}
+#main .study-hops svg{width:1.32rem;height:1.32rem}
+#main .resume-lesson,#main .study-pick{width:100%;color:var(--study-ink);background:var(--study-soft);gap:10px;padding:11px 14px;text-align:left;margin:10px 0 15px}
+#main .resume-lesson b{flex:none}
+#main .resume-lesson small{display:none}
+@media(max-width:540px){
+  #main .resume-lesson.has-subject b,#main .resume-lesson.has-subject span{display:none}
+  #main .resume-lesson.has-subject small{display:block;font:inherit;color:inherit;overflow-wrap:anywhere}
+}
+#main .resume-lesson span{font-weight:500;overflow-wrap:anywhere;white-space:normal;min-width:0}
+#main .resume-lesson svg,#main .study-pick svg{flex:none;width:1.18em;height:1.18em}
+#main #kana-table-title{scroll-margin-top:var(--safeT,0px)}
+#main .study-shelf{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));margin-top:10px}
+#main .study-shelf button{padding:9px;line-height:1.5;min-height:50px;border-radius:13px;font:inherit;font-weight:650}
+#main .lk.searching :is(.study-hops,.resume-lesson),#main .lk.searching .study-shelf [data-study-tool]{display:none}
+#main .lk.searching .study-shelf{display:flex;justify-content:flex-end;margin:4px 0}
+#main .lk.searching .study-shelf button{min-height:44px;padding:6px 13px;color:var(--study-ink);background:var(--study-soft)}
+@media(min-width:570px){#main .study-hops button{flex-direction:row;gap:9px}}
+@media(max-width:350px){#main .study-hops button{font-size:max(16px,.9rem);padding:8px 1px}}
+
+
+
+#main .ac-mini-lesson{font-size:1.02rem;text-align:center;margin:8px 0;max-width:32em;color:var(--text)}
+#main .ac-mini-lesson p{margin:6px 0;line-height:1.5;font-size:inherit}
+#main .ac-mini-lesson b{font-size:1.17em}
+#main .ac-mini-lesson button{min-height:48px;border:0;border-radius:14px;background:var(--study-soft);color:var(--study-ink);font:inherit;font-weight:700;padding:9px 13px}
+#main .ac-card .ac-term{font:inherit;color:inherit;border:0;background:transparent;line-height:1.6;text-decoration:underline;text-decoration-color:var(--study-ink);text-underline-offset:.2em;text-decoration-thickness:1.5px}
+#main .ac-card .track-btn[data-card-id]{display:inline-flex;min-height:44px;margin:7px auto;align-items:center}
+#main .jp-learn{margin:0 0 8px}
+#main .jp-learn>b{display:block;font-size:1.05rem;padding:4px 0 10px}
+#main .jp-learn .btn{line-height:1.45;white-space:normal;min-height:48px;padding:10px 8px;background:var(--study-soft);color:var(--study-ink)}
+#main .jp-page .study-hops{margin-bottom:4px}
+
+#main .jp-page{gap:11px;padding-bottom:calc(90px + var(--safeB))}
+#main .jp-page #jp-chat{margin:0}
+#main .jp-page .resume-lesson{margin:0 0 4px}
+#main .jp-page .jp-instruction{font-size:1.1rem;font-weight:720;margin:0;line-height:1.45}
+#main .jp-page .jp-node small .wa-seal{display:none}
+#main .jp-page .jp-node small{font-size:.86em;font-variant-numeric:tabular-nums}
+#main .jp-page .jp-node{min-width:52px;padding:5px 6px;min-height:58px;line-height:1.24}
+#main .jp-page .jp-learn{margin:3px 0}
+#main .jp-page .jp-map{margin:auto;max-width:440px;max-height:none;aspect-ratio:1}
+#main .jp-page .jp-map .jp-node.here{background:var(--study-action);border-color:var(--study-action);color:var(--study-on)}
+#main .jp-page .jp-map .jp-node.here small{color:inherit}
+#main .jp-page .jp-map .jp-node.here::after{content:none}
+#main .jp-page .jp-map .jp-node.here .jp-here{right:0;top:-2px;width:14px;height:18px;filter:none}
+#main .jp-page .jp-map .jp-node.here{box-shadow:inset 0 0 0 2px var(--study-on)}
+#main .jp-page .jp-node[data-r="okinawa"]{margin-top:-10px}
+@media(max-width:430px){
+  #main .resume-lesson{padding:7px 6px;gap:6px}
+}
+@media(max-width:350px){
+  #main .resume-lesson svg{display:none}
+}
+@media(max-width:430px) and (max-height:790px){
+  /* 從捷徑進五十音時，保留跨科續課和第一屏的上課按鈕。 */
+  #main .pa-shortcuts .study-hops{margin:2px 0 6px}
+  #main .pa-shortcuts .study-hops button{padding:4px 1px;gap:2px}
+  #main .pa-shortcuts .study-hops svg{width:22px;height:22px}
+  #main .pa-shortcuts .resume-lesson{margin:6px 0;min-height:46px;padding-block:5px}
+  #main .pa-shortcuts~.pa-body .ls-lead{margin-top:8px}
+  #main .pa-shortcuts~.pa-body .ls-plan{padding:11px 12px}
+  #main .pa-shortcuts~.pa-body .ls-kicker{font-size:min(.92em,6vw);gap:4px}
+  #main .pa-shortcuts~.pa-body .ls-plan p{margin:4px 0 10px}
+  #main .jp-page{gap:6px}
+  #main .jp-page .study-hops,#main .jp-page .resume-lesson{margin:0}
+  #main .jp-page .study-hops button{padding:4px 1px;gap:2px}
+  #main .jp-page .study-hops svg{width:22px;height:22px}
+  #main .jp-page .resume-lesson{font-size:min(1rem,5.6vw);min-height:45px;padding:5px 8px;gap:7px}
+  #main .jp-page .jp-instruction{font-size:min(1rem,5.7vw)}
+  #main .jp-page .jp-map{max-width:min(100%,46vh)}
+}
+@media(max-width:360px){
+  #main .jp-page .jp-node{font-size:min(1rem,5vw);padding-inline:5px}
+  #main .jp-page .jp-node .wa-reg{width:24px;height:24px}
+  #main .jp-page .jp-instruction{font-size:1rem}
+  #main .jp-page .jp-node small{font-size:.88em}
+}

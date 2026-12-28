@@ -130,7 +130,7 @@
             <li>✅ <b>維基百科、維基教科書、維基語錄、維基導遊的任一頁網址</b>：自動擷取正文。</li>
             <li>✍️ <b>其他網站</b>：不自動抓取（新聞、部落格多半受著作權保護）。請自己貼上文字，只存在你的裝置。</li>
           </ul>
-          <p class="muted rd-tip">匯入後一律自動標讀音、羅馬字、中文，文末列出本文單字、片語、文法，都能加入複習。</p>
+          <p class="muted rd-tip">匯入後一律自動標讀音、羅馬字、中文，文末列出本文單字、片語、文法，可以點詞加入字卡。</p>
         </details>
       </section>
       <div class="rd-artsec"${sec === 'art' ? '' : ' hidden'}>
@@ -355,7 +355,7 @@
         ${t.pos && JPText.POS_ZH[t.pos] ? `<p class="muted rd-pos">${esc(JPText.POS_ZH[t.pos])}</p>` : ''}
         <div class="rd-sen" hidden></div><div class="rd-kj" hidden></div>
         ${ctx.sentence ? `<b class="rd-sh">這一句</b><div class="rd-sent" lang="ja">${esc(ctx.sentence)}</div>${ctx.zh ? `<p class="rd-sentz">${esc(ctx.zh)}</p>` : ''}` : ''}
-        ${sent ? `<div class="rd-row rd-card-btns"><button type="button" class="btn sm" id="rdSayS">聽整句</button>${App.trackBtn(sent, true)}${ctx.zh ? '' : App.trLink(ctx.sentence)}</div>` : ''}
+        ${sent ? `<div class="rd-row rd-card-btns"><button type="button" class="btn sm" id="rdSayS">聽整句</button>${ctx.zh ? '' : App.trLink(ctx.sentence)}</div>` : ''}
         ${t.frag || t.hon ? '' : (App.noteBtn ? `<b class="rd-sh">我的</b><div class="rd-row rd-card-btns">${App.noteBtn(item)}</div>` : '') + refLinks(base)}
       </details>
     </div>`;
@@ -390,7 +390,7 @@
     obs.observe(document.body, { childList: true });
   }
   function syncTrackBtns(root) {
-    (root || document).querySelectorAll('.track-btn[data-track]').forEach(x => { const on = Tracker.has(x.dataset.track); x.classList.toggle('on', on); x.textContent = on ? '✓ 在複習中' : '＋ 加入複習'; });
+    (root || document).querySelectorAll('.track-btn[data-track]:not([data-card-id]):not([data-pick-word])').forEach(x => { const on = Tracker.has(x.dataset.track); x.classList.toggle('on', on); x.textContent = on ? '✓ 在複習中' : '＋ 加入複習'; });
   }
 
   /* ---------------- 閱讀器 ---------------- */
@@ -519,7 +519,7 @@
         <h1 class="rd-title" lang="ja"><span class="rd-tt">${tokensHTML(S.titleTk, 't')}</span></h1>
         ${A.zh ? `<div class="rd-zh rd-tzh">${esc(A.zh)}</div>` : ''}
         ${A.url ? `<div class="rd-orig"><a href="${esc(A.url)}" target="_blank" rel="noopener" class="muted">原文 ↗</a>${licOf(A.url)}</div>` : ''}
-        <p class="muted rd-tip rd-hint">👆 點任何一個詞：看讀音、中文，加入複習</p>
+        <p class="muted rd-tip rd-hint">👆 點單字看讀音和中文，也能加入字卡</p>
         <div class="rd-body" lang="ja"></div>
       </div>
       <div class="rd-endbox"></div>
@@ -598,7 +598,7 @@
     syncTrackBtns(el);
   }
 
-  // 本文單字：依等級排序的內容詞（去重），每個可加入不會清單；歌曲也共用
+  // 本文單字依等級排序去重，閱讀與影音共用同一套字卡。
   const VPOS = /^(n|v|i|na|adv|exp|pron|int|conj|pre|unk|suf)$/;
   const LVR = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
   function vocabList(tokenRows, texts, title, source, max, all) {   // all：連自己程度以下的字也列（歌曲「單字文法」）
@@ -628,14 +628,41 @@
     if (!L.length) return toast('這裡沒有可以背的單字');
     App.go('act', { title: '背單字', steps: Learn.memSteps('text', L, { sig: back ? JSON.stringify(back.params || {}) : '', quiz: L.length >= 4, params: { pool: L } }), back });
   }
+  // 閱讀與影音的批次收藏只存有釋義的單字，不代替作答、也不改變複習日期。
+  function saveWords(items) {
+    const n=Learn.saveCards(items);
+    WordCards.sync();
+    const missing=items.some(it=>!it.zh||it.zh==='（自填）');
+    toast(n?`已存 ${n} 張單字卡`+(missing?'，未填中文的字可另外選取。':''):missing?'未填中文的字可以點開後再存。':'這些單字已經存過了。',n?'ok':'');
+  }
+  function termButton(item) {
+    return `<button type="button" data-reader-term="${esc(item.id)}" lang="ja"><b>${JPText.ruby(item.jp,item.kana)}</b></button>`;
+  }
+  function bindTerms(box,items,lines) {
+    const words=new Map(items.map(it=>[it.id,it]));
+    box.querySelectorAll('[data-reader-term]').forEach(b=>{
+      b.onclick=()=>{
+        const item=words.get(b.dataset.readerTerm);
+        if(!item)return;
+        const row=b.closest('.sf-g[data-l]');
+        const line=row&&lines?.[+row.dataset.l];
+        const data={...item,zh:item.zh==='（自填）'?'':item.zh};
+        if(line?.jp){
+          data.ex=line.jp;data.exz=line.zh||'';
+          if(data.exw&&!data.ex.includes(data.exw))delete data.exw;
+        }
+        WordCards.show(data);
+      };
+    });
+  }
   function vocabHTML(voc, label) {
     const { list, items } = voc;
     return `<section class="rd-sec">
-        <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? `<button type="button" class="btn sm primary" data-study>背 ${Math.min(6, list.length)} 張</button><button type="button" class="btn sm" data-all="v">全部加入</button>` : ''}</div>
+        <div class="rd-sech"><h3>📚 ${label || '本文單字'} <small class="muted">${list.length}</small></h3>${list.length ? `<button type="button" class="btn sm primary" data-study>背 ${Math.min(6, list.length)} 張</button><button type="button" class="btn sm" data-all="v">存成字卡</button>` : ''}</div>
         ${list.length ? list.map((v, k) => `<div class="rd-li">${Learn.bar(v.lv, items[k].id)}
-          <div class="rd-lih"><b lang="ja">${JPText.ruby(v.base, v.kana)}</b>${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
+          <div class="rd-lih">${termButton(items[k])}${v.n > 1 ? `<small class="muted">出現 ${v.n} 次</small>` : ''}<button type="button" class="rd-say" data-sp="${esc(v.base)}" aria-label="朗讀">🔊</button></div>
           ${pref().r && v.romaji ? `<div class="rd-lik">${esc(v.romaji)}</div>` : ''}
-          <div>${esc(v.zh || '（字典沒有，加入後可自填）')}</div>
+          <div>${esc(v.zh || '（點加入字卡，自己填入中文）')}</div>
           ${window.Loan && Loan.label(v.base, 1) ? `<div class="rd-loan">${esc(Loan.label(v.base, 1))}</div>` : ''}
           ${App.trackBtn(items[k], true)}</div>`).join('') : '<p class="muted rd-tip">沒有找到可列出的單字。</p>'}
       </section>`;
@@ -656,7 +683,7 @@
     S.vItems = voc.items;
     box.innerHTML = vocabHTML(voc) + `
       <section class="rd-sec">
-        <div class="rd-sech"><h3>🧩 本文片語 <small class="muted">${phr.length}</small></h3>${phr.length ? '<button type="button" class="btn sm" data-all="p">全部加入</button>' : ''}</div>
+        <div class="rd-sech"><h3>🧩 本文片語 <small class="muted">${phr.length}</small></h3></div>
         ${phr.length ? phr.map((p, k) => `<div class="rd-li">
           <div class="rd-lih"><b lang="ja">${App.ruby(p.jp, p.kana)}</b><button type="button" class="rd-say" data-sp="${esc(p.jp)}" aria-label="朗讀">🔊</button></div>
           ${p.romaji && pref().r ? `<div class="rd-lik">${esc(p.romaji)}</div>` : ''}
@@ -665,7 +692,7 @@
           ${App.trackBtn(S.pItems[k], true)}</div>`).join('') : '<p class="muted rd-tip">這篇沒有找到常用片語。</p>'}
       </section>
       <section class="rd-sec">
-        <div class="rd-sech"><h3>📐 本文文法 <small class="muted">${gram.length}</small></h3>${gram.length ? '<button type="button" class="btn sm" data-all="g">全部加入</button>' : ''}</div>
+        <div class="rd-sech"><h3>📐 本文文法 <small class="muted">${gram.length}</small></h3>${gram.length ? '<button type="button" class="btn sm" data-all="g">複習這些文法</button>' : ''}</div>
         ${gram.length ? gram.map((g, k) => `<div class="rd-li">${Learn.bar(g.lv, S.gItems[k].id)}
           <div class="rd-lih"><b lang="ja">${esc(g.pat)}</b>${g.count > 1 ? `<small class="muted">出現 ${g.count} 次</small>` : ''}</div>
           <div>${esc(g.zh)}</div>
@@ -674,10 +701,15 @@
           ${g.ex && g.ex[0] ? `<div class="muted rd-small" lang="ja">例：${esc(g.ex[0])}　${esc(g.ex[1] || '')}</div>` : ''}
           ${App.trackBtn(S.gItems[k], true)}</div>`).join('') : '<p class="muted rd-tip">這篇沒有找到可列出的文法。</p>'}
       </section>`;
+    bindTerms(box,voc.items);
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
     const sb = box.querySelector('[data-study]'); if (sb) sb.onclick = () => study(S.vItems, { route: 'read-article', params: S.A.daily ? { daily: S.A.id } : { doc: String(S.A.id).replace(/^doc:/, '') }, label: '回文章' });
     box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => {
-      const items = b.dataset.all === 'g' ? S.gItems : b.dataset.all === 'v' ? S.vItems : S.pItems;
+      if(b.dataset.all==='v'){
+        saveWords(S.vItems);
+        return;
+      }
+      const items = S.gItems;
       let n = 0; items.forEach(it => { if (!Tracker.has(it.id) && Tracker.add(it, true)) n++; });
       syncTrackBtns(el);
       toast(n ? `📌 已加入 ${n} 筆到複習` : '都已經在複習裡了', n ? 'ok' : '');
@@ -731,5 +763,5 @@
     } catch (e) { return false; }
   }
 
-  window.Reader = { sectTabs, bindSect, tokensHTML, wordCard, syncTrackBtns, vocabList, vocabHTML, study, parseFuri, applyFuri, lvBadge, pref, setPref, saveDoc, readShare, todayDone };
+  window.Reader = { sectTabs, bindSect, tokensHTML, wordCard, syncTrackBtns, vocabList, vocabHTML, saveWords, termButton, bindTerms, study, parseFuri, applyFuri, lvBadge, pref, setPref, saveDoc, readShare, todayDone };
 })();

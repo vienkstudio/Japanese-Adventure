@@ -48,6 +48,9 @@
 .play-finish{text-align:center;background:var(--easy-paper);border:1px solid var(--easy-line);border-radius:22px;padding:22px 16px;margin:12px 0}
 .play-finish p{margin:6px 0 14px;line-height:1.6}
 .play-finish .chain-word:not(.btn){font-size:1.8rem;line-height:1.9;overflow-wrap:anywhere;font-weight:650;max-width:100%}
+.chain-found{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.chain-found .chain-word{text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1px}
+.play-finish #chain-repeat{display:inline-flex;gap:5px;align-items:center;background:var(--study-soft);color:var(--study-ink);padding:6px 10px;min-height:46px;border-radius:12px;font-weight:600}
 .chain-list{margin:12px 0 16px}
 .chain-list button:not(.btn){width:100%;border-bottom:1px solid var(--easy-line);padding:12px 0;font-size:var(--t-body);justify-content:space-between}
 .chain-list [lang=ja]{flex:1;min-width:0;overflow-wrap:anywhere;font-size:1.12rem;line-height:1.85}
@@ -89,26 +92,32 @@
 .counter .ct-zh{display:block;line-height:1.6;color:var(--easy-ink);margin-top:4px;overflow-wrap:anywhere}
 .ct-voice{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:center;margin:2px 0 6px}
 .ct-voice button:not(.btn),#counter-undo{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:var(--t-body);text-decoration:underline;text-underline-offset:4px}
+.ct-help{margin:0 0 9px;font-size:var(--t-cap);color:var(--easy-ink);line-height:1.6}
 .counter-choices{display:grid;gap:12px}
-.counter-choices>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px}
-.counter-choices [data-reply]:not(.btn){text-align:left;padding:12px 14px;border:2px solid var(--easy-line);border-radius:16px;background:var(--card)}
-@media(hover:hover){.counter-choices [data-reply]:hover{border-color:var(--text)}}
-.counter-choices [data-reply]:focus-visible{border-color:var(--text)}
-.counter-choices [data-listen]:not(.btn){display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;min-width:54px;border-radius:16px;background:var(--chip);font-size:var(--t-cap)}
-.counter-choices [data-reply]:active,.counter-choices [data-listen]:active{background:var(--easy-line)}
+.counter-choices>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  border:1px solid var(--easy-line);background:var(--easy-paper);border-radius:16px;
+  padding:8px 12px;gap:6px 10px}
+.ct-answer{grid-column:1/-1;text-align:start;min-width:0}
+#main .counter-choices [data-listen]:not(.btn),#main .ct-review [data-replay]:not(.btn){
+  min-width:52px;min-height:44px;display:inline-flex;gap:5px;align-items:center;justify-content:center;
+  font:inherit;color:var(--text);background:var(--easy-wash);padding:6px 12px;border:0;border-radius:12px;cursor:pointer;width:fit-content
+}
+#main .counter-choices [data-reply]:not(.btn){
+  color:var(--study-on);background:var(--study-action);font:inherit;font-weight:650;
+  padding:9px 18px;border:0;border-radius:12px;cursor:pointer;line-height:1.5;min-height:44px
+}
+#main .counter-choices [data-reply]:active{filter:brightness(.86)}
 #counter-undo{margin-top:10px}
-.ct-review{display:flex;flex-direction:column;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--easy-line)}
-.ct-review [data-replay]{display:flex;align-items:center;text-align:left;gap:12px;width:100%}
+.ct-review{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--easy-line)}
 .ct-review b{font-size:var(--t-cap)}
-.ct-review .track-btn:not(.btn){align-self:end;text-decoration:underline;font-size:var(--t-cap)}
 .counter .easy-more{margin:10px 0 14px}
 @media(max-width:370px){
   .counter-menu [data-shop]:not(.btn){gap:10px}
   .counter-menu [data-shop]>svg:not(.ico){width:40px;height:44px}
   .counter .ss-in{grid-template-columns:54px minmax(0,1fr);gap:0;padding:8px 8px 0 0}
   .counter .ss-tag{display:none}
-  .counter .ss-b,.counter-choices [data-reply]:not(.btn){padding:10px}
-  .counter-choices [data-listen]:not(.btn){min-width:46px}
+  .counter .ss-b{padding:10px}
+  .counter-choices>div{padding:7px 9px}
   .ct-voice{gap:0 4px}
   .ct-voice button:not(.btn){padding:6px 3px}
 }

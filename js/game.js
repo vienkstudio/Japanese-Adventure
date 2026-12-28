@@ -1,6 +1,6 @@
 /* =========================================================
    日語冒險 — 遊戲感模組 game.js
-   音效（WebAudio 合成，免音檔）、震動、特效、每日任務、角色頭像
+   音效（WebAudio 合成，免音檔）、震動、特效、每日任務
    透過觀察 DOM 自動套用到所有模組：.choice.ok/.ng、結果彈窗、升級、XP 提示
    ========================================================= */
 (function () {
@@ -124,17 +124,6 @@
     } else App.save();
   }
 
-  /* ---------------- 頭像 ---------------- */
-  const AVATARS = [['🧳', 1], ['🐱', 1], ['🐶', 1], ['🥷', 2], ['🧙', 3], ['🦊', 4], ['🐼', 5], ['🤖', 6], ['🧑‍🚀', 7], ['🐉', 8], ['🦄', 10], ['👑', 12]];
-  function avatar() { return App.state.avatar || '🧳'; }
-  function pickAvatar(cb) {
-    const lv = App.level;
-    const close = App.modal(`<h2>選擇你的角色</h2><p class="muted">升級解鎖更多角色；每站第一次通過會掉落 🎁 限定頭像</p>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${AVATARS.concat((App.state.avatarsOwned || []).map(e => [e, 0])).map(([e, l]) =>
-        `<button class="btn g-av" data-e="${e}" ${lv < l ? 'disabled' : ''} style="font-size:2em;flex-direction:column;min-height:72px;${avatar() === e ? 'box-shadow:0 0 0 3px var(--purple)' : ''}">${e}<small style="font-size:.4em">${lv < l ? '🔒Lv.' + l : l ? 'Lv.' + l : '🎁'}</small></button>`).join('')}</div>`,
-      [{ label: '關閉' }]);
-    document.querySelectorAll('.g-av').forEach(b => b.onclick = () => { App.state.avatar = b.dataset.e; App.save(); sfx('coin'); close(); cb && cb(); });
-  }
 
   /* ---------------- 自動套用：觀察 DOM ---------------- */
   function onChoices(okEls, ngEls) {
@@ -245,6 +234,6 @@
     sfx, vibrate, floatText, burst, confetti, shake, fly, reduced,
     sfxOn: () => sfxOn,
     toggleSfx() { sfxOn = !sfxOn; App.store.set(SFX_KEY, sfxOn ? '1' : '0'); if (sfxOn) sfx('coin'); },
-    DAILY, daily, bump, prog, avatar, pickAvatar, AVATARS
+    DAILY, daily, bump, prog
   };
 })();

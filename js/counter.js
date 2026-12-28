@@ -2,7 +2,10 @@
 (function () {
   'use strict';
   const C = window.CounterTalk, esc = App.esc;
-  const phrase = l => `<span lang="ja">${App.ruby(l.jp,l.kana)}</span><span class="ct-zh">${esc(l.zh)}</span>`;
+  const phrase = (l,src) => `${WordCards.line(l,src||'店員對話')}<span class="ct-zh">${esc(l.zh)}</span>`;
+  const replay = (l,i,name,src) => `<div class="ct-review">
+    <div><b>${esc(name)}</b>${phrase(l,src)}</div>
+    <button type="button" data-replay="${i}" aria-label="聽${esc(l.zh)}">${App.ico('speaker')}聽</button></div>`;
   const listen = (l, slow = false) => App.speak(l.jp, slow ? .62 : .9);
   const icon = { cafe:'cup', eat:'bowl', hotel:'room', konbini:'shop', station:'train', shop:'shop' };
   const object = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -31,17 +34,16 @@
     const all = [];
     const section = (g,i) => `<details class="easy-more" ${!i ? 'open' : ''}>
       <summary>${esc(g.title)}<span>${g.lines.length} 句</span></summary>
-      ${g.lines.map(l => `<div class="ct-review">
-        <button type="button" data-replay="${all.push(l)-1}">${App.ico('speaker')}<span>${phrase(l)}</span></button>
-        ${App.trackBtn(App.wordItem(l,g.title,'phrase'),true)}</div>`).join('')}
+      ${g.lines.map(l=>replay(l,all.push(l)-1,'',g.title)).join('')}
       ${g.id ? `<button type="button" class="btn block" data-practice="${g.id}">再練這段對話</button>` : ''}
     </details>`;
     root.innerHTML = `<section class="counter-book"><h1>我說過的話</h1><p class="ac-voice" hidden role="status"></p>
-      <p class="easy-hint">${groups.length ? '點一句再聽一次。想多練幾次，就按「加入複習」。' : '先選一段對話練習。完成之後，你說的句子會留在這裡。'}</p>
+      <p class="easy-hint">${groups.length ? '點日文選單字，按「聽」重聽整句。' : '先選一段對話練習。完成之後，你說的句子會留在這裡。'}</p>
       ${groups.map(section).join('')}
       ${shop && place && place.s === shop ? '<button type="button" class="btn primary block" data-revisit>再去這家店</button>' : ''}
       <button type="button" class="btn block" id="book-more">選一段對話</button></section>`;
     root.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => listen(all[+b.dataset.replay]));
+    WordCards.bind(root);
     root.querySelectorAll('[data-practice]').forEach(b => b.onclick = () => App.go('counter',{id:b.dataset.practice}));
     const jump = root.querySelector('[data-revisit]');
     if (jump) jump.onclick = () => App.go('play',{ r:place.r, d:place.d, s:shop });
@@ -87,7 +89,7 @@
       <progress max="3" value="${answers.length}" aria-label="已回答 ${answers.length} 句"></progress></div>`;
     const board = l => ShopScene.html({
       bg:ShopScene.bgFor(id), seed:'counter_'+id, npc:{who:l.who},
-      talk:`<div class="ss-b"><div class="ct-line">${phrase(l)}</div></div>`
+      talk:`<div class="ss-b"><div class="ct-line">${phrase(l,l.title)}</div></div>`
     }) + `<div class="ct-voice">
       <button type="button" id="counter-say">${App.ico('speaker')}聽${esc(l.who)}說</button>
       <button type="button" id="counter-slow">慢慢聽</button>
@@ -106,13 +108,11 @@
         <h1 tabindex="-1">${esc(l.title)}對話完成！</h1>
         ${board(l)}
         ${window.Partner?.ribbon() || ''}
-        <details class="counter-history easy-more"><summary>複習剛才的對話</summary>
-          ${rows.map((line,i) => `<div class="ct-review">
-            <button type="button" data-replay="${i}">${App.ico('speaker')}<span><b>${i%2 ? '你' : esc(l.who)}</b>${phrase(line)}</span></button>
-            ${App.trackBtn(App.wordItem(line,l.title,'phrase'),true)}
-          </div>`).join('')}
-        </details>
+      <details class="counter-history easy-more"><summary>回看對話，點單字加字卡</summary>
+        ${rows.map((line,i)=>replay(line,i,i%2?'你':l.who,l.title)).join('')}
+      </details>
         ${fromToday ? '<button type="button" class="btn primary block" id="counter-return">回今天的練習</button>' : ''}
+        ${!fromToday&&App.state.lessons?.live?.id==='tr-'+l.id?window.NAV?.resume?.()||'':''}
         <button type="button" class="btn ${fromToday?'':'primary '}block" id="counter-again">再說一次，換個回答</button>
         <button type="button" class="btn block" id="counter-other">換個情境</button>
       </div>`;
@@ -120,11 +120,13 @@
     function prompt(l) {
       return `<h1 tabindex="-1">${esc(l.title)}${answers.length ? '' : `<small>${esc(l.task)}</small>`}</h1>
         ${progress()}${board(l)}
-        <h2>你想怎麼回答？</h2>
-        <div class="counter-choices">${l.choices.map((line,i) => `<div>
-          <button type="button" data-reply="${i}">${phrase(line)}</button>
-          <button type="button" data-listen="${i}" aria-label="聽「${esc(line.zh)}」的日文">${App.ico('speaker')}聽</button>
-        </div>`).join('')}</div>
+      <h2>你想怎麼回答？</h2>
+      <p class="ct-help">點日文查單字，按「說這句」回答。</p>
+      <div class="counter-choices">${l.choices.map((line,i)=>`<div>
+        <div class="ct-answer">${phrase(line,l.title)}</div>
+        <button type="button" data-listen="${i}" aria-label="聽「${esc(line.zh)}」的日文">${App.ico('speaker')}聽</button>
+        <button type="button" data-reply="${i}" aria-label="說這句，${esc(line.zh)}">說這句</button>
+      </div>`).join('')}</div>
         ${answers.length ? '<button type="button" id="counter-undo">回上一句</button>' : ''}`;
     }
 
@@ -144,6 +146,7 @@
     function paint() {
       const l = C.at(id,answers), rows = history();
       root.innerHTML = l.done ? result(l,rows) : prompt(l);
+      WordCards.bind(root);
       window.scrollTo(0,0);
       $('h1').focus({preventScroll:true});
       $('#counter-say').onclick = () => listen(l);

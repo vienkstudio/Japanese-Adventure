@@ -1,0 +1,148 @@
+/* 課表和教室。主要動作跟著教材排，不蓋住例句與字卡。 */
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--study-ink:#92e5cf;--study-soft:#143631;--study-action:#9fe9d4;--study-on:#0d2b28}
+}
+#main .ls-lead,#main .ls-room{color:var(--text);text-align:left;font-size:1.04rem;line-height:1.65;overflow-wrap:anywhere;min-width:0}
+#main .ls-lead{margin:14px 0 20px}
+#main .ls-level{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px}
+#main .ls-level button:not(.btn){min-width:0;min-height:46px;padding:3px;background:var(--easy-wash);border:1px solid transparent;font:inherit;font-size:1rem;border-radius:10px;font-weight:650;color:var(--text)}
+#main .ls-level button:not(.btn)[aria-current]{background:var(--study-soft);color:var(--study-ink);box-shadow:inset 0 0 0 1.5px currentColor}
+#main .ls-room #ls-script{margin-top:6px;min-height:48px;color:var(--study-ink);background:var(--study-soft)}
+#main .ls-plan{
+  position:relative;background:var(--study-soft);padding:18px 20px;border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--study-action) 13%,transparent)
+}
+#main .ls-lead .ls-plan h2,#main .ls-room h1,#main .ls-room h2{margin:0;color:inherit;font-weight:750;letter-spacing:.012em;line-height:1.45}
+#main .ls-plan h2{font-size:1.44em;margin-top:8px!important}
+#main .ls-plan p{color:var(--text);margin:5px 0 15px;line-height:1.6;font-size:1em}
+#main .ls-kicker,#main .ls-progress,#main .ls-top,#main .ls-short,#main .ls-step,#main .ls-eg{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap
+}
+#main .ls-kicker{color:var(--study-ink);font-size:.92em;font-weight:700}
+#main .ls-lead .btn,#main .ls-room .btn{min-height:48px;line-height:1.45;white-space:normal;padding:11px 16px;font-weight:700;font-size:1em;border-radius:14px;max-width:100%}
+#main .ls-room .btn.primary,#main .ls-lead .btn.primary{
+  background:var(--study-action);color:var(--study-on);border-color:transparent;min-height:54px;font-size:1.08em
+}
+#main .ls-room .btn:not(.primary){background:var(--chip);color:var(--text)}
+#main .ls-room button:focus-visible,#main .ls-lead button:focus-visible,#main .ls-room summary:focus-visible,#main .ls-lead summary:focus-visible{outline:3px solid var(--study-action);outline-offset:2px}
+#main .ls-pick,#main .ls-hint{border-bottom:1px solid var(--line2);padding:0 3px}
+#main .ls-pick summary,#main .ls-hint summary{cursor:pointer;font-weight:650;min-height:48px;line-height:1.5;padding:13px 1px;font-size:.99em}
+#main .ls-pick summary span{float:right;font-weight:500;color:var(--muted)}
+#main .ls-choices button{display:flex;align-items:center;gap:9px;text-align:left;width:100%;padding:10px 0;color:var(--text);min-height:56px;font-size:1em;border-top:1px solid var(--line)}
+#main .ls-choices button b{flex:1;line-height:1.5}
+#main .ls-choices button span{min-width:2ch;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+#main .ls-choices button small{font-size:.9em;color:var(--study-ink)}
+#main .ls-choices [data-ls-more]{justify-content:center;color:var(--study-ink);font-weight:700}
+#main .ls-room{max-width:700px;margin:0 auto;padding-bottom:24px}
+#main .ls-room p{font-size:1em;margin:7px 0;line-height:1.64;color:inherit}
+#main .ls-room .ls-top{flex-wrap:nowrap;gap:10px}
+#main .ls-room .ls-top h1{font-size:1.08em}
+#main .ls-room .ls-top button{flex:none;font-size:.95em;padding-inline:12px}
+#main .ls-room .ls-progress{margin:9px 0 15px;gap:14px;font-size:.94em;font-weight:650;color:var(--study-ink)}
+#main .ls-progress progress{display:block;border:0;appearance:none;height:8px;flex:1;width:auto;min-width:45px;border-radius:20px;overflow:hidden;background:var(--line);accent-color:var(--study-action)}
+#main .ls-progress progress::-webkit-progress-bar{background:var(--line)}
+#main .ls-progress progress::-webkit-progress-value{background:var(--study-action);border-radius:20px}
+#main .ls-progress progress::-moz-progress-bar{background:var(--study-action)}
+#main .ls-room .ls-term{font-size:1.72em;font-weight:680;line-height:1.55;margin:6px 0;letter-spacing:.01em;overflow-wrap:anywhere}
+#main .ls-room .ls-term.ls-gap,#main .ls-room .ls-term:has(.wc-line){font-size:1.32em}
+#main .ls-room .ls-teach,#main .ls-room .ls-check{outline:none}
+#main .ls-room .ls-check .ls-gap{padding:12px 14px;background:var(--study-soft);border-radius:14px;font-weight:600;line-height:1.7}
+#main .ls-room .ls-pair{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));padding:11px 0 15px;border-radius:18px;background:var(--study-soft);font-size:1em;font-weight:700;text-align:center;align-items:center}
+#main .ls-pair div+div{border-left:1px solid color-mix(in srgb,var(--study-ink) 24%,transparent)}
+#main .ls-pair span{display:block;font-size:.95em;color:var(--study-ink);line-height:1.6}
+#main .ls-pair b{display:block;font-weight:500;font-size:clamp(54px,16vw,4.9em);line-height:1.32;letter-spacing:0}
+#main .ls-audio{text-align:center}
+#main .ls-room .ls-listen{min-height:44px;color:var(--study-ink);font-weight:700;display:inline-flex;justify-content:center;align-items:center;gap:7px;background:transparent;padding:6px 4px}
+#main .ls-room .ls-listen svg{width:1.13em;height:1.13em}
+#main .ls-room .ls-coach{margin:7px 0 10px}
+#main .ls-room .ls-hint{font-size:.94em;color:var(--text)}
+#main .ls-room .ls-meaning{font-weight:700;font-size:1.18em}
+#main .ls-room .ls-note{font-size:.94em;color:var(--muted)}
+#main .ls-room .ls-example:not(:empty),#main .ls-room .ls-prompt{margin:13px 0;padding:6px 15px 9px;border-radius:14px;background:var(--chip)}
+#main .ls-room .ls-example p,#main .ls-room .ls-prompt p{margin:2px 0}
+#main .ls-room .ls-example p[lang],#main .ls-room .ls-prompt p[lang]{font-size:1.2em}
+#main .ls-room .ls-eg{border-top:1px solid var(--line);padding:7px 0 2px}
+#main .ls-room [data-ls-example],#main .ls-room [data-ls-item]{min-height:46px;text-align:left;color:var(--text);font:inherit}
+#main .ls-room [data-ls-example] span,#main .ls-room [data-ls-item]{text-decoration:underline;text-decoration-color:var(--study-ink);text-underline-offset:.23em;text-decoration-thickness:1.3px}
+#main .ls-room [data-ls-example] span{font-size:1.38em;margin-right:.55em}
+#main .ls-room [data-ls-example] strong{color:var(--study-ink)}
+#main .ls-room .ls-short,#main .ls-room .ls-step{margin-top:14px;flex-wrap:nowrap}
+#main .ls-room .ls-step .btn.primary{flex:1}
+#main .ls-room .ls-short .btn{flex:1;padding-inline:6px;font-size:.97em}
+#main .ls-room h2{font-size:1.28em}
+#main .ls-options{display:grid;gap:10px;margin:16px 0}
+#main .ls-options button{
+  display:block;color:var(--text);background:var(--card);font-size:1.1em;min-height:62px;line-height:1.6;padding:12px;
+  border:1.5px solid var(--line2);border-radius:14px;text-align:left;font-weight:600;overflow-wrap:anywhere
+}
+#main .ls-kana-opt{grid-template-columns:repeat(3,minmax(0,1fr))}
+#main .ls-kana-opt button{font-weight:550;font-size:clamp(1.5em,8vw,2.2em);text-align:center;padding:14px 0}
+#main .ls-options button.right,#main .ls-options button.wrong{opacity:1}
+#main .ls-options button.right,#main .ls-room .ls-yes{color:var(--study-ink);background:var(--study-soft);border-color:var(--study-ink)}
+#main .ls-options button.wrong,#main .ls-room .ls-no{background:var(--err-t);border-color:var(--err)}
+#main .ls-room .ls-no,#main .ls-room .ls-yes{padding:13px 16px;border-radius:14px;margin-bottom:12px;outline:0}
+#main .ls-room .ls-no p,#main .ls-room .ls-yes p{margin:3px 0}
+#main .ls-end h1{font-size:1.55em;margin-top:12px}
+#main .ls-end .ls-score{font-size:1.5em;color:var(--study-ink);font-weight:800}
+#main .ls-end>.btn{margin-top:14px}
+#main .ls-recap{background:var(--study-soft);border-radius:15px;padding:14px;margin:12px 0}
+@media(min-width:700px){
+ #main .ls-plan{padding:24px 28px}
+ #main .ls-room .ls-pair{padding:22px 0}
+ #main .ls-lead .ls-plan .btn{max-width:420px}
+}
+@media(max-width:360px){
+ #main .ls-plan{padding:13px 15px}
+ #main .ls-room .ls-pair b{font-size:14vw}
+ #main .ls-room .ls-kana-opt button{font-size:1.52em}
+ #main .ls-room .ls-top h1{font-size:1em}
+}
+
+/* 不沿用瀏覽器的凸框小按鈕。手機保留右上求助，課堂下緣給目前的下一步。 */
+#main .ls-room button:not(.btn,.track-btn),#main .ls-lead button:not(.btn){font-family:inherit;cursor:pointer}
+#main .ls-room :is([data-ls-example],[data-ls-item]),#main .ls-choices button{border:0;background:transparent;padding:4px 0}
+#main .ls-room .ls-listen{font-size:1rem;border:0;border-radius:13px;background:var(--study-soft);padding:8px 12px;line-height:1.4}
+#main .ls-room .ls-audio .ls-listen{font-size:1.05em;background:transparent}
+#main .ls-choices button{padding:12px 4px;border-bottom:1px solid var(--line2)}
+#main .ls-room .ls-top h1{flex:1;line-height:1.44}
+#main .ls-room .ls-top small{display:block;color:var(--muted);font-size:.87em;font-weight:600}
+#main .ls-room .ls-term[data-double] b{font-size:clamp(36px,13vw,3.8em)}
+#main .ls-room .ls-step{position:sticky;z-index:5;bottom:0;background:var(--bg);padding:8px 0 calc(8px + var(--safeB,0px));margin-top:8px}
+#main .ls-room .ls-short{margin-top:4px}
+#main .ls-room button:not(:disabled):active{filter:brightness(.9)}
+@media(max-width:1023px){
+  body:has(.ls-room) #top #nav{display:none}
+  body:has(.ls-room) #main{padding-bottom:calc(10px + var(--safeB))}
+  #main .ls-room .ls-top small{font-size:.8em}
+  #main .ls-room .ls-top .btn{min-height:46px;font-size:1rem}
+}
+@media(max-height:680px){
+  #main .ls-room .ls-pair{padding:8px 0}
+  #main .ls-room .ls-progress{margin:5px 0 10px}
+}
+#main .kt-st{scroll-margin:78px 0 106px;padding:12px 5px;display:block}
+#main .kt-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center;margin-top:8px}
+#main .kt-actions button{flex:1 1 auto;padding:9px 11px;font-size:1rem;font-weight:650;min-height:46px;border-radius:12px;white-space:normal}
+
+/* 本課配對。兩欄可先點任一邊，完成後改顯示可點字的複習列。 */
+#main .ls-room .ls-practice{display:flex;gap:10px;margin:9px 0 2px}
+#main .ls-room .ls-practice button{padding:7px 5px;min-height:47px;flex:1;line-height:1.45;color:var(--study-ink);font-weight:650;text-underline-offset:4px;text-decoration:underline;font-size:.98em}
+#main .ls-match .ls-kicker{margin-bottom:12px;gap:10px}
+#main .ls-room.ls-match h1{font-size:1.45em}
+#main .ls-match .ls-m-count{white-space:nowrap}
+#main .ls-match .ls-m-note{padding:10px 12px;background:var(--study-soft);color:var(--study-ink);border-radius:12px;font-weight:650;margin:14px 0;line-height:1.6}
+#main .ls-match .ls-pairs:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+#main .ls-match .ls-pairs strong{font-size:1rem;text-align:center;color:var(--easy-ink)}
+#main .ls-match .ls-pairs button:not(.btn){position:relative;display:flex;align-items:center;justify-content:center;background:var(--easy-paper);border:1.5px solid var(--easy-line);border-radius:16px;min-height:76px;padding:12px 8px;color:var(--text);line-height:1.65;font-weight:600;font-size:1.06em;overflow-wrap:anywhere}
+#main .ls-match .ls-m-kana button:not(.btn){font-size:clamp(32px,11vw,46px);padding:5px 4px}
+#main .ls-match .ls-pairs button[aria-pressed=true]{color:var(--study-on);background:var(--study-action);border-color:var(--study-action)}
+#main .ls-match .ls-pairs button.ls-hit{background:var(--study-soft);color:var(--study-ink);border:1px dashed currentColor;opacity:1}
+#main .ls-match .ls-hit::after{content:'✓';position:absolute;top:0;right:7px;font:bold 15px/1.3 sans-serif}
+#main .ls-match #lm-back{margin-top:12px}
+#main .ls-m-recap{margin-top:22px}
+#main .ls-m-recap div{border-bottom:1px solid var(--easy-line);padding:9px 0}
+#main .ls-m-recap button[data-lm-word]{color:var(--study-ink);font-size:1.3em;line-height:1.65;font-weight:650;min-height:46px;text-decoration:underline;text-underline-offset:5px}
+#main .ls-m-recap p{margin:3px 0}
+#main .ls-room .ls-context-question{background:var(--study-soft);border-radius:14px;padding:10px 14px}
+#main .ls-context-question p{font-size:1.28em;margin:5px 0;line-height:1.72;overflow-wrap:anywhere}
+#main .ls-context-question strong,#main .ls-room .wc-line .wc-focus{font-weight:750;color:var(--study-ink);text-decoration-line:underline;text-underline-offset:.2em;text-decoration-thickness:2px}

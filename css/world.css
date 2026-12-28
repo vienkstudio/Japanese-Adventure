@@ -283,8 +283,13 @@ button.wd-title{background:none;border:0;padding:0;font:inherit;color:inherit;te
 .wd-card .wd-sign.mini,.wd-sign.mini{height:22px;min-height:0;width:auto;max-width:110px;margin:0;padding:0;box-shadow:none}
 .wd-face.pt{background:var(--chip);overflow:hidden}.wd-face.pt .wd-pt{width:100%;height:100%}
 /* 店內首頁面板 */
-.wd-quick{display:flex;align-items:center;gap:10px;width:100%;border:none;border-radius:14px;background:var(--acc-t);color:var(--text);font:inherit;min-height:52px;padding:6px 12px;margin:8px 0;cursor:pointer;text-align:left}
-.wd-quick>span:first-child{font-size:1.3em}.wd-quick small{display:block;color:var(--text);font-size:var(--fs-xs,.75em)}.wd-quick b{font-size:1.05em}
+.wd-quick{background:var(--acc-t);color:var(--text);border-radius:14px;padding:9px 12px;margin:6px 0 9px;text-align:left}
+.wd-quick-actions{display:grid;grid-template-columns:minmax(44px,.6fr) 1.32fr 1.1fr;gap:6px;align-items:stretch;margin-top:8px}
+.wd-quick-actions .btn{min-width:0;min-height:46px;line-height:1.35;padding:4px 2px;margin:0;font-size:1rem}
+.wd-quick-actions .btn:not(.primary){background:var(--card,var(--bg));color:var(--text)}
+.wd-recall{margin:10px 0}
+.wd-recall>small{display:block;font-weight:700;margin-bottom:4px}
+.wd-quick small{display:block;color:var(--text);font-size:var(--fs-xs,.75em)}.wd-quick b{font-size:1.05em}
 .wd-big{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:8px 0}
 .wd-big button{display:flex;flex-direction:column;align-items:center;gap:2px;border:none;border-radius:16px;background:var(--chip);color:var(--text);font:inherit;min-height:84px;padding:8px 4px;cursor:pointer;text-align:center}
 .wd-big button:first-child{background:var(--pri);color:var(--on-pri)}

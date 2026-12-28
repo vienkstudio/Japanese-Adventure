@@ -98,7 +98,7 @@
     fun: ['歌詞新手', '跟唱入門', '歌詞解讀者', '字幕挑戰者', '新聞初讀者', '卡拉 OK 常客', '動漫通', '歌詞翻譯者', '新聞讀者', 'J-pop 達人', '日本文化通', '準日本人', '日語達人', '日語大師', '傳說歌手'],
     any: ['日語新手', '日語學習者', '每日練習者', '單字收集者', '句子練習生', '穩定進步中', '日語溝通者', '日語好手', '閱讀達人', '日語進階者', '日語高手', '日本通', '準日本人', '日語大師', '傳說學習者']
   };
-  const AVATAR_OF = { kana: '🌱', travel: '🧳', exam: '🎓', work: '💼', fun: '🎧', any: '🙂' };
+
   const KANA_SEION = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
   function titleKey() {
     const p = (S && S.profile) || {}, g = Array.isArray(p.goals) && p.goals[0];
@@ -109,15 +109,7 @@
     return TITLE_SETS[g] ? g : 'any';
   }
   const titles = () => TITLE_SETS[titleKey()];
-  // 預設頭像依目的（使用者自己挑過就不動）：S.avatarAuto 記錄自動給的那個
-  function syncAvatar() {
-    if (!S) return;
-    const want = AVATAR_OF[titleKey()] || '🙂';
-    if (!S.avatar || (S.avatarAuto && S.avatar === S.avatarAuto) || (!S.avatarAuto && S.avatar === '🧳' && want !== '🧳')) {
-      if (S.avatar !== want) { S.avatar = want; S.avatarAuto = want; }
-      else S.avatarAuto = want;
-    }
-  }
+
 
   function levelOf(xp) { let l = 1; for (let i = 1; i < LEVELS.length; i++) if (xp >= LEVELS[i]) l = i + 1; return l; }
 
@@ -798,7 +790,7 @@
     document.querySelectorAll('.modal-bg:not(.keep)').forEach(m => m.remove());
     LAYERS.splice(0).forEach(m => m.remove());
     if (GUARD) { const g = GUARD; GUARD = null; try { g.onDrop && g.onDrop(); } catch (e) { console.error(e); } }   // 換頁：進行中的活動以「未完成」結束，等待中的呼叫端不會卡住
-    try { syncAvatar(); } catch (e) { }
+
     const { name, params } = parseHash();
     const r = routes[name] || routes.home;
     const main = document.getElementById('main');
@@ -1007,7 +999,7 @@
     Object.assign(p, patch);
     if (patch.lv && !patch.assist && patch.lv !== was) p.assist = ASSIST_DEF[patch.lv] || p.assist;
     if (patch.lv) p.placed = true;
-    normProfile(p); syncOld(S); syncAvatar(); applyTheme(); save();
+    normProfile(p); syncOld(S); applyTheme(); save();
     document.dispatchEvent(new CustomEvent('profilechange', { detail: profile() }));
     return profile();
   }
@@ -1029,10 +1021,26 @@
   }
   // 延遲載入：先登記路由外殼，第一次進入時才依序載入 scripts，載完自動重畫
   const loadedJS = {};
+  // 先讓瀏覽器一起下載已確定會用到的同站腳本。仍由 loadScript 依相依順序執行，
+  // 其中一個資源失敗時，未執行的模組不會以半套相依狀態註冊。
+  const loadingHints = new Map();
+  function preloadScripts(list) {
+    if (typeof document==='undefined'||!document.head||typeof location==='undefined'||location.protocol==='file:') return;
+    for (const src of list) {
+      if (loadedJS[src]||loadingHints.has(src)||!/^([\w.-]+\/)*[\w.-]+\.js$/.test(src)) continue;
+      const hint=document.createElement('link');
+      hint.rel='preload';hint.as='script';hint.href=src;
+      hint.onerror=()=>{hint.remove();loadingHints.delete(src);};
+      loadingHints.set(src,hint);
+      document.head.appendChild(hint);
+    }
+  }
   function loadScript(src) {
     return loadedJS[src] || (loadedJS[src] = new Promise((res, rej) => {
       const s = document.createElement('script'); s.src = src;
-      s.onload = res; s.onerror = () => { delete loadedJS[src]; rej(new Error(src)); };
+      const clearHint = () => {loadingHints.get(src)?.remove();loadingHints.delete(src);};
+      s.onload = () => { clearHint(); res(); };
+      s.onerror = () => { clearHint(); delete loadedJS[src]; rej(new Error(src)); };
       document.head.appendChild(s);
     }));
   }
@@ -1100,23 +1108,38 @@
     importJSON(txt) { const arr = JSON.parse(txt); if (!Array.isArray(arr)) throw new Error('格式錯誤'); return LN() ? LN().importList(arr) : 0; }
   };
 
-  // 共用「＋不會清單」按鈕：trackBtn(item) 產生 HTML，點擊由事件代理處理
+  // 單字直接存卡，句子先選詞。只有文法或題型沿用原有的複習標記。
   const TB = new Map();
   function trackBtn(item, small) {
-    if (!item || !item.id) return '';
-    TB.set(item.id, item);
-    const on = Tracker.has(item.id);
-    return `<button type="button" class="track-btn${on ? ' on' : ''}${small ? ' sm' : ''}" data-track="${esc(item.id)}">${on ? '✓ 在複習中' : '＋ 加入複習'}</button>`;
+    if (!item?.id) return '';
+    TB.set(item.id,item);
+    const phrase=/^(p|phrase|sentence):/.test(item.id) || item.type==='phrase';
+    const card=!phrase && !/^(g|gram|cj):/.test(item.id) && item.type!=='grammar' && LN()?.cardId?.(item);
+    const on=card?!!LN().get(card)?.card:!phrase && Tracker.has(item.id);
+    const label=phrase?'選單字':card?(on?'✓ 已加入字卡':'＋ 加入字卡'):(on?'✓ 在複習中':'＋ 加入複習');
+    return `<button type="button" class="track-btn${on?' on':''}${small?' sm':''}" data-track="${esc(item.id)}"${phrase?' data-pick-word':card?` data-card-id="${esc(card)}"`:''}>${label}</button>`;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.track-btn[data-track]');
-    if (!b) return;
+  document.addEventListener('click', async e => {
+    const b=e.target.closest?.('.track-btn[data-track]');if(!b)return;
     e.stopPropagation();
-    const id = b.dataset.track;
+    const id=b.dataset.track,item=TB.get(id);
+    if(b.hasAttribute('data-pick-word') || b.dataset.cardId) {
+      if(!item)return;
+      if(b.dataset.cardId && item.zh && item.zh!=='（自填）' && LN().saveCard(item)){
+        for(const btn of document.querySelectorAll('[data-card-id]')) if(btn.dataset.cardId===b.dataset.cardId){
+          btn.classList.add('on');btn.textContent='✓ 已加入字卡';
+        }
+        toast('已加入我的字卡');return;
+      }
+      try{if(!window.WordCards)await loadScript('js/word-cards.js');}
+      catch{toast('無法載入單字，請檢查離線下載。');return;}
+      if(!b.isConnected)return;
+      return b.dataset.cardId ? WordCards.show({...item,zh:item.zh==='（自填）'?'':item.zh}) : WordCards.choose(item);
+    }
     if (Tracker.has(id)) { Tracker.remove(id); toast('已從複習移除'); }
-    else if (TB.get(id)) Tracker.add(TB.get(id));
-    const on = Tracker.has(id);
-    document.querySelectorAll('.track-btn[data-track]').forEach(x => { if (x.dataset.track === id) { x.classList.toggle('on', on); x.textContent = on ? '✓ 在複習中' : '＋ 加入複習'; } });
+    else if(item) Tracker.add(item);
+    const on=Tracker.has(id);
+    document.querySelectorAll('.track-btn[data-track]').forEach(x=>{if(x.dataset.track===id){x.classList.toggle('on',on);x.textContent=on?'✓ 在複習中':'＋ 加入複習';}});
   });
 
   // 單字備註（使用者自己寫；存 S.wnote，隨存檔與備份走；查詞句可搜尋備註內容）
@@ -1366,7 +1389,7 @@
     noteClear,
     loadState(o) { S = migrate(JSON.parse(JSON.stringify(o))); save(); if (CL.ref) cloudPush(); applyTheme(); render(); },
     ico, mascot, profile, setProfile, setTheme, applyTheme, vol, setVol, LV_IDS, LV_NAMES, LV_DESC, LV_HINT, PALETTES,
-    trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, stroke, strokeFold, idb: IDB,
+    trackBtn, noteBtn, Notes, WLists, trUrl, trLink, streakInfo, today: dayKey, backup, lazy, loadScript, preloadScripts, stroke, strokeFold, idb: IDB,
     addUnlock(fn) { unlockFns.push(fn); },
     store: { get: LS.get, del: LS.del, set(k, v) { if (k === 'jpq.mind.v1') { save(); return; } LS.set(k, v); } },   // 知識庫狀態已併入 App.state（learn、mind）
     onMigrate(fn) { MIGS.push(fn); let ch = false; try { ch = fn(S); } catch (e) { console.error(e); } if (ch) save(); }

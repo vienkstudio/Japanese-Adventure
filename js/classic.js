@@ -122,24 +122,55 @@
     if (!el) return;
     let box = el.querySelector(':scope > .kt');
     if (!box) { box = document.createElement('section'); box.className = 'kt'; el.insertBefore(box, el.firstChild); }
-    const draw = () => { box.innerHTML = tableHTML(); };
+    const memory=App.state?.kanaTable;
+    TS.sc=memory?.sc==='k'?'k':'h';
+    TS.t=['seion','daku','yoon'].includes(memory?.t)?memory.t:'seion';
+    const remember=(h='')=>{App.state.kanaTable={sc:TS.sc,t:TS.t,h};App.save();};
+    function show(b,h,hear){
+      const R=rows(), k=R.by[h], part=R.list.find(r=>r.cells.includes(h));
+      if(!part||!k)return;
+      if(hear)App.speak(k[0]);
+      box.querySelectorAll('.kt-c.say').forEach(c=>c.classList.remove('say'));b.classList.add('say');
+      const y=b.getBoundingClientRect().top;box.querySelector('.kt-st')?.remove();
+      const all=[...b.parentNode.children], cols=R.cols+1;
+      const last=all[Math.min(all.length,(Math.floor(all.indexOf(b)/cols)+1)*cols)-1];
+      const glyph=TS.sc==='k'?k[1]:k[0];
+      const st=document.createElement('div');st.className='kt-st';
+      const card={id:'kana:'+k[0],type:'kana',jp:glyph,kana:k[0],romaji:rn(k[2]),zh:'讀音 '+rn(k[2]),source:'五十音表'};
+      st.innerHTML=`<div data-stk="${esc(glyph)}"></div>
+        <div class="kt-actions"><button class="btn" type="button" data-kt-write>寫「${esc(glyph)}」</button>
+        ${App.trackBtn?.(card,true)||''}
+        <button class="btn" type="button" data-kt-course>學這一行</button></div>`;
+      last.after(st);
+      st.querySelector('[data-kt-write]').onclick=()=>{TS.back=true;App.go('kana-drill',{m:'write',letters:[glyph],table:true});};
+      st.querySelector('[data-kt-course]').onclick=()=>start(part.unit);
+      if(hear)window.scrollBy(0,b.getBoundingClientRect().top-y);
+      App.stroke(st);
+      if(hear||TS.back){
+        TS.back=false;requestAnimationFrame(()=>{if(st.isConnected)st.scrollIntoView({block:'nearest'});});
+      }
+    }
+    function start(unit){
+      TS.back=true;
+      App.go('lesson',{tab:'kana',id:'kana-'+unit,lv:'N5'});
+    }
+    const draw = () => {
+      box.innerHTML=tableHTML();
+      const h=App.state?.kanaTable?.h;
+      if(h){
+        const cur=Array.from(box.querySelectorAll('.kt-c[data-ks]')).find(b=>b.dataset.ks===h);
+        if(cur)show(cur,h,false);
+      }
+    };
     if (typeof KANA === 'undefined') { box.innerHTML = '<p class="kt-note">載入五十音表…</p>'; App.loadScript('kana-data.js').then(draw).catch(() => { box.innerHTML = '<p class="kt-note">五十音表載入失敗</p>'; }); }
     else draw();
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
       const d = b.dataset;
-      if (d.ksc) { TS.sc = d.ksc; draw(); return; }
-      if (d.kt) { TS.t = d.kt; draw(); return; }
-      if (d.unit) { App.go('path-unit', { id: 'kana-' + d.unit }); return; }
-      if (d.ks) {
-        const k = rows().by[d.ks]; App.speak(k ? k[0] : d.ks);
-        box.querySelectorAll('.kt-c.say').forEach(c => c.classList.remove('say')); b.classList.add('say');
-        // 筆順：開在點的那一行下面；拿掉上一個面板後把捲動補回去，手指下的字才不會跳走
-        const y0 = b.getBoundingClientRect().top, old = box.querySelector('.kt-st'); if (old) old.remove();
-        const g = b.parentNode, all = [...g.children], cols = rows().cols + 1, last = all[Math.min(all.length, (Math.floor(all.indexOf(b) / cols) + 1) * cols) - 1];
-        const st = document.createElement('div'); st.className = 'kt-st'; st.innerHTML = `<div data-stk="${esc(b.querySelector('.g').textContent)}"></div>`; last.after(st);
-        window.scrollBy(0, b.getBoundingClientRect().top - y0); App.stroke(st); st.scrollIntoView({ block: 'nearest' });
-      }
+      if(d.ksc){TS.sc=d.ksc;remember(App.state.kanaTable?.h);draw();return;}
+      if(d.kt){TS.t=d.kt;remember();draw();return;}
+      if(d.unit)return start(d.unit);
+      if(d.ks){remember(d.ks);show(b,d.ks,true);}
     };
     return box;
   }

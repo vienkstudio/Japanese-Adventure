@@ -30,6 +30,7 @@
     }));
   }
   function needSrc(js, css) {
+    App.preloadScripts?.((js||[]).filter(s=>!jsDone[s]));
     const pj = (js || []).reduce((p, s) => p.then(() => jsDone[s] ? 0 : App.loadScript(s).then(() => { jsDone[s] = 1; })), Promise.resolve());
     return Promise.all([pj, Promise.all((css || []).map(loadCSS))]);
   }
@@ -41,8 +42,8 @@
   const PRE = ['path', 'me', 'review', 'kana-guide'];
   const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500));
   setTimeout(() => PRE.forEach((n, i) => setTimeout(() => idle(() => { if (navigator.onLine !== false && !navigator.connection?.saveData && T[n] && !ready(n)) need(n).catch(() => { }); }), i * 1500)), 3000);
-  function loadFailure(el, retry) {
-    el.innerHTML = '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
+  function loadFailure(el, retry, shortcuts = '') {
+    el.innerHTML = shortcuts + '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
     el.querySelector('[data-load-retry]').onclick = retry;
     el.querySelector('[data-load-offline]').onclick = () => App.go('offline');
   }
@@ -52,10 +53,11 @@
       render(el, p) {
         if (r && ready(name)) { const out = r.call(w, el, p); if (AFTER[name]) try { AFTER[name](el, p || {}); } catch (e) { } return out; }
         if (!r && ready(name)) { el.innerHTML = '<p class="center" style="margin:48px 0">😵 這個頁面沒有載入成功</p>'; return; }
-        el.innerHTML = LOADING;
+        if (name === 'path' && p?.tab === 'kana') App.preloadScripts?.(['kana-data.js', 'js/kana-lesson.js']);
+        el.innerHTML = window.NAV?.waiting?.(name, p) || LOADING;
         const pending = el.firstElementChild;
         need(name).then(() => { if (pending.isConnected && curIs(name)) App.render(); })
-          .catch(() => { if (pending.isConnected && curIs(name)) loadFailure(el, () => App.render()); });
+          .catch(() => { if (pending.isConnected && curIs(name)) loadFailure(el, () => App.render(), window.NAV?.waiting?.(name, p, true)); });
       }
     });
     return w;
@@ -198,6 +200,7 @@
     const p = a.params || {};
     if (a.route === 'counter') return 'counter:' + p.id;
     if (a.route === 'menu') return 'menu:' + p.id + ':m' + (p.m || 0) + (p.lv ? '@' + p.lv : '');
+    if (a.route === 'lesson') return 'lesson:'+p.id;
     if (a.route === 'path-unit') return 'path:' + p.id;
     if (a.route === 'biz-unit') return 'biz:' + p.id;
     if (a.route === 'song') return 'song:' + p.id;
@@ -283,6 +286,10 @@
   function focusTask(p, mode, sc, due) {
     const lv = levelCode(p.lv), song = App.state.songLast, km = kanaMode(p);
     const go = (title, desc, label, act) => ({ title, desc, label, act });
+    const live=App.state.lessons?.live;
+    if(live?.id && App.state.lessons.progress?.[live.id]){
+      return go(live.title,'這課有 '+live.total+' 步，上次停在第 '+live.step+' 步。','繼續上課',()=>App.go('lesson',{id:live.id,tab:live.tab,lv:live.lv}));
+    }
     if (mode === 'trip') return go('現在想說什麼？', '查一句日文，放大給對方看。', '開啟旅遊手冊', () => openAction('trip'));
     if (mode === 'song') return song?.id
       ? go(song.title || '上次的歌', '接著聽，點歌詞查讀音和意思。', '繼續跟唱', () => App.go('song', { id: song.id }))
@@ -387,7 +394,7 @@
     const main = [];
     if (auto && !hmEdit) {
       // 沒有自訂時只列今天的學習、複習和查字。看過的影音仍可直接接續。
-      main.push(panel('today'), direct, window.Partner?.ribbon() || '');
+      main.push(panel('today'), window.NAV?.hops?.('home') || '', direct, window.Partner?.ribbon() || '');
       if (own) main.push(quick);
       if (rec.length) main.push(panel('watch'));
       main.push(`<details class="easy-more hm-more"><summary>更多學習內容</summary>
@@ -486,10 +493,10 @@
   function fillReading(list) {
     const need = list.filter(it => it.type !== 'kana' && it.type !== 'grammar' && !/^g:/.test(it.id || '') && (!it.kana || hasKanji(it.kana)) && hasKanji(it.jp));
     if (!need.length) return Promise.resolve();
-    return needSrc(['js/jp-text.js']).then(() => window.JPText && JPText.ready()).then(() => {
-      need.forEach(it => {
-        try {
-          const tk = JPText.tokenize(it.jp); let ok = true;
+    return App.loadScript('js/word-cards.js').then(()=>WordCards.analyse(need.map(it=>it.jp))).then(rows=>{
+      need.forEach((it,i)=>{
+        try{
+          const tk = rows[i]; let ok = true;
           const k = tk.map(t => { if (t.sym) return t.s; if (t.kana && !hasKanji(t.kana)) return t.kana; if (!hasKanji(t.s)) return t.s; ok = false; return t.s; }).join('');
           if (ok && k && k !== it.jp) { it.kana = k; if (!it.romaji) it.romaji = romaOf({ jp: it.jp, kana: k }); }
         } catch (e) { }
@@ -522,10 +529,12 @@
   }
   // 歌曲新聞：先載入歌曲模組（Songs.HOT／importHot／DEMO），Learn.prepare('fun') 才能取公有領域歌曲的歌詞詞
   const SONG_JS = ['js/phrase.js', 'data/loan.js'].concat(SC, ['data/reading/daily.js', 'data/reading/biz.js', 'js/jp-text.js', 'js/link-import.js', 'js/reader.js', 'js/songs.js']);
-  const ACT_JS = ['js/phrase.js', 'js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js'];
+  const ACT_JS = ['js/word-cards.js','data/course-practice.js','js/lesson-notes.js','js/phrase.js', 'js/activity.js', 'js/activities/flashcard.js', 'js/activities/choice.js', 'js/activities/wordbank.js', 'js/activities/listen.js'];
   // 零基礎＋旅遊的「用出來」：剛學的旅遊句所在的旅遊單元；沒有就下一個五十音單元（直接進單元，不停在路線分頁）
   function kanaApply(Q) {
     const P = window.Path; if (!P || !has(P, 'unit')) return null;
+    if(Q.fresh.map(t=>t.id).join('|')==='kana:あ|kana:い|kana:う'&&!App.isCleared('lesson:kana-k1'))
+      return {route:'lesson',params:{tab:'kana',lv:'N5',id:'kana-k1',intro:true},label:'接著學「え、お」',kana:1};
     const ph = Q.fresh.filter(x => x.type === 'phrase');
     let tu = null;
     if (ph.length && has(P, 'units')) {
@@ -704,8 +713,9 @@
     const sk = App.streakInfo(), A = Q.apply || {}, dd = R.day;
     applyDone(dd);
     const left = A.route && !dd.applied, empty = !Q.due.length && !Q.fresh.length;
+    const first=A.route==='lesson'&&A.params?.intro;
     el.innerHTML = `<section class="td td-end">
-      <h1>${empty ? '今天先休息一下' : '這一課完成了！'}</h1>
+      <h1>${empty ? '今天先休息一下' : first ? 'あ、い、う練完了！' : '這一課完成了！'}</h1>
       ${empty ? `<p class="td-left">目前沒有新字要練，明天再回來看看。</p>` : `<p class="td-left">${Q.fresh.length ? `新學 ${Q.fresh.length} 個，答對 ${sm.learned} 題。` : ''}${sm.rev ? `複習了 ${sm.rev} 個。` : ''}</p>`}
       ${!empty && sm.learned < Q.fresh.length ? '<p class="td-note">還不熟的字會再出現，之後可以到「今天複習」練習。</p>' : ''}
       <div class="td-sum">
@@ -714,7 +724,7 @@
         <div><b>${sk.days} 天</b><small>連續學習</small></div>
       </div>
       ${window.Partner?.ribbon() || ''}
-      ${left ? '<p class="td-next">想再練一下嗎？</p>' : ''}
+      ${left ? `<p class="td-next">${first?'再學兩個音，就能讀完第一行。':'想再練一下嗎？'}</p>` : ''}
       <div class="td-endbtns">
       ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">${esc(A.label || '再練一次')}${dd.applied ? ' ✓' : ''}</button>` : ''}
       ${dd.applied && !empty ? `<button type="button" class="btn primary block" id="tdMore">再上一課</button>` : ''}
@@ -1026,10 +1036,10 @@
         <div class="st-dots">${App.PALETTES.map(k => `<button type="button" class="st-dot${u.palette === k ? ' on' : ''}" data-pal="${k}" aria-pressed="${u.palette === k}"><i></i>${PAL_NAMES[k]}</button>`).join('')}</div>
       </div>
       ${voiceBox()}
-      <div class="st-box" id="st-other"><h2>文字、音效和頭像</h2>
+      <div class="st-box" id="st-other"><h2>文字與音效</h2>
         <p class="st-lbl">介面文字</p>${seg('jz', (App.state.ui || {}).jz || 'zh', [['zh', '只有中文'], ['mix', '中文＋小字日文'], ['ja', '日文為主']])}<div class="st-rows">
         ${G ? `<button type="button" class="st-row" id="st-sfx">音效<small>${G.sfxOn() ? '開' : '關'}</small></button>` : ''}
-        <button type="button" class="st-row" id="st-av">換頭像<small>›</small></button>
+
       </div>
         <p class="st-lbl">音量（分開調）</p>
         <label class="st-rng"><span>音效<b id="st-vs-v">${Math.round(App.vol('sfx') * 100)}%</b></span><input type="range" id="st-vs" min="0" max="1" step="0.1" value="${App.vol('sfx')}"></label>
@@ -1066,7 +1076,7 @@
       ['voice', '聲音', ((App.voicePacks && App.voicePacks().find(k => k.on)) || {}).name || ''],
       ['offline', '離線下載', ''],
       ['home', '首頁編輯', ''],
-      ['other', '文字、音效和頭像', ''],
+      ['other', '文字與音效', ''],
       ['danger', '清除進度', '']
     ];
     const LINK = { offline: () => App.go('offline'), home: () => { hmEdit = true; App.go('home'); } };
@@ -1100,9 +1110,7 @@
       const a = document.createElement('a'), url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.href = url; a.download = '日語練習提醒.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
       App.toast('打開下載的檔案，加入行事曆', 'ok');
     };
-    q('#st-av').onclick = () => {
-      if (G && has(G, 'pickAvatar')) G.pickAvatar(() => App.render());
-    };
+
     q('#st-clear').onclick = () => {
       if (!clearArmed) { clearArmed = true; App.toast('⚠️ 會清除 XP、複習紀錄、所有進度。再點一次確定'); setTimeout(() => { clearArmed = false; }, 3000); return; }
       clearArmed = false; App.resetAll();

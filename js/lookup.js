@@ -484,13 +484,21 @@
     // 隨時能從工具頁接續最近一次確實作答的練習。
     const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
     el.innerHTML = `<section class="lk"><h1 class="vh">查日文</h1>
+      ${window.NAV?.hops?.('tools')||''}
       <label class="easy-label" for="lkQuery">輸入中文或日文</label>
       <div class="lk-sbar"><input id="lkQuery" class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}">
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
       <div class="easy-examples" role="group" aria-label="查詢範例">試試看${['車站', '謝謝', '水'].map(w => `<button type="button" data-example="${w}">${w}</button>`).join('')}</div>
-      ${cont}${TOOLBAR}
+      ${!App.state.lessons?.live?cont:''}
+      <div class="study-shelf">
+      <button type="button" class="btn" data-open-saved>我的字卡</button>
+      <button type="button" class="btn" data-study-tool="kana-drill">五十音手寫</button>
+      <button type="button" class="btn" data-study-tool="review">複習錯題</button>
+      <button type="button" class="btn" data-study-tool="counter">和店員對話</button>
+      </div>${TOOLBAR}
       <div id="lk-box"></div></section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
+    el.querySelectorAll('[data-study-tool]').forEach(b=>b.onclick=()=>App.go(b.dataset.studyTool,b.dataset.studyTool==='kana-drill'?{m:'write'}:{}));
     const lc = el.querySelector('#lkCont'); if (lc) lc.onclick = () => App.go(C.name, C.params || {});
     if (params.focus) setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);   // 頂列 🔍 進來直接可打字
     let t = null, rt = null, last = '';   // t＝打字防抖；rt＝資料載入後重畫（分開，免得載入回呼取消打字的查詢）
@@ -510,7 +518,7 @@
       const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
       const fin = () => { p.done = true; refresh(); }; p.then(fin, fin);
     };
-    const keepQ = () => { if (box.isConnected && App.replaceEntry) App.replaceEntry('lookup', UI.q.trim() ? { q: UI.q } : {}); };
+    const keepQ = () => { if (box.isConnected && App.replaceEntry) App.replaceEntry('lookup',{...(params.quick?{quick:true}:{}),...(params.tools?{tools:true}:{}),...(UI.q.trim()?{q:UI.q}:{})}); };
     let composing = false;
     const run = () => {
       clearTimeout(t);

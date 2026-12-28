@@ -56,7 +56,7 @@ App.showResult({title, stars, correct, total, gained, wrong, note, ok, retry, ba
 App.modal(html, [{label, cls, onClick}]) / App.toast(html, 'xp'|'ok'|'')
 App.speak(jp, rate?) / App.esc / App.shuffle / App.sample
 App.kanaItem(KANA列) / App.wordItem(word, sceneName, 'word'|'phrase')
-App.trackBtn(item, small?)          // 共用「＋不會清單」按鈕 HTML；點擊由 core 統一處理，不需另外綁定
+App.trackBtn(item, small?)          // 單字與假名存字卡，句子開選詞，文法保留複習按鈕
 App.backup()                        // 備份／還原彈窗
 App.resetAll()                      // 清除全部（只在設定「清除全部進度」使用）
 App.lazy([[route, def], ...], [scripts])   // 延遲載入：先登記路由外殼，第一次進入才依序載入 scripts
@@ -108,7 +108,10 @@ Tracker.mark(id, correct)   // ＝ Learn.record(id, correct ? 2 : 0, {src:'revie
 Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項目（不限不會清單）
 ```
 介面不變，舊 id 照用（內部轉成新 id；`list()`／`get()` 回傳的 `id` 是新 id）。清單＝`star` 或 `lapses>ack`；`has` 不含已掌握；`get` 任何有進度的項目都回傳。
-規則：答錯一律 `Tracker.add(item, true)`（新程式請改 `Learn.record(id, 0, {item})`）；每個單字／句子／假名旁都用 `App.trackBtn(item)`。第一次加入時 core 會跳出說明 toast。
+作答記錄使用 `Learn.record(id, grade, {item})`，錯題傳入 0。手動存詞用 `Learn.saveCard(item)`，文章整批存詞用 `Learn.saveCards(items)`。透過 `Learn.savedCards()` 讀取，用 `Learn.removeCard(id)` 移除收藏。儲存或移除都不重排熟度與複習日，不算作答。
+教室的例句、詞形、讀音與上課提示由 `data/course-practice.js` 供應，使用 `db/japanese.sqlite` 的原樣匯出。此檔為自編教學內容，待人工審校。單字以寫法和讀音一起比對，不靠題目順序或字串猜測。教學畫面和作答回饋傳入 `focus` 指定詞的位置與原形。作答前只顯示日文和畫線的詞。從圖中直接問店員不計入答對、過關或印章，自選組句的答錯提示留在現場。
+
+句子用 `WordCards.line({jp,kana,zh}, source)` 產生內容，插入 DOM 後呼叫 `WordCards.bind(root)`。按詞開啟單字卡。閱讀和影音的詞表共用 `Reader.termButton`、`Reader.bindTerms` 與 `Reader.saveWords`。批次收藏只存單字，不以試題作答或待複習項目登記。詞形轉換、讀音、詞義、原句和出處均來自本地資料。保留舊句卡和真正的測驗記錄。讀詞引擎由 `js/study-worker.js` 執行，不支援 Worker 時回到主執行緒分批處理。對話索引由 `node tools/build-counter-words.mjs` 產生，改台詞或分詞後執行 `node tools/build-counter-words.mjs --check`。
 
 ### id 前綴（Tracker 舊格式，仍可傳入）
 | 前綴 | 來源 | Learn id |
@@ -126,8 +129,8 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 |---|---|
 | `xp`、`cleared`、`log`、`streak`、`trackHelp`、`clearN`、`v` | core.js |
 | `learn`、`learnV`、`learnPend`、`mind`（`done best toured recent`） | learn.js（Learn）；`mind` 由知識庫／3D 透過 `Learn.mindST()` 讀寫 |
-| `daily`（`date ok quests clear review claimed`；`quests`＝冒險世界店內完成目標，由 world 組呼叫 `Game.bump('quests')`；`clear`＝其他模組過關，game.js 自動計；每日任務「完成 1 個關卡或任務」＝兩者合計，見 `Game.prog(id)`）、`avatar` | game.js |
-| `avatarsOwned` | travel.js 寫入（掉落）、game.js 讀取 |
+| `daily`（`date ok quests clear review claimed`；`quests`＝冒險世界店內完成目標，由 world 組呼叫 `Game.bump('quests')`；`clear`＝其他模組過關，game.js 自動計；每日任務「完成 1 個關卡或任務」＝兩者合計，見 `Game.prog(id)`） | game.js |
+| `avatar`、`avatarAuto`、`avatarsOwned` | 僅為舊存檔相容保留，無換頭像或掉落入口 |
 | `trip`（`level`、`runs[難度]`、`stamps`）、`kanaL`、`kanaDay`（最後完成一組五十音的日期，首頁用） | travel.js |
 | `read`（`done`、`pref`、`lastDay`）、`readLast`（`lv`、`daily` 或 `doc`、`paragraph`、顯示標題） | reader.js，首頁只在同程度且未讀完時提供續讀。匯入內容及自訂標題留在 IndexedDB，刪文也移除接續位置 |
 | `world`（`lv`、`stamps`、`dex`、`zones`、`pos`、`spots`、`last`、`at`） | world.js／world-quest.js（`lv` 由 core 從 profile 同步，請改讀 `App.profile()`） |
@@ -139,8 +142,11 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 | `today.date`、`today.tracks['程度:課程']` | home.js 保留每日各程度和課程的題序、已完成步數、實戰和結算。只計實際作答，收藏與預覽不推進。實戰完成須核對對應的活動 |
 | `gameDifficulty[lv]`、`games.free`、`games.quiet`、`games.best` | games.js 按程度保存難度。不限時與限時分開記最高分，活動星數沿用原識別碼 |
 | `chain.round`、`chain.completed`、`chain.best` | 接龍保存這一輪的程度、起始字、已接單字、輸入與答題狀態，重開檢查合法性。複習用既有單字 ID，過關用 `chain:<程度>` |
-| `counter.runs[情境]`、`counter.last[情境]` | 保留目前選擇與上一輪完整的三句回答及時間。可重聽或加入複習，過關用 `counter:<情境>` |
-| `growth` | `total` 為累計步數，`day`、`keys` 依本機日期去重，`wear` 和 `newItem` 保存造型。沿用整份備份，舊存檔第一次開啟依已有作答與過關記錄計算起點 |
+| `counter.runs[情境]`、`counter.last[情境]` | 保留目前選擇與上一輪完整的三句回答及時間。可重聽並點詞加卡，過關用 `counter:<情境>` |
+| `learn[id].card` | 儲存時間和單字快照，沿用既有 Learn ID。句子作為例句 `ex`，中文用 `exz`，原文寫法用 `exw`。移除只刪除這個欄位 |
+| `lessons.progress[id]`、`lessons.live`、`lessons.last`、`lessons.next` | 各課的教學或練習位置、錯題、作答選項、假名類型與最近課程。過關用 `lesson:<id>`，完成後才移除這課的暫存進度 |
+| `lessons.match` | 記住最近一局本課配對的題目、右欄順序和已配對位置。只給首次完成的活動獎勵 `lesson-match:<id>`，不推進課程、熟度或到期複習 |
+| `growth` | 今日答對題數及完成活動分開統計。`total` 累計，`day`、`keys` 依本機日期去重。舊存檔的造型欄位不再使用，不清除舊資料 |
 | `cleared['biz:<單元id>']`（單元星數）、`cleared['biz:r:<文章id>']`（商務閱讀星數） | biz.js（C） |
 
 `trip.level` 也由 profile 同步（zero→K0）；舊旅程不再有「新開始／切換難度」。
@@ -150,26 +156,27 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 頂列 `#backBtn` 是全站**唯一**返回鍵（首頁不顯示、不佔位）；各頁內容區不要再放 ← 按鈕。
 
 ## 路由一覽
-底部五個入口依序為首頁、課程、辭典、練習、影音。首頁可直接放大字，其他主頁右上可查字，已設程度時可開「我的」。求助固定在最右邊。課程含五十音、文法、日檢、旅遊和商務。影音含影片、歌曲和文章。接龍和店員對話可從練習進入，旅遊也能直接對話。地圖保留於進階入口。離線下載在設定，3D 心智圖在辭典的「顯示」。
+底部五個入口依序為首頁、課程、辭典、練習、影音。首頁可直接放大字，其他主頁右上可查字，已設程度時可開「我的」。求助固定在最右邊。課程含五十音、文法、日檢、旅遊和商務。影音含影片、歌曲和文章。接龍和店員對話可從練習進入，旅遊也能直接對話。首頁與練習都有五十音、地圖、遊戲、工具，連續切換常用功能會保留回到原頁的途徑。捷徑傳入 `quick`，載入和失敗畫面保留其他捷徑。換頁前的舊請求完成時，不得重畫當前頁。進五十音後按「假名表」會定位到標題，跨科可回到原來的上課位置。離線下載在設定，3D 心智圖在辭典的「顯示」。
 
 | 路由 | 模組 | 說明 |
 |---|---|---|
 | `home`（nav 1） | home.js、encounter.js | 首頁可直接學「あ、い、う」、試玩日語遊戲、查單字或找旅行常用句。自選課程才需挑目標與程度。已設定時先顯示今日下一步與複習入口，其他功能可展開 |
 | `today` | home.js | `Learn.prepare(goal, size)` 產生新學與到期題組。接續時沿用當日該程度與課程的題序。`Learn.dueCount()` 為全部到期數，每輪最多 15。學習量可另在設定調整 |
 | `settings` | home.js | 設定頁：學習目標（最上面）、程度、目的、外觀、語音、其他、清除 |
-| `path`（nav 4）、`path-unit` | path.js | 學習分頁與單元。單元流程：①先看一遍（字卡只看答案、按「下一張」，不自評）→②小考（每一項都考；學會＝最後一次答對）→ 旅遊另有排句子、進店實戰 |
+| `path`（nav 4）、`path-unit` | path.js、lessons.js | 五科課表、推薦下一課、選其他課、原有單元練習。文法和日檢可用 `{tab,lv}` 瀏覽 N5 到 N1，不更改個人程度 |
+| `lesson` | lessons.js、data/course-practice.js、lesson-notes.js、lesson-room.js、lesson-match.js、lessons.css | `{tab,id,lv}` 從原課程教材組成分段教學、試題與解說。88 個 N5 填空依原始文法例句選字。同一單元的配對遊戲使用 `match:true`。課程可選擇切換至對話、手寫、字卡、講義與地圖 |
 | `act` | activity.js | 活動框架 `{steps, title, back, next, lv}`；結算 `Activity.endScreen`。`App.showResult` 用同一套版面 |
-| `play`、`event` | world.js、world-quest.js | `{map:1}` 選地區，`{r,d}` 走進街區，`{r,d,s}` 直接進店。可點路面，或讓地圖取得焦點後用方向鍵行走。`world.pos` 記住各街區位置 |
-| `games`（nav 3）、`game` | games.js | 點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
+| `play`、`event` | world.js、world-quest.js | `{map:1}` 選地區，`{studyShop:旅遊課ID}` 顯示同類店家，`{r,d}` 走進街區，`{r,d,s}` 直接進店。可點路面，或讓地圖取得焦點後用方向鍵行走。`world.pos` 記住各街區位置 |
+| `games`（nav 3）、`game` | games.js | 可從本課配對與我的字卡練習。點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
 | `chain` | chain.js、chain-play.js、play.css | 按程度與已學狀態從詞庫挑選可接續的名詞，每題列出 2–4 個中文提示。一局 3–7 題。接受平假名、片假名與半形片假名。看答案或首次答錯只記一次，聽提示答對列為練習 |
 | `counter` | shop-scene.js、counter-scenes.js、counter.js、shop-scene.css、play.css | 14 個情境各有 3 次選擇，兩個回答都成立，後續問句與結果依選擇而變。今日旅遊優先續上次沒說完的情境。可開啟「我說過的話」與地圖商店的句子 |
-| `partner` | partner.js、theme.css | 從首頁、我的或練習結果開啟。顯示下一次獎勵、每日任務與造型，達標可自由更換 |
+| `partner` | partner.js、theme.css | 從首頁、我的或練習結果開啟。顯示今天答對、完成活動、累計成果和每日目標 |
 | `songs`、`song` | songs.js、link-import.js | 網址匯入在匹配不明時顯示歌手、曲長和時間軸狀態供選擇。也可匯入音檔、純歌詞或 LRC。純歌詞可逐句讀，沒有播放不計聽過 |
 | `read`、`read-article` | reader.js | 每日短文、新聞、匯入網址和貼文，支援段落接續、查詞與收藏 |
 | `lookup`（nav 2） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
 | `kb`、`kb-page`、`tree`、`mind3d` | kb.js、mind-tree.js、mind-space.js | 辭典、相依樹與 3D 圖共用文法及變化資料。同一關係以先修或後續優先，再列相關。圖和清單切換保留焦點。`#mind3d` 可直接開圖，舊 `mind` 入口仍保留 |
 | `phrasebook` | phrasebook.js | 旅遊手冊：常用句、緊急、大字給店員看 |
-| `review`、`cards` | review.js、practice.js | 到期複習（單一 SRS）；字卡牌組（翻卡、標難度、「考考看」四選一） |
+| `review`、`cards` | review.js、practice.js | 到期複習沿用既有 SRS。字卡牌組含「我的字卡」`{deck:"saved"}`，可翻面、滑動、移除與用自己的字出題 |
 | `challenge`、`challenge-play` | challenge.js | 日檢挑戰：JLPT 題型（漢字讀音題放進句子並畫線） |
 | `biz`、`biz-unit`、`biz-read` | biz.js | 商務閱讀（學習 › 商務或職場首頁）；單元流程 `{id}` |
 | `boot`、`boot-play` | drill.js | 聽力特訓（入口在旅遊分頁） |
@@ -187,7 +194,7 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 ## XP 規則（全站統一）
 首次過關依星數 10／15／20，首次三星再 +10；重玩刷新最佳星數只補差額；重玩沒進步給 3 XP（仍算當天有練）。
 - 達成答題、過關、複習目標時立刻記錄與發放每日獎勵。重開不重發，三項完成另得 30 XP。
-- 正分過關發出 `questcomplete`（`{id, stars}`）。同日獨立答對同一題或完成同一活動，各只給富士爪一步。第 3、8、16、30、50、80、120 步可獲得造型，之後每 30 步增加一朵櫻花。休息不扣步，不另建貨幣。
+- 正分過關發出 `questcomplete`（`{id, stars}`）。同一天同一項作答或活動只計一次。收藏、看答案或自評不算獨立答對。保留每日任務、經驗、稱號和既有學習成果。
 
 ## CSS 與主題
 - **外觀層 `css/theme.css`（V3.52.0）**：全站的樣子都寫在這一份，`<link id="themeCss">` 永遠排在最後（延遲載入的 css 會插在它前面）。改外觀先改這裡，不要再回頭改各頁的 css。規則：白底黑字、清單不加外框和陰影、每頁一顆黑色主按鈕（`.cta`）、分頁 `.tabl`、篩選 `.flt`、清單列 `.row`／`.wr`。
@@ -206,7 +213,7 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 開關型按鈕（`aria-pressed`）：開＝實心主色 `--pri`＋「✓」，關＝外框（虛線），兩者要一眼分得出。
 
 ## sw.js 快取規則
-網路優先（4 秒逾時）、失敗才用快取；只快取同網域且 `r.ok` 的回應。**安裝（3.29.0 起）**：外殼 `FILES` 必須全部存好才算安裝成功；手冊＋緊急句 `TRAVEL` 盡量存；舊版快取裡已下載的檔案依 `offline-manifest.json` 雜湊「沒變就複製、變了就重抓」搬到新版，任何一個失敗＝安裝失敗、刪掉半成品、舊版照用，搬完才啟用並刪舊快取。標頭 `x-jpq-cache-only` 只讀快取（📥 離線準備逐檔核對用）。**改了 js／css／data 要跑 `node tools/build-offline-manifest.mjs`**（`tools/test-offline.mjs` 檢查清單最新、外殼與 index.html 用到的檔都在清單內）。改版請依下方「版本編號」更新 `VERSION`。
+網路優先（4 秒逾時）、失敗才用快取；只快取同網域且 `r.ok` 的回應。**安裝（3.29.0 起）**：外殼 `FILES` 必須全部存好才算安裝成功；手冊＋緊急句 `TRAVEL` 盡量存；舊版快取裡已下載的檔案依 `offline-manifest.json` 雜湊「沒變就複製、變了就重抓」搬到新版，必要檔案失敗時只移除本次新建的快取。同一版號的本機試用更新也保留原有快取。成功後才啟用並刪舊快取。`FIRST` 另外預存課程、地圖、分詞與遊戲，安裝時選用檔案失敗不擋主程式。標頭 `x-jpq-cache-only` 只讀快取（📥 離線準備逐檔核對用）。**改了 js／css／data 要跑 `node tools/build-offline-manifest.mjs`**（`tools/test-offline.mjs` 檢查清單最新、外殼與 index.html 用到的檔都在清單內）。改版請依下方「版本編號」更新 `VERSION`。
 
 ## 版本編號（2026-11-22 起，格式 VX.X.X）
 - 唯一來源：`js/core.js` 的 `APP_VERSION`（例 `'3.2.3'`，`App.VERSION` 讀取）；`sw.js` 的 `VERSION` 寫成 `'jpq-v' + 同一版本`。`node tools/check-version.mjs` 檢查兩邊一致、格式正確。

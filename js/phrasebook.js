@@ -232,7 +232,7 @@
   function row(w, srcName) {
     const k = key(w), rm = showRom() ? romOf(w) : '', kn = kanaOf(w);
     const it = App.wordItem({ jp: w.jp, kana: kn || w.kana, romaji: romOf(w), zh: w.zh, hint: w.hint }, srcName || w.src || '手冊', 'phrase');
-    return `<div class="pb-row"><div class="pb-t" data-show="${k}"><p class="jp" lang="ja">${wrapJP(w.jp, w.kana)}</p>${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
+    return `<div class="pb-row"><div class="pb-t" data-show="${k}"><p class="jp" lang="ja">${window.WordCards ? WordCards.line(it) : wrapJP(w.jp, w.kana)}</p>${rm ? `<p class="rm">${esc(rm)}</p>` : ''}<p class="zh">${esc(w.zh)}</p>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}${w.use ? `<p class="use">${esc(w.use)}</p>` : ''}${w.src && !srcName ? `<p class="src">${esc(w.src)}</p>` : ''}</div>
       <div class="pb-act"><button type="button" class="pb-say" data-say="${k}" aria-label="聽發音，${esc(w.zh)}">${App.ico('speaker')}聽發音</button><button type="button" class="pb-show" data-show="${k}" aria-label="放大給對方看，${esc(w.zh)}">${App.ico ? App.ico('show') : ''}放大</button>${App.trackBtn(it, true)}</div></div>`;
   }
   const vocab = w => { const k = key(w), rm = showRom() ? romOf(w) : ''; return `<button type="button" data-say="${k}"><b lang="ja">${App.ruby(w.jp, w.kana)}</b>${rm ? `<small>${esc(rm)}</small>` : ''}<small>${esc(w.zh)}</small>${window.Loan ? Loan.textHTML(w.jp, 'pb-og') : ''}</button>`; };
@@ -364,6 +364,7 @@
       urgent.innerHTML = sos ? '<h2>緊急電話</h2>' + telCard() : '';
       el.querySelector('.pb-prepare').hidden = sos;
       box.innerHTML = list();
+      window.WordCards?.bind(box);
       el.querySelectorAll('[data-cat]').forEach(b => { const on = !UI.q && b.dataset.cat === UI.cat; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     };
     const ensureWorld = () => {
@@ -371,6 +372,7 @@
       loadWorld().then(() => { if (box.isConnected && String(UI.q || '').trim()) paint(); });
     };
     box.onclick = e => {
+      if(e.target.closest('.wc-line'))return;
       const s = e.target.closest('[data-say]'), b = e.target.closest('[data-show]');
       if (s) { const w = KEYS[+s.dataset.say]; if (w) App.speak(String(w.kana || w.jp).replace(/〜/g, '')); }
       if (b) { const w = KEYS[+b.dataset.show]; if (w) showBig(w); }

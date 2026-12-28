@@ -524,7 +524,7 @@
       <div class="kb-ih">${it.kind === 'conj' ? '' : Learn.bar(it.lv, it.id, { k: lvlOf(it) })}<h1 class="kb-it jp${it.jp.length > 7 ? ' long' : ''}" lang="ja">${it.kind === 'word' && App.ruby ? App.ruby(it.jp, it.kana) : esc(it.jp)}</h1>${sayT ? sayB(sayT) : ''}${favB(it.id)}</div>
       ${it.kind === 'conj' ? '' : `<p class="kb-mean">${esc(it.zh)}</p>`}
       <div class="flt kb-seg" role="group" aria-label="記得多少">${[1, 2, 3, 0].map(i => `<button type="button" class="kb-sg${s === i ? ' on' : ''}" data-setst="${esc(it.id)}" data-s="${i}" aria-pressed="${s === i}">${ST_NAME[i]}</button>`).join('')}</div>
-      ${main}${more}
+      ${it.kind === 'word' || it.kind === 'adj' ? App.trackBtn(trackItem(it)) : ''}${main}${more}
       <div class="kb-props">${props}</div>
       <div class="kb-iact">${it.kind !== 'conj' && App.noteBtn ? App.noteBtn(trackItem(it)) : ''}<button type="button" class="btn sm" data-a="to3d" data-id="${esc(it.id)}">🌳 先學／後續</button></div>
     </article>`;

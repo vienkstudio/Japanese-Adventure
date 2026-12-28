@@ -1025,14 +1025,11 @@
     const voc = Reader.vocabList(V.tokens, V.s.lines.map(l => l.jp), V.s.title, WD(V.s).src, 50);
     V.vItems = voc.items;
     box.innerHTML = `<details class="rd-box sg-vdet"><summary>📚 ${WD(V.s).vocab} ${voc.list.length} 個</summary>${Reader.vocabHTML(voc, WD(V.s).vocab)}</details>`;
+    Reader.bindTerms(box,voc.items);
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
     const sb = box.querySelector('[data-study]'); if (sb) sb.onclick = () => Reader.study(V.vItems, { route: WD(V.s).route, params: { id: V.s.id }, label: isV(V.s) ? '回影片' : '回歌曲' });
     const all = box.querySelector('[data-all="v"]');
-    if (all) all.onclick = () => {
-      let n = 0; V.vItems.forEach(it => { if (!Tracker.has(it.id) && Tracker.add(it, true)) n++; });
-      Reader.syncTrackBtns(V.root); markTracked(V);
-      toast(n ? `📌 已加入 ${n} 筆到複習` : '都已經在複習裡了', n ? 'ok' : '');
-    };
+    if (all) all.onclick = () => Reader.saveWords(V.vItems);
   }
   /* ---------- 影片的單字文法：一句一組，跟著播放捲 ---------- */
   const TABOF = V => V.root.classList.contains('vt-word') ? 'word' : 'sub';
@@ -1074,22 +1071,27 @@
     let k = 'all'; try { k = localStorage.getItem('jpq.song.f') || 'all'; } catch (e) { } if (!F.some(x => x[0] === k)) k = 'all';
     const now = F.find(x => x[0] === k)[2], study = words.filter(it => now.includes(it));
     const row = wordRow;
-    box.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-sf aria-label="顯示哪些單字和文法">${F.map(x => `<option value="${x[0]}"${x[0] === k ? ' selected' : ''}>${x[1]} ${x[2].length} 個</option>`).join('')}</select><span class="sf-act">${study.length ? `<button type="button" class="btn sm" data-study>背 ${Math.min(6, study.length)} 個字</button>` : ''}<button type="button" class="btn sm" data-all>全部加入</button></span></div>`
+    box.innerHTML = `<div class="rd-sech vd-sech"><select class="kb-s m-sel" data-sf aria-label="顯示哪些單字和文法">${F.map(x => `<option value="${x[0]}"${x[0] === k ? ' selected' : ''}>${x[1]} ${x[2].length} 個</option>`).join('')}</select><span class="sf-act">${study.length ? `<button type="button" class="btn sm" data-study>背 ${Math.min(6, study.length)} 個字</button>` : ''}${study.length?'<button type="button" class="btn sm" data-all>存成字卡</button>':''}</span></div>`
       + lines.map((R, i) => { R = R.filter(pick[k]); if (!R.length && k !== 'all') return ''; const l = s.lines[i], zh = l.zh || autoZh(V, i);
         return `<section class="sf-g" data-l="${i}"><div class="sf-h"><button type="button" class="vd-at" data-jump="${i}" aria-label="從第 ${i + 1} 句播放">${l.t == null ? i + 1 : fmt(l.t).replace(/\.\d$/, '')}</button><div class="sf-l" lang="ja">${Reader.tokensHTML(V.tokens[i], i)}</div></div>${zh ? `<div class="rd-zh sg-zh" lang="zh-Hant">${esc(zh)}</div>` : ''}${R.map(row).join('')}</section>`; }).join('');
     const els = [...box.querySelectorAll('.sf-g')]; V.W = { els, at: els.map(x => +x.dataset.l), on: -2, long: els.length > 200 }; box.classList.toggle('long', V.W.long);
     box.querySelector('[data-sf]').onchange = e => { try { localStorage.setItem('jpq.song.f', e.target.value); } catch (x) { } drawVocab(V); followWords(V); };
+    Reader.bindTerms(box,words,s.lines);
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => App.speak(b.dataset.sp, .85));
     { const b = box.querySelector('[data-study]'); if (b) b.onclick = () => Reader.study(study, { route: WD(s).route, params: { id: s.id }, label: '回影片' }); }
-    box.querySelector('[data-all]').onclick = () => addAll(V, now);
+    box.querySelector('[data-all]')?.addEventListener('click', () => addAll(V, study));
     followWords(V);
   }
   // 單字文法的一列：左邊直線＝級數、讀音在漢字上、中文、🔊、＋（內建影片也用這一列）
-  const wordRow = r => `<div class="sf-w">${Learn.bar(r.it.lv, r.it.id)}<span class="vd-wt"><span class="vd-wl">${r.k === 'g' ? `<button type="button" class="sf-gb" data-gid="${esc(r.id)}"${r.ref ? ' data-gref="1"' : ''} lang="ja">${esc(r.it.jp)}</button>` : `<b lang="ja">${JPText.ruby(r.it.jp, r.it.kana)}</b>`}${r.k === 'w' ? '' : `<span class="vd-k">${r.k === 'g' ? '文法' + (r.ref ? '・參考' : '') : '片語'}</span>`}</span><span>${esc(r.it.zh)}</span></span>${r.k === 'g' ? '' : `<button type="button" class="rd-say" data-sp="${esc(r.it.jp)}" aria-label="聽 ${esc(r.it.jp)}">${App.ico('speaker')}</button>`}${App.trackBtn(r.it, true)}</div>`;
+  const wordRow = r => `<div class="sf-w">${Learn.bar(r.it.lv, r.it.id)}<span class="vd-wt"><span class="vd-wl">${r.k === 'g' ? `<button type="button" class="sf-gb" data-gid="${esc(r.id)}"${r.ref ? ' data-gref="1"' : ''} lang="ja">${esc(r.it.jp)}</button>` : r.k==='w' ? Reader.termButton(r.it) : `<b lang="ja">${JPText.ruby(r.it.jp, r.it.kana)}</b>`}${r.k === 'w' ? '' : `<span class="vd-k">${r.k === 'g' ? '文法' + (r.ref ? '・參考' : '') : '片語'}</span>`}</span><span>${esc(r.it.zh)}</span></span>${r.k === 'g' ? '' : `<button type="button" class="rd-say" data-sp="${esc(r.it.jp)}" aria-label="聽 ${esc(r.it.jp)}">${App.ico('speaker')}</button>`}${App.trackBtn(r.it, true)}</div>`;
   function addAll(V, list) {
-    const add = list.filter(it => !Tracker.has(it.id)); if (!add.length) return toast('都已經在複習裡了');
-    const go = () => { let n = 0; add.forEach(it => { if (Tracker.add(it, true)) n++; }); markTracked(V); toast(`📌 已加入 ${n} 個到複習`, 'ok'); };
-    if (add.length > 30) App.modal(`<h2>把 ${add.length} 個都加入複習？</h2><p class="muted">一次加很多，之後每天要複習的也會變多。</p>`, [{ label: '取消' }, { label: '加入', cls: 'primary', onClick: go }]); else go();
+    const words=list.filter(it=>Learn.cardId(it));
+    if(!words.length)return;
+    const count=new Set(words.filter(it=>it.zh&&it.zh!=='（自填）'&&!Learn.get(Learn.cardId(it))?.card).map(Learn.cardId)).size;
+    const save=()=>Reader.saveWords(words);
+    if(count>30)App.modal(`<h2>要存下 ${count} 張單字卡嗎？</h2><p>會保留原有字卡和複習日期。</p>`,
+      [{label:'取消'},{label:'存成字卡',cls:'primary',onClick:save}]);
+    else save();
   }
   // 這一句沒有列出的單字時，停在前一組
   function nearIndex(at, i) { let g = -1; at.forEach((x, k) => { if (x <= i) g = k; }); return g; }

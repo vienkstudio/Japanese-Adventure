@@ -26,7 +26,15 @@
     out.forEach(x => x.cats.forEach(cat => { const g = gram.filter(y => y.lv === x.lv && y.cat === cat && !taken.has(y.id)); if (!g.length) bad.push(x.id + ' 分類是空的：' + cat); g.forEach(y => { taken.add(y.id); x.ids.push(y.id); }); }));
     return { list: out, bad, miss: gram.filter(g => !taken.has(g.id)).map(g => g.lv + ' ' + g.pat) };
   }
-  const load = () => COURSE ? Promise.resolve(COURSE) : ['data/mind/grammar.js', 'data/mind/grammar-ex.js', 'data/grammar-course.js'].reduce((p, f) => p.then(() => App.loadScript(f)), Promise.resolve()).then(() => { const P = parse(window.GRAMMAR_COURSE_SRC, window.MIND.gram); COURSE = { list: P.list, by: new Map(window.MIND.gram.map(g => [g.id, g])) }; return COURSE; });
+  const sources = ['data/mind/grammar.js','data/mind/grammar-ex.js','data/grammar-course.js'];
+  async function load(){
+    if(COURSE)return COURSE;
+    App.preloadScripts?.(sources);
+    for(const file of sources)await App.loadScript(file);
+    const P=parse(window.GRAMMAR_COURSE_SRC,window.MIND.gram);
+    COURSE={list:P.list,by:new Map(window.MIND.gram.map(g=>[g.id,g]))};
+    return COURSE;
+  }
   const known = c => c.ids.filter(id => window.Learn && Learn.status(lid(id)) !== 'new').length;
   const chOf = id => COURSE.list.find(c => c.ids.includes(id));
   const lvNow = () => { const l = String(App.profile().lv || '').toUpperCase(); return LVS.includes(l) ? l : 'N5'; };
@@ -44,13 +52,17 @@
   }
   function list(el, lv, tabs, onLv) {
     el.innerHTML = listHTML(lv, tabs);
+    if(el.closest?.('.pa-body') && window.Lessons){
+      el.querySelector('.gl-list > .cta')?.remove();
+      Lessons.lead(el,'grammar',COURSE.list.filter(c=>c.lv===lv),lv);
+    }
     el.onclick = e => { const b = e.target.closest('[data-glv],[data-gc]'); if (!b) return; e.stopPropagation(); if (b.dataset.glv) { onLv && onLv(b.dataset.glv); return list(el, b.dataset.glv, tabs, onLv); } App.go('glesson', { c: b.dataset.gc }); };
   }
 
   /* ---------------- 一章 ---------------- */
   const J = /[ぁ-ゖァ-ヺ]/;
   const sayB = t => `<button type="button" class="gl-say" data-say="${esc(t)}" aria-label="播放：${esc(t)}">${App.ico('speaker')}</button>`;
-  const ex = (jp, zh) => `<div class="gl-ex"><p><b lang="ja">${esc(jp)}</b><small>${esc(zh || '')}</small></p>${sayB(jp)}</div>`;
+  const ex = (jp, zh) => `<div class="gl-ex"><p><b lang="ja">${window.WordCards?WordCards.line({jp,zh},'文法講義'):esc(jp)}</b><small>${esc(zh || '')}</small></p>${sayB(jp)}</div>`;
   const wrap = t => (J.test(t) ? `<span lang="ja">${esc(t)}</span>` : esc(t));
   const block = b => {
     if (b[0] === 'table') { const T = b[1], n = Math.max(T.head.length, ...T.rows.map(r => r.length)); return `<div class="gl-tw"><table class="ls-tb gl-tb c${n}"><thead><tr>${T.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${wrap(c)}</td>` : `<th scope="row">${wrap(c)}</th>`).join('')}${'<td></td>'.repeat(Math.max(0, n - r.length))}</tr>`).join('')}</tbody></table></div>`; }
@@ -79,6 +91,7 @@
       ${wrong.length ? `<h2>容易說錯的地方</h2>${wrong.map(block).join('')}` : ''}
       <h2>這章的句型<small>${C.ids.length} 條，點開看接法和例句</small></h2><div class="gl-its">${C.ids.map(id => item(COURSE.by.get(id), C)).join('')}</div></article>
       <div class="kg-next"><button type="button" class="btn" data-gc="${at ? L[at - 1].id : ''}"${at ? '' : ' disabled'}>上一章</button><button type="button" class="btn primary block" data-quiz>小考 ${count(C)} 題</button></div>`;
+    window.WordCards?.bind(el);
     el.onclick = e => {
       const b = e.target.closest('[data-say],[data-gc],[data-kb],[data-quiz]'); if (!b || !el.contains(b)) return;
       if (b.dataset.say) { App.speak(b.dataset.say); return; }

@@ -50,6 +50,7 @@
   function loadRegion(id) {
     const R = regionOf(id); if (!R) return Promise.reject(new Error('region'));
     if (RP[id]) return RP[id];
+    App.preloadScripts?.(R.files.map(f=>'data/world/'+f+'.js'));
     // 部分檔案離線時保留可用街區，連線後允許重載缺檔。
     let partial = false;
     return RP[id] = R.files.reduce((p, f) => p.then(() => App.loadScript('data/world/' + f + '.js').catch(() => {
@@ -60,11 +61,11 @@
   const loadEvents = () => EVP || (EVP = ['data/travel.js', 'data/travel-ext.js', 'data/travel-stops.js'].reduce((p, f) => p.then(() => App.loadScript(f)), Promise.resolve()));
 
   /* ---------------- 文字：依 assist 顯示讀音／中文，其餘收在「提示」 ---------------- */
-  function tx(o, full) {
+  function tx(o, full, interactive) {
     if (!o) return '';
     const k = o.kana && o.kana !== o.jp;
     const sk = full || showKana(), sz = full || showZh();
-    let h = `<b class="jp" lang="ja">${App.ruby(o.jp, k && sk ? o.kana : '')}</b>`;   // 讀音標在漢字上方
+    let h = `<b class="jp" lang="ja">${interactive && !SIM && window.WordCards ? WordCards.line(o, S?.name || '地圖對話') : App.ruby(o.jp, k && sk ? o.kana : '')}</b>`;   // 讀音標在漢字上方
     if (zero()) { const r = romaOf(o); if (r) h += `<i class="wd-r">${esc(r)}</i>`; }
     if (o.zh && sz) h += `<i class="wd-z">${esc(o.zh)}</i>`;
     if (sz && window.Loan) { const og = Loan.textHTML(o.jp, 'wd-og'); if (og) h += og; }
@@ -249,6 +250,7 @@
     if (pending) { const r = pending; pending = null; r(ABORT); }
     const sh = STAGE.querySelector('#wd-sheet'), inn = sh.querySelector('.wd-in');
     inn.innerHTML = html; sh.hidden = false;
+    window.WordCards?.bind(inn);
     const tb = talkBox(); if (tb) tb.innerHTML = '';
     const home = !!(opt && opt.home);
     sh.classList.toggle('home', home);
@@ -291,20 +293,11 @@
     b.hidden = !h; b.innerHTML = h;
   }
 
-  /* ---------------- 💡 逐詞＋字卡：整句一顆、每個詞一顆（JPText 斷詞，第一次才載入） ---------------- */
-  let JPT = null;
-  const needJPText = () => JPT || (JPT = (window.JPText ? Promise.resolve() : App.loadScript('js/jp-text.js')).then(() => window.JPText && JPText.ready ? JPText.ready() : null).catch(() => null));
-  function words(host, line) {
-    if (!host) return;
-    const whole = App.trackBtn ? App.trackBtn(item({ jp: line.jp, kana: line.kana || '', zh: line.zh || '' }, S ? S.name : '實戰模擬', 'phrase'), true) : '';
-    host.innerHTML = `<span class="wd-wl">${whole}<small class="muted">⏳ 斷詞中…</small></span>`;
-    needJPText().then(() => {
-      if (!host.isConnected) return;
-      let toks = [];
-      try { toks = (JPText.tokenize(line.jp) || []).filter(t => !t.sym && t.zh && (/[一-鿿ァ-ヶ]/.test(t.s) || (t.s.length >= 2 && (t.base || t.s) === t.s))); } catch (e) { toks = []; }   // 純平假名只收辭書形完全相同的（方言詞常被誤切，寧缺勿錯）
-      const seen = new Set(), list = toks.filter(t => { const k = t.base || t.s; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
-      host.innerHTML = `<span class="wd-wl">${whole}${list.map(t => `<span class="wd-w"><b lang="ja">${App.ruby(t.base || t.s, t.bkana || t.kana)}</b><small>${esc(String(t.zh).split(/[；;，,]/)[0])}</small>${App.trackBtn ? App.trackBtn(item({ jp: t.base || t.s, kana: t.kana || '', zh: String(t.zh).split(/[；;]/)[0] }, S ? S.name : '實戰模擬', 'vocab'), true) : ''}</span>`).join('')}</span>`;
-    });
+  // 實戰時先保留題目，按提示後再顯示逐詞字卡。
+  function words(host,line){
+    if(!host||!window.WordCards)return;
+    host.innerHTML=WordCards.line(line,S?.name||'實戰模擬');
+    WordCards.bind(host);
   }
   /* ---------------- 店員表情 ---------------- */
   let moodT = 0;
@@ -332,15 +325,15 @@
   }
   function youSay(o) {   // 你說對的那一句也留在場景裡
     const box = talkBox(); if (!box || !o || !o.jp) return;
-    const d = document.createElement('p'); d.className = 'ss-me'; d.lang = 'ja'; d.textContent = o.jp;
-    box.querySelectorAll('.wd-npc').forEach(x => x.classList.add('was')); box.appendChild(d); box.scrollTop = box.scrollHeight;
+    const d = document.createElement('p'); d.className = 'ss-me'; d.lang = 'ja'; if(!SIM&&window.WordCards)d.innerHTML=WordCards.line(o,S?.name||'地圖對話');else d.textContent=o.jp;
+    box.querySelectorAll('.wd-npc').forEach(x => x.classList.add('was')); box.appendChild(d); window.WordCards?.bind(d); box.scrollTop = box.scrollHeight;
   }
 
   /* ---------------- 共用互動元件 ---------------- */
   const faceHTML = npc => npc && npc.clerk && S ? `<span class="wd-face pt">${clerkSVG(bgOf(S), S.id + npc.who, npc, true)}</span>` : `<span class="wd-face">${esc((npc && npc.emoji) || '🧑')}</span>`;
   const voiced = l => SIM && window.Accent && l ? Accent.line(l) : l;   // 實戰模擬：店員台詞依使用者選的方言、店員類型改寫
   const clerkSay = l => { if (!l) return; if (SIM && window.Accent) Accent.say(l); else App.speak(l.jp); };
-  const bubble = (npc, line, cls) => `<div class="wd-npc ${cls || ''}">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${tx(line)}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>`;
+  const bubble = (npc, line, cls) => `<div class="wd-npc ${cls || ''}">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${tx(line,false,true)}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>`;
   const bindSpk = (el, line) => el.querySelectorAll('[data-spk]').forEach(b => b.onclick = () => clerkSay(line));
   function npcSay(npc, line, extra) {
     line = voiced(line);
@@ -363,24 +356,24 @@
     });
   }
 
-  /* ---- 句卡：說對的句子收進來（收集＝成長證明） ---- */
+  /* ---- 保留舊存檔欄位，說過的整句只進對話紀錄，字卡由本人點詞加入。 ---- */
   function addCard(m) {
     const w = st(); if (!m || !m.jp) return false;
-    // 說對一句＝統一進度記一次答對（第一次收集，或已到期該複習時）
-    if (window.Learn && !SIM) { const id = Learn.idOf(m, 'phrase'), e = Learn.get(id); if (!e || (e.due || 0) <= Date.now()) Learn.record(id, 2, { src: 'world', item: { jp: m.jp, kana: m.kana || '', zh: m.zh || '', source: '冒險句卡' }, nosave: true }); }
     if (w.cards[m.jp]) { App.save(); return false; }
     w.cards[m.jp] = { jp: m.jp, kana: m.kana || '', zh: m.zh || '', r: S ? S.region : D ? D.region : '', s: S ? S.id : '', t: App.today() };
     App.save(); paintHud();
-    App.toast(`🃏 新句卡：<span lang="ja">${esc(m.jp)}</span>`, 'ok');
-    App.addXP(2, '說對一句・新句卡');   // 第一次收集到這張句卡才給（同一句不重複給）
+    App.toast('已記下這次對話，點單字可加字卡','ok');
+    App.addXP(2,'第一次說出這句話');
     if (S) Q.on('card', {});
     return true;
   }
   const cardCount = r => Object.values(st().cards).filter(c => !r || c.r === r).length;
   function cardsSheet() {
     const list = Object.values(st().cards).reverse();
-    const el = sheet(`<h3 class="wd-h">🃏 我的句卡 <small>${list.length} 張・說對一次就收進來，點一下再聽</small></h3>
-      ${list.length ? `<div class="wd-cards">${list.map((c, i) => `<button type="button" class="wd-cd" data-i="${i}">${tx(c, true)}</button>`).join('')}</div>` : '<p class="muted center">還沒有句卡。跟店員說出第一句日文吧！</p>'}`);
+    const el = sheet(`<h3 class="wd-h">我說過的話 <small>${list.length} 句，點單字可加字卡</small></h3>
+      <button type="button" data-open-saved class="study-pick">我的字卡</button>
+      ${list.length?`<div class="wd-cards">${list.map((c,i)=>`<div class="wd-cd">${tx(c,true,true)}
+        <button type="button" class="btn sm" data-i="${i}">聽這句</button></div>`).join('')}</div>`:'<p class="muted center">和店員說過的話會記在這裡。</p>'}`);
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => App.speak(list[+b.dataset.i].jp));
   }
 
@@ -439,7 +432,7 @@
         tiles = App.shuffle(model.parts.map(p => ({ jp: p.jp, kana: p.kana, zh: p.zh || gl(p.jp) })).concat((model.extra || []).filter(e => li() > 1 || e.jp !== 'あげます').slice(0, nX).map(e => ({ jp: e.jp, kana: e.kana, zh: gl(e.jp) }))));
         seq = []; fb.textContent = ''; fb.className = 'wd-fb';
         el.querySelector('.wd-zhg').textContent = model.zh;
-        mdl.hidden = true; mdl.innerHTML = `<small>參考答案</small>${tx({ jp: model.jp, kana: model.kana }, true)}`;
+        mdl.hidden = true; mdl.innerHTML = `<small>參考答案</small>${tx(model, true, true)}`; window.WordCards?.bind(mdl);
         hl = 0; el.querySelector('.wd-hint1').hidden = true; hint.textContent = '💡 提示';
         hint.hidden = !(assist() === 'full' || miss >= 1);
         styles(); paint();
@@ -468,7 +461,7 @@
           fb.className = 'wd-fb'; fb.textContent = '👉 ' + r.fb;
         } else {
           miss++; mistake(); G.sfx('ng'); G.shake(); mood('puzzled', 'え？');
-          if (!SIM) Tracker.add(item({ jp: model.jp, kana: model.kana, zh: model.zh }, S ? S.name : '冒險', 'phrase'), true);
+          // 自由對話在這裡重試，整句不自動加入複習。
           const pn = partNote(r.fb);
           fb.className = 'wd-fb ng'; fb.textContent = '✗ ' + r.fb + (pn ? '　📘 ' + pn : '');
           if (mdl.hidden) hint.hidden = false;
@@ -511,7 +504,7 @@
     const fresh = !!SIM && !alt && !ans.some(x => taught.has(strip(x.jp))) && !(SIM.seen || (SIM.seen = new Set())).has(a.id);
     if (fresh) SIM.seen.add(a.id);
     const T = o => tx(o, fresh && !SIM);
-    return step(`${fresh ? `<p class="wd-new">🆕 還沒學過的句子${SIM ? '：看不懂就點 💡' : '：先看中文和讀音再選'}</p>` : ''}<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${T(Object.assign({}, line, { zh: line.zh || a.zh }))}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>${wantA ? `<p class="wd-need">📋 旅伴想要：<b>${esc(wantA.brief)}</b></p>` : fresh ? '' : '<p class="wd-goal">你要怎麼回？</p>'}
+    return step(`${fresh ? `<p class="wd-new">🆕 還沒學過的句子${SIM ? '：看不懂就點 💡' : '：先看中文和讀音再選'}</p>` : ''}<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small>${tx({...line,zh:line.zh||a.zh},false,true)}<button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>${wantA ? `<p class="wd-need">📋 旅伴想要：<b>${esc(wantA.brief)}</b></p>` : fresh ? '' : '<p class="wd-goal">你要怎麼回？</p>'}
       <div class="wd-opts">${opts.map((o, i) => `<button type="button" class="wd-opt" data-i="${i}">${T(o)}</button>`).join('')}</div><p class="wd-fb" role="status"></p>`, (el, done) => {
       clerkSay(line); bindSpk(el, line);
       const fb = el.querySelector('.wd-fb');
@@ -526,7 +519,7 @@
           // 錯後恢復：店員放慢再問一次（不是直接給答案）
           setTimeout(() => { if (el.isConnected) { mood('puzzled', 'もう一度…'); if (window.Accent && SIM) Accent.say(line, null, 0.65); else App.speak(line.jp, 0.75); } }, 900);
           if (SIM) simRec(line, 0);
-          else Tracker.add(item({ jp: line.jp, kana: line.kana, zh: '店員問：' + a.zh }, S.name, 'phrase'), true);
+          // 自由對話可以重新聽、重新選，只有點選的詞會進字卡。
           return;
         }
         simRec(o, wrong ? 1 : 2);
@@ -542,7 +535,7 @@
     line = voiced(line);
     const list = App.shuffle(opts.map((t, i) => ({ t, ok: i === 0 })));
     const hide = !!SIM || assist() === 'none' || li() >= 3;
-    return step(`<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small><span class="wd-hid" ${hide ? '' : 'hidden'}>🔊 仔細聽…</span><span class="wd-shown" ${hide ? 'hidden' : ''}>${tx({ jp: line.jp, kana: line.kana })}</span><button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>
+    return step(`<div class="wd-npc">${faceHTML(npc)}<div class="wd-bub"><small>${esc(npc.who || '')}</small><span class="wd-hid" ${hide ? '' : 'hidden'}>🔊 仔細聽…</span><span class="wd-shown" ${hide ? 'hidden' : ''}>${tx({jp:line.jp,kana:line.kana},false,true)}</span><button type="button" class="wd-spk" data-spk aria-label="再聽一次">🔊</button></div></div>
       <p class="wd-goal">${esc(title || '店員說了什麼？')}</p>
       <div class="wd-opts">${list.map((o, i) => `<button type="button" class="wd-opt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div><p class="wd-fb" role="status"></p>`, (el, done) => {
       clerkSay(line); bindSpk(el, line);
@@ -651,7 +644,7 @@
     }
     const sh = keysOf('shelf').concat(keysOf('machine')); return sh.length ? ['🛒', '買東西', '逛貨架，放進籃子', () => itemsSheet(sh[0], sh)] : null;
   }
-  // 「⚡馬上說一句」：依店輪替（設施、貨架、商品的位置），每天換、說過一次也換
+  // 問位置：可以先聽、點字，再直接發問。自己組句是另一個選擇。
   function quickLine() {
     const pool = locTargets().filter(t => !(t.it && isDestItem(t.it)));
     if (!pool.length) return null;
@@ -667,7 +660,14 @@
     const big = [p, ['💬', '問' + askWho(), '自己組句子開口問', () => clerkSheet(counters()[0])]].filter(Boolean);
     const qq = q ? Phrase.make('where', { x: q.it || q.x }, { style: st().style, lv: lv() }) : null;
     const el = sheet(`${bubble(npc, line)}
-      ${qq ? `<button type="button" class="wd-quick" id="wd-quick"><span>⚡</span><span><small>馬上說一句${z0 ? `：${esc(qq.zh)}` : ''}</small><b lang="ja">${App.ruby(qq.jp, showKana() || z0 ? qq.kana : '')}</b>${z0 ? `<i class="wd-r">${esc(romaOf(qq))}</i>` : ''}</span></button>` : ''}
+      ${qq ? `<section class="wd-quick"><small>${z0 || showZh() ? esc(qq.zh) : '問位置'}</small>
+        <b lang="ja">${window.WordCards ? WordCards.line(qq, S.name) : App.ruby(qq.jp, showKana() || z0 ? qq.kana : '')}</b>
+        ${z0 ? `<i class="wd-r">${esc(romaOf(qq))}</i>` : ''}
+        <div class="wd-quick-actions">
+          <button type="button" class="btn" id="wd-quick-hear" aria-label="聽問句">聽</button>
+          <button type="button" class="btn" id="wd-quick-build">自己組句</button>
+          <button type="button" class="btn primary" id="wd-quick">直接問</button>
+        </div></section>` : ''}
       <div class="wd-big">${big.map((b, i) => `<button type="button" data-b="${i}"><span>${b[0]}</span><b>${esc(b[1])}</b><small>${esc(b[2])}</small></button>`).join('')}</div>
       ${Q.goals(S)}
       <div class="wd-acts wd-leave"><button type="button" class="btn" id="wd-leave">🚪 離開</button></div>`, { home: 1 });
@@ -675,7 +675,28 @@
     if (greet) { RUN.greeted = true; App.speak(line.jp); }
     intoScene(el);
     el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => big[+b.dataset.b][3]());
-    const qb = el.querySelector('#wd-quick'); if (qb) qb.onclick = () => { const w = st(); w.qn[S.id] = (w.qn[S.id] || 0) + 1; App.save(); talk('where', counters()[0], q); };
+    if (qq) {
+      const next = () => { const w = st(); w.qn[S.id] = (w.qn[S.id] || 0) + 1; App.save(); };
+      el.querySelector('#wd-quick-hear').onclick = () => App.speak(qq.jp);
+      el.querySelector('#wd-quick-build').onclick = () => { next(); talk('where', counters()[0], q); };
+      const qb = el.querySelector('#wd-quick');
+      qb.onclick = flow(async () => {
+        if (!el.contains(qb) || !qb.isConnected) return;
+        next();
+        // 只聽回答不給答題分數，也不標記任務過關。用場景實際位置回答。
+        const reply = locLine(q);
+        await step(`${bubble(npc, reply)}
+          <div class="wd-recall"><small>剛才你問</small>${tx(qq, false, true)}</div>
+          <div class="wd-acts"><button type="button" class="btn" id="wd-hear-reply">聽回答</button>
+          <button type="button" class="btn primary" id="wd-ok">回到店裡</button></div>`, (root, done) => {
+          clerkSay(reply); bindSpk(root, reply);
+          root.querySelector('#wd-hear-reply').onclick = () => clerkSay(reply);
+          root.querySelector('#wd-ok').onclick = () => done();
+          SCN.pulse(q.zone);
+        });
+        if (STAGE?.isConnected && S) shopHome();
+      });
+    }
     Q.bindGoals(el);
     el.querySelector('#wd-leave').onclick = leaveShop;
   }
@@ -1028,7 +1049,7 @@
     S = shop; D = d;
     RUN = { basket: [], vals: {}, entered: false, served: false, toPay: false, incident: false, greeted: false };
     stage(el, `<button type="button" class="wd-title" id="wd-sinfo" aria-label="這間店的規矩與區域"><b lang="ja">${esc(S.jp)}</b><small>${esc(S.icon)} ${esc(S.name)}・${esc(d.name)} ⓘ</small></button>
-      <button type="button" class="wd-hb" id="wd-pb" aria-label="會話手冊快查">📖</button><button type="button" class="wd-hb" id="wd-bk" hidden></button><button type="button" class="wd-hb" id="wd-cards" aria-label="我的句卡"></button>`, 'wd-shop');
+      <button type="button" class="wd-hb" id="wd-pb" aria-label="會話手冊快查">📖</button><button type="button" class="wd-hb" id="wd-bk" hidden></button><button type="button" class="wd-hb" id="wd-cards" aria-label="我說過的話"></button>`, 'wd-shop');
     STAGE.querySelector('#wd-pb').onclick = () => App.go('phrasebook', { cat: pbCat(S) });
     STAGE.querySelector('#wd-sinfo').onclick = infoSheet;
     STAGE.querySelector('.wd-box').innerHTML = sceneHTML(S);
@@ -1346,7 +1367,7 @@
     const k = D.id + ':' + key, got = st().spots[k];
     const el = sheet(`<div class="wd-zh"><span class="wd-zi">${esc(p.icon)}</span>${tx({ jp: p.jp, kana: p.kana, zh: p.name }, true)}<button type="button" class="wd-spk" id="wd-s1" aria-label="聽">🔊</button></div>
       <p class="wd-tip">💡 ${esc(p.tip)}</p>
-      ${p.say ? `<div class="wd-sayb"><small>在這裡用得到的一句話</small>${tx(p.say, true)}<div class="wd-acts"><button type="button" class="wd-spk" id="wd-s2" aria-label="聽">🔊</button>${App.trackBtn(item(p.say, D.name, 'phrase'), true)}</div></div>` : ''}
+      ${p.say ? `<div class="wd-sayb"><small>在這裡用得到的一句話</small>${tx(p.say, true, true)}<div class="wd-acts"><button type="button" class="wd-spk" id="wd-s2" aria-label="聽">🔊</button>${App.trackBtn(item(p.say, D.name, 'phrase'), true)}</div></div>` : ''}
       <div class="wd-acts"><button type="button" class="btn primary" id="wd-photo" ${got ? 'disabled' : ''}>${got ? '📸 已打卡' : '📸 打卡（+3 XP）'}</button></div>`);
     el.querySelector('#wd-s1').onclick = () => App.speak(p.jp);
     const s2 = el.querySelector('#wd-s2'); if (s2) s2.onclick = () => App.speak(p.say.jp);
@@ -1390,7 +1411,7 @@
     const w = st(); w.last[d.region] = d.id; w.lastRegion = d.region;
     stage(el, `<button type="button" class="wd-hb" id="wd-jp" aria-label="日本地圖">🗾</button>
       <div class="wd-title"><b lang="ja">${esc(d.jp)}</b><small>${esc(d.icon)} ${esc(regionOf(d.region).name)}・${esc(d.name)}</small></div>
-      <button type="button" class="wd-hb" id="wd-cards" aria-label="我的句卡"></button><button type="button" class="wd-hb" id="wd-info" aria-label="這一區">ℹ️</button>`, 'wd-district');
+      <button type="button" class="wd-hb" id="wd-cards" aria-label="我說過的話"></button><button type="button" class="wd-hb" id="wd-info" aria-label="這一區">ℹ️</button>`, 'wd-district');
     const objs = {};
     const A = window.WorldArt;   // 有插畫圖庫：建築、景點、路人畫在底圖，格子只負責點擊
     Object.keys(d.places).forEach(k => { const p = d.places[k], i = placeInfo(p); if (A && p.type !== 'sign') i.html = ''; objs[k] = Object.assign({ cls: 'p-' + p.type }, i); });
@@ -1431,7 +1452,7 @@
     focusMode(false);
     const fd = fromDistrict; fromDistrict = false;   // 只有剛從街區點進店才算「從街區來」
     // 不帶地區參數一律顯示日本地圖（不自動跳回上次位置；首頁「繼續冒險」才帶 {r,d,s}）
-    if (params.map || !params.r) return World.mapPage(el);
+    if (params.map || !params.r) return World.mapPage(el,params);
     const r = params.r;
     el.innerHTML = '<p class="center muted wd-wait">🚃 移動中…</p>';
     const loading = el.firstElementChild;

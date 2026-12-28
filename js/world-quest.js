@@ -313,35 +313,48 @@
         <path class="rail" d="M26 95.4 L38.4 63.7 L39.9 61.9 L61.9 58.1 L71.2 16.8"/>
         ${W.regions.map(r => { const o = nodeOf(r); return `<line class="lead" x1="${r.x}" y1="${r.y}" x2="${o[0]}" y2="${o[1]}"/><circle class="pin" cx="${r.x}" cy="${r.y}" r="1.4"/>`; }).join('')}
       </svg>
-      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small>${A ? A.seal() : '🗺️'}${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
+      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" ${here===r.id?'aria-current="location"':''} aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small aria-label="走訪 ${g} 間，共 ${tot} 間">${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => App.go('play', { r: b.dataset.r }));
   }
   // 畫面上的店名、街區名不放表情符號（原資料留著，印章帳的圖示要用）
   const plain = s => String(s || '').split('・').map(x => x.replace(/^[^\p{L}\p{N}（「]+/u, '')).join('・');
-  function mapPage(el) {
-    const n = next(), at = st().at || {}, rec = World.REC[lv()] || World.REC.zero;
-    const saved = at.r && at.d && W.regions.some(r => r.id === at.r && r.order.includes(at.d));
+  function mapPage(el,params={}) {
+    const wanted=params.studyShop||(params.quick&&App.state.lessons?.live?.tab==='travel'?App.state.lessons.live.id:'');
+    const wantedId=wanted&&window.Path?.shopFor(wanted);
+    const linked=wantedId&&allShops().find(x=>x.s===wantedId);
+    const n=linked?{label:'進店實戰',sub:linked.label,params:linked}:next();
+    const at=st().at||{},rec=World.REC[lv()]||World.REC.zero;
+    const saved=!linked&&at.r&&at.d&&W.regions.some(r=>r.id===at.r&&r.order.includes(at.d));
     const walk = saved ? at : n.params.r ? n.params : rec;
     const region = W.regions.find(r => r.id === walk.r);
     const area = (saved ? at.label : n.params.r ? n.sub : rec.sub) || '';
     const street = plain(area).split('・')[0].trim() || region?.name || '街區';
     const shop = n.params.s ? n.params : rec;
     const action = !n.params.s ? '再訪店家' : n.label === '開始冒險' ? '進店實戰' : n.label;
+    const pack=window.Path?.PACKS.find(p=>p.shops?.includes(shop.s));
+    const kind=pack?pack.id.slice(3):shop.s?.replace(/^[^-]+-/,'');
+    const group=window.NAV?.packs?.().find(p=>p[0]===kind);
+    const scene=group?.[0]||'konbini', place=group?.[2]?.split('・')[0]||'便利商店';
     el.innerHTML = `<section class="jp-page">
-      <h2 class="vh">冒險地圖</h2>
+      ${window.NAV?.hops?.('map')||''}
+      <h2 class="jp-instruction">點一個地區，進去逛逛</h2>
+      <div id="jp-mapbox" role="group" aria-label="選擇地區"></div>
       <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<span>${esc(action)}<small>${esc(plain(n.params.s ? n.sub : rec.sub))}</small></span></button>
       <div class="jp-grid">
         <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}走進街區</span><small>${esc(street)}・點路面移動</small></button>
         <button type="button" class="jp-tile" id="jp-gs"><span>${App.ico('travel')}旅程印章帳</span><small>已走訪 ${stampCount()}／${allShops().length} 間店</small></button>
       </div>
-      <button type="button" class="btn block" id="jp-chat">直接和店員對話</button>
-      <div id="jp-mapbox" role="group" aria-label="選擇其他地區"></div>
+      <div class="jp-learn"><b>練習${esc(place)}日文</b>
+      <div class="jp-grid"><button type="button" class="btn" id="jp-teach">先學怎麼說</button>
+      <button type="button" class="btn" id="jp-chat">和店員對話</button></div></div>
+
     </section>`;
     japan(el.querySelector('#jp-mapbox'));
     el.querySelector('#jp-next').onclick = () => App.go('play', { r: shop.r, d: shop.d, s: shop.s });
     el.querySelector('#jp-walk').onclick = () => App.go('play', { r: walk.r, d: walk.d });
     el.querySelector('#jp-gs').onclick = goshuin;
-    el.querySelector('#jp-chat').onclick = () => App.go('counter');
+    el.querySelector('#jp-chat').onclick = () => App.go('counter',{id:scene});
+    el.querySelector('#jp-teach').onclick = () => App.go('lesson',{tab:'travel',id:'tr-'+scene,lv:'N5'});
   }
   // 全部店家（index.js 的推薦清單，不必載入地區資料）
   const allShops = () => W.regions.flatMap(r => (r.shops || []).map(([d, s, label]) => ({ r: r.id, d, s, label })));
@@ -371,7 +384,7 @@
                 <span aria-hidden="true">${esc(sp?.i || iconOf(label))}</span><small>${esc(sp?.n || plain(label))}</small></button>`;
             }).join('')}</div>`;
         }).join('')}
-      </details></section>`, [{ label: '換頭像', onClick: () => window.Game && Game.pickAvatar(() => App.render()) }, { label:'關閉', cls:'primary' }]);
+      </details></section>`, [{ label:'關閉', cls:'primary' }]);
     const words = document.getElementById('gs-words');
     words.onclick = () => { close(); App.go('counter',{book:true}); };
     words.parentElement.querySelectorAll('[data-stamp-review],[data-visit]').forEach(b => b.onclick = () => {

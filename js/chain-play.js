@@ -5,6 +5,7 @@
   const native = s => /[ァ-ヶ]/.test(s) ? 'kata' : 'hira';
   const as = (s, script) => script === 'kata' ? C.kata(s) : C.norm(s);
   const say = w => App.speak(w.kana);
+  const study = w => WordCards.show({...w,type:'vocab',source:'日語接龍'});
   const reading = w => `<span lang="ja">${App.ruby(w.jp, w.kana)}</span>`;
   const correct = r => r.grades.filter(g => g === 2).length;
 
@@ -165,13 +166,16 @@
       const w = prev(), done = round.played.length === round.goal;
       page(`<div class="play-finish">${App.mascot('cheer',64)}
         <h1 tabindex="-1">${round.grades.at(-1) === 2 ? '答對了！' : '接上了！'}</h1>
-        <button class="chain-word" type="button" aria-label="重聽單字發音">${reading(w)}${App.ico('speaker')}</button>
+        <div class="chain-found"><button class="chain-word" type="button" aria-label="${esc(w.jp)}，看單字">${reading(w)}</button>
+          <button type="button" id="chain-repeat">${App.ico('speaker')}聽發音</button></div>
         <p>${esc(w.zh)}</p>
+        ${App.trackBtn({...w,type:'vocab',source:'日語接龍'},true)}
         ${round.miss ? '<p class="easy-hint">這個字已經放進複習清單。</p>' : ''}
         ${done ? '' : `<p>下一個字要用「<b lang="ja">${C.tail(w.key)}</b>」開頭。</p>`}
         <button class="btn primary block" id="chain-next" type="button">${done ? '看這一局的結果' : '接下一個字'}</button>
       </div>`);
-      $('.chain-word').onclick = () => say(w);
+      $('.chain-word').onclick = () => study(w);
+      $('#chain-repeat').onclick = () => say(w);
       $('#chain-next').onclick = () => {
         round.reveal = false;
         if (done) {
@@ -187,17 +191,18 @@
     function result() {
       root.innerHTML = `<section class="chain-result"><p class="ac-voice" hidden role="status"></p>
         <h1 tabindex="-1">成功接了 ${round.goal} 個字！</h1>
-        <p class="easy-hint">自己答對 ${correct(round)}／${round.goal} 個。點單字可以再聽一次。</p>
+        <p class="easy-hint">自己答對 ${correct(round)}／${round.goal} 個。點單字可以聽發音、加入字卡。</p>
         ${window.Partner?.ribbon() || ''}
         <div class="chain-list">${round.played.map((k,i) => {
           const w = word(k);
-          return `<button type="button" data-i="${i}">${App.ico('speaker')}${reading(w)}<span>${esc(w.zh)}${!round.grades[i] ? '<small>已加入複習</small>' : ''}</span></button>`;
+          return `<button type="button" data-i="${i}">${reading(w)}<span>${esc(w.zh)}${!round.grades[i] ? '<small>已加入複習</small>' : ''}</span></button>`;
         }).join('')}</div>
         <button type="button" class="btn primary block" id="chain-again">再玩一局</button>
+        ${window.NAV?.resume?.()||''}<button type="button" class="btn block" data-open-saved>我的字卡</button>
         <button type="button" class="btn block" id="chain-home">回首頁</button>
       </section>`;
       window.scrollTo(0, 0); $('h1').focus({preventScroll:true});
-      root.querySelectorAll('[data-i]').forEach(b => b.onclick = () => say(word(round.played[+b.dataset.i])));
+      root.querySelectorAll('[data-i]').forEach(b => b.onclick = () => study(word(round.played[+b.dataset.i])));
       $('#chain-again').onclick = restart; $('#chain-home').onclick = () => App.go('home');
     }
   }

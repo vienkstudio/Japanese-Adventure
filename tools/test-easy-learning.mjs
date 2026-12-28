@@ -168,7 +168,7 @@ test('pages | 課程說明第一步、五十音可發音，旅遊可開手冊', 
   await visible(p,'[data-ct=kana]'); await p.click('[data-ct=kana]');
   await visible(p,'[data-go=kana-quiz]');
   assert.match(await textOf(p),/點.*聽.*發音/);
-  assert.match(await p.locator('.pa .cta .primary').innerText(),/學.*個發音/);
+  assert.match(await p.locator('.pa .ls-plan').innerText(),/五個母音[\s\S]*開始上課/);
   await p.click('[data-ct=travel]'); await visible(p,'.tiles [data-pbc]');
   assert.match(await textOf(p),/放大.*看/);
   await p.click('[data-pbc=eat]'); await visible(p,'.route-phrasebook > *');
@@ -200,7 +200,7 @@ test('pages | 辭典可直接查中文、使用範例、清除、返回與展開
   await p.click('.kb-fbtn'); assert.match(await p.locator('.kb-fbtn').innerText(),/還不會/);
 });
 test('pages | 我的先看到今天的進度，再展開月曆和詳細紀錄', async p => {
-  await home(p); await p.click('#nvMe'); await visible(p,'.route-me > *');
+  await home(p); await p.click('#nvMe'); await visible(p,'.route-me .easy-next h2');
   assert.match(await textOf(p), /今天還沒練習/);
   assert.equal(await p.locator('#my-wk:visible').count(),0);
   await p.locator('summary').filter({hasText:/學習紀錄/}).click(); await visible(p,'#my-wk');

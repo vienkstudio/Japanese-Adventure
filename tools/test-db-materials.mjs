@@ -58,6 +58,26 @@ if (drills) {
     check(r&&norm(r.jp)===norm(c.a[0])&&r.zh===c.a[1]&&(!c.a[2]||kana(r.reading)===kana(c.a[2])),'店員回答或讀音 '+i);
   }
 }
+// 教室內的提示與情境題由相同來源發佈。對照真正匯入的內容，不允許漏掉同形異音的卡片。
+const course=material('data/course-practice.js').COURSE_PRACTICE;
+if(course){
+  check(course.words.length===98 && Object.keys(course.practice).length===88,'五十音或 N5 句型數量不完整');
+  const seen=new Set();
+  for(const [field,count] of [['beginner',733],['business',160]]){
+    const list=course[field],keys=new Set();
+    for(const [jp,kana,line,zh,start,s,voice] of list){
+      const key=jp+'|'+kana;
+      check(jp && kana && zh && s && voice && Number.isInteger(start) && start>=0 &&
+        line.slice(start,start+s.length)===s,'例句詞形或讀音不完整 '+field+' '+key);
+      check(!keys.has(key),'同一課程重複例詞 '+key);keys.add(key);
+      check(!seen.has(line),'兩項練習使用同一句 '+line);seen.add(line);
+    }
+    check(keys.size===count,'詞彙情境題筆數 '+field);
+  }
+  for(const [pattern,[answer,a,b,why]] of Object.entries(course.practice))
+    check(answer && a && b && new Set([answer,a,b]).size===3 && why,'N5 填空選項或解說不完整 '+pattern);
+  console.log('情境題 '+seen.size+' 句，N5 文法 '+Object.keys(course.practice).length+' 條');
+}else check(false,'未匯入課堂筆記或情境題');
 db.close();
 console.log(`教材入庫 ${expected.length-missing.length}/${expected.length}，手冊 ${pb?.MUST.length}＋${pb?.EMER.length} 句，${pb?.SYN.length} 組同義詞，特訓 ${drills?.CLERK.length} 題`);
 if(errors.length){console.error(errors.slice(0,14).join('\n'));process.exitCode=1;}
