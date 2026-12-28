@@ -60,6 +60,9 @@ const dataFiles = [
   ['data/quiz-bank.js', 'self'], ['data/learn-alias.js', 'self'],
   ['data/vocab-families.js', 'jmdict'],   // V3.36.0 詞族與語言單位（tools/import-vocab-families.mjs 產生；每列另有 attribution）
   ...['grammar-match', 'grammar-lookup', 'grammar-expect', 'grammar-extra', 'grammar-core'].map(f => ['data/' + f + '.js', 'self']),   // V3.37.0 文法系統套件（grammar-system-pack-20261211；DB 表見 db/001-grammar-match.sql）
+  ['data/grammar-course.js', 'self'], ['data/word-pairs.js', 'self'],
+  ['data/travel-dict.js', 'jmdict'], ['data/reading/lyric-lex.js', 'jmdict'], // 保留原有檔頭，中文釋義與自編內容來源見 docs/資料來源.md
+  ['data/videos.js', 'self'], ['data/video-words.js', 'self'], // 本站整理的片單及詞彙標註
   ['kana-data.js', 'self'],
 ];
 const textFiles = [
@@ -254,7 +257,14 @@ function vocabUse(o) { return vocabFind(o.headword, o.reading) || vocabAdd(o).id
 const S = new Map();
 function sent(o) {
   const norm = normP(o.jp); const k = norm + '\t' + (o.zh ?? '');
-  if (S.has(k)) return S.get(k);
+  if (S.has(k)) {
+    const id = S.get(k);
+    // 共用句子先由場景建立時可能還沒有讀音。只補空欄，不蓋掉先前的用字或人工讀音。
+    if (o.supplement) prep(`UPDATE sentences SET reading=COALESCE(NULLIF(reading,''),?),
+      romaji=COALESCE(NULLIF(romaji,''),?),use_note=COALESCE(NULLIF(use_note,''),?) WHERE id=?`)
+      .run(o.reading || null, o.romaji || null, o.use_note || null, id);
+    return id;
+  }
   const id = ins('sentences', { jp: o.jp, reading: o.reading, romaji: o.romaji, zh: o.zh, norm, register: o.register, jlpt: o.jlpt, use_note: o.use_note, hint: o.hint, learn_id: o.learnable === false ? null : 'p:' + norm, source_id: SRC[o.source || 'self'], raw_id: o.raw_id });
   S.set(k, id); return id;
 }
@@ -435,7 +445,7 @@ D.CLERK.forEach((c, i) => {
   const cv = ins('conversations', { code: 'drill:clerk:' + i, kind: 'clerk_ask', context_zh: c.zh, scene_id: c.s ? cat('travel_scene', c.s, (D.SCENE_NAMES || {})[c.s]) : null, source_id: SRC.self });
   let first = null;
   c.v.forEach((v, k) => { drillCount.variants++; const l = ins('conversation_lines', { conversation_id: cv, ord: 0, speaker: '店員', sentence_id: sent({ jp: v[0], reading: v[1], zh: c.zh, raw_id: rid }), variant_of: first }); if (!first) first = l; });
-  if (c.a) ins('conversation_lines', { conversation_id: cv, ord: 1, speaker: '你', sentence_id: sent({ jp: c.a[0], reading: c.a[2], zh: c.a[1], raw_id: rid }) });
+  if (c.a) ins('conversation_lines', { conversation_id: cv, ord: 1, speaker: '你', sentence_id: sent({ supplement:true, jp: c.a[0], reading: c.a[2], zh: c.a[1], raw_id: rid }) });
   item(drillCid, 'conversation', cv, 'clerk', c.g ? { g: c.g } : null, i);
 });
 content({ code: 'drill:signs', kind: 'drill_set', title: '看板閱讀', goal: 'travel', payload: { SIGN_CATS: D.SIGN_CATS, SIGNS: D.SIGNS } });
@@ -511,9 +521,9 @@ const QTYPE = k => k === 'form' ? 'fill' : k === 'order' ? 'order' : /^(daily|pa
 {
   const PB = G.PHRASEBOOK_DATA || {};
   const mc = content({ code: 'phrasebook:must', kind: 'menu', title: '⭐ 必備句（旅遊手冊）', goal: 'travel', payload: { SYN: PB.SYN || [] } });
-  (PB.MUST || []).forEach((m, i) => item(mc, 'sentence', sent({ jp: m[1], reading: m[2], romaji: m[3], zh: m[4], use_note: m[5], raw_id: raw('PHRASEBOOK_DATA', 'MUST', i) }), 'phrase', { cat: m[0] }, i));
+  (PB.MUST || []).forEach((m, i) => item(mc, 'sentence', sent({ supplement:true, jp: m[1], reading: m[2], romaji: m[3], zh: m[4], use_note: m[5], raw_id: raw('PHRASEBOOK_DATA', 'MUST', i) }), 'phrase', { cat: m[0] }, i));
   const ec = content({ code: 'phrasebook:emer', kind: 'menu', title: '🆘 緊急句（旅遊手冊）', goal: 'travel' });
-  (PB.EMER || []).forEach((m, i) => item(ec, 'sentence', sent({ jp: m[0], reading: m[1], zh: m[2], use_note: m[3], raw_id: raw('PHRASEBOOK_DATA', 'EMER', i) }), 'phrase', null, i));
+  (PB.EMER || []).forEach((m, i) => item(ec, 'sentence', sent({ supplement:true, jp: m[0], reading: m[1], zh: m[2], use_note: m[3], raw_id: raw('PHRASEBOOK_DATA', 'EMER', i) }), 'phrase', null, i));
 }
 
 /* ───────────── 字卡（形容詞→詞彙；慣用語、諺語→idioms） ───────────── */

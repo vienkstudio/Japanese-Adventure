@@ -45,11 +45,15 @@ export function build(dbPath = DB) {
   return { words, senses, colloq, rules, corpus, missing };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const r = build();
-  const body = `// 由 tools/export-lyric-lex.mjs 從 db/japanese.sqlite 與 tools/src/lyric/ 產生，請勿手改。\n` +
+export function render(r) {
+  return `// 由 tools/export-lyric-lex.mjs 從 db/japanese.sqlite 與 tools/src/lyric/ 產生，請勿手改。\n` +
     `// JMdict © EDRDG／Tomoshi dict data © Y1Z，CC BY-SA 4.0；口語縮寫、上下文規則為本站自編。\n` +
     `window.LYRIC_LEX = ${JSON.stringify({ words: r.words, senses: r.senses, colloq: r.colloq, rules: r.rules, corpus: r.corpus })};\n`;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const r = build();
+  const body = render(r);
   if (process.argv.includes('--check')) {
     const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
     if (cur !== body) { console.error('lyric-lex.js 與資料庫不一致，請重新匯出'); process.exit(1); }

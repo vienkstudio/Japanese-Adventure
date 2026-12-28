@@ -225,13 +225,16 @@ N5／N4：〜ください・〜お願いします；N3：請求（〜お願い�
 - 唯一例外（使用者指定保留）：YouTube 嵌入播放與 oEmbed 取標題。
 
 ## 內容資料庫（2026-11-26 起，V3.7.1）
-- **唯一來源**：`db/japanese.sqlite`（schema `db/schema.sql`）。`data/mind/lex-n*.js`、`grammar.js`、`data/reading/dict-news.js`、`dict-fill.js`、`dict-big-*.js`、`senses.js`、`kanji.js`、`data/loan.js` 由 `tools/db-export.mjs` 產生，**不要手改**（檔頭寫「自動產生（db/japanese.sqlite → tools/db-export.mjs）」）；手改的檔，套用時會被擋下不覆蓋。
+- **唯一來源**：`db/japanese.sqlite`（schema `db/schema.sql`）。`data/mind/lex-n*.js`、`grammar.js`、`data/reading/dict-news.js`、`dict-fill.js`、`dict-big-*.js`、`senses.js`、`kanji.js`、`data/loan.js`、`data/reading/lyric-lex.js`（另讀 `tools/src/lyric/`）由 `tools/db-export.mjs` 產生，**不要手改**（檔頭寫「自動產生（db/japanese.sqlite → tools/db-export.mjs）」）；手改的檔，套用時會被擋下不覆蓋。
 - 改內容：管理後台 `node tools/admin/server.mjs`（只綁 127.0.0.1:8790，不進網站、不進 sw.js）→「套用到 data/」→ 升版。後台可編輯、新增詞彙／文法、加入／移出／換詞表（＝換 JLPT 等級）、停用、審核，所有修改寫進 `change_log`。
 - 前端格式不變：檔名、全域變數、欄位順序、Learn ID 都和以前相同；後台新增的列接在檔案最後。改詞彙字面會改到 Learn ID（後台會提醒）；文法 Learn ID 凍結。
-- 其他資料檔（場景、旅程、商務、閱讀、字卡、五十音、world/index.js）暫時原樣輸出：照舊直接改 data/，再 `node tools/db-import.mjs` 收進資料庫（有未套用的修改時會拒絕）。
+- 場景、旅程、商務、部分閱讀教材、字卡、五十音與 world/index.js 等原樣輸出。新增教材 JS 時，先在 `tools/db-import.mjs` 的 `dataFiles` 登記來源。匯出會對照 `data/**/*.js` 和 `kana-data.js`，漏檔、多檔、內容不同都會使驗證失敗。
+- 更新原樣教材前，先備份完整資料庫與教材。`node tools/db-import.mjs --db <全新路徑>` 可建立對照庫。空白對照庫沒有既有的延伸詞典、修改歷程和審核資料，不能拿來取代正本。不要用 `--force` 消除未套用變更。
+- V3.56 舊庫的活用、手冊、店員特訓和缺少的教材可用 `node tools/db-sync-materials.mjs --db <既有庫副本> --source <對照庫>` 演練。預設回滾，核對後加 `--apply` 在副本增量合併。原始批次保留在 `history/<sha256>/`，舊 ID 和非空讀音不改。此工具只處理已知的相容擴充，遇到改寫或衝突先核實差異。
+- 先在隔離目錄用 `node tools/db-export.mjs --db <既有庫副本> --out <驗收目錄> --verify --test` 比對。若有差異，逐項核對原件並在副本完成同步、重驗，再更新正本。`--out .` 完整套用成功才更新 `last_apply_at`。`--only` 只更新指定檔案的雜湊，不能清掉整批待辦。
 - 審核清單：`node tools/db-check.mjs` → `db/reviews.csv`（人工決定寫回 CSV，重建後自動套回）。
 - 舊的 `tools/src`、`tools/annot/out`、`tools/loan-src` 與原建置程式已封存（`tools/legacy/`，見 README），不要再改。
-- 發布前：`node tools/db-export.mjs --verify --test`（和 data/ 逐一比對＋3 支 check＋10 支測試）。
+- 發布前跑 `node tools/test-db-materials.mjs` 核對來源、活用與句子關聯，再跑 `node tools/db-export.mjs --verify --test` 比對資料物件、檔案位元組及延伸詞典，並用實際匯出的教材執行 3 支 check 和 10 支測試。教材變更後重建並檢查離線清單。
 - 第 6、7 階段（V3.8.0）新增的資料檔（格式不得改成破壞性）：
   - `data/mind/grammar-ex.js`（知識庫文法頁「更多例句」「易混淆比較」、日檢挑戰替代例句優先用本條的其他例句；缺檔照常運作）：`MIND.GEX = {文法 id: [[日文, 中文], …]}`（每條文法 ex 之外的例句，現在每條共 3 句）、`MIND.GCMP = [[文法 id A, 文法 id B, 差別說明], …]`（易混淆比較）。
   - `data/quiz-bank.js`：`window.QUIZ_BANK = [{id, lv, k, ask, q|say, zh?, opts, ans, ref?, exp?}]`，由 `node tools/quiz-freeze.mjs` 用 `js/challenge.js` 產生後固定（固定亂數種子），供逐題審核；前端不載入。

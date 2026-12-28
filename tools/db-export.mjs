@@ -2,7 +2,7 @@
 // 用法：
 //   node tools/db-export.mjs                 匯出到 db/export/（不動 data/）
 //   node tools/db-export.mjs --verify        匯出後，逐一比對每個全域變數（deep-equal）與檔案位元組
-//   node tools/db-export.mjs --verify --test 另外把專案複製到 db/.verify/、換上匯出檔，跑 3 支 check＋10 支測試
+//   node tools/db-export.mjs --verify --test 在獨立暫存目錄使用匯出檔，跑 3 支 check＋10 支測試
 //   --out .                                  套用到 data/（第 5 階段起資料庫是唯一來源，這是更新前端資料的正規方式）
 //   --out <dir>                              改匯出位置
 //   --only <檔,檔>                           套用到 data/ 時只寫這些檔（tools/build-*.mjs 用）
@@ -14,6 +14,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import crypto from 'crypto'; import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url'; import { DatabaseSync } from 'node:sqlite';
 import { makeDerive, apply, worldSpans, patchValue } from './db-lib.mjs'; import { isDeepStrictEqual } from 'node:util';
+import { build as buildLyricLex, render as renderLyricLex } from './export-lyric-lex.mjs';
 import { exportCatalog } from './export-dict-catalog.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,6 +79,8 @@ const isDictLine = l => { const a = l.split('|'); return a.length >= 4 && a[0] &
 /* ───────────── 由資料表產生的檔案 ───────────── */
 const lexItems = {}, lexRows = {}; LV.forEach(lv => { lexItems[lv] = items('lex:' + lv); lexRows[lv] = lexItems[lv].map(r => apply(dv.lex(r.item_id), r.x.o)); });
 const gen = {}; const NOTE = [];
+// 例句與義項隨資料庫更新，與獨立匯出和 --check 共用同一份產生器。
+gen['data/reading/lyric-lex.js'] = () => renderLyricLex(buildLyricLex(DB_PATH));
 LV.forEach(lv => gen['data/mind/lex-' + lv.toLowerCase() + '.js'] = (f, src) => {
   const old = loadText(f, src).MIND.lex[lv];
   return header(templ(f, src, K(old.map(r => J(r))), lexRows[lv].map((r, i) => ({ k: posKey(lexItems[lv][i]), t: J(r) }))));
@@ -192,26 +195,43 @@ gen['data/loan.js'] = (f, s) => {
 /* ───────────── 匯出 ───────────── */
 const files = db.prepare(`SELECT b.file, b.sha256, r.raw FROM import_batches b JOIN raw_records r ON r.batch_id=b.id AND r.locator='$source' WHERE b.file LIKE 'data/%' OR b.file='kana-data.js' ORDER BY b.id`).all();
 const result = [];
-// 覆蓋 data/（--out .）時的保護：只寫內容有變的檔；磁碟上的檔若在匯入後被別人改過，就不覆蓋（先重新匯入）
-const toRoot = OUT === ROOT; const written = [], refused = [];
+const toRoot = OUT === ROOT;
 const ONLY = arg('--only') ? new Set(arg('--only').split(',')) : null;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-for (const { file, sha256, raw } of files) {
+const inventory = new Set(fs.readdirSync(path.join(ROOT,'data'),{recursive:true}).filter(f=>f.endsWith('.js'))
+  .map(f=>'data/'+f.replaceAll('\\','/')).concat('kana-data.js'));
+const active = new Set(files.map(row=>row.file));
+const missing = [...inventory].filter(f=>!active.has(f));
+const extraFiles = [...active].filter(f=>!inventory.has(f));
+let bad = 0;
+if(missing.length || extraFiles.length) {
+  console.error('✗ 教材清單不符，缺少 '+(missing.join('、')||'無')+'，多出 '+(extraFiles.join('、')||'無'));
+  bad++;
+  if(toRoot) throw Error('未套用，請先核對來源');
+}
+const refused=[], written=[];
+for(const {file,sha256,raw} of files) {
+  if(!/^data\/[\w./-]+\.js$/.test(file) && file!=='kana-data.js' || file.split('/').includes('..')) throw Error('非法教材路徑 '+file);
   if (!gen[file] && isWorldPack(file)) gen[file] = worldGen;
   const text = gen[file] ? gen[file](file, raw) : raw;
   const dest = path.join(OUT, file);
-  if (toRoot && ONLY && !ONLY.has(file)) { result.push({ file, mode: gen[file] ? '資料表' : '原樣', text }); continue; }
+  result.push({file,mode:gen[file]?'資料表':'原樣',text});
   if (toRoot) {
+    if (ONLY && !ONLY.has(file)) continue;
     const disk = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
-    const mine = (db.prepare('SELECT value FROM meta WHERE key=?').get('disk_sha:' + file) || {}).value;   // 上次由資料庫寫出去的版本
-    if (disk !== text) { if (disk !== null && sha(disk) !== sha256 && sha(disk) !== mine) refused.push(file); else { fs.writeFileSync(dest, text); written.push(file); db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run('disk_sha:' + file, sha(text)); } }
+    const mine = (db.prepare('SELECT value FROM meta WHERE key=?').get('disk_sha:' + file) || {}).value;
+    if (disk!==text) {
+      if (disk!==null && sha(disk)!==sha256 && sha(disk)!==mine) refused.push(file);
+      else written.push(file);
+    }
   } else { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, text); }
-  result.push({ file, mode: gen[file] ? '資料表' : '原樣', text });
 }
 if (toRoot) {
+  // 所有來源先通過保護檢查才開始寫入。被擋的批次也不能改掉詞典或待套用日期。
+  if(ONLY) for(const f of ONLY) if(!active.has(f)) refused.push(f);
+  if(refused.length) throw Error('未覆蓋，請先核對手改或缺少的來源：'+refused.join('、'));
+  for(const r of result) if(written.includes(r.file)) fs.writeFileSync(path.join(ROOT,r.file),r.text);
   console.log(written.length ? `已寫入 data/：${written.join('、')}` : 'data/ 沒有需要更新的檔案');
-  if (!refused.length) db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run('last_apply_at', new Date().toISOString());   // 後台「未套用的修改」從這裡算起
-  if (refused.length) { console.log(`✗ 這些檔在匯入後被改過，沒有覆蓋（先跑 db-import 再改）：${refused.join('、')}`); process.exitCode = 1; }
 }
 const ov = db.prepare(`SELECT lc.code, COUNT(*) n, SUM(json_extract(ci.extra,'$.o') IS NOT NULL) o FROM content_items ci JOIN learning_contents lc ON lc.id=ci.content_id WHERE lc.code LIKE 'lex:%' OR lc.code LIKE 'dict:%' OR lc.code IN ('senses:list','kanji:list','loan:list','gram:list') GROUP BY lc.code ORDER BY lc.id`).all();
 console.log(`匯出 ${result.length} 個檔到 ${path.relative(ROOT, OUT) || '.'}：由資料表產生 ${result.filter(r => r.mode === '資料表').length}、原樣 ${result.filter(r => r.mode === '原樣').length}`);
@@ -219,7 +239,6 @@ NOTE.forEach(n => console.log('⚠ ' + n));
 console.log('差異覆蓋（推導不出原樣、需人工整理的資料列）：' + ov.map(r => `${r.code} ${r.o}/${r.n}`).join('、'));
 
 /* ───────────── 驗證 ───────────── */
-let bad = 0;
 if (has('--verify')) {
   const A = sandbox(), B = sandbox(); let same = 0; const diffFiles = [];
   for (const r of result) {
@@ -230,30 +249,61 @@ if (has('--verify')) {
   const keys = Object.keys(A).filter(k => !ENV.has(k)); const badG = keys.filter(k => ser(A[k]) !== ser(B[k]));
   const extra = Object.keys(B).filter(k => !ENV.has(k) && !(k in A));
   console.log(`${badG.length || extra.length ? '✗' : '✓'} 全域變數 deep-equal：${keys.length - badG.length}/${keys.length}${badG.length ? '，不同：' + badG.join('、') : ''}${extra.length ? '，多出：' + extra.join('、') : ''}`);
-  console.log(`${diffFiles.length ? '・' : '✓'} 檔案位元組相同：${same}/${result.length}${diffFiles.length ? '（內容相同、格式不同：' + diffFiles.join('、') + '）' : ''}`);
-  bad += badG.length + extra.length;
-}
-if (has('--test')) {
-  const V = path.join(ROOT, 'db/.verify');
-  fs.rmSync(V, { recursive: true, force: true });
-  const skip = new Set(['.git', 'db', '99-參考資料', 'node_modules']);
-  for (const e of fs.readdirSync(ROOT)) if (!skip.has(e)) fs.cpSync(path.join(ROOT, e), path.join(V, e), { recursive: true });
-  for (const r of result) fs.writeFileSync(path.join(V, r.file), r.text);
-  const T = ['check-sources', 'check-version', 'check-world', 'test-activity', 'test-cover', 'test-gloss', 'test-lexid', 'test-nav', 'test-quiz', 'test-reading', 'test-romaji', 'test-v18', 'test-jptext'];
-  let fail = 0;
-  for (const t of T) {
-    const p = spawnSync(process.execPath, [path.join(V, 'tools', t + '.mjs')], { cwd: V, encoding: 'utf8' });
-    const last = (p.stdout + p.stderr).trim().split('\n').filter(l => !/ExperimentalWarning|--trace-warnings/.test(l)).pop() || '';
-    if (p.status) fail++;
-    console.log(`${p.status ? '✗' : '✓'} ${t}：${last.replace(/^[✓✗]\s*/, '')}`);
-  }
-  fs.rmSync(V, { recursive: true, force: true });
-  console.log(fail ? `✗ 用匯出檔跑測試：${fail}/${T.length} 失敗` : `✓ 用匯出檔跑測試：${T.length}/${T.length} 通過`);
-  bad += fail;
+  console.log(`${diffFiles.length ? '✗' : '✓'} 檔案位元組相同：${same}/${result.length}${diffFiles.length ? '（有差異：' + diffFiles.join('、') + '）' : ''}`);
+  bad += badG.length + extra.length + diffFiles.length;
 }
 if(!ONLY) {
   const catalog=exportCatalog(db,OUT);
-  if(catalog.words) console.log(`延伸詞典：${catalog.words} 筆，${catalog.files} 個分片與說明檔`);
+  if (catalog.words) {
+    console.log(`延伸詞典：${catalog.words} 筆，${catalog.files} 個分片與說明檔`);
+    if(has('--verify') && !toRoot){
+      const dir=path.join(OUT,'data/dictionary'), live=path.join(ROOT,'data/dictionary');
+      const names=['manifest.json','README.md',...Object.keys(JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')).files)];
+      const changed=names.filter(f=>!fs.existsSync(path.join(live,f)) || !fs.readFileSync(path.join(live,f)).equals(fs.readFileSync(path.join(dir,f))));
+      if(fs.existsSync(live)) for(const f of fs.readdirSync(live)) if(/^(words|index)-.*\.json$/.test(f) && !names.includes(f)) changed.push(f);
+      console.log(`${changed.length?'✗':'✓'} 詞典分片與說明檔 ${names.length} 份，差異 ${changed.length}${changed.length?'（'+changed.slice(0,8).join('、')+'）':''}`);
+      bad+=changed.length;
+    }
+  } else if (fs.existsSync(path.join(ROOT,'data/dictionary/manifest.json'))) {
+    console.error('✗ 資料庫缺少延伸詞典，不能將此批次標為已套用');bad++;
+  }
+}
+if (has('--test')) {
+  const tests=['check-sources','check-version','check-world','test-activity','test-cover','test-gloss','test-lexid','test-nav','test-quiz','test-reading','test-romaji','test-v18','test-jptext'];
+  // 不複製工作樹、帳號目錄、預錄音檔或資料庫。只從本次產物取得教材 JS，漏匯時不能靠原檔補上。
+  const v=fs.mkdtempSync(path.join(ROOT,'db/.verify-'));
+  let fail=0;
+  try {
+    const copy=f=>{ const dst=path.join(v,f); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(path.join(ROOT,f),dst,{recursive:true}); };
+    for(const f of ['js','css','sw.js','docs/資料來源.md',...fs.readdirSync(ROOT).filter(f=>f.endsWith('.html'))]) copy(f);
+    if(fs.existsSync(path.join(ROOT,'vendor'))) copy('vendor');
+    for(const t of tests) copy('tools/'+t+'.mjs');
+    copy('tools/test-jptext.base.txt');
+    for (const r of result) {
+      const dest=path.join(v,r.file);
+      fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,r.text);
+    }
+    for (const t of tests) {
+      const p=spawnSync(process.execPath,[path.join(v,'tools',t+'.mjs')],{cwd:v,encoding:'utf8'});
+      const lines=((p.stdout||'')+(p.stderr||'')).trim().split('\n').filter(l=>!/ExperimentalWarning|--trace-warnings/.test(l));
+      const ok=!p.error && p.status===0;
+      if(!ok) fail++;
+      const msg=ok ? lines.at(-1) : p.error?.message || lines.find(l=>/Error:|✗/.test(l)) || lines.slice(-4).join(' ');
+      console.log(`${ok?'✓':'✗'} ${t}：${(msg||'').replace(/^[✓✗]\s*/,'')}`);
+    }
+  } finally { fs.rmSync(v,{recursive:true,force:true}); }
+  console.log(fail?`✗ 用匯出檔跑測試：${fail}/${tests.length} 失敗`:`✓ 用匯出檔跑測試：${tests.length}/${tests.length} 通過`);
+  bad+=fail;
+}
+if(toRoot && !bad && !process.exitCode) {
+  // 已核對相同的檔案也要記住雜湊，否則下一次套用時會誤認為手動修改。
+  const put=db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)');
+  db.exec('BEGIN');
+  try {
+    for(const r of result) if(!ONLY||ONLY.has(r.file)) put.run('disk_sha:'+r.file,sha(r.text));
+    if(!ONLY) put.run('last_apply_at',new Date().toISOString());
+    db.exec('COMMIT');
+  } catch(e) { db.exec('ROLLBACK');throw e; }
 }
 db.close();
 process.exit(bad || process.exitCode ? 1 : 0);
