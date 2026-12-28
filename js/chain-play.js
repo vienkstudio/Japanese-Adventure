@@ -61,13 +61,12 @@
       if (choices.length < 2) throw new Error('找不到下一個接龍字詞');
       if (choices.includes(round.selected)) return typeWord(word(round.selected));
       const last = prev(), long = last.key.endsWith('ー'), small = head !== last.key.replace(/ー+$/, '').slice(-1);
-      const hint = long || small ? `<p class="easy-hint">${long ? '長音符號「ー」跳過不算。' : ''}${small ? '小字改用大字來接。' : ''}</p>` : '';
+      const hint = long || small ? `<p class="easy-hint">${long ? '略過長音「ー」。' : ''}${small ? '小字用大字接。' : ''}</p>` : '';
       page(`<div class="chain-link"><span><small>上一個字</small>
         <button class="chain-previous" type="button" aria-label="聽上一個字的發音"><b lang="ja">${esc(last.kana)}</b>${App.ico('speaker')}</button>
         <span>${esc(last.zh)}</span></span>${App.ico('arrow')}
         <span><small>接這個音</small><b class="chain-head" lang="ja">${head}</b><span lang="ja">片假名 ${C.kata(head)}</span></span></div>
-        ${hint}<h1 tabindex="-1">選一個中文意思</h1>
-        <p class="easy-hint">下面的日文都以「${head}」開頭。選好後，試著拼出讀音。</p>
+        ${hint}<h1 tabindex="-1">選一個詞</h1>
         <div class="chain-picks">${choices.map((k,i) => `<button type="button" data-pick="${i}"><b>${esc(word(k).zh)}</b><small>${k.length} 個假名</small>${App.ico('go')}</button>`).join('')}</div>
         <details class="easy-more"><summary>接龍怎麼玩？</summary>
         <p>例如「ねこ」（貓）的最後一個音是「こ」，可以接「こえ」（聲音）。每個字只能用一次。以「ん」結尾的字接不下去，所以不會列出來。</p>
@@ -108,7 +107,7 @@
         note.innerHTML = round.shown
           ? `跟著填一次 <strong lang="ja">${esc(as(w.key,round.script))}</strong>`
           : round.miss ? `再試一次。開頭是「${esc(as(w.key.slice(0,Math.min(2,hint-1)),round.script))}」。`
-          : '可點下面的字，也可以直接打字。';
+          : '';
         $('#chain-change').hidden = !!round.miss;
         $('#chain-answer').hidden = !!round.shown;
       }
@@ -191,7 +190,7 @@
     function result() {
       root.innerHTML = `<section class="chain-result"><p class="ac-voice" hidden role="status"></p>
         <h1 tabindex="-1">成功接了 ${round.goal} 個字！</h1>
-        <p class="easy-hint">自己答對 ${correct(round)}／${round.goal} 個。點單字可以聽發音、加入字卡。</p>
+        <p class="easy-hint">自己答對 ${correct(round)}／${round.goal} 個</p>
         ${window.Partner?.ribbon() || ''}
         <div class="chain-list">${round.played.map((k,i) => {
           const w = word(k);

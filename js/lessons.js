@@ -147,7 +147,7 @@
       <h2>${esc(row.title)}</h2><p>${esc(row.aim)}</p>
       <button type="button" id="ls-start" class="btn primary block">${recent?'繼續上課':done(row)?'再上一遍':'開始上課'}${App.ico('arrow')}</button>
     </div>
-    <details class="ls-pick"><summary>選其他課 <span>共 ${list.length} 課</span></summary>
+    <details class="ls-pick"><summary>選其他課</summary>
       <div class="ls-choices"></div>
     </details>`;
     const nav=el.querySelector('.gl-list > nav');
@@ -161,7 +161,7 @@
       host.insertAdjacentHTML('beforeend',list.slice(shown,end).map(r=>
         `<button type="button" data-lesson-id="${esc(r.id)}"><span>${r.no}</span><b>${esc(r.title)}</b><small>${pending[r.id]?'繼續':done(r)?'已完成':'上課'}</small></button>`).join(''));
       shown=end;
-      if(shown<list.length)host.insertAdjacentHTML('beforeend','<button type="button" data-ls-more>再看後面的課</button>');
+      if(shown<list.length)host.insertAdjacentHTML('beforeend','<button type="button" data-ls-more>更多課程</button>');
     }
     more();
     pick.onclick=e=>{

@@ -38,7 +38,7 @@
       ${g.id ? `<button type="button" class="btn block" data-practice="${g.id}">再練這段對話</button>` : ''}
     </details>`;
     root.innerHTML = `<section class="counter-book"><h1>我說過的話</h1><p class="ac-voice" hidden role="status"></p>
-      <p class="easy-hint">${groups.length ? '點日文選單字，按「聽」重聽整句。' : '先選一段對話練習。完成之後，你說的句子會留在這裡。'}</p>
+      <p class="easy-hint">${groups.length ? '點單字加字卡' : '還沒有對話紀錄'}</p>
       ${groups.map(section).join('')}
       ${shop && place && place.s === shop ? '<button type="button" class="btn primary block" data-revisit>再去這家店</button>' : ''}
       <button type="button" class="btn block" id="book-more">選一段對話</button></section>`;
@@ -70,8 +70,7 @@
           ${state ? `<small class="ct-state">${state}</small>` : App.ico('go')}</button>`;
       };
       root.innerHTML = `<div class="counter-menu">
-        <h1>想練哪一段對話？</h1>
-        <p class="easy-hint">每次選一句想說的話。回 3 次就完成。</p>
+        <h1>選擇情境</h1>
         ${hasBook ? '<button type="button" class="btn block" id="counter-book">我說過的話</button>' : ''}
         ${C.list.slice(0,6).map(entry).join('')}
         <details class="easy-more" ${C.list.slice(6).some(s => runs[s.id]?.length > 0 && runs[s.id].length < 3) ? 'open' : ''}>
@@ -108,7 +107,7 @@
         <h1 tabindex="-1">${esc(l.title)}對話完成！</h1>
         ${board(l)}
         ${window.Partner?.ribbon() || ''}
-      <details class="counter-history easy-more"><summary>回看對話，點單字加字卡</summary>
+      <details class="counter-history easy-more"><summary>回看對話</summary>
         ${rows.map((line,i)=>replay(line,i,i%2?'你':l.who,l.title)).join('')}
       </details>
         ${fromToday ? '<button type="button" class="btn primary block" id="counter-return">回今天的練習</button>' : ''}
@@ -121,7 +120,7 @@
       return `<h1 tabindex="-1">${esc(l.title)}${answers.length ? '' : `<small>${esc(l.task)}</small>`}</h1>
         ${progress()}${board(l)}
       <h2>你想怎麼回答？</h2>
-      <p class="ct-help">點日文查單字，按「說這句」回答。</p>
+      <p class="ct-help">點單字可加入字卡</p>
       <div class="counter-choices">${l.choices.map((line,i)=>`<div>
         <div class="ct-answer">${phrase(line,l.title)}</div>
         <button type="button" data-listen="${i}" aria-label="聽「${esc(line.zh)}」的日文">${App.ico('speaker')}聽</button>

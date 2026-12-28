@@ -332,7 +332,7 @@
     const lvO = [...(mine.length > 1 ? [['me', mine.join('・')]] : []), ...LV.map(l => [l, l]), ['all', '全部']];
     const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, null);
     DB.lvO = lvO;
-    const search = `<button type="button" class="easy-search" data-a="find">${App.ico('lookup')}<span><b>查單字和句子</b><small>輸入中文或日文</small></span>${App.ico('go', 'wr-go')}</button>`;
+    const search = `<button type="button" class="easy-search" data-a="find">${App.ico('lookup')}<span><b>查單字和句子</b></span>${App.ico('go', 'wr-go')}</button>`;
     c.innerHTML = `${TOPIC ? '' : search + typeTabs(kind)}
       <div class="kb-top"><button type="button" class="kb-fbtn" data-a="fpanel" aria-expanded="false" aria-controls="kb-filter"></button><span class="kb-cnt"></span></div>
       <div class="kb-fp" id="kb-filter" hidden></div>

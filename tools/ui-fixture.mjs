@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, statSync, createReadStream } from 'node:fs';
 import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +62,17 @@ export async function runCases() {
   const only = process.argv[2] || '';
   const selected = cases.filter(c => !only || c.name.startsWith(only));
   assert.ok(selected.length, '沒有選到任何測試');
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  // 這台 Windows 會把 6697 等瀏覽器禁用的埠配給 listen(0)。只綁本機動態埠，忙碌時另取。
+  for(let attempt=0;attempt<12;attempt++){
+    const port=49152+Math.floor(Math.random()*16384);
+    try{
+      server.listen(port,'127.0.0.1');
+      await once(server,'listening');
+      break;
+    }catch(error){
+      if(attempt===11||!['EADDRINUSE','EACCES'].includes(error.code))throw error;
+    }
+  }
   const url = 'http://127.0.0.1:' + server.address().port + '/';
   let browser, failed = 0;
   try {

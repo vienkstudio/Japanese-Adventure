@@ -52,7 +52,7 @@
 
   function ribbon() {
     const g = status();
-    const text = g.today?'今天'+[g.answered&&`答對 ${g.answered} 題`,g.completed&&`完成 ${g.completed} 項活動`].filter(Boolean).join('，'):'查看今天的目標與獎勵';
+    const text = g.today?'今天'+[g.answered&&`答對 ${g.answered} 題`,g.completed&&`完成 ${g.completed} 項活動`].filter(Boolean).join('，'):'今日目標與獎勵';
     return `<button type="button" class="buddy-link" data-partner>
       ${App.ico('exam')}<span class="buddy-copy"><b>學習成果</b><span class="buddy-next">${text}</span></span>${App.ico('go')}</button>`;
   }
@@ -66,7 +66,7 @@
     const n = goals.filter(g => claimed[g.id]).length;
     return `<details class="easy-more buddy-today">
       <summary>今天的小目標<span>已完成 ${n}／${goals.length}</span></summary>
-      <p>${n === goals.length ? '全部達成！額外獲得 30 點經驗值。' : '完成一項就會得到經驗值。每天重新開始，已得到的獎勵會保留。'}</p>
+      <p>${n === goals.length ? '全部達成！額外獲得 30 點經驗值。' : '每項可得經驗值，每天更新'}</p>
       ${goals.map(m => {
         const [name,route] = ({ok:['答對題目','today'],quests:['完成對話或過關','counter'],review:['複習學過的字','review']})[m.id];
         return `<button type="button" data-buddy-goal="${route}"><span>${name}<small>${m.xp} 點經驗值</small></span>
@@ -80,7 +80,7 @@
     el.innerHTML = `<section class="partner-room">
       <h1>今天的學習成果</h1>
       <div class="study-totals"><span>今天答對<b>${g.answered} 題</b></span><span>完成活動<b>${g.completed} 項</b></span></div>
-      <p class="buddy-how">累計 ${g.total} 次答對或完成活動。同一天重複練習同一題或活動，只計一次。</p>
+      <p class="buddy-how">累計 ${g.total} 次，同題或活動每天算一次</p>
       ${dailyGoals()}
       <h2 class="sh">接著學</h2><div class="rows">
         ${[['path','path','回到課程'],['cards','cards','我的字卡（'+cards+'）'],['review','review','複習錯題']].map(([route,ic,name]) =>

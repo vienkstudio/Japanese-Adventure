@@ -36,6 +36,7 @@
   padding:6px 12px;font:inherit;font-size:1.35rem;font-weight:650;color:var(--text);line-height:1.45}
 .chain-field button:not(.btn){flex:none;border-radius:14px;background:var(--chip);font-size:var(--t-cap);padding-inline:11px}
 .chain-note{font-size:var(--t-cap);color:var(--easy-ink);margin:8px 0 10px;min-height:1.5em;line-height:1.5;overflow-wrap:anywhere}
+.chain-note:empty{min-height:0;margin-block:10px}
 .chain-note strong{font-size:1.2rem;letter-spacing:.06em;color:var(--text)}
 .chain-switch{display:flex;gap:8px;margin-bottom:10px}
 .chain-switch button{flex:1;font-size:var(--t-body);border-radius:12px}

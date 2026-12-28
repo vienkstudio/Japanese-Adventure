@@ -289,7 +289,13 @@ test('simple | 程度代號有白話說明，課程提供下一個可點的動�
   await p.click('[data-ct=grammar]');await visible(p,'.gl-list');
   assert.match(await textOf(p),/初級|入門|最基礎/);
   await p.click('[data-ct=work]');await visible(p,'[data-bz]');
-  assert.match(await textOf(p),/先.*單字|先.*主題/);
+  // 不靠一段操作說明，直接驗證主題展開與「開始上課」的結果。
+  assert.match(await p.locator('.ls-plan').innerText(),/自我介紹|名片/);
+  const topic=p.locator('[data-bz]').first();
+  assert.equal(await topic.getAttribute('aria-expanded'),'false');
+  await topic.click();await visible(p,'.rows.in [data-u]');
+  await p.click('#ls-start');await visible(p,'.ls-teach');
+  assert.match(await textOf(p),/名片|名刺/);
 });
 test('simple | 小手機選課程不必拉到最底才看到開始按鈕',async p=>{
   await resize(p,320,568);await p.click('#ob-choose');await visible(p,'#ob-go');

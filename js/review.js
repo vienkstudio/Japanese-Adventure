@@ -168,7 +168,7 @@
     const all = views();
     if (!all.length) {
       el.innerHTML = `<div class="panel rv-empty"><div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
-        <h2>還沒有要複習的字</h2><p>先學幾個字。練過的字會自動放在這裡。</p>
+        <h2>還沒有要複習的字</h2>
         <button type="button" class="btn primary" id="rvLearn">開始今天的練習</button></div>`;
       el.querySelector('#rvLearn').onclick = () => App.go(App.profile().placed ? 'today' : 'home');
       return;

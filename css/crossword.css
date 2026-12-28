@@ -1,0 +1,83 @@
+/* 填字格與假名鍵盤使用同一個視窗，格數依題目自動收合。 */
+.cw{max-width:490px;margin:0 auto;padding:0 0 24px}
+.cw button,.cw input{min-height:46px;min-width:0;font:inherit;font-weight:650;color:var(--text);padding:6px 8px;line-height:1.4;border:0;background:var(--chip);border-radius:12px;overflow-wrap:anywhere}
+.cw button{cursor:pointer;touch-action:manipulation}
+.cw button:focus-visible,.cw input:focus-visible{outline:3px solid var(--study-action);outline-offset:1px}
+.cw button:active{transform:scale(.97)}
+.cw .cw-head{display:flex;align-items:center;gap:8px;margin:0 auto 8px;min-height:42px}
+.cw h1{font-size:1.35rem;margin:0;line-height:1.36;overflow-wrap:anywhere;flex:1}
+.cw h1:focus{outline:none}
+.cw-head h1 span,.cw-clues button span:first-child{color:var(--study-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cw-head h1 span{margin-right:.15em;display:inline-block;font-size:1.13rem}
+.cw-progress,.cw-clues small{color:var(--easy-ink);font-size:var(--t-cap);font-weight:550}
+.cw-progress{flex:none}
+.cw-board{margin:0 auto;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));width:min(100%,calc(var(--cols)*clamp(48px,7vh,62px)));gap:3px;
+  background:var(--easy-wash);border-radius:12px;box-shadow:0 0 0 5px var(--easy-wash)}
+.cw .cw-board button{position:relative;display:grid;align-content:center;justify-items:center;min-height:44px;aspect-ratio:1;inline-size:100%;padding:0;
+  background:var(--easy-paper);border-radius:8px;border:1.5px solid color-mix(in srgb,var(--text) 42%,var(--easy-paper));line-height:1}
+.cw-board button span{display:block;font-weight:700;font-size:var(--t-h);line-height:1;margin-top:3px}
+.cw .cw-board button:has(small) span{font-size:var(--t-h);margin:6px 0 0 5px}
+.cw-board button small{position:absolute;font-size:var(--t-cap);left:2px;top:1px;font-weight:700;line-height:1}
+.cw .cw-board button.in-line{background:var(--study-soft);border-color:var(--study-action);color:var(--study-ink)}
+.cw .cw-board button.fixed{color:var(--study-ink);background:var(--easy-paper);border-color:var(--easy-line)}
+.cw .cw-board button.fixed.in-line{background:var(--study-soft);border-color:var(--study-action)}
+.cw .cw-board button.fixed::after{position:absolute;right:3px;bottom:4px;content:"";width:8px;height:4px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.cw .cw-board button.current{background:var(--study-action);color:var(--study-on);border-color:var(--study-action)}
+.cw .cw-board button.current:has(span:empty)::after{content:"";width:40%;bottom:20%;height:3px;border-radius:4px;background:currentColor;position:absolute}
+.cw .cw-board button.wrong{color:var(--err);background:var(--err-t);border:2px dashed currentColor}
+@media(max-width:360px),(max-height:680px){
+  .cw .cw-board button:has(small) span{font-size:var(--t-body);margin:7px 0 0 6px}
+}
+.cw-status{font-size:var(--t-cap);min-height:1.65em;line-height:1.45;margin:8px 0 1px;color:var(--study-ink);text-align:center;font-weight:650;overflow-wrap:anywhere}
+.cw-switch,.cw-pad,.cw-actions{display:grid;grid-template-columns:1fr 1fr .84fr;gap:6px;margin-bottom:8px}
+.cw-switch button,.cw-actions button{padding-inline:3px;font-size:var(--t-body)}
+.cw-switch button{background:transparent;border:1px solid var(--easy-line)}
+.cw-switch button[aria-pressed=true]{background:var(--study-soft);color:var(--study-ink);box-shadow:inset 0 0 0 2px var(--study-action)}
+.cw-pad{grid-template-columns:repeat(var(--keys),minmax(0,1fr))}
+.cw [hidden]{display:none}
+.cw-pad button{font-size:1.45rem;min-height:54px;padding:3px 0;box-shadow:inset 0 -2px 0 var(--easy-line)}
+#cw-input{border:2px solid var(--easy-ink);width:100%;font-size:1.25rem;background:var(--easy-paper);height:54px;margin:0 0 8px}
+#cw-input::placeholder{font-size:1rem;color:var(--easy-ink);font-weight:400}
+#cw-check,.cw #cw-again{background:var(--text);color:var(--bg)}
+.cw-actions{grid-template-columns:1.16fr 1fr 1.14fr}
+.cw-clues{margin-top:13px}
+.cw-clues button,.cw-result [data-cw-word]{display:flex;align-items:center;text-align:left;gap:12px;min-height:52px;width:100%;background:none;border-radius:0;border-top:1px solid var(--easy-line);padding:9px}
+.cw-clues button b,.cw-result [data-cw-word] b{flex:1;min-width:0}
+.cw-clues button[aria-pressed=true]{background:var(--study-soft);border-color:transparent;border-radius:10px}
+.cw-result p{margin:8px 0 16px;color:var(--easy-ink)}
+.cw-result [data-cw-word]{line-height:1.8;min-height:64px}
+.cw-result [data-cw-word] b{font-size:1.22rem}
+.cw-result [data-cw-word] span{max-width:44%;text-align:right}
+.cw-result [data-cw-word] small{display:block;color:var(--easy-ink);font-size:var(--t-cap)}
+.cw-result .ico{height:20px;width:20px;flex:none}
+.cw-result .btn{min-height:54px;margin:12px 0}
+@media(max-width:360px){
+  .cw-board,.cw-pad{gap:2px}
+  .cw-board button span{font-size:var(--t-h);margin-top:5px}
+  .cw-head h1 span{font-size:1rem}
+  .cw-actions button,.cw-switch button{font-size:min(5.35vw,1rem)}
+  .cw-pad button{min-height:48px;font-size:1.24rem}
+}
+@media(max-height:700px){
+  .cw .cw-head{min-height:35px;margin-bottom:6px}
+  .cw-status{min-height:1.35em;line-height:1.3}
+  .cw-switch,.cw-pad{margin-bottom:5px}
+}
+/* 短螢幕先顯示題目、按鍵和確認。平片切換仍在按鍵旁，每格至少 44px。 */
+@media (max-height:680px){
+  .cw:has(>.cw-board){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .cw .cw-head{display:contents}
+  .cw .cw-head h1{grid-area:1/1;font-size:min(1.28rem,6.7vw);margin:0 0 7px;line-height:1.25}
+  .cw .cw-progress,.cw .cw-status{grid-area:1/2;font-size:min(var(--t-cap),4.9vw);line-height:1.3;margin:0 0 7px 4px;min-height:0;max-width:42vw}
+  .cw .cw-status:empty,.cw:has(.cw-status:not(:empty)) .cw-progress{display:none}
+  .cw .cw-board{grid-area:2/1/3/-1;margin:0 auto 7px;gap:2px;width:min(100%,calc(var(--cols)*46px - 2px))}
+  .cw .cw-board button{block-size:44px}
+  .cw .cw-board button span{font-size:var(--t-h);margin-top:5px}
+  .cw .cw-pad,.cw #cw-input{grid-area:3/1/4/-1;margin:0 0 4px}
+  .cw #cw-input{height:44px;min-height:44px;padding:1px 6px}
+  .cw .cw-actions{grid-area:4/1/5/-1;margin:0 0 7px}
+  .cw .cw-actions button,.cw .cw-pad button{min-height:44px;font-size:min(1rem,5.35vw);padding:2px 4px}
+  .cw .cw-pad button{font-size:min(1.3rem,7.2vw)}
+  .cw .cw-switch{grid-area:5/1/6/-1;margin:0}
+  .cw .cw-clues{grid-area:6/1/7/-1}
+}

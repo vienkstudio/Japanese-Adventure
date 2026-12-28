@@ -142,6 +142,7 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 | `today.date`、`today.tracks['程度:課程']` | home.js 保留每日各程度和課程的題序、已完成步數、實戰和結算。只計實際作答，收藏與預覽不推進。實戰完成須核對對應的活動 |
 | `gameDifficulty[lv]`、`games.free`、`games.quiet`、`games.best` | games.js 按程度保存難度。不限時與限時分開記最高分，活動星數沿用原識別碼 |
 | `chain.round`、`chain.completed`、`chain.best` | 接龍保存這一輪的程度、起始字、已接單字、輸入與答題狀態，重開檢查合法性。複習用既有單字 ID，過關用 `chain:<程度>` |
+| `crossword.round` | 只保留目前一局的程度、詞庫讀音鍵、方向、起點、格子、提示、假名草稿及判分。進入檢查詞庫、交叉合法性與作答一致性。首次完整作答用既有 `Learn.record`，同題重試不重記。提示後答對列自評，過關只領一次 `crossword:<程度>` |
 | `counter.runs[情境]`、`counter.last[情境]` | 保留目前選擇與上一輪完整的三句回答及時間。可重聽並點詞加卡，過關用 `counter:<情境>` |
 | `learn[id].card` | 儲存時間和單字快照，沿用既有 Learn ID。句子作為例句 `ex`，中文用 `exz`，原文寫法用 `exw`。移除只刪除這個欄位 |
 | `lessons.progress[id]`、`lessons.live`、`lessons.last`、`lessons.next` | 各課的教學或練習位置、錯題、作答選項、假名類型與最近課程。過關用 `lesson:<id>`，完成後才移除這課的暫存進度 |
@@ -167,8 +168,9 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 | `lesson` | lessons.js、data/course-practice.js、lesson-notes.js、lesson-room.js、lesson-match.js、lessons.css | `{tab,id,lv}` 從原課程教材組成分段教學、試題與解說。88 個 N5 填空依原始文法例句選字。同一單元的配對遊戲使用 `match:true`。課程可選擇切換至對話、手寫、字卡、講義與地圖 |
 | `act` | activity.js | 活動框架 `{steps, title, back, next, lv}`；結算 `Activity.endScreen`。`App.showResult` 用同一套版面 |
 | `play`、`event` | world.js、world-quest.js | `{map:1}` 選地區，`{studyShop:旅遊課ID}` 顯示同類店家，`{r,d}` 走進街區，`{r,d,s}` 直接進店。可點路面，或讓地圖取得焦點後用方向鍵行走。`world.pos` 記住各街區位置 |
-| `games`（nav 3）、`game` | games.js | 可從本課配對與我的字卡練習。點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
+| `games`（nav 3）、`game` | games.js | 可直接開啟日語接龍、日語填字、和店員對話，也可用本課或我的字卡配對。點餐、收銀、聽寫支援不限時與靜音看題。遊戲中顯示題目文字不重置輸入或付款金額 |
 | `chain` | chain.js、chain-play.js、play.css | 按程度與已學狀態從詞庫挑選可接續的名詞，每題列出 2–4 個中文提示。一局 3–7 題。接受平假名、片假名與半形片假名。看答案或首次答錯只記一次，聽提示答對列為練習 |
+| `crossword` | word-cards.js、chain.js、crossword.js、crossword-play.js、crossword.css | 共用分級名詞與假名正規化，填字可用「ん」結尾。入門至 N1 依序為 3、4、5、5、6、6 詞。點格或題目可切換，答對的交叉格固定。支援平假名、片假名、半形片假名與 IME。可從練習、遊戲、功能搜尋進入 |
 | `counter` | shop-scene.js、counter-scenes.js、counter.js、shop-scene.css、play.css | 14 個情境各有 3 次選擇，兩個回答都成立，後續問句與結果依選擇而變。今日旅遊優先續上次沒說完的情境。可開啟「我說過的話」與地圖商店的句子 |
 | `partner` | partner.js、theme.css | 從首頁、我的或練習結果開啟。顯示今天答對、完成活動、累計成果和每日目標 |
 | `songs`、`song` | songs.js、link-import.js | 網址匯入在匹配不明時顯示歌手、曲長和時間軸狀態供選擇。也可匯入音檔、純歌詞或 LRC。純歌詞可逐句讀，沒有播放不計聽過 |

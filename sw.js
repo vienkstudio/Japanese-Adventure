@@ -1,6 +1,6 @@
 // 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
 const VERSION = 'jpq-v3.56.0';
-// 首頁、第一課與五科課表要一起安裝，任何一檔下載失敗都保留舊版和原進度。
+// 首頁、第一課、五科課表、遊戲入口與假名遊戲要一起安裝，任何一檔下載失敗都保留舊版和原進度。
 const FILES = [
   './', './index.html', './css/tokens.css', './css/app.css',
   './css/theme.css', './js/core.js', './js/art.js', './js/learn.js',
@@ -19,7 +19,10 @@ const FILES = [
   './data/mind/lex-n3.js', './data/mind/lex-n2.js', './data/mind/lex-n1.js', './data/mind/taxonomy.js',
   './data/scenes-1.js', './data/scenes-2.js', './data/scene-ext.js', './data/world/index.js',
   './js/biz.js', './css/biz.css', './data/reading/biz.js', './data/biz/units-1.js',
-  './data/biz/units-2.js', './data/biz/units-3.js', './data/biz/units-4.js'
+  './data/biz/units-2.js', './data/biz/units-3.js', './data/biz/units-4.js',
+  './js/games.js', './css/games.css', './data/drills.js', './data/phrasebook-data.js',
+  './js/chain.js', './js/chain-play.js', './css/play.css',
+  './js/crossword.js', './js/crossword-play.js', './css/crossword.css'
 ];
 // 旅遊手冊＋查（必備句、🆘 緊急句、各情境句）加上查詞用的五級單字和外來語，第一次安裝就預快取（盡量存、失敗不擋安裝）：沒進過手冊、到日本才開飛航也能看緊急句。
 // 和 js/phrasebook.js 的 OFFLINE_BASE 同一份；完整的「旅遊必備包」「完整詞典」由使用者在首頁「📥 離線準備」下載並逐檔核對（js/offline.js）
@@ -35,9 +38,8 @@ const FIRST = [
   './data/world/tokyo-3b.js', './data/world/tokyo-4.js', './data/world/tokyo-4b.js', './data/world/tokyo-5.js',
   './data/world/tokyo-6.js', './data/world/tokyo-7.js', './data/world/tokyo-8.js', './data/reading/daily.js',
   './data/reading/dict-news.js', './data/reading/dict-fill.js', './js/practice.js', './data/cards.js',
-  './css/world.css', './js/games.js', './css/games.css', './data/drills.js',
-  './js/shop-scene.js', './js/counter.js', './js/chain.js', './js/chain-play.js',
-  './css/play.css', './css/shop-scene.css', './data/learn-alias.js', './data/voice/voices.json',
+  './css/world.css', './js/shop-scene.js', './js/counter.js',
+  './css/shop-scene.css', './data/learn-alias.js', './data/voice/voices.json',
   './data/voice/alias.json', './data/voice/vv-ryusei.json', './data/voice/vv-takehiro.json', './data/voice/vv-sorin.json'
 ];
 const MAN = 'offline-manifest.json';

@@ -288,20 +288,20 @@
     const go = (title, desc, label, act) => ({ title, desc, label, act });
     const live=App.state.lessons?.live;
     if(live?.id && App.state.lessons.progress?.[live.id]){
-      return go(live.title,'這課有 '+live.total+' 步，上次停在第 '+live.step+' 步。','繼續上課',()=>App.go('lesson',{id:live.id,tab:live.tab,lv:live.lv}));
+      return go(live.title,'第 '+live.step+'／'+live.total+' 步','繼續上課',()=>App.go('lesson',{id:live.id,tab:live.tab,lv:live.lv}));
     }
-    if (mode === 'trip') return go('現在想說什麼？', '查一句日文，放大給對方看。', '開啟旅遊手冊', () => openAction('trip'));
+    if (mode === 'trip') return go('現在想說什麼？', '放大日文給對方看', '開啟旅遊手冊', () => openAction('trip'));
     if (mode === 'song') return song?.id
-      ? go(song.title || '上次的歌', '接著聽，點歌詞查讀音和意思。', '繼續跟唱', () => App.go('song', { id: song.id }))
-      : go('從喜歡的歌開始', '選一首歌，跟著歌詞聽懂每一句。', '挑一首歌', () => openAction('song'));
+      ? go(song.title || '上次的歌', '點歌詞查讀音', '繼續跟唱', () => App.go('song', { id: song.id }))
+      : go('從喜歡的歌開始', '聽歌學單字', '挑一首歌', () => openAction('song'));
     if (mode === 'read') {
       const last = App.state.readLast;
       if (last?.title && (last.daily || last.doc) && last.lv === p.lv && !App.stars('read:' + (last.daily || 'doc:' + last.doc)))
-        return go(last.title, last.paragraph > 0 ? `從第 ${last.paragraph + 1} 段繼續。` : '接著讀上次的文章，點詞就能查。', '繼續閱讀', () => App.go('read-article', last.daily ? { daily: last.daily, resume: true } : { doc: last.doc, resume: true }));
-      return go(lv + ' 的今日短文', '讀一篇短文，從上下文猜詞義。', '讀今日短文', () => App.go('read-article', { today: true }));
+        return go(last.title, last.paragraph > 0 ? `從第 ${last.paragraph + 1} 段繼續。` : '點單字查意思', '繼續閱讀', () => App.go('read-article', last.daily ? { daily: last.daily, resume: true } : { doc: last.doc, resume: true }));
+      return go(lv + ' 的今日短文', '短文閱讀', '讀今日短文', () => App.go('read-article', { today: true }));
     }
-    if (mode === 'casual') return go('今天來玩一局', '從點餐、付錢到聽寫，答錯的字會留下來。', '挑一款遊戲', () => openAction('games'));
-    if (mode === 'kana' && !km) return go('平假名已走完一輪', '練習分辨相近的聲音，再試著看懂片假名。', '挑戰假名小考', () => openAction('ktest'));
+    if (mode === 'casual') return go('今天來玩一局', '接龍、填字、聽寫', '挑一款遊戲', () => openAction('games'));
+    if (mode === 'kana' && !km) return go('平假名已走完一輪', '辨音與片假名', '挑戰假名小考', () => openAction('ktest'));
     const goal = km ? 'kana' : curGoal(p), d = dayRec(goal), pg = d.prog?.done ? d.prog : null;
     const pl = plan(goal, p.lv, due, freshFor(goal, p.lv, due)), count = pl.n;
     const target = km ? '五十音' : ({ exam: lv + ' 單字與文法', work: '職場會話與敬語', travel: '練習旅遊日文' })[goal];
@@ -309,12 +309,12 @@
     applyDone(d);
     const pending = d.done && !d.applied && !pg, complete = d.done && d.applied && !pg;
     const action = () => App.go('today', { goal, ...(complete ? { more: 1 } : {}) });
-    if (pg) return { ...go(target, `共 ${pg.tot} 步，已完成 ${pg.done} 步。${pg.neu < pg.neuN ? '接著看字卡。' : '接著做練習。'}`, '繼續練習', action), progress: pg };
+    if (pg) return { ...go(target, `完成 ${pg.done}／${pg.tot} 步`, '繼續練習', action), progress: pg };
     if (pending) return go('今天的字卡練完了', d.apLabel || APPLY_TXT[goal], '接著練習', () => resumeApplication(goal, d, action));
     if (complete) return go('今天練完了', `新學答對 ${d.learned || 0} 個，複習 ${d.reviewed || 0} 個。`, count || pl.due ? '再練一輪' : '查看學習紀錄', count || pl.due ? action : () => App.go('me'));
-    if (!count && !pl.due) return go('今天換個方式練習', '新字和複習都已排好，挑一段實戰試試。', '自由練習', () => openAction(km ? 'kana' : mode));
+    if (!count && !pl.due) return go('今天換個方式練習', '自由選擇練習內容', '自由練習', () => openAction(km ? 'kana' : mode));
     const steps = [pl.due && `複習 ${pl.due} 個`, count && `學 ${count} 個${km ? '新字' : '新詞'}`].filter(Boolean);
-    const detail = steps.join('，再') + (count ? '，最後做小測驗。' : '。');
+    const detail = steps.join(' · ') + (count ? ' ＋ 小測驗' : '');
     return { ...go(title, detail, '開始今天的練習', action), minutes: pl.min, goal };
   }
   const resumeApplication = (goal, d, fallback) => {
@@ -362,7 +362,7 @@
     const auto = recommendedLayout();
     const c = window.NAV && NAV.cont();
     const previous = c && Date.now() - (c.t || 0) < 14 * DAY && !(mode === 'read' && c.name === 'read-article');
-    const tile = (id, icon, title, desc) => `<button type="button" class="journey-link" id="hm-${id}">${App.ico(icon)}<span><b>${esc(title)}</b><small>${esc(desc || '')}</small></span>${App.ico('arrow')}</button>`;
+    const tile = (id, icon, title, desc) => `<button type="button" class="journey-link" id="hm-${id}">${App.ico(icon)}<span><b>${esc(title)}</b>${desc?`<small>${esc(desc)}</small>`:''}</span>${App.ico('arrow')}</button>`;
     const rec = recent();
     const blocks = {
       today: hero(task, p, mode),
@@ -385,8 +385,8 @@
     const quick = `<section class="journey-quick"><div class="journey-heading"><h2>常用功能</h2><button type="button" id="hm-edit" aria-expanded="${hmEdit}">${hmEdit ? '完成編輯' : '編輯首頁'}</button></div>
       <div class="journey-tools">${ids.map(id => actionButton(id)).join('')}</div></section>`;
     const direct = `<section class="easy-rows" aria-label="複習和查詢">
-      ${tile('review', 'review', '今天複習', due ? `有 ${due} 個可以複習` : Object.keys(App.state.learn || {}).length ? '查看學過的字和錯題' : '練過的字會自動放在這裡')}
-      ${tile('find', 'lookup', '查單字', '用中文或日文查意思')}
+      ${tile('review', 'review', due ? `今天複習（${due}）` : '今天複習')}
+      ${tile('find', 'lookup', '查單字')}
       ${previous && c.name !== 'today' ? tile('last', 'clock', '接著上次的練習', c.title) : ''}
     </section>`;
     const layout = H.order.filter(id => show(id) && blocks[id]);
@@ -783,21 +783,21 @@
   let quizFlow = null;
   function firstVisit(el) {
     document.body.classList.add('ob-mode');
-    const row = (attr, icon, title, hint) => `<button type="button" class="journey-link" ${attr}>${App.ico(icon)}<span><b>${title}</b><small>${hint}</small></span>${App.ico('go')}</button>`;
+    const row = (attr, icon, title, hint) => `<button type="button" class="journey-link" ${attr}>${App.ico(icon)}<span><b>${title}</b>${hint?`<small>${hint}</small>`:''}</span>${App.ico('go')}</button>`;
     el.innerHTML = `<section class="first-visit">
       <section class="easy-lesson" aria-labelledby="first-title">
         <div class="easy-picture">${App.pic('fuji')}</div>
         <div class="easy-copy">
           <div class="easy-kicker">第一課<span>約 5 分鐘</span></div>
           <h1 id="first-title">先學 3 個日文發音</h1>
-          <p>跟著念<span lang="ja">「あ、い、う」</span>，再選讀音。</p>
+          <p>跟著念<span lang="ja">「あ、い、う」</span></p>
           <button type="button" class="btn primary block easy-start" id="ob-first">開始第一課${App.ico('arrow')}</button>
         </div>
       </section>
       <section class="easy-rows" aria-label="其他選擇">
         ${row('id="ob-choose"', 'path', '自己選課程', '旅遊、日檢、商務、影音')}
-        ${row('id="ob-trial"', 'games', '試玩日語遊戲', '日語接龍、和店員對話')}
-        ${row('data-ob-help="lookup"', 'lookup', '查單字', '用中文或日文查意思')}
+        ${row('id="ob-trial"', 'games', '試玩日語遊戲', '接龍、填字、店員對話')}
+        ${row('data-ob-help="lookup"', 'lookup', '查單字', '中文、日文')}
         ${row('data-ob-help="trip"', 'book', '旅行常用句', '放大日文給對方看')}
       </section>
     </section>`;

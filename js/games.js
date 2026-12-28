@@ -77,9 +77,9 @@
   /* ---------- 遊戲區首頁 ---------- */
   const SCENES = () => (window.DRILLS && DRILLS.SCENE_NAMES) || {};
   const GAMES = [
-    { id: 'order', icon: '🍜', ic: 'shop', name: '點餐大冒險', desc: '聽店員提問，選出合適的回答' },
-    { id: 'cash', icon: '💴', ic: 'work', name: '收銀快打', desc: '聽價格付剛好，選「快」要加 10% 稅' },
-    { id: 'dict', icon: '✍️', ic: 'speaker', name: '聽寫快手', desc: '聽句子，用假名或羅馬字輸入' }
+    { id: 'order', icon: '🍜', ic: 'shop', name: '點餐大冒險', desc: '聽問句選回答' },
+    { id: 'cash', icon: '💴', ic: 'work', name: '收銀快打', desc: '聽價錢付款，快版加稅 10%' },
+    { id: 'dict', icon: '✍️', ic: 'speaker', name: '聽寫快手', desc: '假名或羅馬字' }
   ];
   const MORE = [
     ['🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', 'play', {}]
@@ -98,8 +98,9 @@
     const current=lessons.live||lessons.last;
     el.innerHTML = `<section class="gm">
       ${window.NAV?.hops?.('games')||''}
-      <button type="button" class="gm-play-card" id="gm-chain">${App.pic('fuji')}<div><b>日語接龍</b><span>看中文，拼出假名</span></div></button>
-      <button type="button" class="gm-play-card" id="gm-counter">${App.pic('shop')}<div><b>和店員對話</b><span>選 3 句日文，練習買東西</span></div></button>
+      <button type="button" class="gm-play-card" id="gm-chain">${App.pic('fuji')}<b>日語接龍</b>${App.ico('go')}</button>
+      <button type="button" class="gm-play-card" id="gm-crossword"><svg class="pic" aria-hidden="true" viewBox="0 0 80 64" xmlns="http://www.w3.org/2000/svg"><rect width="80" height="64" rx="10" fill="#d7eee5"/><g fill="#fff" stroke="#247065" stroke-width="1.8"><path d="M13 23h54v18H13z"/><path d="M31 5h18v54H31z"/><path fill="#146859" d="M31 23h18v18H31z"/></g><circle cx="40" cy="32" r="3.6" fill="#fff"/></svg><b>日語填字</b>${App.ico('go')}</button>
+      <button type="button" class="gm-play-card" id="gm-counter">${App.pic('shop')}<b>和店員對話</b>${App.ico('go')}</button>
       ${cards.length?`<button type="button" class="study-pick" id="gm-cards" data-play-cards="games">${App.ico('cards')}用我的 ${Math.min(cards.length,10)} 張字卡玩</button>`:''}
       ${current?.playable?`<button type="button" class="study-pick" id="gm-match">${App.ico('games')}本課配對 · ${esc(current.title)}</button>`:''}
       <h2 class="sh">聽力遊戲</h2>
@@ -114,13 +115,14 @@
       </details>
       <div class="rows">${GAMES.map(g => `<button type="button" class="row" data-play="${g.id}" aria-label="開始${esc(g.name)}">${App.ico(g.ic)}<span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span>${best(g.id, pickD) ? `<em>最佳 ${best(g.id, pickD)} 分</em>` : ''}${App.ico('go', 'wr-go')}</button>
         ${g.id === 'order' ? `<label class="gm-sc"><select aria-label="選擇店家" id="gm-scene"><option value="">隨機店家</option>${Object.entries(sc).map(([k, n]) => `<option value="${k}"${pickS === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}`).join('')}
-        <button type="button" class="row" id="gm-song">${App.ico('song')}<span><b>歌曲</b><small>聽歌、聽力填空、跟著念</small></span>${App.ico('go', 'wr-go')}</button>
+        <button type="button" class="row" id="gm-song">${App.ico('song')}<span><b>歌曲</b></span>${App.ico('go', 'wr-go')}</button>
       </div>
       <details class="easy-more gm-memory"><summary>地圖和旅程印章</summary><div class="rows">
-        <button type="button" class="row" data-more="0">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區，做進階任務</small></span>${App.ico('go', 'wr-go')}</button>
-        <button type="button" class="row" id="gm-stamp">${App.ico('exam')}<span><b>旅程印章帳</b><small>按店家複習說過的話</small></span>${App.ico('go', 'wr-go')}</button></div></details>
+        <button type="button" class="row" data-more="0">${App.ico('play')}<span><b>冒險地圖</b></span>${App.ico('go', 'wr-go')}</button>
+        <button type="button" class="row" id="gm-stamp">${App.ico('exam')}<span><b>旅程印章帳</b></span>${App.ico('go', 'wr-go')}</button></div></details>
     </section>`;
     el.querySelector('#gm-counter').onclick = () => App.go('counter');
+      el.querySelector('#gm-crossword').onclick = () => App.go('crossword');
     el.querySelector('#gm-chain').onclick = () => App.go('chain');
     const match=el.querySelector('#gm-match');
     if(match) match.onclick=()=>App.go('lesson',{id:current.id,tab:current.tab,lv:current.lv,match:true,anchor:current.anchor||0});

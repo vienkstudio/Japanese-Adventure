@@ -34,7 +34,7 @@
       ${it.hint?`<p class="ls-note">${esc(it.hint)}</p>`:''}
       <div class="ls-example">${ex?example(ex,u,gram):''}</div>
       ${it.compare?`<details class="ls-hint"><summary>容易混淆的地方</summary><p>${esc(it.compare)}</p></details>`:''}
-      ${phrase||ex?'<p class="ls-note">點日文裡的單字，就能加入字卡。</p>':''}`;
+      ${first&&(phrase||ex)?'<p class="ls-note">點單字加字卡</p>':''}`;
   }
   function example(ex,u,gram){
     return `<div class="ls-kicker">例句 ${gram?'':listen(ex.jp,'聽例句')}</div>${line(ex,u)}`;

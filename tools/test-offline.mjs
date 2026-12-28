@@ -24,6 +24,9 @@ else {
     'js/grammar-course.js','data/grammar-course.js','data/scenes-1.js','data/scenes-2.js','data/scene-ext.js',
     'js/biz.js','data/reading/biz.js',...[1,2,3,4].map(i=>'data/biz/units-'+i+'.js'),
     ...[1,2,3,4,5].map(i=>'data/mind/lex-n'+i+'.js'),...arr(rd('js/home.js'),'ACT_JS')];
+  const puzzle=['js/chain.js','js/crossword.js','js/crossword-play.js','css/crossword.css','js/games.js','css/games.css','data/drills.js','data/phrasebook-data.js','js/chain-play.js','css/play.css'];
+  const missing=puzzle.filter(f=>!FILES.includes(f));
+  if(missing.length)errs.push('填字或遊戲入口下載中斷時會留下不完整的更新：'+missing.join('、'));
   const incomplete=classroom.filter(f=>!FILES.includes(f));
   if(incomplete.length)errs.push('課程必要檔未納入同一次安裝：'+incomplete.join('、'));
   for (const f of ['js/path.js', 'js/lessons.js', 'js/lesson-match.js', 'js/lesson-room.js', 'js/word-cards.js', 'js/study-worker.js', 'js/counter-words.js', 'js/world.js', 'js/world-quest.js', 'js/challenge.js', 'js/kana-lesson.js', 'css/activity.css', ...arr(rd('js/home.js'), 'ACT_JS')]) {

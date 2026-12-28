@@ -28,7 +28,7 @@
   }
   Q.goals = s => {
     const stp = st().stamps[s.id], n = stp ? next() : null, [c, t] = progress(s);
-    return `<div class="wd-goals" id="wd-goals"><div class="wd-acts"><span class="wd-stp${stp ? ' ok' : ''}">${stp ? '🗺️ 已蓋旅程印章' : `🗺️ ${esc(mainGoal(s).t)}就蓋旅程印章`}</span>${t ? `<button type="button" class="btn sm" id="wd-board">🎯 挑戰 ${c}/${t}</button>` : ''}</div>
+    return `<div class="wd-goals" id="wd-goals"><div class="wd-acts"><span class="wd-stp${stp ? ' ok' : ''}">${stp ? '已蓋章' : `${esc(mainGoal(s).t)}可蓋章`}</span>${t ? `<button type="button" class="btn sm" id="wd-board">🎯 挑戰 ${c}/${t}</button>` : ''}</div>
       ${n && n.params && n.params.s !== s.id ? `<button type="button" class="wd-nextshop" id="wd-nextshop"><span>▶</span><span><small>下一間店</small><b>${esc(n.sub)}</b></span></button>` : ''}</div>`;
   };
   Q.bindGoals = el => {
@@ -69,9 +69,9 @@
   Q.swap = (a, b) => { if (M && M.needs) M.needs.forEach(n => { if (n.it === a) n.it = b; }); };
   Q.barTap = () => { if (M) (M.brief || Q.board)(); else if (R) R.replay(); else if (X.D && !X.S) X.districtInfo(); };
   Q.bar = () => {
-    if (R) return `<span class="wd-bi">🧭</span><span class="wd-bt"><b>照路人說的走，點你認為的目的地</b><small>點這裡再聽一次</small></span>`;
+    if (R) return `<span class="wd-bi">🧭</span><span class="wd-bt"><b>選出目的地</b><small>再聽一次</small></span>`;
     if (M) return `<span class="wd-bi">${M.def.icon}</span><span class="wd-bt"><b>${esc(M.def.title)}</b><small>${M.text ? M.text() : ''}</small></span><span class="wd-go" data-quit>✕</span>`;
-    if (X.D && !X.S && !stampCount()) { const n = Object.values(X.D.places).filter(p => p.type === 'shop').length; return `<span class="wd-bi">👆</span><span class="wd-bt"><b>點店面就會走過去、走進去</b><small>這一區有 ${n} 間店・點這裡看清單直接進店</small></span><span class="wd-go">▶</span>`; }
+    if (X.D && !X.S) { const n = Object.values(X.D.places).filter(p => p.type === 'shop').length; return `<span class="wd-bi">🏪</span><span class="wd-bt"><b>店家清單（${n}）</b></span><span class="wd-go">▶</span>`; }
     return '';
   };
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#wd-bar [data-quit]')) { e.stopPropagation(); M = null; X.paintBar(); App.toast('已放下這個挑戰，隨時可以再接'); } }, true);
@@ -313,7 +313,7 @@
         <path class="rail" d="M26 95.4 L38.4 63.7 L39.9 61.9 L61.9 58.1 L71.2 16.8"/>
         ${W.regions.map(r => { const o = nodeOf(r); return `<line class="lead" x1="${r.x}" y1="${r.y}" x2="${o[0]}" y2="${o[1]}"/><circle class="pin" cx="${r.x}" cy="${r.y}" r="1.4"/>`; }).join('')}
       </svg>
-      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" ${here===r.id?'aria-current="location"':''} aria-label="${esc(r.name)}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b><small aria-label="走訪 ${g} 間，共 ${tot} 間">${g}/${tot}</small>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
+      ${W.regions.map(r => { const o = nodeOf(r), g = regionStamps(r.id), tot = (r.shops || []).length; return `<button type="button" class="jp-node${here === r.id ? ' here' : ''}${A ? ' art' : ''}" style="left:${o[0]}%;top:${o[1]}%" data-r="${r.id}" ${here===r.id?'aria-current="location"':''} aria-label="${esc(r.name)}，印章 ${g}／${tot}"><span>${A ? A.region(r.id) : r.icon}</span><b>${esc(r.name)}</b>${A && here === r.id ? `<i class="jp-here">${A.pin()}</i>` : ''}</button>`; }).join('')}</div>`;
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => App.go('play', { r: b.dataset.r }));
   }
   // 畫面上的店名、街區名不放表情符號（原資料留著，印章帳的圖示要用）
@@ -330,23 +330,21 @@
     const area = (saved ? at.label : n.params.r ? n.sub : rec.sub) || '';
     const street = plain(area).split('・')[0].trim() || region?.name || '街區';
     const shop = n.params.s ? n.params : rec;
-    const action = !n.params.s ? '再訪店家' : n.label === '開始冒險' ? '進店實戰' : n.label;
+    const shopName=plain(n.params.s ? n.sub : rec.sub).split('：')[0];
     const pack=window.Path?.PACKS.find(p=>p.shops?.includes(shop.s));
     const kind=pack?pack.id.slice(3):shop.s?.replace(/^[^-]+-/,'');
     const group=window.NAV?.packs?.().find(p=>p[0]===kind);
     const scene=group?.[0]||'konbini', place=group?.[2]?.split('・')[0]||'便利商店';
     el.innerHTML = `<section class="jp-page">
       ${window.NAV?.hops?.('map')||''}
-      <h2 class="jp-instruction">點一個地區，進去逛逛</h2>
       <div id="jp-mapbox" role="group" aria-label="選擇地區"></div>
-      <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<span>${esc(action)}<small>${esc(plain(n.params.s ? n.sub : rec.sub))}</small></span></button>
+      <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<b>進店</b><span>${esc(shopName||place)}</span>${App.ico('go')}</button>
       <div class="jp-grid">
-        <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}走進街區</span><small>${esc(street)}・點路面移動</small></button>
-        <button type="button" class="jp-tile" id="jp-gs"><span>${App.ico('travel')}旅程印章帳</span><small>已走訪 ${stampCount()}／${allShops().length} 間店</small></button>
+        <button type="button" class="jp-tile" id="jp-walk"><span>${App.ico('play')}逛${esc(street)}</span></button>
+        <button type="button" class="jp-tile" id="jp-gs" aria-label="旅程印章帳 ${stampCount()}／${allShops().length}"><span>印章帳</span><small>${stampCount()}／${allShops().length}</small></button>
       </div>
-      <div class="jp-learn"><b>練習${esc(place)}日文</b>
-      <div class="jp-grid"><button type="button" class="btn" id="jp-teach">先學怎麼說</button>
-      <button type="button" class="btn" id="jp-chat">和店員對話</button></div></div>
+      <div class="jp-learn jp-grid"><button type="button" class="btn" id="jp-teach">${esc(place)}課程</button>
+        <button type="button" class="btn" id="jp-chat">和店員對話</button></div>
 
     </section>`;
     japan(el.querySelector('#jp-mapbox'));
@@ -369,12 +367,12 @@
     const visited = Object.entries(w.stamps).filter(([,sp])=>sp).reverse();
     const close = App.modal(`<section class="stamp-review">
       <h2>旅程印章帳</h2>
-      <p>${n ? '點店名，重聽你在這家店說過的話。' : '完成店裡的任務就能留下印章。也能直接練習對話。'}</p>
+      ${n?'':'<p>完成店內任務即可蓋章</p>'}
       ${visited.map(([id,sp]) => `<button type="button" data-stamp-review="${esc(id)}">
         <span aria-hidden="true">${esc(sp.i || '🏪')}</span><span><b>${esc(sp.n || id)}</b>
         <small>${count.has(id) ? '複習 ' + count.get(id) + ' 句' : '再去這家店'}</small></span>${App.ico('go')}</button>`).join('')}
       <button type="button" class="btn block" id="gs-words">我說過的話</button>
-      <details class="easy-more"><summary>所有印章（${n}／${all.length}）</summary>
+      <details class="easy-more"><summary>所有店家（${n}／${all.length}）</summary>
         ${W.regions.map(r => {
           const list = r.shops || [], got = list.filter(x => w.stamps[x[1]]).length;
           return `<p class="gs-r"><b>${r.icon} ${esc(r.name)}</b>　${got}／${list.length}</p><div class="gs-grid">

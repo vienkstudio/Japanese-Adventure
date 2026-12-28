@@ -10,13 +10,13 @@
     return big[ch] || ch;
   }
   const forLevel = lv => levels.slice(0, Math.max(0, levels.indexOf(String(lv).toUpperCase())) + 1);
-  function build(lv, lex, learn, known) {
+  function build(lv, lex, learn, known, mode = 'chain') {
     const by = new Map(), groups = new Map(), list = forLevel(lv);
     const maxLen = lv === 'zero' && known < 20 ? 4 : list.length === 1 ? 5 : 8;
     for (const level of list) for (const row of lex[level] || []) {
       if (row[3] !== 'n' || !row[2] || /[;；、,～〜]/.test(row[1] || '')) continue;
       const { jp, kana:read } = learn.lexForm(row), kana = read || jp, key = norm(kana);
-      if (!/^[ぁ-ん][ぁ-んー]+$/.test(key) || key.length > maxLen || tail(key) === 'ん' || by.has(key)) continue;
+      if (!/^[ぁ-ん][ぁ-んー]+$/.test(key) || key.length > maxLen || (mode !== 'crossword' && tail(key) === 'ん') || by.has(key)) continue;
       const zh = String(row[2]).split(/[；;／]/)[0].trim();
       if (!zh || zh.length > 14 || !/[㐀-鿿]/.test(zh) || /[ぁ-ヿ]/.test(zh)) continue;
       const item = { key, id: learn.rowId(row), jp, kana, zh, lv:level, core:!!row[7] };

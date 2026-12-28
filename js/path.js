@@ -536,7 +536,7 @@ function stageLine(ids) {
     if (u.route) return u.complete ? '已完成' : '還沒做';
     return `已學 ${u.done}／${u.total}`;
   }
-  const navRow = (ic, t, d, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b><small>${d}</small></span>${App.ico('go', 'wr-go')}</button>`;
+  const navRow = (ic, t, d, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${App.ico('go', 'wr-go')}</button>`;
   const courseTabs = cur => `<nav class="tabl" aria-label="課程">${COURSES.map(([k, n]) => `<button type="button" data-ct="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
   // 主題、單元、商務課共用的一列：左邊直線＝級數顏色＋完成多少，右邊是數字
   const wrow = o => `<button type="button" class="wr" ${o.at}>${Learn.bar(o.lv, '', { pct: o.pct || 0 })}<span class="wr-t"><b${o.ja ? ' lang="ja"' : ''}>${esc(o.t)}</b>${o.d ? `<span>${esc(o.d)}</span>` : ''}</span>${o.n ? `<small>${esc(o.n)}</small>` : App.ico('go', 'wr-go')}</button>`;
@@ -637,18 +637,25 @@ function stageLine(ids) {
     params = params || {};
     if (params.k === 'place') return placePaint(body, lv, params);
     const due = window.Learn ? Learn.dueCount() : 0, zero = zeroKana() || App.profile().goals?.[0] === 'kana';
-    const kana = ['aiu', '五十音小考', '平假名、片假名', 'kana-quiz', {}];
-    const L = [['cards', '字卡', '看一個字，翻面看意思', 'cards', {}], ['speaker', '聽力', '店員問句、價錢、時間', 'boot', { t: 'listen' }], ['sort', '排句子', '把詞排成一句', 'drill-run', { k: 'order' }], ['pic', '看圖選字', '圖和字配對', 'drill-run', { k: 'pic' }],
-      ['mic', '跟著念', '聽一句，照著說一句', 'boot-play', { m: 'shadow', from: 'drill' }], ['sign', '看標示', '車站、店家、菜單', 'boot', { t: 'sign' }], ['shop', '情境任務', '點餐、結帳、問路', 'path', { tab: 'drill', k: 'place' }], ['games', '遊戲', '聽價錢、點餐和聽寫', 'games', {}]];
+    // 第三欄供螢幕閱讀器補充，不必把操作說明重複列在每個按鈕下。
+    const kana = ['aiu', '五十音小考', '平假名和片假名', 'kana-quiz', {}];
+    const L = [['cards','字卡','翻面看讀音和意思','cards',{}], ['speaker','聽力','店員問句、價錢、時間','boot',{t:'listen'}],
+      ['sort','排句子','把詞排成一句','drill-run',{k:'order'}], ['pic','看圖選字','圖和字配對','drill-run',{k:'pic'}],
+      ['mic','跟著念','聽完一句再說一次','boot-play',{m:'shadow',from:'drill'}], ['sign','看標示','車站、店家和菜單','boot',{t:'sign'}],
+      ['shop','情境任務','點餐、結帳、問路','path',{tab:'drill',k:'place'}], ['games','遊戲','接龍、填字和聽寫','games',{}]];
     if (zero) L.unshift(kana); else L.splice(7, 0, kana);
-    const group = (title, keys) => `<h2 class="sh">${title}</h2><div class="rows">${L.map((x, i) => keys.includes(x[0]) ?
-      `<button type="button" class="row" data-dr="${i}">${App.ico(x[0])}<span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span>${App.ico('go', 'wr-go')}</button>` : '').join('')}</div>`;
-    body.innerHTML = `${window.NAV?.hops?.('drill')||''}<section class="pa-rv easy-next"><h2>${due ? '今天有 ' + due + ' 個要複習' : '今天沒有要複習的字'}</h2>
+    const cards=L.find(x=>x[0]==='cards');
+    cards[1]=(zero?'平假名':'場景')+cards[1];
+    cards[4]={deck:zero?'hira':'word'};
+    const group = (title, keys) => `<h2 class="sh">${title}</h2><div class="rows">${L.map(([icon,name,hint], i) =>
+      keys.includes(icon) ? navRow(icon,esc(name),'',`data-dr="${i}" aria-description="${esc(hint)}"`) : '').join('')}</div>`;
+    body.innerHTML = `${window.NAV?.hops?.('drill')||''}<section class="pa-rv easy-next"><h2>${due ? '待複習 '+due+' 個' : '今天沒有待複習的字'}</h2>
       <button type="button" class="btn primary" data-rv>${due ? '查看複習清單' : '開始今天的練習'}</button></section>
       <div class="rows play-entries">
-        ${navRow('cards','我的字卡','看自己收藏的單字和例句','data-saved-deck')}
-      ${navRow('aiu', '日語接龍', '選一個中文意思，再填日文假名', 'data-play-now="chain"')}
-        ${navRow('chat', '和店員對話', '選你想說的話，練習點餐和買東西', 'data-play-now="counter"')}
+      ${navRow('cards','我的字卡','','data-saved-deck')}
+      ${navRow('aiu','日語接龍','','data-play-now="chain"')}
+      ${navRow('games','日語填字','','data-play-now="crossword"')}
+      ${navRow('chat','和店員對話','','data-play-now="counter"')}
       </div>
       ${group('認字和讀音', ['aiu', 'cards', 'pic'])}
       ${group('聽和說', ['speaker', 'mic', 'sort'])}
@@ -702,16 +709,16 @@ function stageLine(ids) {
   }
   // 旅遊：手冊六格（有圖）→ 地點 → 冒險地圖
   const HB = [['move', 'train', '交通'], ['stay', 'room', '住宿'], ['eat', 'bowl', '餐廳'], ['shop', 'shop', '購物'], ['see', 'torii', '景點'], ['emer', 'city', '緊急求助']];
-  const travelHome = list => `<h2 class="sh">想用日文說什麼？</h2>
-      <p class="easy-hint">選一個場合，點句子就能放大給對方看。</p><div class="tiles">${HB.map(([c, p, n]) => `<button type="button" data-pbc="${c}">${App.pic(p)}<b>${n}</b></button>`).join('')}</div>
-      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b><small>大字給店員看</small></span>${App.ico('go', 'wr-go')}</button></div>
-      <h2 class="sh">和店員對話</h2><p class="easy-hint">選一個地方，回 3 句就完成。</p>
+  const travelHome = list => `<h2 class="sh">旅行常用句</h2>
+      <p class="easy-hint">點句子放大給對方看</p><div class="tiles">${HB.map(([c, p, n]) => `<button type="button" data-pbc="${c}">${App.pic(p)}<b>${n}</b></button>`).join('')}</div>
+      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b></span>${App.ico('go', 'wr-go')}</button></div>
+      <h2 class="sh">和店員對話</h2>
       <div class="pa-spots">${[['konbini','便利商店'],['cafe','咖啡店'],['eat','餐廳'],['hotel','飯店'],['station','車站'],['shop','服飾店']].map(([id,title]) =>
         `<button type="button" class="pa-spot" data-go="counter" data-p='{"id":"${id}"}'>${title}${App.isCleared('counter:' + id) ? '<small aria-label="練過了">✓</small>' : ''}</button>`).join('')}</div>
-      <div class="rows">${navRow('chat','全部對話','還有機場、拉麵店、市場等情境','data-go="counter"')}</div>
+      <div class="rows">${navRow('chat','全部對話','','data-go="counter"')}</div>
       <details class="easy-more"><summary>進階任務和地圖</summary>
         <div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}">${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
-        <div class="rows"><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b><small>逛街區、進店對話</small></span>${App.ico('go', 'wr-go')}</button></div>
+        <div class="rows"><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b></span>${App.ico('go', 'wr-go')}</button></div>
       </details>`;
   function paint(body, tab, seqv) {
     const lv = tab==='exam' && UI.elv || lvNow();
@@ -724,8 +731,8 @@ function stageLine(ids) {
       const lessons = list.slice(0, -1);
       html = seqv ? examPath(lessons, nx, lv) + '<div class="pa-x"></div>' : examHome(lv, lessons, nx);
     } else if (tab === 'work') {
-      const cur = nx ? nx.group : list[0].group, open = UI.bz == null ? cur : UI.bz;
-      html = '<p class="easy-hint">先選工作主題，再從單字、句子練到對話。</p>';
+      const cur = nx ? nx.group : list[0].group, open = UI.bz;
+      html = '<h2 class="sh">主題練習</h2>';
       // 目前適合的課程直接排在眼前，不改共用課表的順序。
       [...window.BIZ.META].sort((a, b) => Number(b.id === cur) - Number(a.id === cur)).forEach(m => {
         const g = list.filter(u => u.group === m.id); if (!g.length) return;
@@ -746,7 +753,7 @@ function stageLine(ids) {
       if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——手冊六格、到店練習、冒險地圖；地點清單只有名稱與 ★（不鎖、不排順序）
         html = travelHome(list);   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
       }
-      if (tab === 'kana') html = '<div class="rows">' + navRow('book', '認識日文字', '讀五十音講義，從最基本的發音開始', 'data-go="kana-guide"') + navRow('pen', '練聽力和手寫', '聽音選字、照著寫、列印練習紙', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '平假名、片假名翻卡', 'data-go="cards" data-deck="hira"') + '</div><h2 class="sh" id="kana-table-title" tabindex="-1">五十音表</h2><p class="easy-hint">點一個字，聽發音、看筆順。</p><div class="pa-kt"></div>' + '<button type="button" class="btn block" data-go="kana-quiz">五十音小測驗</button>';
+      if (tab === 'kana') html = '<div class="rows">' + navRow('book', '認識日文字', '', 'data-go="kana-guide"') + navRow('pen', '練聽力和手寫', '', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '', 'data-go="cards" data-deck="hira"') + '</div><h2 class="sh" id="kana-table-title" tabindex="-1">五十音表</h2><p class="easy-hint">點字聽發音、看筆順</p><div class="pa-kt"></div>' + '<button type="button" class="btn block" data-go="kana-quiz">五十音小測驗</button>';
     }
     if (tab === 'work') html += '<h2 class="sh">其他</h2><div class="rows">' + navRow('read', '商務閱讀', '公司公告、Email、報告', 'data-go="biz"') + navRow('chat', '敬語', '尊敬、謙讓、丁寧', 'data-go="lookup" data-p=\'{"view":"keigo"}\'') + '</div>';
     body.innerHTML = html;

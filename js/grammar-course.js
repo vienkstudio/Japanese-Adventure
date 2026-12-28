@@ -45,8 +45,8 @@
   function listHTML(lv, tabs) {
     const L = COURSE.list.filter(c => c.lv === lv), r = S().read || {}, nx = nextOf(lv), dn = L.filter(c => r[c.id]).length;
     return `<div class="gl-list">${tabs ? `<nav class="tabl" aria-label="級數">${LVS.map(x => `<button type="button" data-glv="${x}"${x === lv ? ' class="on" aria-current="true"' : ''}>${x}</button>`).join('')}</nav>` : ''}
-      <p class="ls-sub">${lv} ${App.LV_HINT?.[lv] || ''}，已讀 ${dn}／${L.length} 章。先看用法和例句，再做小測驗。</p>
-      <div class="rows">${L.map(c => `<button type="button" class="wr" data-gc="${c.id}">${Learn.bar(lv, '', { pct: c.ids.length ? known(c) / c.ids.length * 100 : 0 })}<span class="wr-t"><b>${c.no}. ${esc(c.title)}</b><span>${esc(c.sum)}</span></span><small>${r[c.id] ? '看過' : c.ids.length + ' 條'}</small></button>`).join('')}</div>
+      <p class="ls-sub">${lv} ${App.LV_HINT?.[lv] || ''}講義 · 已讀 ${dn}／${L.length} 章</p>
+      <div class="rows">${L.map(c => `<button type="button" class="wr" data-gc="${c.id}">${Learn.bar(lv, '', { pct: c.ids.length ? known(c) / c.ids.length * 100 : 0 })}<span class="wr-t"><b>${c.no}. ${esc(c.title)}</b></span><small>${r[c.id] ? '看過' : c.ids.length + ' 條'}</small></button>`).join('')}</div>
       <div class="cta"><button type="button" class="btn primary" data-gc="${nx.id}">${dn && dn < L.length ? '繼續' : dn ? '再看一次' : '開始'}：${esc(nx.title)}</button></div>
       <p class="ls-sub">講義由本站自編（AI 協助），還沒經過人工審核。</p></div>`;
   }

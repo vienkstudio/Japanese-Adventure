@@ -32,9 +32,10 @@
       sub: [{ name: '五十音訓練', route: 'kana-drill', kw: ['訓練表', '50音訓練表', '五十音訓練', '書寫', '寫字', '練習紙', '列印', '背五十音'] }] }),
     T('kana-test', 'kana', '✏️', '假名測驗', '聽音選字、看字選音，10 題', ['小考', '測驗', '假名測驗', '五十音測驗', 'quiz', '戰鬥', '闖關', '假名遊戲', 'battle'], { route: 'kana-quiz' }),
     T('play', 'travel', '🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', ['冒險', '冒險地圖', '地圖', '街道', '逛街', '進店', '實戰', 'map'], { route: 'play' }),
-    T('games', 'today', '🎮', '遊戲', '日語接龍、聽寫和生活練習', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games',
-      sub: [{ name: '日語接龍', route: 'chain', desc: '看中文，填平假名或片假名', kw: ['日語接龍', '接龍', '單字接龍', 'しりとり'] },
-        { name: '和店員對話', route: 'counter', desc: '選一句想說的話，練習點餐、購物和問路', kw: ['店員', '會話', '櫃台', '店員對話', '練習點餐'] }] }),
+    T('games', 'today', '🎮', '遊戲', '接龍、填字、聽寫', ['遊戲', '游戏', 'game', '玩', '收銀', '聽寫'], { route: 'games',
+      sub: [{ name: '日語接龍', route: 'chain', desc: '看中文拼假名', kw: ['日語接龍', '接龍', '單字接龍', 'しりとり'] },
+        { name: '和店員對話', route: 'counter', desc: '點餐、購物、問路', kw: ['店員', '會話', '櫃台', '店員對話', '練習點餐'] },
+        { name: '日語填字', route: 'crossword', desc: '看中文填假名', kw: ['填字', '填字遊戲', '日語填字', '交叉字謎', '日文填字', '字謎', 'crossword'] }] }),
     T('boot', 'travel', '🎧', '聽力特訓', '店員問句聽解、看板、數字、量詞', ['特訓', '聽力', '聽力特訓', '看板', '數字', '量詞', '聽解', 'listening'], { route: 'boot' }),
     T('chal', 'exam', '🏆', '日檢考題', '單字、文法、讀解、聽解單科練習，20 分鐘或整份模擬考', ['挑戰', '考題', '日檢考題', '日檢挑戰', '小卷', '整套', '模擬考', '診斷測驗', '考古題', '測驗', '讀解', '聽解', '分科', 'mock', 'test'], { route: 'challenge' }),
     T('songs', 'song', '🎶', '歌曲跟唱', '熱門歌、我的歌、貼 YouTube 跟唱、看懂歌詞', ['歌', '歌曲', '歌詞', '跟唱', '唱歌', '日文歌', '翻唱', 'cover', '卡拉ok', 'karaoke', 'youtube', 'song', 'music'], { route: 'songs' }),
@@ -165,6 +166,7 @@
     if (name === 'partner') return G('me', { sub:'學習成果' });
     if (name === 'counter') return G('drill', { sub:'和店員對話' });
     if (name === 'chain') return G('drill', { sub:'日語接龍' });
+    if (name === 'crossword') return G('drill', { sub:'日語填字' });
     if (name === 'games' || name === 'game') return G('drill', T('games'));
     // 練習 act：位置跟著從哪裡來（結束後回去的頁），首頁進來就亮首頁、我的進來就亮我的
     if (name === 'act') { const b = p.back || {}; return b.route && b.route !== 'act' ? locate(b.route, b.params || {}) : G('drill', { sub: '練習' }); }
@@ -227,7 +229,7 @@
   }
   document.addEventListener('learnchange', e => { if (e.detail?.answered) promote(true); });
   document.addEventListener('questcomplete', () => promote(true));
-  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game|chain|counter)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
+  const CONT = /^(path-unit|kana-guide|kana-drill|kana-quiz|read-article|biz-unit|biz-read|challenge-play|menu|drill|boot-play|play|game|chain|crossword|counter)$/;   // 意見 E2：只記練習頁（辭典、相依樹、手冊、歌曲是瀏覽，不算）
   const TITLE_SEL = ['.sg-head h2', '.rd-art h1', '.rd-title', '.pa-uh h1', '.bz-intro h2', '.bz h2', '.lk-title', '.wd-title b', '#main h1', '#main h2'];
   function remember(name, p) {
     PEND = null;
@@ -237,7 +239,7 @@
     const candidate = PEND = { name, params: p || {}, title: '', where, t: Date.now() };
     const tick = () => {
       if (PEND !== candidate || curName !== name) return;   // 已經離開
-      let title = name === 'play' ? '🗾 冒險地圖' : name === 'chain' ? '日語接龍' : name === 'counter' ? '和店員對話' : '';
+      let title = name === 'play' ? '🗾 冒險地圖' : name === 'chain' ? '日語接龍' : name === 'crossword' ? '日語填字' : name === 'counter' ? '和店員對話' : '';
       if (!title) for (const q of TITLE_SEL) {
         const h = document.querySelector('#main ' + q) || document.querySelector(q);
         if (!h) continue;

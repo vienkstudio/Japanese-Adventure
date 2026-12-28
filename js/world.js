@@ -637,12 +637,12 @@
 
   /* ---- 店內首頁面板：店員開場＋馬上說一句＋2 個大按鈕＋旅程印章 ---- */
   function primary() {
-    if (S.kind === 'eat') { const sk = keysOf('seat')[0]; return sk ? ['🍽️', '入座點餐', RUN.toPay ? '吃飽了，去結帳' : '坐下來翻菜單', () => (RUN.toPay ? bill(counters()[0]) : sit(sk))] : null; }
+    if (S.kind === 'eat') { const sk = keysOf('seat')[0]; return sk ? ['🍽️', RUN.toPay ? '結帳' : '入座點餐', () => (RUN.toPay ? bill(counters()[0]) : sit(sk))] : null; }
     if (S.kind === 'service') {
-      if (S.asks.some(a => a.phase === 'checkin')) return ['🛎️', '辦手續', '回答櫃台的問題', () => checkin(counters()[0])];
-      const ck = counters().find(k => itemsIn(k).length); return ck ? ['🛒', '跟櫃台要東西', '用說的買', () => itemsSheet(ck)] : null;
+      if (S.asks.some(a => a.phase === 'checkin')) return ['🛎️', '辦手續', () => checkin(counters()[0])];
+      const ck = counters().find(k => itemsIn(k).length); return ck ? ['🛒', '櫃台購物', () => itemsSheet(ck)] : null;
     }
-    const sh = keysOf('shelf').concat(keysOf('machine')); return sh.length ? ['🛒', '買東西', '逛貨架，放進籃子', () => itemsSheet(sh[0], sh)] : null;
+    const sh = keysOf('shelf').concat(keysOf('machine')); return sh.length ? ['🛒', '買東西', () => itemsSheet(sh[0], sh)] : null;
   }
   // 問位置：可以先聽、點字，再直接發問。自己組句是另一個選擇。
   function quickLine() {
@@ -657,7 +657,7 @@
     if (!S || !STAGE || !STAGE.isConnected) return;
     const npc = staff(), p = primary(), q = quickLine(), greet = !RUN.greeted, z0 = zero();
     const line = greetLine();
-    const big = [p, ['💬', '問' + askWho(), '自己組句子開口問', () => clerkSheet(counters()[0])]].filter(Boolean);
+    const big = [p, ['💬', '問' + askWho(), () => clerkSheet(counters()[0])]].filter(Boolean);
     const qq = q ? Phrase.make('where', { x: q.it || q.x }, { style: st().style, lv: lv() }) : null;
     const el = sheet(`${bubble(npc, line)}
       ${qq ? `<section class="wd-quick"><small>${z0 || showZh() ? esc(qq.zh) : '問位置'}</small>
@@ -668,13 +668,13 @@
           <button type="button" class="btn" id="wd-quick-build">自己組句</button>
           <button type="button" class="btn primary" id="wd-quick">直接問</button>
         </div></section>` : ''}
-      <div class="wd-big">${big.map((b, i) => `<button type="button" data-b="${i}"><span>${b[0]}</span><b>${esc(b[1])}</b><small>${esc(b[2])}</small></button>`).join('')}</div>
+      <div class="wd-big">${big.map((b, i) => `<button type="button" data-b="${i}"><span aria-hidden="true">${b[0]}</span><b>${esc(b[1])}</b></button>`).join('')}</div>
       ${Q.goals(S)}
       <div class="wd-acts wd-leave"><button type="button" class="btn" id="wd-leave">🚪 離開</button></div>`, { home: 1 });
     bindSpk(el, line);
     if (greet) { RUN.greeted = true; App.speak(line.jp); }
     intoScene(el);
-    el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => big[+b.dataset.b][3]());
+    el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => big[+b.dataset.b][2]());
     if (qq) {
       const next = () => { const w = st(); w.qn[S.id] = (w.qn[S.id] || 0) + 1; App.save(); };
       el.querySelector('#wd-quick-hear').onclick = () => App.speak(qq.jp);
@@ -1008,7 +1008,7 @@
     Q.clerkExtra(key).forEach(x => acts.push(x));
     const el = sheet(`<div class="wd-zh">${tx({ jp: z.jp || npc.who, kana: z.kana, zh: z.zh || npc.who })}</div>
       ${acts.length ? `<div class="wd-main">${acts.map(([id, ic, t, s]) => `<button type="button" class="wd-mb${id[0] === '!' ? ' quest' : ''}" data-a="${esc(id)}"><span>${ic}</span><b>${esc(t)}</b><small>${esc(s || '')}</small></button>`).join('')}</div>` : ''}
-      <p class="wd-sub">💬 開口問${esc(npc.who || '店員')}（自己組句子）</p>
+      <p class="wd-sub">💬 開口問${esc(npc.who || '店員')}</p>
       <div class="wd-ints">${Phrase.INTENTS.filter(i => i.id !== 'want' && (i.id !== 'act' || (S.acts || []).length) && (i.id !== 'may' || (S.may || []).length) && (i.id !== 'info' || (S.info || []).length)
         && (i.id !== 'go' || goItems().length) && (!['have', 'price'].includes(i.id) || askItems(i.id).length)).map(i => `<button type="button" data-t="${i.id}"><span>${i.icon}</span><b>${esc(i.zh)}</b>${zero() ? `<small>${esc(i.hz || i.hint)}</small>` : `<small lang="ja">${esc(i.hint)}</small>`}</button>`).join('')}</div>`);
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => talk(b.dataset.t, key));
@@ -1041,7 +1041,7 @@
   function infoSheet() {
     const el = sheet(`<div class="wd-zh"><span class="wd-zi">${esc(S.icon)}</span>${tx(S, true)}</div><p>${esc(S.desc)}</p>
       <h3 class="wd-h">🎌 這種店的規矩</h3><ul class="wd-tips">${S.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <h3 class="wd-h">🗺️ 店內有什麼 <small>點一下過去看看</small></h3><div class="wd-legend">${Object.keys(S.zones).filter(k => !['deco', 'menu'].includes(S.zones[k].type)).map(k => `<button type="button" data-z="${esc(k)}">${S.zones[k].type === 'sign' ? signHTML(S.zones[k], 'mini') : `<span>${zIcon(S.zones[k])}</span>`}${tx(S.zones[k], true)}</button>`).join('')}</div>
+      <h3 class="wd-h">🗺️ 店內設施</h3><div class="wd-legend">${Object.keys(S.zones).filter(k => !['deco', 'menu'].includes(S.zones[k].type)).map(k => `<button type="button" data-z="${esc(k)}">${S.zones[k].type === 'sign' ? signHTML(S.zones[k], 'mini') : `<span>${zIcon(S.zones[k])}</span>`}${tx(S.zones[k], true)}</button>`).join('')}</div>
 `);
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { if (e.target.closest('.wd-peek, .wd-peeked')) return; openZone(b.dataset.z); });
   }
@@ -1401,7 +1401,7 @@
   function districtInfo() {
     const keys = Object.keys(D.places);
     const el = sheet(`<div class="wd-zh"><span class="wd-zi">${esc(D.icon)}</span>${tx({ jp: D.jp, kana: D.kana, zh: D.name }, true)}</div><p>${esc(D.desc)}</p>
-      <h3 class="wd-h">🏪 這一區的店 <small>點一下直接進去</small></h3><div class="wd-legend">${keys.filter(k => D.places[k].type === 'shop' && W.shops[D.places[k].shop]).map(k => { const s = W.shops[D.places[k].shop]; return `<button type="button" data-s="${esc(s.id)}"><span>${esc(s.icon)}</span><span class="wd-tx"><b>${esc(s.name)}</b><i class="wd-k" lang="ja">${esc(s.jp)}</i><i class="wd-z">${Q.shopBadge(s) || '還沒去過'}</i></span></button>`; }).join('')}</div>
+      <h3 class="wd-h">🏪 店家清單</h3><div class="wd-legend">${keys.filter(k => D.places[k].type === 'shop' && W.shops[D.places[k].shop]).map(k => { const s = W.shops[D.places[k].shop]; return `<button type="button" data-s="${esc(s.id)}"><span>${esc(s.icon)}</span><span class="wd-tx"><b>${esc(s.name)}</b><i class="wd-k" lang="ja">${esc(s.jp)}</i><i class="wd-z">${Q.shopBadge(s) || '還沒去過'}</i></span></button>`; }).join('')}</div>
       <h3 class="wd-h">📍 其他地點</h3><div class="wd-legend">${keys.filter(k => ['gate', 'spot', 'npc'].includes(D.places[k].type)).map(k => { const p = D.places[k]; return `<button type="button" data-z="${esc(k)}"><span>${esc(p.icon)}</span><span class="wd-tx"><b>${esc(p.name)}</b><i class="wd-k" lang="ja">${esc(p.jp)}</i></span></button>`; }).join('')}</div>`);
     el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => enterShop(b.dataset.s));
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { closeSheet(); MAP.goObj(b.dataset.z); });
@@ -1410,7 +1410,7 @@
     D = d; S = null; RUN = null;
     const w = st(); w.last[d.region] = d.id; w.lastRegion = d.region;
     stage(el, `<button type="button" class="wd-hb" id="wd-jp" aria-label="日本地圖">🗾</button>
-      <div class="wd-title"><b lang="ja">${esc(d.jp)}</b><small>${esc(d.icon)} ${esc(regionOf(d.region).name)}・${esc(d.name)}</small></div>
+      <div class="wd-title"><b lang="ja">${esc(d.jp)}</b><small>${esc(regionOf(d.region).name)}${d.jp===d.name?'':'・'+esc(d.name)}</small></div>
       <button type="button" class="wd-hb" id="wd-cards" aria-label="我說過的話"></button><button type="button" class="wd-hb" id="wd-info" aria-label="這一區">ℹ️</button>`, 'wd-district');
     const objs = {};
     const A = window.WorldArt;   // 有插畫圖庫：建築、景點、路人畫在底圖，格子只負責點擊
