@@ -78,6 +78,24 @@ if(course){
     check(answer && a && b && new Set([answer,a,b]).size===3 && why,'N5 填空選項或解說不完整 '+pattern);
   console.log('情境題 '+seen.size+' 句，N5 文法 '+Object.keys(course.practice).length+' 條');
 }else check(false,'未匯入課堂筆記或情境題');
+const news=material('data/news-practice.js').NEWS_PRACTICE;
+if(news){
+  const keys=new Set(),examples=new Set(),headings=new Set();
+  for(const [word,kana,zh] of [...news.actions,...news.terms]){
+    check(word && !keys.has(word) && /^[ぁ-ゖー]+$/u.test(kana) && zh,'新聞詞不完整或重複 '+word);
+    keys.add(word);
+  }
+  for(const [word,,,jp,translation] of news.actions){
+    check(jp && jp.includes(word) && translation && !examples.has(jp),'新聞動作沒有對應生活例句 '+word);
+    examples.add(jp);
+  }
+  for(const [phrase,zh] of news.points){
+    check(phrase && !headings.has(phrase) && zh,'新聞提示不完整或重複 '+phrase);
+    headings.add(phrase);
+  }
+  check(news.actions.length>=36&&news.terms.length>=12&&news.points.length>=12,'每日新聞內容不足');
+  console.log('每日新聞 '+keys.size+' 詞，'+examples.size+' 句，'+headings.size+' 條重點');
+}else check(false,'未匯入每日新聞教材');
 db.close();
 console.log(`教材入庫 ${expected.length-missing.length}/${expected.length}，手冊 ${pb?.MUST.length}＋${pb?.EMER.length} 句，${pb?.SYN.length} 組同義詞，特訓 ${drills?.CLERK.length} 題`);
 if(errors.length){console.error(errors.slice(0,14).join('\n'));process.exitCode=1;}

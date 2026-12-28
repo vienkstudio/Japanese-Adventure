@@ -1141,13 +1141,15 @@ html:has(.sw){overflow-x:clip}
 
 /* 易讀介面。說明文字跟著使用者字級，保留自選主題的底色與按鈕色。 */
 :root{
-  --t-cap:.9375rem;--t-body:1.0625rem;
+  --t-cap:.875rem;
   --gut:clamp(14px,4.5vw,24px);
   --easy-line:color-mix(in srgb,var(--text) 17%,var(--bg));
   --easy-ink:color-mix(in srgb,var(--text) 77%,var(--bg));
   --easy-wash:color-mix(in srgb,var(--pri) 5%,var(--bg));
   --easy-paper:color-mix(in srgb,var(--card) 90%,var(--chip));
 }
+/* 標準字使用 tokens.css 的 1rem 內文。小、大和特大沿用已選字級。 */
+:root:is([data-fs=s],[data-fs=l],[data-fs=xl]){--t-cap:.9375rem;--t-body:1.0625rem}
 :root:root{--faint:var(--easy-ink);--ico:var(--easy-ink)}
 html{scroll-padding-block:84px calc(104px + var(--safeB))}
 :where(button,a,summary,select,input){touch-action:manipulation}
@@ -1294,6 +1296,12 @@ body.ob-mode #top .in{max-width:980px;margin:auto}
   #main .easy-rows .journey-link{gap:10px;padding-block:12px}
 }
 
+/* 手機標準字與小字保持同一層級，標籤縮小時仍保留按鈕高度。 */
+:root:not([data-fs=l],[data-fs=xl]) .easy-rows .journey-link b{font-size:1rem}
+:root:not([data-fs=l],[data-fs=xl]) #main .easy-start{font-size:1.0625rem}
+@media(max-width:768px){
+  :root:not([data-fs=l],[data-fs=xl]) :is(.easy-copy,.easy-setup) h1{font-size:var(--t-h)}
+}
 /* 字級放大也保留操作文字。選課按鈕依用途分行，避免拆開五十音。 */
 @media(max-width:600px){
   #top .in :is(#nvSize,#nvSos,#nvMe,#nvFind,#backBtn){font-size:min(1rem,18px)}

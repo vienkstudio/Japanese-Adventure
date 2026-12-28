@@ -60,7 +60,7 @@
     });
     return tokens;
   }
-  function tokenizeFuri(p) { return applyFuri(JPText.tokenize(p.jp), p.furi); }
+  function tokenizeFuri(p, split) { return applyFuri(split(p.jp), p.furi); }
 
   async function saveDoc(d) {
     const id = hash(d.text);
@@ -115,14 +115,21 @@
     const doneMark = id => st.done[id] ? `<span class="rd-done" title="已讀">✔</span>` : '';
     const nc = LinkImport.NEWS_CATS.some(c => c.id === (params.news || newsCat)) ? params.news || newsCat : 'wp';
     const sec = params.sec === 'news' || params.sec === 'art' ? params.sec : readSec || 'art'; readSec = sec;
+    const solo=params.mode==='daily';
     el.innerHTML = `<div class="rd-home">
-      ${window.NAV && NAV.media ? NAV.media('read', `<select class="kb-s m-sel" data-rdsec aria-label="類別">${[['art', '短文'], ['news', '新聞']].map(([k, n]) => `<option value="${k}"${k === sec ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" data-act="paste"><span aria-hidden="true">＋</span>加入文章</button>') : Reader.sectTabs(sec)}
+      ${solo?'':window.NAV && NAV.media ? NAV.media('read', `<select class="kb-s m-sel" data-rdsec aria-label="類別">${[['art', '短文'], ['news', '新聞']].map(([k, n]) => `<option value="${k}"${k === sec ? ' selected' : ''}>${n}</option>`).join('')}</select>`, '<button type="button" class="m-add" data-act="paste"><span aria-hidden="true">＋</span>加入文章</button>') : Reader.sectTabs(sec)}
       <section class="rd-news"${sec === 'news' ? '' : ' hidden'}>
-        <div class="rd-sech"><h3 class="rd-h3" id="rdNewsH">🗞️ 最近的新聞</h3><button type="button" class="btn sm ghost" id="rdNewsRe" aria-label="重新整理">🔄</button></div>
-        <div class="tabs rd-tabs rd-ncat" role="tablist">${LinkImport.NEWS_CATS.filter(c => !c.hide).map(c => `<button type="button" data-ncat="${c.id}" class="${c.id === nc ? 'on' : ''}" role="tab" aria-selected="${c.id === nc}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
-        <p class="muted rd-tip rd-nnote"></p>
-        <div class="rd-list" id="rdNews"><p class="muted rd-tip">讀取新聞中…</p></div>
-        <details class="rd-box rd-det rd-support"><summary>ℹ️ 哪些來源可以匯入？（只用開放授權）</summary>
+        <div class="dn-toolbar">
+          <h2 id="rdNewsH">每日新聞</h2>
+          <button type="button" class="btn sm" id="rdNewsRe" aria-label="重新整理新聞">更新</button>
+        </div>
+        <div class="tabs rd-tabs rd-ncat" role="tablist"${solo?' hidden':''}>${LinkImport.NEWS_CATS.filter(c => !c.hide).map(c => `<button type="button" data-ncat="${c.id}" class="${c.id === nc ? 'on' : ''}" role="tab" aria-selected="${c.id === nc}">${c.id==='wp'?'新聞導讀':'舊報導'}</button>`).join('')}</div>
+        <p class="muted rd-tip rd-nnote" hidden></p>
+        <div id="rdDigest"></div>
+        <details class="rd-box rd-det" data-news-list><summary>更多新聞</summary>
+          <div class="rd-list" id="rdNews"></div>
+        </details>
+        <details class="rd-box rd-det rd-support"><summary>新聞來源與授權</summary>
           <ul class="rd-sup">
             <li>✅ <b>維基百科「最近の出来事」</b>：每天更新的新聞摘要，點一則讀相關條目（CC BY-SA 4.0）。</li>
             <li>✅ <b>維基新聞</b>：日文版 2026 年起停止更新，過去的報導都能讀（CC BY 2.5）。</li>
@@ -146,13 +153,22 @@
     const rs = el.querySelector('[data-rdsec]'); if (rs) rs.onchange = () => { readSec = rs.value; App.replaceEntry('read', { sec: rs.value }); homeView(el, { sec: rs.value }); };
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go('read-article', { daily: b.dataset.go }));
     el.querySelectorAll('[data-biz]').forEach(b => b.onclick = () => App.go('biz-read', { id: b.dataset.biz }));
-    el.querySelectorAll('[data-ncat]').forEach(b => b.onclick = () => {
-      newsCat = b.dataset.ncat;
-      el.querySelectorAll('[data-ncat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
-      delete el.querySelector('#rdNews').dataset.more; drawNews(el, newsCat);
+    function openFeed(id,refresh=false){
+      newsCat=id;
+      el.querySelectorAll('[data-ncat]').forEach(x=>{
+        const on=x.dataset.ncat===id;
+        x.classList.toggle('on',on);x.setAttribute('aria-selected',String(on));
+      });
+      if(!refresh)delete el.querySelector('#rdNews').dataset.more;
+      drawNews(el,id,params,refresh);
+    }
+    el.querySelectorAll('[data-ncat]').forEach(b=>b.onclick=()=>{
+      params={sec:'news',news:b.dataset.ncat};
+      App.replaceEntry('read',params);
+      openFeed(params.news);
     });
-    el.querySelector('#rdNewsRe').onclick = () => { try { sessionStorage.removeItem((LinkImport.NEWS_KEY || 'jpq.news.') + (newsCat || nc)); } catch (e) { } drawNews(el, newsCat || nc); };
-    if (sec === 'news') drawNews(el, nc);
+    el.querySelector('#rdNewsRe').onclick=e=>openFeed(newsCat||nc,!e.currentTarget.dataset.ready);
+    if(sec==='news')openFeed(nc);
     el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
       if (a === 'songs') App.go('songs');
@@ -181,37 +197,84 @@
       App.go('read', { sec: k });
     });
   }
-  const ago = t => { if (!t) return ''; const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前'; };
-  async function drawNews(el, id) {
-    const box = el.querySelector('#rdNews'); if (!box) return;
-    const cat = LinkImport.NEWS_CATS.find(c => c.id === id) || LinkImport.NEWS_CATS[0];
-    el.querySelector('.rd-nnote').textContent = cat.note || '點標題自動匯入全文，標好讀音與中文';
-    const hh = el.querySelector('#rdNewsH'); if (hh) hh.textContent = cat.id === 'wp' ? '🗞️ 最近的新聞' : cat.icon + ' ' + cat.name;
-    box.innerHTML = '<p class="muted rd-tip">讀取新聞中…</p>';
-    let items;
-    try { items = await LinkImport.newsList(cat.id, 7); }
-    catch (e) { if (box.isConnected) box.innerHTML = '<p class="rd-warn">新聞來源暫時讀不到，請按 🔄 重試，或改用「貼上文章」。</p>'; return; }
-    if (!box.isConnected || (newsCat && newsCat !== cat.id)) return;
-    if (!items.length) { box.innerHTML = '<p class="muted rd-tip">這個來源目前沒有內容。</p>'; return; }
-    const idx = await docIndex();
-    const have = new Map(idx.filter(d => d.url).map(d => [d.url, d.id]));
-    const kOf = n => n.key || n.link;
-    const lim = box.dataset.more ? items.length : 8;
-    box.innerHTML = items.slice(0, lim).map((n, k) => `<button type="button" class="rd-item rd-nitem" data-n="${k}"><span class="rd-ic" aria-hidden="true">${cat.icon}</span><span class="rd-it"><b lang="ja">${esc(n.title)}</b><small class="muted">${esc(n.src)}${n.t ? '・' + (cat.easy ? new Date(n.t).toLocaleDateString() : ago(n.t)) : ''}</small></span>${have.has(kOf(n)) ? '<span class="rd-done" title="已匯入">✔</span>' : '<span class="rd-go" aria-hidden="true">➜</span>'}</button>`).join('') + (items.length > lim ? `<button type="button" class="btn block ghost rd-nmore">顯示更多（還有 ${items.length - lim} 則）</button>` : '');
-    const more = box.querySelector('.rd-nmore'); if (more) more.onclick = () => { box.dataset.more = '1'; drawNews(el, id); };
-    box.querySelectorAll('[data-n]').forEach(b => b.onclick = async () => {
-      const n = items[+b.dataset.n];
-      if (have.has(kOf(n))) { App.go('read-article', { doc: have.get(kOf(n)) }); return; }
-      if (b.disabled) return;
-      b.disabled = true; const sm = b.querySelector('small'), old = sm.textContent; sm.textContent = '匯入中，正在擷取全文…';
-      try {
-        const d = n.key && LinkImport.newsDoc ? await LinkImport.newsDoc(n) : await LinkImport.article(n.link);
-        const id = await saveDoc({ ...d, title: d.title || n.rt || n.title, src: 'news' });
-        if (b.isConnected) App.go('read-article', { doc: id });
-      } catch (e) {
-        if (b.isConnected) { sm.textContent = '這篇讀不到全文（可能需要登入），可開原網頁複製後用「貼上文章」'; b.disabled = false; setTimeout(() => { if (sm.isConnected) sm.textContent = old; }, 5000); }
+  async function drawNews(el,id,params,refresh){
+    const q=s=>el.querySelector(s);
+    const box=q('#rdNews'),digest=q('#rdDigest'),list=q('[data-news-list]');
+    const token=Symbol(),live=()=>box.isConnected&&box._newsToken===token;
+    box._newsToken=token;
+    const daily=id==='wp';
+    const cat=LinkImport.NEWS_CATS.find(c=>c.id===id);
+    q('#rdNewsH').textContent=daily?'每日新聞':'維基新聞';
+    const note=q('.rd-nnote');
+    note.hidden=daily;note.textContent=daily?'':cat.note;
+    const button=q('#rdNewsRe');button.disabled=true;
+    delete button.dataset.ready;button.textContent='更新';button.setAttribute('aria-label','重新整理新聞');
+    list.hidden=true;list.open=!daily;
+    list.querySelector('summary').textContent=daily?'更多新聞':'過去的報導';
+    digest.innerHTML='<p class="rd-tip" role="status">正在整理新聞…</p>';
+    let items,feed,incoming;
+    try{
+      if(daily){
+        const cached=DailyNews.peek();
+        if(!refresh&&cached&&navigator.onLine!==false&&!DailyNews.isFresh(cached)){
+          // 有舊聞可讀時不等網路。新內容就緒也不替讀者換頁。
+          feed={...cached,stale:true};
+          incoming=DailyNews.load();
+        }else feed=await DailyNews.load(refresh);
+        items=feed.items;
       }
-    });
+      else items=await LinkImport.newsList(id,7,refresh);
+    }catch{
+      if(live())digest.innerHTML='<p role="alert">暫時讀不到新聞，請按「更新」。</p>';
+      return;
+    }finally{if(live())button.disabled=false;}
+    if(!live())return;
+    const have=new Map((await docIndex()).filter(d=>d.url).map(d=>[d.url,d.id]));
+    if(!live())return;
+    const key=n=>n.key||n.link;
+    async function read(n,b){
+      if(have.has(key(n))){App.go('read-article',{doc:have.get(key(n))});return;}
+      if(b.disabled)return;
+      b.disabled=true;
+      const hint=b.querySelector('small')||b,original=hint.textContent;
+      hint.textContent='準備文章中…';
+      try{
+        const d=n.key?await LinkImport.newsDoc(n):await LinkImport.article(n.link);
+        if(!live()||!b.isConnected)return;
+        const doc=await saveDoc({...d,title:d.title||n.rt||n.title,src:'news'});
+        if(live()&&b.isConnected)App.go('read-article',{doc});
+      }catch{
+        if(b.isConnected){hint.textContent=original;b.disabled=false;toast('暫時無法開啟這篇報導');}
+      }
+    }
+    if(daily){
+      await NewsLesson.mount(digest,feed,{
+        active:live,open:read,retry:()=>button.click(),
+        isCurrent:n=>params.story===hash(key(n)),
+        move:n=>{params.story=hash(key(n));App.replaceEntry('read',{...params,news:'wp',sec:'news'});}
+      });
+      if(incoming)incoming.then(next=>{
+        if(!live()||next.stale)return;
+        if(next.items.length===items.length&&next.items.every((n,i)=>n.title===items[i].title&&n.day===items[i].day)){
+          feed.stale=false;
+          digest.querySelector('.dn-stale')?.remove();
+          return;
+        }
+        button.dataset.ready='1';button.textContent='看新報導';
+        button.setAttribute('aria-label','看新報導');
+      });
+    }else digest.textContent=items.length?'':'目前沒有舊報導。';
+    if(!live()||!items.length)return;
+    list.hidden=false;
+    function more(){
+      const lim=box.dataset.more?items.length:8;
+      box.innerHTML=items.slice(0,lim).map((n,k)=>`<button type="button" class="rd-item rd-nitem" data-n="${k}"><span class="rd-it"><b lang="ja">${esc(n.title)}</b><small class="muted">${esc(n.src)}${n.day?' · '+esc(n.day):n.t?' · '+esc(new Date(n.t).toLocaleDateString()):''}</small></span>${have.has(key(n))?'<span class="rd-done" title="已匯入">✔</span>':App.ico('go')}</button>`).join('')+
+        (items.length>lim?`<button type="button" class="btn block ghost rd-nmore">顯示更多（還有 ${items.length-lim} 則）</button>`:'');
+      const next=box.querySelector('.rd-nmore');
+      if(next)next.onclick=()=>{box.dataset.more='1';more();};
+      box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>read(items[+b.dataset.n],b));
+    }
+    more();
   }
 
   function pasteView(el, sh) {
@@ -407,7 +470,7 @@
     if (params.doc) {
       const d = await App.idb.get('doc:' + params.doc); if (!d) return null;
       const T = parseFuri(d.title);
-      return { id: 'doc:' + d.id, title: T.jp, titleFuri: T.furi, url: d.url, paras: d.text.split(/\n+/).map(s => s.trim()).filter(Boolean).map((s, i) => Object.assign(parseFuri(s), { zh: (Array.isArray(d.zh) && d.zh[i]) || '' })), daily: false };
+      return { id: 'doc:' + d.id, title: T.jp, titleFuri: T.furi, url: d.url, news: d.src === 'news', paras: d.text.split(/\n+/).map(s => s.trim()).filter(Boolean).map((s, i) => Object.assign(parseFuri(s), { zh: (Array.isArray(d.zh) && d.zh[i]) || '' })), daily: false };
     }
     return null;
   }
@@ -496,8 +559,9 @@
     JPText.ensureGrammar().then(() => { if (article.isConnected) drawExtras(el, S); });
   }
   function tokenizeAll(S) {
-    S.tokens = S.A.paras.map(tokenizeFuri);
-    S.titleTk = tokenizeFuri({ jp: S.A.title, furi: S.A.titleFuri });
+    const split = S.A.news && window.NewsLesson ? NewsLesson.segment : JPText.tokenize;
+    S.tokens = S.A.paras.map(p => tokenizeFuri(p, split));
+    S.titleTk = tokenizeFuri({ jp: S.A.title, furi: S.A.titleFuri }, split);
   }
   function draw(el, S) {
     const A = S.A, P = pref();

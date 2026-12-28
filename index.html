@@ -73,9 +73,11 @@
   L([r('kb', '辭典', '📘', { navParent: 'path' }), r('kb-page', '辭典', '📘', { navParent: 'path' }), r('kb-run', '辭典', '📘', { navParent: 'path', transient: true }), r('mind', '辭典', '📘', { navParent: 'path', transient: true })], PH.concat(LO, MIND, ['data/mind/grammar-ex.js', 'data/word-pairs.js', 'js/kb.js']), ['css/kb.css']);
   L([r('tree', '關聯圖', '🌳', { navParent: 'path' }), r('mind3d', '3D 心智圖', '🌐', { navParent: 'path' })], ['data/mind/conj.js', 'data/mind/grammar.js', 'js/mind-space.js', 'js/mind-tree.js'], ['css/kb.css', 'css/mind-space.css']);
   // 閱讀與歌曲（含商務短文 data/reading/biz.js）
-  const RD = PH.concat(LO, SC, ['js/word-cards.js','data/reading/daily.js', 'data/reading/biz.js', 'js/jp-text.js', 'js/link-import.js', 'js/reader.js', 'js/songs.js'], GU);
-  L([r('read', '文章・新聞', '📄', { navParent: 'path' }), r('read-article', '閱讀', '📄', { navParent: 'path' }),
-    r('songs', '歌曲跟唱', '🎶', { navParent: 'path' }), r('song', '歌曲', '🎶', { navParent: 'path' })], RD, ['css/reader.css'].concat(GUC));
+  const TEXT = PH.concat(LO, SC, ['js/word-cards.js','data/reading/daily.js','data/reading/biz.js','js/jp-text.js','js/link-import.js','js/reader.js'], GU);
+  const RD = TEXT.concat(['js/songs.js']);
+  const paper = TEXT.concat(['data/news-practice.js','js/daily-news.js','js/news-lesson.js']);
+  L([r('read', '文章・新聞', '📄', { navParent: 'path' }), r('read-article', '閱讀', '📄', { navParent: 'path' })], paper, ['css/reader.css'].concat(GUC));
+  L([r('songs', '歌曲跟唱', '🎶', { navParent: 'path' }), r('song', '歌曲', '🎶', { navParent: 'path' })], RD, ['css/reader.css'].concat(GUC));
   L([r('song-practice', '練這首', '🎶', { navParent: 'path' })], RD.concat(['js/song-practice.js']), ['css/reader.css', 'css/activity.css'].concat(GUC));   // 歌曲頁「練習」
   // 影片學習（動畫、日劇、生活、自己的影片）：播放頁和歌曲共用 js/songs.js
   L([r('videos', '動畫・日劇・影片', '🎬', { navParent: 'path' }), r('video', '影片', '🎬', { navParent: 'path' })], RD.concat(['data/videos.js', 'js/videos.js']), ['css/reader.css'].concat(GUC));

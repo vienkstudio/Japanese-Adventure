@@ -113,6 +113,15 @@ Tracker.dueList() / dueCount()   // 今日該複習：所有到期的學習項�
 
 句子用 `WordCards.line({jp,kana,zh}, source)` 產生內容，插入 DOM 後呼叫 `WordCards.bind(root)`。按詞開啟單字卡。閱讀和影音的詞表共用 `Reader.termButton`、`Reader.bindTerms` 與 `Reader.saveWords`。批次收藏只存單字，不以試題作答或待複習項目登記。詞形轉換、讀音、詞義、原句和出處均來自本地資料。保留舊句卡和真正的測驗記錄。讀詞引擎由 `js/study-worker.js` 執行，不支援 Worker 時回到主執行緒分批處理。對話索引由 `node tools/build-counter-words.mjs` 產生，改台詞或分詞後執行 `node tools/build-counter-words.mjs --check`。
 
+### 每日新聞
+
+首頁和搜尋開啟 `App.go('read',{sec:'news',news:'wp',mode:'daily'})`。一般「影音 → 文章 → 新聞」共用同一頁，保留短文、舊報導和原有匯入方式。已選課的首頁在空閒時更新，節省流量模式等點入才讀取。App 關閉時沒有排程。新聞不算作答或每日進度。
+
+- `js/daily-news.js` 只透過 `LinkImport.newsList('wp',7,true)` 取日文維基百科。以最新消息的日期為準，從三天內優先挑短、不同主題的三則，不足時照實顯示。原清單仍在「更多新聞」。不把今日日期蓋在舊消息上。
+- `jpq.daily-news.v1` 只放公開消息、日期與來源。六小時內且當天可沿用，同時開啟只送一次。換日或逾時會更新，慢網先讀存檔，有新報導由讀者切換。離線未存新聞可改讀短文。新聞和詞典分開下載。裝好離線版之後，斷網看詳情只讀已存詞典分片。
+- `js/news-lesson.js` 擷取原文完整首句。匹配到的中文短語是提示，未推測人物和日期。詞語沿用 `Reader.vocabList`、`JPText`、`WordCards`，與新聞詳情共用 `NewsLesson.segment`。保留出處、原句、實際詞形。文法使用已收錄的教材或 `data/news-practice.js` 的口語用例，無法直接對應的標為延伸練習。新聞教材為自編，待人工審校，由資料庫原樣匯出。新增報導只在本機儲存，無須修改資料庫。
+- 以 `node tools/test-daily-news.mjs`、`node tools/test-news-flow.mjs`、`node tools/test-offline.mjs` 驗收。手機標準字遵循 1rem 內文、1.25rem 首頁標題，日文不再重複放大，大字和特大仍依使用者設定縮放。切換字級後，等瀏覽器套用樣式再量測。
+
 ### id 前綴（Tracker 舊格式，仍可傳入）
 | 前綴 | 來源 | Learn id |
 |---|---|---|
@@ -174,7 +183,7 @@ migrate 也會修正型別：`xp` 非有限數字→0（負數→0）、`cleared
 | `counter` | shop-scene.js、counter-scenes.js、counter.js、shop-scene.css、play.css | 14 個情境各有 3 次選擇，兩個回答都成立，後續問句與結果依選擇而變。今日旅遊優先續上次沒說完的情境。可開啟「我說過的話」與地圖商店的句子 |
 | `partner` | partner.js、theme.css | 從首頁、我的或練習結果開啟。顯示今天答對、完成活動、累計成果和每日目標 |
 | `songs`、`song` | songs.js、link-import.js | 網址匯入在匹配不明時顯示歌手、曲長和時間軸狀態供選擇。也可匯入音檔、純歌詞或 LRC。純歌詞可逐句讀，沒有播放不計聽過 |
-| `read`、`read-article` | reader.js | 每日短文、新聞、匯入網址和貼文，支援段落接續、查詞與收藏 |
+| `read`、`read-article` | reader.js、daily-news.js、news-lesson.js、data/news-practice.js | 每日短文、新聞導讀、網址和貼文，支援段落接續、查詞與收藏 |
 | `lookup`（nav 2） | lookup.js | 查：先出單字（含變化形還原，例：食べました→食べる；常用詞補充），再地名、文法、句子、外來語、歌曲 |
 | `kb`、`kb-page`、`tree`、`mind3d` | kb.js、mind-tree.js、mind-space.js | 辭典、相依樹與 3D 圖共用文法及變化資料。同一關係以先修或後續優先，再列相關。圖和清單切換保留焦點。`#mind3d` 可直接開圖，舊 `mind` 入口仍保留 |
 | `phrasebook` | phrasebook.js | 旅遊手冊：常用句、緊急、大字給店員看 |

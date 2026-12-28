@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const templateFiles = new Set([
-  'data/grammar-core.js', 'data/grammar-course.js', 'data/course-practice.js', 'data/grammar-expect.js', 'data/grammar-extra.js',
+  'data/grammar-core.js', 'data/grammar-course.js', 'data/course-practice.js', 'data/news-practice.js', 'data/grammar-expect.js', 'data/grammar-extra.js',
   'data/grammar-lookup.js', 'data/grammar-match.js', 'data/reading/lyric-lex.js', 'data/travel-dict.js',
   'data/video-words.js', 'data/videos.js', 'data/vocab-families.js', 'data/word-pairs.js'
 ]);

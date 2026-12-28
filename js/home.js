@@ -264,7 +264,7 @@
     offline: ['offline', '離線準備', 'offline'], exam: ['exam', '日檢', 'path', { tab: 'exam' }], chal: ['trophy', '日檢考題', 'challenge'],
     dict: ['dict', '辭典', 'kb', { p: 'db', kind: 'word' }], gram: ['grammar', '文法', 'lookup', { view: 'gram' }], tree: ['tree', '3D 心智圖', 'mind3d'],
     work: ['work', '商務', 'path', { tab: 'work' }], biz: ['read', '商務閱讀', 'biz'], keigo: ['chat', '敬語', 'lookup', { view: 'keigo' }],
-    read: ['read', '文章', 'read', { sec: 'art' }], news: ['book', '新聞', 'read', { sec: 'news' }], song: ['song', '歌曲', 'songs'], mysong: ['song', '我的歌曲', 'songs', { tab: 'mine' }], video: ['video', '影片', 'videos'],
+    read: ['read', '文章', 'read', { sec: 'art' }], news: ['read', '每日新聞', 'read', { mode: 'daily', sec: 'news', news: 'wp' }], song: ['song', '歌曲', 'songs'], mysong: ['song', '我的歌曲', 'songs', { tab: 'mine' }], video: ['video', '影片', 'videos'],
     games: ['games', '遊戲', 'games'], boot: ['listen', '聽力特訓', 'boot'], practice: ['drill', '練習', 'path', { tab: 'drill' }],
     cards: ['cards', '字卡', 'cards'], mine: ['star', '還不會的', 'review'], rv: ['review', '複習', 'review'],
     find: ['lookup', '查單字', 'lookup', { focus: 1 }], settings: ['settings', '設定', 'settings']
@@ -353,6 +353,31 @@
         <button type="button" data-mv="${id}:1" aria-label="下移${BLK_NAME[id]}"${k < H.order.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
       <div class="hm-edb"><button type="button" class="btn ghost sm" id="hm-reset">恢復預設</button>${hst().lay3 ? `<button type="button" class="btn ghost sm" id="hm-layout">${auto ? '用我排過的' : '用推薦的'}</button>` : ''}</div></section>`;
   }
+  const openNews=()=>App.go('read',{mode:'daily',sec:'news',news:'wp'});
+  // 首頁先顯示，利用空檔整理當天的公開摘要。省流量時只在使用者點開後下載。
+  function prepareNews(){
+    const button=document.querySelector('#hm-news, .journey-home [data-open="news"]');
+    if(!button||document.hidden||navigator.connection?.saveData)return;
+    idle(async()=>{
+      if(!button.isConnected||document.hidden)return;
+      try{
+        await App.loadScript('js/daily-news.js');
+        const old=DailyNews.peek();
+        function label(data){
+          if(!button.isConnected||!data?.items?.length)return;
+          const n=DailyNews.pick(data.items)[0];
+          const hint=button.querySelector('small');
+          if(hint)hint.textContent=n.day.slice(5).replace('-','/')+' · '+DailyNews.label(n.src);
+        }
+        label(old);
+        if(navigator.onLine===false||!button.isConnected)return;
+        await App.loadScript('js/link-import.js');
+        if(button.isConnected)label(await DailyNews.load());
+      }catch{/* 連線問題留在新聞頁處理，首頁照常上課。 */}
+    });
+  }
+  document.addEventListener('visibilitychange',prepareNews);
+  window.addEventListener('online',prepareNews);
   function render(el, params = {}) {
     const p = App.profile();
     if (!p.placed) return params.choose ? onboard(el, false, { mode: 'pre', lv: 'zero', mins: 5 }) : firstVisit(el);
@@ -384,7 +409,8 @@
     // 自訂過的常用項目照舊顯示。預設首頁先呈現每日任務，再給兩個直接入口。
     const quick = `<section class="journey-quick"><div class="journey-heading"><h2>常用功能</h2><button type="button" id="hm-edit" aria-expanded="${hmEdit}">${hmEdit ? '完成編輯' : '編輯首頁'}</button></div>
       <div class="journey-tools">${ids.map(id => actionButton(id)).join('')}</div></section>`;
-    const direct = `<section class="easy-rows" aria-label="複習和查詢">
+    const direct = `<section class="easy-rows" aria-label="新聞、複習和查詢">
+      ${tile('news', 'read', '每日新聞', '單字與生活例句')}
       ${tile('review', 'review', due ? `今天複習（${due}）` : '今天複習')}
       ${tile('find', 'lookup', '查單字')}
       ${previous && c.name !== 'today' ? tile('last', 'clock', '接著上次的練習', c.title) : ''}
@@ -393,7 +419,7 @@
     const panel = id => `<div data-b="${id}" class="journey-block">${blocks[id]}</div>`;
     const main = [];
     if (auto && !hmEdit) {
-      // 沒有自訂時只列今天的學習、複習和查字。看過的影音仍可直接接續。
+      // 預設首頁保留上課和常用操作，新聞只佔一列。看過的影音仍可直接接續。
       main.push(panel('today'), window.NAV?.hops?.('home') || '', direct, window.Partner?.ribbon() || '');
       if (own) main.push(quick);
       if (rec.length) main.push(panel('watch'));
@@ -423,6 +449,8 @@
       saveLay(H); redraw('[data-hide="' + id + '"]');
     });
     on('#hm-main', task.act);
+    on('#hm-news',openNews);
+    prepareNews();
     on('#hm-find', () => openAction('find'));
     on('#hm-review', () => openAction('rv'));
     on('#hm-last', () => App.go(c.name, c.params || {}));
@@ -797,6 +825,7 @@
       <section class="easy-rows" aria-label="其他選擇">
         ${row('id="ob-choose"', 'path', '自己選課程', '旅遊、日檢、商務、影音')}
         ${row('id="ob-trial"', 'games', '試玩日語遊戲', '接龍、填字、店員對話')}
+        ${row('id="ob-news"', 'read', '每日新聞', '單字與生活例句')}
         ${row('data-ob-help="lookup"', 'lookup', '查單字', '中文、日文')}
         ${row('data-ob-help="trip"', 'book', '旅行常用句', '放大日文給對方看')}
       </section>
@@ -806,6 +835,7 @@
       App.go('today', { goal: 'kana' });
     };
     el.querySelector('#ob-trial').onclick = () => App.go('games');
+    el.querySelector('#ob-news').onclick = openNews;
     el.querySelector('#ob-choose').onclick = () => App.go('home', { choose: true });
     bindQuickHelp(el);
   }

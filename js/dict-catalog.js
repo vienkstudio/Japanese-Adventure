@@ -12,8 +12,12 @@
     if(cache.has(name)){const p=cache.get(name);cache.delete(name);cache.set(name,p);return p;}
     while(cache.size>=CACHE_MAX)cache.delete(cache.keys().next().value);
     const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),8000);
-    const promise=fetch('data/dictionary/'+name,{signal:abort.signal}).then(r=>{
-      if(!r.ok)throw new Error('延伸詞典暫時無法載入');
+    const url='data/dictionary/'+name;
+    // 已安裝但離線時只讀現有分片，中斷的下載不留在記憶體，回線可重試。
+    const offline=globalThis.navigator?.onLine===false&&navigator.serviceWorker?.controller;
+    const request=offline?Promise.resolve().then(()=>globalThis.caches?.match(url)):fetch(url,{signal:abort.signal});
+    const promise=request.then(r=>{
+      if(!r?.ok)throw new Error('延伸詞典暫時無法載入');
       return r.json();
     }).then(rows=>{
       if(!Array.isArray(rows))throw new Error('詞典格式不正確');

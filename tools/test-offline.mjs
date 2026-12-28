@@ -25,6 +25,9 @@ else {
     'js/biz.js','data/reading/biz.js',...[1,2,3,4].map(i=>'data/biz/units-'+i+'.js'),
     ...[1,2,3,4,5].map(i=>'data/mind/lex-n'+i+'.js'),...arr(rd('js/home.js'),'ACT_JS')];
   const puzzle=['js/chain.js','js/crossword.js','js/crossword-play.js','css/crossword.css','js/games.js','css/games.css','data/drills.js','data/phrasebook-data.js','js/chain-play.js','css/play.css'];
+  const news=['data/news-practice.js','js/daily-news.js','js/news-lesson.js','js/reader.js','js/link-import.js','css/reader.css','data/reading/daily.js','data/reading/dict-fill.js','data/reading/dict-news.js','js/grammar-ui.js','css/grammar-sys.css','data/loan.js','data/mind/conj.js'];
+  const required=news.filter(f=>!FILES.includes(f));
+  if(required.length)errs.push('每日新聞與詞庫未完整預存：'+required.join('、'));
   const missing=puzzle.filter(f=>!FILES.includes(f));
   if(missing.length)errs.push('填字或遊戲入口下載中斷時會留下不完整的更新：'+missing.join('、'));
   const incomplete=classroom.filter(f=>!FILES.includes(f));

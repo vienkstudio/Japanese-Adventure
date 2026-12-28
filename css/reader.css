@@ -468,3 +468,64 @@ input[type=file].rd-in{padding:8px}
 .sp-gl mark{background:var(--pri-t);color:inherit;border-radius:var(--s-1)}
 .sp-f li{flex-wrap:wrap;padding:var(--s-1) 0}
 .sp-b{color:var(--muted)}
+
+/* 每日新聞。同一則報導的日文、字卡和生活例句在一起。 */
+.rd-news [hidden]{display:none!important}
+.dn-toolbar,.dn-head,.dn-h,.dn-meta,.dn-pager,.dn-actions,.dn-pattern,.dn-empty{display:flex;align-items:center;gap:var(--s-2)}
+.dn-toolbar,.dn-head,.dn-h{justify-content:space-between}
+.dn-toolbar{margin:0 0 4px}
+.dn-toolbar h2{margin:0;font-size:var(--t-h);font-weight:800}
+#main .dn-toolbar .btn{min-height:44px;min-width:68px;padding:6px 14px;margin:0;color:var(--study-ink);background:var(--study-soft)}
+#main #rdDigest{scroll-margin-top:calc(84px + env(safe-area-inset-top,0px))}
+.dn-brief{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.dn-brief p,.dn-brief h3{margin:0}
+.dn-brief h3{font-size:var(--t-body);font-weight:800}
+.dn-head{margin-bottom:-8px}
+.dn-meta{flex-wrap:wrap;gap:4px 10px;min-width:0}
+.dn-meta b{font-size:var(--t-body);color:var(--study-ink)}
+.dn-date,.dn-pager span,.dn-stale{font-size:var(--t-cap);font-variant-numeric:tabular-nums;color:var(--easy-ink)}
+.dn-pager,.dn-pager span{flex:none;white-space:nowrap}
+#main .dn-pager button,#main .dn-say{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0;margin:0;border:none;border-radius:12px;background:var(--chip);color:var(--text);box-shadow:none}
+#main .dn-pager button .ico{width:22px;height:22px}
+.dn-lead,.dn-example{border-radius:18px;background:var(--study-soft);padding:8px 14px 12px}
+.dn-h h3{color:var(--study-ink);min-width:0}
+.dn-h{flex-wrap:wrap}
+#main .dn-say{background:var(--card);color:var(--study-ink);font-size:var(--t-body);font-weight:700;padding:7px 11px;border-radius:22px}
+.dn-say .ico{width:1.1em;height:1.1em}
+#main .dn-brief .wc-line{font-size:1rem;line-height:2.2}
+#main .dn-brief .wc-line button:not(.btn){min-height:44px;min-width:1.15em;padding:2px 1px;line-height:1.6;text-decoration-color:color-mix(in srgb,currentColor 24%,transparent)}
+#main .dn-brief .wc-line button.wc-focus{color:var(--study-ink);background:var(--card);text-decoration-color:currentColor;font-weight:800}
+.dn-brief ruby rt{font-size:max(.8125rem,13px)}
+.dn-story{font-weight:600}
+#main .dn-stale{color:var(--study-ink);margin-bottom:-8px}
+#main .dn-terms button{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:8px;align-items:center;min-height:50px;width:100%;margin:0;padding:6px 0;
+  text-align:left;border:none;border-radius:0;border-bottom:1px solid var(--line);
+  background:transparent;box-shadow:none;color:var(--text);font-size:var(--t-body);
+}
+.dn-terms b{font-size:1rem;line-height:1.7;min-width:0}
+.dn-terms span{font-weight:500;min-width:0;line-height:1.45}
+.dn-terms .ico{width:1.2em;height:1.2em;color:var(--study-ink)}
+.dn-pattern{margin:6px 0 12px;flex-wrap:wrap;line-height:1.55}
+.dn-pattern b{color:var(--study-ink);font-size:1rem}
+.dn-example{background:var(--chip)}
+#main .dn-zh{line-height:1.55;margin-top:4px}
+.dn-actions,.dn-empty{flex-wrap:wrap}
+#main .dn-actions .btn,#main .dn-empty .btn{min-height:48px;flex:1;margin:0;padding:10px 6px;white-space:normal;line-height:1.4;font-size:var(--t-body)}
+#main .dn-actions .primary{background:var(--study-action);color:var(--study-on)}
+.dn-empty p{width:100%;margin:18px 0;text-align:center}
+.dn-credit{color:var(--study-ink);display:flex;align-items:center;min-height:44px;font-size:var(--t-cap);text-decoration:underline;text-underline-offset:4px}
+.rd-news .rd-det summary{font-size:var(--t-body);font-weight:600;justify-content:space-between}
+
+@media(max-width:380px){
+  .dn-lead,.dn-example{padding-inline:10px}
+  .dn-pager{gap:4px}
+}
+@media(min-width:920px){
+  .dn-brief{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+  .dn-head,.dn-lead,.dn-stale,.dn-actions,.dn-credit{grid-column:1/-1}
+  .dn-lead{padding:12px 20px 18px}
+  .dn-actions{justify-content:center}
+  #main .dn-actions .btn{max-width:260px}
+}

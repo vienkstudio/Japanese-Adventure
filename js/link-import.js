@@ -97,7 +97,7 @@
   }
   // 「最近の出来事」的一則新聞：本文＝那則新聞摘要本身；另附每個相關條目的導言（只取開頭 2 段），不再開整篇條目
   async function newsDoc(n) {
-    const rel = (n.rel || []).slice(0, 3);
+    const rel = globalThis.navigator?.onLine===false ? [] : (n.rel || []).slice(0, 3);
     const parts = [n.title];
     for (const r of rel) {
       const w = wikiOf(publicURL(r.href)); if (!w) continue;
@@ -514,10 +514,10 @@
   }
   const NEWS_KEY = 'jpq.news4.';
   const WP = 'ja.wikipedia.org', PORTAL = 'Portal:最近の出来事';
-  async function newsList(id, days) {
+  async function newsList(id, days, refresh = false) {
     const cat = NEWS_CATS.find(c => c.id === id) || NEWS_CATS[0];
     const ck = NEWS_KEY + cat.id;
-    try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.at < 20 * 60e3) return c.items; } catch { }
+    try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (!refresh && c && Array.isArray(c.items) && Date.now() - c.at < 20 * 60e3) return c.items; } catch { }
     let items = [];
     if (cat.id === 'wp') {
       const p = await wikiPage({ host: WP, project: 'wikipedia', title: PORTAL });
@@ -530,10 +530,11 @@
           if (m) { day = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; t = Date.parse(day + 'T12:00:00+09:00'); }
           return;
         }
-        if (!day || el.closest('.navbox, table')) return;
+        if (!day || el.closest('.navbox, table, nav') || el.parentElement?.closest('li')) return;
         const raw = el.textContent.replace(/\s+/g, ' ').trim();
         const m = raw.match(/^((?:（[^）]{1,12}）)*)(.+?)(?:\s*-\s*([^-]{1,12}))?$/);
-        if (!m || !hasJapanese(m[2], 4)) return;
+        // 「新駅が開業。」這類短標題也有用，只接受具分類、含假名及句點的短訊。
+        if (!m || !(hasJapanese(m[2], 4) || (m[1] && hasJapanese(m[2],1) && /[。！？]/.test(m[2])))) return;
         // 相關條目：依出現順序，跳過年月日、入口頁、出典；點開時只讀這則新聞＋條目導言
         const seen = new Set();
         const rel = [...el.querySelectorAll('a[href^="/wiki/"]')].filter(x => !/^\/wiki\/(?:Portal|Category|Help|Wikipedia|特別|ファイル|Template):/.test(decodeURIComponent(x.getAttribute('href'))) && !/^\d+(年|月|日)$|^\d+月\d+日$|^\d{4}年$/.test(x.textContent.trim()) && !x.closest('sup'))
