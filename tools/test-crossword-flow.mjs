@@ -10,7 +10,7 @@ const active=p=>p.evaluate(()=>{
 const records=p=>p.evaluate(()=>Object.values(App.state.learn).filter(e=>e.src==='crossword').map(e=>[e.g,e.reps,e.lapses]));
 async function open(p,lv='zero',from='games'){
   await home(p,lv,lv==='zero'?['kana']:['exam']);
-  if(from==='games'){await p.click('[data-hop="games"]');await visible(p,'#gm-chain');}
+  if(from==='games'){await p.evaluate(()=>App.go('games'));await visible(p,'#gm-chain');}
   else {await tab(p,'練習');await visible(p,'[data-rv]');}
   const button=from==='games'?'#gm-crossword':'[data-play-now="crossword"]';
   assert.equal(await p.locator(button).count(),1,'直接進入填字');
@@ -93,11 +93,11 @@ test('small | 最窄大字有六題、任選提示、交叉點換方向，深淺
   await p.evaluate(()=>App.setTheme('light',null,'m'));await fits(p,'一般字體');
 });
 test('use | 換程度、壞存檔和未載完就離開，保留原學習紀錄與接龍',async p=>{
-  await home(p,'n3',['exam']);
-  await p.evaluate(()=>{App.state.chain={marker:'keep'};App.state.crossword={round:{entries:[null]}};App.save();});
   let pass;const gate=new Promise(resolve=>pass=resolve);
   await p.route('**/mind/lex-n3.js*',async route=>{await gate;await route.continue();});
   const loading=p.waitForRequest('**/mind/lex-n3.js*');
+  await home(p,'n3',['exam']);
+  await p.evaluate(()=>{App.state.chain={marker:'keep'};App.state.crossword={round:{entries:[null]}};App.save();});
   await p.evaluate(()=>App.go('crossword'));await loading;
   await p.evaluate(()=>App.go('games'));await visible(p,'#gm-chain');pass();
   await p.waitForFunction(()=>window.MIND?.lex?.N3?.length);
@@ -107,7 +107,7 @@ test('use | 換程度、壞存檔和未載完就離開，保留原學習紀錄�
   assert.equal((await round(p)).entries.length,3);assert.equal(await p.evaluate(()=>App.state.chain.marker),'keep');
 });
 test('brief | 地圖與遊戲入口直接操作，保留店名、印章數、對話和回課',async p=>{
-  await home(p,'zero',['kana']);await p.click('[data-hop="map"]');await visible(p,'#jp-next');
+  await home(p,'zero',['kana']);await p.evaluate(()=>App.go('play'));await visible(p,'#jp-next');
   const page=await textOf(p);assert.doesNotMatch(page,/點一個地區|點路面移動|已走訪|進去逛逛|練習便利商店日文/);
   assert.match(await p.locator('#jp-next').innerText(),/便利商店/);
   assert.match(await p.locator('#jp-gs').innerText(),/0\s*／\s*49/);
@@ -116,7 +116,7 @@ test('brief | 地圖與遊戲入口直接操作，保留店名、印章數、對
   await p.click('#wd-bar');await visible(p,'#wd [data-s]');await p.locator('#wd [data-s]').first().click();await visible(p,'#wd-sinfo');
   assert.doesNotMatch(await textOf(p),/逛貨架，放進籃子|自己組句子開口問/);
   await p.evaluate(()=>App.go('games'));await visible(p,'#gm-crossword');
-  assert.equal(await p.locator('.gm-play-card').count(),3);
+  assert.equal(await p.locator('.gm-play-card').count(),2);
   assert.doesNotMatch(await textOf(p),/看中文，拼出假名|選 3 句日文|進階任務/);
   await p.click('#gm-chain');await visible(p,'.chain-picks');assert.doesNotMatch(await textOf(p),/下面的日文都以|選好後，試著/);
 });
@@ -151,18 +151,19 @@ test('short | 首頁、課程、練習與工具去掉重複操作語，日文教
   assert.doesNotMatch(await textOf(p),/用中文或日文查意思|練過的字會自動放在這裡|最後做小測驗/);
   await tab(p,'課程');await visible(p,'#ls-start');
   assert.match(await textOf(p),/五個母音/);assert.doesNotMatch(await textOf(p),/讀五十音講義，從最基本|聽音選字、照著寫、列印練習紙|平假名、片假名翻卡/);
-  await p.click('[data-ct="travel"]');await visible(p,'.pa-spot');
+  await p.click('[data-ct="travel"]');await visible(p,'[data-pbc=must]');
   assert.doesNotMatch(await textOf(p),/選一個場合|回 3 句就完成/);
   await tab(p,'練習');await visible(p,'[data-rv]');assert.doesNotMatch(await textOf(p),/選一個中文意思，再填|看一個字，翻面|聽一句，照著說一句/);
-  await p.click('[data-hop="tools"]');await visible(p,'#lkQuery');
+  await tab(p,'查詢');await visible(p,'#lkQuery');
   assert.doesNotMatch(await textOf(p),/試試看/);assert.ok(await p.locator('[data-example="車站"]').isVisible());
 });
 test('outline | 講義列表留章名，開啟才讀解說，必要的人工審核提醒保留',async p=>{
   await home(p,'n5',['exam']);await p.evaluate(()=>App.go('path',{tab:'grammar',lv:'N5'}));
-  await visible(p,'.gl-list [data-gc]');const plan=p.locator('.ls-plan p');
+  await visible(p,'[data-gl-all]');const plan=p.locator('.ls-plan p');
   const aim=await plan.innerText();
-  assert.ok(aim.length>0);assert.ok(!(await p.locator('.gl-list .rows').innerText()).includes(aim));
+  assert.ok(aim.length>0);assert.ok(!(await p.locator('.ls-pick').innerText()).includes(aim));
   assert.match(await textOf(p),/人工審核/);assert.doesNotMatch(await textOf(p),/先看用法和例句，再做小測驗/);
+  await p.click('[data-gl-all]');await visible(p,'.gl-list [data-gc]');assert.match(await textOf(p),/人工審核/);
   await p.locator('.gl-list [data-gc]').first().click();await visible(p,'.gl-sum');
   assert.equal(await p.locator('.gl-sum').innerText(),aim);
   await p.evaluate(()=>App.go('review'));await visible(p,'#rvLearn');

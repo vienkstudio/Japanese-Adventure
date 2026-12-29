@@ -104,7 +104,7 @@
   font:inherit;color:var(--text);background:var(--easy-wash);padding:6px 12px;border:0;border-radius:12px;cursor:pointer;width:fit-content
 }
 #main .counter-choices [data-reply]:not(.btn){
-  color:var(--study-on);background:var(--study-action);font:inherit;font-weight:650;
+  color:var(--study-ink);background:var(--study-soft);font:inherit;font-weight:650;
   padding:9px 18px;border:0;border-radius:12px;cursor:pointer;line-height:1.5;min-height:44px
 }
 #main .counter-choices [data-reply]:active{filter:brightness(.86)}

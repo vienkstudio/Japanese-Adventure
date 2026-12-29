@@ -57,7 +57,7 @@
       ${App.ico('exam')}<span class="buddy-copy"><b>學習成果</b><span class="buddy-next">${text}</span></span>${App.ico('go')}</button>`;
   }
   document.addEventListener('click', ev => {
-    if (ev.target.closest?.('button[data-partner]')) App.go('partner');
+    if (ev.target.closest?.('button[data-partner]')) App.go('me');
   });
   function dailyGoals() {
     const G = window.Game;
@@ -68,29 +68,25 @@
       <summary>今天的小目標<span>已完成 ${n}／${goals.length}</span></summary>
       <p>${n === goals.length ? '全部達成！額外獲得 30 點經驗值。' : '每項可得經驗值，每天更新'}</p>
       ${goals.map(m => {
-        const [name,route] = ({ok:['答對題目','today'],quests:['完成對話或過關','counter'],review:['複習學過的字','review']})[m.id];
+        const [name,route] = ({ok:['答對題目','next'],quests:['完成對話或過關','counter'],review:['複習學過的字','review']})[m.id];
         return `<button type="button" data-buddy-goal="${route}"><span>${name}<small>${m.xp} 點經驗值</small></span>
           <span>${claimed[m.id]?'已領取':Math.min(m.goal,G.prog(m.id))+'／'+m.goal}</span>${App.ico('go')}</button>`;
       }).join('')}
     </details>`;
   }
-  function render(el) {
+  // 學習成果併在「我的」：今天的數字＋小目標。js/me.js 畫這一塊並呼叫 bind
+  function today() {
     const g = status();
-    const cards = window.Learn?.savedCards?.().length || 0;
-    el.innerHTML = `<section class="partner-room">
-      <h1>今天的學習成果</h1>
-      <div class="study-totals"><span>今天答對<b>${g.answered} 題</b></span><span>完成活動<b>${g.completed} 項</b></span></div>
-      <p class="buddy-how">累計 ${g.total} 次，同題或活動每天算一次</p>
-      ${dailyGoals()}
-      <h2 class="sh">接著學</h2><div class="rows">
-        ${[['path','path','回到課程'],['cards','cards','我的字卡（'+cards+'）'],['review','review','複習錯題']].map(([route,ic,name]) =>
-          `<button type="button" class="row" data-buddy-start="${route}">${App.ico(ic)}<span><b>${name}</b></span>${App.ico('go','wr-go')}</button>`).join('')}
-      </div></section>`;
-    el.querySelectorAll('[data-buddy-start],[data-buddy-goal]').forEach(b => {
-      const route = b.dataset.buddyStart || b.dataset.buddyGoal;
-      b.onclick = () => App.go(route,route==='cards'?{deck:'saved'}:{});
+    return `<div class="study-totals"><span>今天答對<b>${g.answered} 題</b></span><span>完成活動<b>${g.completed} 項</b></span></div>
+      ${dailyGoals()}`;
+  }
+  function bind(el) {
+    el.querySelectorAll('[data-buddy-goal]').forEach(b => {
+      b.onclick = () => b.dataset.buddyGoal === 'next' ? Home.startNext() : App.go(b.dataset.buddyGoal);
     });
   }
-  window.Partner = { status, ribbon, lessonAnswer };
+  // 舊連結仍可用
+  function render() { App.replaceEntry('me',{}); App.go('me',{},true); }
+  window.Partner = { today, bind, status, ribbon, lessonAnswer };
   App.register('partner',{title:'學習成果',icon:'📊',nav:false,navParent:'me',render});
 })();

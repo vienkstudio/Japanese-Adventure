@@ -1,7 +1,8 @@
 /* =========================================================
    「今天」首頁 home、今日練習 today、設定頁 settings、首次開啟的程度選擇、延遲載入 Home.lazy
    首頁依目的和等級選擇主動作，個人設定、分級進度與上次作答隨存檔保留。
-   今日練習：Learn.prepare(目的) → 到期複習（≤15）→ 新學 5–8 個（卡片）→ 小測驗 → 結算（＋1 個應用）
+   首頁主按鈕：上到一半的課 → 到期的字 → 課程的下一課（Lessons.next）
+   今日練習：到期複習（≤15）→ 結算 → 接下一課；只有第一次的「あ、い、う」會在這裡教新字
    依賴：App、Learn、Tracker（core／learn）；Game（選用）；其他資料／模組都在今日練習開始時才載入
    ========================================================= */
 (function () {
@@ -42,8 +43,8 @@
   const PRE = ['path', 'me', 'review', 'kana-guide'];
   const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500));
   setTimeout(() => PRE.forEach((n, i) => setTimeout(() => idle(() => { if (navigator.onLine !== false && !navigator.connection?.saveData && T[n] && !ready(n)) need(n).catch(() => { }); }), i * 1500)), 3000);
-  function loadFailure(el, retry, shortcuts = '') {
-    el.innerHTML = shortcuts + '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
+  function loadFailure(el, retry) {
+    el.innerHTML = '<section class="center" role="alert"><p>載入失敗，請確認網路或已下載內容。</p><button type="button" class="btn" data-load-retry>重新載入</button> <button type="button" class="btn" data-load-offline>查看離線準備</button></section>';
     el.querySelector('[data-load-retry]').onclick = retry;
     el.querySelector('[data-load-offline]').onclick = () => App.go('offline');
   }
@@ -54,10 +55,10 @@
         if (r && ready(name)) { const out = r.call(w, el, p); if (AFTER[name]) try { AFTER[name](el, p || {}); } catch (e) { } return out; }
         if (!r && ready(name)) { el.innerHTML = '<p class="center" style="margin:48px 0">😵 這個頁面沒有載入成功</p>'; return; }
         if (name === 'path' && p?.tab === 'kana') App.preloadScripts?.(['kana-data.js', 'js/kana-lesson.js']);
-        el.innerHTML = window.NAV?.waiting?.(name, p) || LOADING;
+        el.innerHTML = LOADING;
         const pending = el.firstElementChild;
         need(name).then(() => { if (pending.isConnected && curIs(name)) App.render(); })
-          .catch(() => { if (pending.isConnected && curIs(name)) loadFailure(el, () => App.render(), window.NAV?.waiting?.(name, p, true)); });
+          .catch(() => { if (pending.isConnected && curIs(name)) loadFailure(el, () => App.render()); });
       }
     });
     return w;
@@ -235,7 +236,7 @@
   let hmEdit = false;
   function sceneProg() {
     const P = window.NAV && NAV.packs ? NAV.packs() : [];
-    const st = id => App.stars ? App.stars('path:tr-' + id) : 0;
+    const st = id => Learn.lessonDone('tr-' + id);
     return { total: P.length, done: P.filter(x => st(x[0])).length, next: P.find(x => !st(x[0])) || null };
   }
   function roll() {
@@ -288,7 +289,7 @@
     const go = (title, desc, label, act) => ({ title, desc, label, act });
     const live=App.state.lessons?.live;
     if(live?.id && App.state.lessons.progress?.[live.id]){
-      return go(live.title,'第 '+live.step+'／'+live.total+' 步','繼續上課',()=>App.go('lesson',{id:live.id,tab:live.tab,lv:live.lv}));
+      return {...go(live.title,(live.subject?live.subject+' · ':'')+'第 '+live.step+'／'+live.total+' 步','繼續上課',()=>App.go('lesson',{id:live.id,tab:live.tab,lv:live.lv})),progress:{done:live.step-1,tot:live.total}};
     }
     if (mode === 'trip') return go('現在想說什麼？', '放大日文給對方看', '開啟旅遊手冊', () => openAction('trip'));
     if (mode === 'song') return song?.id
@@ -301,26 +302,51 @@
       return go(lv + ' 的今日短文', '短文閱讀', '讀今日短文', () => App.go('read-article', { today: true }));
     }
     if (mode === 'casual') return go('今天來玩一局', '接龍、填字、聽寫', '挑一款遊戲', () => openAction('games'));
-    if (mode === 'kana' && !km) return go('平假名已走完一輪', '辨音與片假名', '挑戰假名小考', () => openAction('ktest'));
-    const goal = km ? 'kana' : curGoal(p), d = dayRec(goal), pg = d.prog?.done ? d.prog : null;
-    const pl = plan(goal, p.lv, due, freshFor(goal, p.lv, due)), count = pl.n;
-    const target = km ? '五十音' : ({ exam: lv + ' 單字與文法', work: '職場會話與敬語', travel: '練習旅遊日文' })[goal];
-    const title = km ? (kanaSeen() ? '接著學平假名' : '從「あ」開始') : target;
+    // 順序固定：做到一半的複習 → 到期的字 → 課程的下一課。首頁不另外排一套新單字，學新內容都在課程裡
+    const course = courseOf(p), d = dayRec(course.goal), pg = d.run && d.prog?.done ? d.prog : null, up = nextKnown(course);
+    const review = () => App.go('today', { goal: course.goal });
+    const name = course.name, count = up ? `${name} 第 ${up.no} 課 · 已完成 ${up.n}／${up.total}` : '接著你的進度';
     applyDone(d);
-    const pending = d.done && !d.applied && !pg, complete = d.done && d.applied && !pg;
-    const action = () => App.go('today', { goal, ...(complete ? { more: 1 } : {}) });
-    if (pg) return { ...go(target, `完成 ${pg.done}／${pg.tot} 步`, '繼續練習', action), progress: pg };
-    if (pending) return go('今天的字卡練完了', d.apLabel || APPLY_TXT[goal], '接著練習', () => resumeApplication(goal, d, action));
-    if (complete) return go('今天練完了', `新學答對 ${d.learned || 0} 個，複習 ${d.reviewed || 0} 個。`, count || pl.due ? '再練一輪' : '查看學習紀錄', count || pl.due ? action : () => App.go('me'));
-    if (!count && !pl.due) return go('今天換個方式練習', '自由選擇練習內容', '自由練習', () => openAction(km ? 'kana' : mode));
-    const steps = [pl.due && `複習 ${pl.due} 個`, count && `學 ${count} 個${km ? '新字' : '新詞'}`].filter(Boolean);
-    const detail = steps.join(' · ') + (count ? ' ＋ 小測驗' : '');
-    return { ...go(title, detail, '開始今天的練習', action), minutes: pl.min, goal };
+    if (pg) return { ...go('接著練完這一輪', `完成 ${pg.done}／${pg.tot} 步`, '繼續練習', review), progress: pg };
+    const n = plan(course.goal, p.lv, due, 0).due;
+    if (n && !d.done) return { ...go(`先複習 ${n} 個字`, up ? `接著上：${up.title}` : `接著上${name}課`, '開始複習', review), minutes: Math.max(1, Math.ceil(n * 8 / 60)), course, isReview: true };
+    if (up && up.n >= up.total) return course.tab === 'kana'
+      ? { ...go('五十音全部上完了', '試試看記得幾個', '挑戰假名小考', () => openAction('ktest')), course }
+      : { ...go(name + '課程全部上完了', '挑一課再練一次', '選一課', () => App.go('path', { tab: course.tab, lv: course.lv })), course };
+    return { ...go(up ? up.title : name + '課程', count, '開始上課', () => openNext(course)), course };
   }
-  const resumeApplication = (goal, d, fallback) => {
-    if (!d.application) return fallback();
-    launchApplication(d, goal, d.application);
-  };
+  // 首頁接著上的那一科：依左上角的目的；五十音還沒學完先上五十音。歌曲、文章目的沒有自己的課，走日檢
+  function courseOf(p) {
+    const goal = kanaMode(p) || homeMode(p) === 'kana' ? 'kana' : curGoal(p), tab = goal === 'fun' ? 'exam' : goal;
+    const lv = tab === 'exam' && LVS.includes(levelCode(p.lv)) ? levelCode(p.lv) : 'N5';
+    return { goal, tab, lv, key: tab + ':' + lv, name: ({ kana: '五十音', travel: '旅遊', work: '商務', exam: lv + ' 日檢' })[tab] };
+  }
+  function nextKnown(course) {
+    const up = App.state.lessons?.up;
+    return up?.key === course.key && (up.n >= up.total || !Learn.lessonDone(up.id)) ? up : null;
+  }
+  const findNext = course => (course.tab === 'kana' && App.preloadScripts?.(['kana-data.js', 'js/kana-lesson.js']), need('path')).then(() => Lessons.next(course.tab, course.lv));
+  const lessonParams = up => ({ id: up.id, tab: up.tab, lv: up.lv, ...(up.id === 'kana-k1' ? { intro: true } : {}) });
+  function openNext(course) {
+    const up = nextKnown(course);
+    if (up) return App.go('lesson', lessonParams(up));
+    const at = document.getElementById('main').firstElementChild;
+    return findNext(course).then(x => { if (at?.isConnected) x ? App.go('lesson', lessonParams(x)) : App.go('path', { tab: course.tab }); })
+      .catch(() => { if (at?.isConnected) App.go('path', { tab: course.tab }); });
+  }
+  // 再複習一輪：這輪練完還有到期的字，就重新排一輪
+  function review() {
+    const goal = courseOf(App.profile()).goal, d = dayRec(goal);
+    App.go('today', { goal, ...(d.done && !d.run ? { more: 1 } : {}) });
+  }
+  // 練習、複習、學習成果的主按鈕都做首頁那顆按鈕要做的事
+  function startNext() {
+    const p = App.profile();
+    if (!p.placed) return App.go('home');
+    const course = courseOf(p), live = App.state.lessons?.live;
+    if (live?.id && App.state.lessons.progress?.[live.id]) return App.go('lesson', { id: live.id, tab: live.tab, lv: live.lv });
+    return dueAllNow() && !dayRec(course.goal).done ? App.go('today', { goal: course.goal }) : openNext(course);
+  }
   const ART = { exam: 'fuji', kana: 'torii', pre: 'train', trip: 'city', work: 'city', song: 'sea', read: 'sea', casual: 'shop' };
   // 繼續看：最近的影片、歌曲、文章，最多兩張
   function recent() {
@@ -340,8 +366,8 @@
         <div class="easy-kicker">${pg ? '上次的進度' : '今天的學習'}${task.minutes ? `<span>約 ${task.minutes} 分鐘</span>` : ''}</div>
         <h1 id="hm-task">${esc(task.title)}</h1>
         <p>${esc(task.desc)}</p>
-        ${pg ? `<progress aria-label="今日練習" value="${pg.done}" max="${pg.tot}"></progress>` : ''}
-        <button type="button" class="btn primary block easy-start" id="hm-main"${task.goal ? ` data-g2="${task.goal}"` : ''}>${esc(task.label)}${App.ico('arrow')}</button>
+        ${pg ? `<progress aria-label="目前進度" value="${pg.done}" max="${pg.tot}"></progress>` : ''}
+        <button type="button" class="btn primary block easy-start" id="hm-main">${esc(task.label)}${App.ico('arrow')}</button>
       </div></section>
       ${target ? `<button type="button" class="hm-goalbar" id="hm-goalbar"><b>${esc(goalLine(target))}</b><small>${esc(scopeName(target.t.scope))} 已學 ${target.studied}／${target.t.words} 個</small><i style="--p:${target.pct}%" aria-hidden="true"></i></button>` : ''}`;
   }
@@ -378,6 +404,14 @@
   }
   document.addEventListener('visibilitychange',prepareNews);
   window.addEventListener('online',prepareNews);
+  function progressLine(course) {
+    const up = App.state.lessons?.up, g = window.Partner?.status(), t = goalInfo();
+    if (t && !t.done) {   // 設了字詞目標：直接看今天學了幾個、還差幾個
+      const from = new Date().setHours(0, 0, 0, 0), n = Object.values(App.state.learn || {}).filter(e => e.reps && e.f >= from).length;
+      return `${course.name}${up?.key === course.key ? ' ' + up.n + '／' + up.total + ' 課' : ''} · 今天新學 ${n}／${Math.min(30, t.raw)} 個`;
+    }
+    return [up?.key === course.key ? `${course.name} ${up.n}／${up.total} 課` : '', g?.answered ? `今天答對 ${g.answered} 題` : '今天還沒答題'].filter(Boolean).join(' · ');
+  }
   function render(el, params = {}) {
     const p = App.profile();
     if (!p.placed) return params.choose ? onboard(el, false, { mode: 'pre', lv: 'zero', mins: 5 }) : firstVisit(el);
@@ -409,18 +443,19 @@
     // 自訂過的常用項目照舊顯示。預設首頁先呈現每日任務，再給兩個直接入口。
     const quick = `<section class="journey-quick"><div class="journey-heading"><h2>常用功能</h2><button type="button" id="hm-edit" aria-expanded="${hmEdit}">${hmEdit ? '完成編輯' : '編輯首頁'}</button></div>
       <div class="journey-tools">${ids.map(id => actionButton(id)).join('')}</div></section>`;
-    const direct = `<section class="easy-rows" aria-label="新聞、複習和查詢">
+    // 主按鈕已經是複習時不再列一次
+    const direct = `<section class="easy-rows" aria-label="新聞和進度">
+      ${due && !task.isReview ? tile('review', 'review', `待複習 ${due} 個字`) : ''}
       ${tile('news', 'read', '每日新聞', '單字與生活例句')}
-      ${tile('review', 'review', due ? `今天複習（${due}）` : '今天複習')}
-      ${tile('find', 'lookup', '查單字')}
-      ${previous && c.name !== 'today' ? tile('last', 'clock', '接著上次的練習', c.title) : ''}
+      ${tile('me', 'exam', '目前進度', progressLine(task.course || courseOf(p)))}
+      ${previous && !['today', 'counter'].includes(c.name) ? tile('last', 'clock', '接著上次的練習', c.title) : ''}
     </section>`;
     const layout = H.order.filter(id => show(id) && blocks[id]);
     const panel = id => `<div data-b="${id}" class="journey-block">${blocks[id]}</div>`;
     const main = [];
     if (auto && !hmEdit) {
       // 預設首頁保留上課和常用操作，新聞只佔一列。看過的影音仍可直接接續。
-      main.push(panel('today'), window.NAV?.hops?.('home') || '', direct, window.Partner?.ribbon() || '');
+      main.push(panel('today'), direct);
       if (own) main.push(quick);
       if (rec.length) main.push(panel('watch'));
       main.push(`<details class="easy-more hm-more"><summary>更多學習內容</summary>
@@ -451,8 +486,18 @@
     on('#hm-main', task.act);
     on('#hm-news',openNews);
     prepareNews();
-    on('#hm-find', () => openAction('find'));
-    on('#hm-review', () => openAction('rv'));
+    on('#hm-me', () => App.go('me'));
+    if (task.course && !nextKnown(task.course) && !hmEdit) {
+      // 還不知道下一課是哪一課：教材載入後補上課名，不改變按鈕的位置
+      const at = el.firstElementChild;
+      findNext(task.course).then(x => {
+        if (!x || !at.isConnected) return;
+        const now = focusTask(p, mode, sc, due), put = (s, t) => { const n = q(s); if (n) n.textContent = t; };
+        if (now.label === task.label) { put('#hm-task', now.title); put('.easy-copy>p', now.desc); put('#hm-me small', progressLine(task.course)); }
+        else render(el);
+      }).catch(() => { /* 沒有網路時，按鈕仍會到課程頁。 */ });
+    }
+    on('#hm-review', review);
     on('#hm-last', () => App.go(c.name, c.params || {}));
     on('#hm-all', () => window.NAV ? NAV.bar('media') : App.go('songs'));
     el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { const x = rec[+b.dataset.rec]; App.go(x[3], x[4]); });
@@ -594,8 +639,18 @@
     } catch (e) { }
     return out;
   }
+  // 今日練習＝複習到期的字，複習完接課程的下一課。新內容只在課程裡教；例外是第一次使用的「あ、い、う」
+  function prepReview(goal) {
+    const p = App.profile(), course = courseOf(p);
+    return Promise.all([needSrc(['js/phrase.js']).then(() => Learn.prepare(goal, 0)), findNext(course).catch(() => null)]).then(([Q, up]) => {
+      const due = (Q.due || []).slice(0, plan(goal, p.lv, dueAllNow(), 0).due);
+      const apply = up ? { route: 'lesson', params: lessonParams(up), label: '接著上課：' + up.title } : null;
+      return fillReading(due).then(() => ({ goal, fresh: [], due, apply }));
+    });
+  }
   function prepLesson(goal) {
     const p = App.profile();
+    if (goal !== 'kana' || kanaSeen()) return prepReview(goal);
     const js = ['js/phrase.js'].concat(SRC[goal] || [], ['js/path.js'], goal === 'fun' ? SONG_JS : []);
     return needSrc(js).then(() => goal === 'work' && window.BIZ && has(BIZ, 'load') ? BIZ.load() : 0)
       .then(() => goal === 'kana' && window.Path && has(Path, 'load') ? Promise.all([Path.load('kana'), (p.goals || []).includes('travel') ? Path.load('travel') : 0]).catch(() => { }) : 0)
@@ -666,7 +721,10 @@
         for (const id in (sv.qg || {})) if (ok.has(id)) qg[id] = sv.qg[id];
       }
       RUN = { key, goal, day: d, Q, phase: 'run', cnt, qg, t0: Date.now(), due: new Set(Q.due.map(x => x.id)), neu: new Set(Q.fresh.map(x => x.id)) };
-      if (!Q.due.length && !Q.fresh.length) return finishLesson(el);
+      if (!Q.due.length && !Q.fresh.length) {
+        if (Q.apply?.route !== 'lesson') return finishLesson(el);
+        RUN = null; App.replaceEntry('lesson', Q.apply.params); return App.go('lesson', Q.apply.params, true);   // 沒有字要複習：直接上課
+      }
       d.run = { key, fresh: [...RUN.neu], due: [...RUN.due], items: Object.fromEntries(Q.fresh.concat(Q.due).map(x => [x.id, x])), cnt, qg, apply: Q.apply };
       if (params.more) {
         delete d.prog; delete d.applyAt; delete d.apId; delete d.application; delete d.apLabel;
@@ -709,7 +767,7 @@
     }
     if (!steps.length) return finishLesson(el);
     const my = R.run = {};
-    Activity.session(el, steps, { title: '今日練習', end: false, onAnswer: (id, grade, kind) => { if (R.run === my) answer(R, id, grade, kind); }, k0: (Q.due.length && !due.length ? 2 : 0) + (Q.fresh.length && !cards.length ? 1 : 0), back: { route: 'home' } }).then(sm => {
+    Activity.session(el, steps, { title: '今日練習', end: false, onAnswer: (id, grade, kind) => { if (R.run === my) answer(R, id, grade, kind); }, k0: (Q.due.length && !due.length ? 2 : 0) + (Q.fresh.length && !cards.length ? 1 : 0) }).then(sm => {
       if (RUN !== R || R.run !== my) return;
       if (sm.quit) { if (R.day.run) R.day.prog = progOf(R); App.save(); return; }
       R.sm = sm;
@@ -740,10 +798,10 @@
     const m = window.Learn && Learn.dueTomorrow ? Learn.dueTomorrow() : 0;   // 各結算頁共用 Learn.dueTomorrow
     const sk = App.streakInfo(), A = Q.apply || {}, dd = R.day;
     applyDone(dd);
-    const left = A.route && !dd.applied, empty = !Q.due.length && !Q.fresh.length;
+    const left = A.route && !dd.applied, more = dueAllNow(), empty = !Q.due.length && !Q.fresh.length;
     const first=A.route==='lesson'&&A.params?.intro;
     el.innerHTML = `<section class="td td-end">
-      <h1>${empty ? '今天先休息一下' : first ? 'あ、い、う練完了！' : '這一課完成了！'}</h1>
+      <h1>${empty ? '今天先休息一下' : first ? 'あ、い、う練完了！' : Q.fresh.length ? '這一課完成了！' : '複習完了！'}</h1>
       ${empty ? `<p class="td-left">目前沒有新字要練，明天再回來看看。</p>` : `<p class="td-left">${Q.fresh.length ? `新學 ${Q.fresh.length} 個，答對 ${sm.learned} 題。` : ''}${sm.rev ? `複習了 ${sm.rev} 個。` : ''}</p>`}
       ${!empty && sm.learned < Q.fresh.length ? '<p class="td-note">還不熟的字會再出現，之後可以到「今天複習」練習。</p>' : ''}
       <div class="td-sum">
@@ -752,10 +810,10 @@
         <div><b>${sk.days} 天</b><small>連續學習</small></div>
       </div>
       ${window.Partner?.ribbon() || ''}
-      ${left ? `<p class="td-next">${first?'再學兩個音，就能讀完第一行。':'想再練一下嗎？'}</p>` : ''}
+      ${left && first ? '<p class="td-next">再學兩個音，就能讀完第一行。</p>' : ''}
       <div class="td-endbtns">
-      ${A.route ? `<button type="button" class="btn ${left ? 'primary' : ''} block" id="tdApply">${esc(A.label || '再練一次')}${dd.applied ? ' ✓' : ''}</button>` : ''}
-      ${dd.applied && !empty ? `<button type="button" class="btn primary block" id="tdMore">再上一課</button>` : ''}
+      ${left ? `<button type="button" class="btn primary block" id="tdApply">${esc(A.label || '再練一次')}</button>` : '<button type="button" class="btn primary block" id="tdNext">接著上課</button>'}
+      ${more ? `<button type="button" class="btn block" id="tdMore">再複習一輪（${more} 個）</button>` : ''}
       <button type="button" class="btn block" id="tdHome">回首頁</button>
       </div>
     </section>`;
@@ -763,6 +821,7 @@
     const ap = el.querySelector('#tdApply');
     if (ap) ap.onclick = () => launchApplication(dd, R.goal, A);
     el.querySelector('#tdHome').onclick = () => App.go('home');
+    const nx = el.querySelector('#tdNext'); if (nx) nx.onclick = () => openNext(courseOf(App.profile()));
     const mo = el.querySelector('#tdMore'); if (mo) mo.onclick = () => { RUN = null; lesson(el, { goal: R.goal, more: 1 }); };
   }
 
@@ -1013,9 +1072,9 @@
     return `<div class="st-box" id="st-daily"><h2>每天練習時間</h2>
       <p class="st-lbl">每次練習長度</p>${seg('mins', p.mins, [[5, '5 分'], [8, '8 分'], [15, '15 分'], [30, '30 分']])}
       <p class="st-lbl">字詞目標（可以不設）</p>
-      <p class="st-note">可不設，今日練習照常排；設了就依剩下天數排每天新學量。</p>
+      <p class="st-note">可不設。設了會依剩下天數算出每天要學幾個字，上課和練習學到的都算，首頁「目前進度」看得到。</p>
       <details class="st-note"><summary>進度怎麼算？</summary>學過幾個占 ${W_WORDS * 100}%、記得多牢占 ${W_FAM * 100}%（複習答對越多次越高）；直接閱讀或聽歌不計入，從中加入並練過的字詞會計入。範圍只決定計哪些字詞，不改你的程度或日檢練習等級。</details>
-      ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・記得多牢 ${Math.round(g.famPct * 100)}%${g.left ? '・今天新學 ' + freshFor(kanaMode(p) ? 'kana' : curGoal(p), p.lv, dueAllNow()) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
+      ${g ? `<p class="st-goalnow"><b>${esc(goalLine(g))}</b>　已學 ${g.studied}／${g.t.words}・記得多牢 ${Math.round(g.famPct * 100)}%${g.left ? '・每天約 ' + Math.min(30, g.raw) + ' 個' : ''}</p>` : '<p class="st-goalnow">還沒設定目標</p>'}
       ${g && !g.done ? planWarn(g.raw, p.mins) : ''}
       <p class="st-lbl">要學幾個字詞</p>${seg('tw', t.words, [[100, '100'], [300, '300'], [500, '500'], [1000, '1000'], [2000, '2000']])}
       <label class="st-lbl">或自己填<input type="number" id="st-tw" min="10" max="20000" step="10" value="${t.words}" inputmode="numeric"></label>
@@ -1042,7 +1101,7 @@
       const gi = goalInfo(); App.toast(gi && planHeavy(gi.raw, App.profile().mins) ? `⚠️ 已設定，但每天要新學約 ${gi.raw} 個，可能做不完` : '🎯 已設定字詞目標', gi && planHeavy(gi.raw, App.profile().mins) ? '' : 'ok'); settings(el, { focus: 'daily' });
     };
     const c = box.querySelector('#st-tclear');
-    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消字詞目標，今日練習照常（每天新學量改依級數）'); settings(el, { focus: 'daily' }); };
+    if (c) c.onclick = () => { App.setProfile({ target: null }); App.toast('已取消字詞目標，課程進度不變'); settings(el, { focus: 'daily' }); };
   }
   function settings(el, params) {
     const u = App.state.ui, p = App.profile(), G = window.Game;
@@ -1151,5 +1210,5 @@
   App.register('home', { title: '首頁', icon: '🏠', nav: true, navOrder: 1, render });
   App.register('today', { title: '今日練習', icon: '▶', nav: false, navParent: 'home', render: lesson });
   App.register('settings', { title: '設定', icon: '⚙️', nav: false, navParent: 'me', render: settings });
-  window.Home = { modeName, pick, render, settings, onboard, lazy, need, needSrc, loadCSS };
+  window.Home = { startNext, review, modeName, pick, render, settings, onboard, lazy, need, needSrc, loadCSS };
 })();

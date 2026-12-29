@@ -169,8 +169,8 @@
     if (!all.length) {
       el.innerHTML = `<div class="panel rv-empty"><div class="rv-big">${App.mascot ? App.mascot('cheer', 72) : '📌'}</div>
         <h2>還沒有要複習的字</h2>
-        <button type="button" class="btn primary" id="rvLearn">開始今天的練習</button></div>`;
-      el.querySelector('#rvLearn').onclick = () => App.go(App.profile().placed ? 'today' : 'home');
+        <button type="button" class="btn primary" id="rvLearn">接著上課</button></div>`;
+      el.querySelector('#rvLearn').onclick = () => Home.startNext();
       return;
     }
     const due = Learn.dueCount(), r = runIds(), n = r.ids.length, nd = r.early ? nextDue() : null;

@@ -31,7 +31,7 @@
         aim=r.sum||'學會這一章的用法，再練習判斷句意。';
         tip=r.body.find(b=>b[0]==='.')?.[1]||aim;
       }
-      return {tab,lv:r.lv||lv,id:r.id,no:i+1,title,aim,tip,group:r.group,complete:!!r.complete,
+      return {tab,lv:r.lv||lv,id:r.id,no:i+1,title,aim,tip,group:r.group,complete:!!r.complete||!!Learn.lessonDone(r.id),
         chapter:tab==='grammar'?r:undefined};
     });
   }
@@ -130,14 +130,34 @@
 
   const params=row=>({id:row.id,tab:row.tab,lv:row.lv});
   const go=row=>App.go('lesson',params(row));
+  const done=r=>r.complete||Learn.lessonDone(r.id);
+  // 下一課：上到一半的 → 剛上完那課的後一課 → 第一個還沒上完的。首頁和課程頁都用這裡，兩邊不會各走各的
+  function pick(list){
+    const st=App.state.lessons||{}, pending=st.progress||{};
+    const recent=list.filter(r=>pending[r.id]).sort((a,b)=>pending[b.id].at-pending[a.id].at)[0];
+    if(recent)return {row:recent,recent:true};
+    const left=list.filter(r=>!done(r));
+    const after=st.next&&left.find(r=>r.id===st.next.id);
+    const at=levels.indexOf(String(App.profile().lv||'').toUpperCase());
+    const fit=list[0]?.tab==='work'&&left.find(r=>levels.indexOf(r.lv)>=at);
+    return {row:after||fit||left[0]||list[0],recent:false};
+  }
+  // 這一科接下來要上的課。上完的結果也留給首頁，下次打開不必等教材載入
+  async function next(tab,lv){
+    lv=levels.includes(lv)?lv:'N5';
+    const list=await catalogue(tab,lv);
+    if(!list.length)return null;
+    const {row}=pick(list), n=list.filter(done).length;
+    const info={key:tab+':'+lv,...params(row),no:row.no,title:row.title,n,total:list.length};
+    const st=App.state.lessons&&typeof App.state.lessons==='object'?App.state.lessons:(App.state.lessons={});
+    if(JSON.stringify(st.up)!==JSON.stringify(info)){st.up=info;App.save();}
+    return info;
+  }
   function lead(el,tab,source,lv){
     if(!el||!source.length||!Object.hasOwn(labels,tab))return;
     const list=rows(tab,source,lv);if(!list.length)return;
     const st=App.state.lessons||{}, pending=st.progress||{};
-    const done=r=>!!App.isCleared('lesson:'+r.id);
-    const recent=list.filter(r=>pending[r.id]).sort((a,b)=>pending[b.id].at-pending[a.id].at)[0];
-    const suggested=st.next&&list.find(r=>r.id===st.next.id&&!done(r));
-    const row=recent||suggested||list.find(r=>!done(r)&&!r.complete)||list.find(r=>!done(r))||list[0];
+    const {row,recent}=pick(list);
     const n=list.filter(done).length;
     const group=tab==='exam'||tab==='grammar'?lv+' '+labels[tab]:labels[tab];
     const box=document.createElement('section');
@@ -147,13 +167,13 @@
       <h2>${esc(row.title)}</h2><p>${esc(row.aim)}</p>
       <button type="button" id="ls-start" class="btn primary block">${recent?'繼續上課':done(row)?'再上一遍':'開始上課'}${App.ico('arrow')}</button>
     </div>
-    <details class="ls-pick"><summary>選其他課</summary>
+    <details class="ls-pick"${tab==='kana'||tab==='exam'?'':' open'}><summary>課程表<span>${list.length} 課</span></summary>
       <div class="ls-choices"></div>
     </details>`;
     const nav=el.querySelector('.gl-list > nav');
     if(nav)nav.after(box);else el.prepend(box);
     box.querySelector('#ls-start').onclick=()=>go(row);
-    const pick=box.querySelector('.ls-pick'), host=box.querySelector('.ls-choices');
+    const picker=box.querySelector('.ls-pick'), host=box.querySelector('.ls-choices');
     let shown=0;
     function more(){
       const end=Math.min(shown+24,list.length);
@@ -164,12 +184,12 @@
       if(shown<list.length)host.insertAdjacentHTML('beforeend','<button type="button" data-ls-more>更多課程</button>');
     }
     more();
-    pick.onclick=e=>{
+    picker.onclick=e=>{
       const b=e.target.closest('button');if(!b)return;
       if(b.hasAttribute('data-ls-more')){more();return;}
       const chosen=list.find(r=>r.id===b.dataset.lessonId);
       if(chosen)go(chosen);
     };
   }
-  window.Lessons={catalogue,build,rows,question,params,go,lead,levels,labels};
+  window.Lessons={next,done,catalogue,build,rows,question,params,go,lead,levels,labels};
 })();

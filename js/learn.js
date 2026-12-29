@@ -887,7 +887,14 @@
   if (App.loadScript) setTimeout(() => App.loadScript('data/learn-alias.js').then(migrateAlias).catch(() => { }), 3000);
   if (App.onMigrate) App.onMigrate(() => { if (window.LEARN_ALIAS) migrateAlias(); return false; });
 
+  // 一課算不算上完：上課、單元練習、店員對話、講義小考，哪一邊做完都算。課程頁、首頁、講義清單共用這一個判斷
+  function lessonDone(id) {
+    if (!id) return false;
+    const c = S().cleared || {}, read = S().gcourse?.read || {}, shop = /^tr-([a-z]+)$/.exec(id);
+    return !!(c['lesson:' + id] || c['path:' + id] || read[id] || shop && c['counter:' + shop[1]]);
+  }
   window.Learn = {
+    lessonDone,
     cardId, saveCard, saveCards, removeCard, savedCards,
     idOf, kbIdOf, jp0, normP, lexForm, vid, rowId,
     record, right, level, LEVELS, bar, barKey, FAM_N, setLevel, setStatus, get, status, atLeast, star, fav, inList: id => inList(get(id)),

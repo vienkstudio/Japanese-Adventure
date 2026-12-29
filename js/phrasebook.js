@@ -352,6 +352,7 @@
     if (UI.cat === 'kana') UI.cat = 'must';
     el.innerHTML = `<section class="pb">
       <h1 class="vh">旅遊手冊</h1>
+      ${params.cat === 'emer' ? '' : window.NAV?.query?.('phrasebook') || ''}
       <div class="pb-urgent"></div>
       <input class="pb-search" type="search" placeholder="搜尋句子，例如「多少錢」" value="${esc(UI.q)}" aria-label="搜尋會話">
       <div class="pb-cats" role="group" aria-label="旅途情境">${cats().map(([id, n]) => `<button type="button" data-cat="${id}" class="${id === 'emer' ? 'emer ' : ''}${!UI.q && UI.cat === id ? 'on' : ''}" aria-pressed="${!UI.q && UI.cat === id}">${CICO(id, n)}</button>`).join('')}</div>
@@ -383,11 +384,11 @@
       UI.q = inp.value; clearTimeout(t);
       t = setTimeout(() => {
         if (!box.isConnected) return;
-        App.replaceEntry('phrasebook', UI.q.trim() ? { q: UI.q } : { cat: UI.cat });
+        App.replaceEntry('phrasebook', { ...(UI.q.trim() ? { q: UI.q } : { cat: UI.cat }), ...(params.main ? { main: 1 } : {}) });
         paint(); ensureWorld();
       }, 120);
     };
-    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { clearTimeout(t); UI.cat = b.dataset.cat; UI.q = ''; inp.value = ''; App.replaceEntry('phrasebook', { cat: UI.cat }); paint(); window.scrollTo(0, 0); });
+    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { clearTimeout(t); UI.cat = b.dataset.cat; UI.q = ''; inp.value = ''; App.replaceEntry('phrasebook', { cat: UI.cat, ...(params.main ? { main: 1 } : {}) }); paint(); window.scrollTo(0, 0); });
     paint(); ensureWorld();
   }
 

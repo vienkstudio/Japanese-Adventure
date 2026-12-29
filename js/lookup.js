@@ -403,8 +403,9 @@
     [/いちいちぜろ|いちいちまる|ひゃくとお/, '110番', '警察']
   ];
   const EMER_RE = /救護|救命|急救|警察|報警|受傷|生病|發燒|医院|醫院|病院|火災|失火|地震|被偷|搶劫|不見|掉了|遺失|弄丟|迷路|過敏|緊急|求救|help|110|119|救急|警察|なくし|落とし/i;
-  // 工具區頂端：現場最常用的 4 個入口（不計 XP、不問程度）
-  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="常用工具"><button type="button" class="lk-t" data-tool="phrasebook">${App.ico ? App.ico('chat') : '<span aria-hidden="true">💬</span>'}<b>旅遊手冊</b></button><button type="button" class="lk-t" data-tool="offline">${App.ico ? App.ico('offline') : '<span aria-hidden="true">📥</span>'}<b>離線包</b></button></div>`;
+  // 查詢結果下面：同樣是查資料的另外三項
+  const tool = (id, icon, name) => `<button type="button" class="lk-t" data-tool="${id}">${App.ico ? App.ico(icon) : ''}<b>${name}</b></button>`;
+  const TOOLBAR = `<div class="lk-tools" role="group" aria-label="其他查詢">${tool('gram', 'grammar', '文法句型')}${tool('keigo', 'chat', '敬語對照')}${tool('offline', 'offline', '離線下載')}</div>`;
   function ovHTML(raw) {
     if (!window.VocabOverlay) return null;
     const rows = VocabOverlay.search(raw, 40), K = VocabOverlay.KIND;
@@ -481,25 +482,17 @@
     params = params || {};
     if (params.view === 'gram' || params.view === 'keigo') return renderGram(el, params.view);
     UI.q = params.q != null ? String(params.q) : '';   // 從底部導覽進來＝空白（看推薦）；按返回回到搜尋結果（查詢存在歷史紀錄）
-    // 隨時能從工具頁接續最近一次確實作答的練習。
-    const C = window.NAV && NAV.cont && NAV.cont(), cont = C && Date.now() - (C.t || 0) < 14 * 864e5 ? `<button type="button" class="lk-cont" id="lkCont">⏯ 繼續上次：<b>${esc(C.title)}</b>${C.where && C.where !== C.title ? `<small>${esc(C.where)}</small>` : ''}<span aria-hidden="true">›</span></button>` : '';
     el.innerHTML = `<section class="lk"><h1 class="vh">查日文</h1>
-      ${window.NAV?.hops?.('tools')||''}
+      ${window.NAV?.query?.('lookup')||''}
       <label class="easy-label" for="lkQuery" aria-label="查單字或句子，輸入中文或日文">查單字或句子</label>
       <div class="lk-sbar"><input id="lkQuery" class="lk-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${esc(HINT)}" value="${esc(UI.q)}">
       <button type="button" class="lk-x" aria-label="清除"${UI.q ? '' : ' hidden'}>✕</button></div>
       <div class="easy-examples" role="group" aria-label="查詢範例">${['車站', '謝謝', '水'].map(w => `<button type="button" data-example="${w}">${w}</button>`).join('')}</div>
-      ${!App.state.lessons?.live?cont:''}
-      <div class="study-shelf">
-      <button type="button" class="btn" data-open-saved>我的字卡</button>
-      <button type="button" class="btn" data-study-tool="kana-drill">五十音手寫</button>
-      <button type="button" class="btn" data-study-tool="review">複習錯題</button>
-      <button type="button" class="btn" data-study-tool="counter">和店員對話</button>
-      </div>${TOOLBAR}
-      <div id="lk-box"></div></section>`;
+      ${window.NAV?.resume?.()||''}
+      <div class="study-shelf"><button type="button" class="btn" data-open-saved>我的字卡</button></div>
+      <div id="lk-box"></div>${TOOLBAR}</section>`;
     const box = el.querySelector('#lk-box'), inp = el.querySelector('.lk-q'), x = el.querySelector('.lk-x');
-    el.querySelectorAll('[data-study-tool]').forEach(b=>b.onclick=()=>App.go(b.dataset.studyTool,b.dataset.studyTool==='kana-drill'?{m:'write'}:{}));
-    const lc = el.querySelector('#lkCont'); if (lc) lc.onclick = () => App.go(C.name, C.params || {});
+    el.querySelectorAll('.lk-tools [data-tool]').forEach(b => b.onclick = () => App.go(...{ gram: ['kb', { p: 'db', kind: 'gram' }], keigo: ['lookup', { view: 'keigo' }], offline: ['offline', {}] }[b.dataset.tool]));
     if (params.focus) setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);   // 頂列 🔍 進來直接可打字
     let t = null, rt = null, last = '';   // t＝打字防抖；rt＝資料載入後重畫（分開，免得載入回呼取消打字的查詢）
     const paint = force => {
@@ -518,7 +511,7 @@
       const p = loadMore(() => { clearTimeout(rt); rt = setTimeout(refresh, 60); });
       const fin = () => { p.done = true; refresh(); }; p.then(fin, fin);
     };
-    const keepQ = () => { if (box.isConnected && App.replaceEntry) App.replaceEntry('lookup',{...(params.quick?{quick:true}:{}),...(params.tools?{tools:true}:{}),...(UI.q.trim()?{q:UI.q}:{})}); };
+    const keepQ = () => { if (box.isConnected && App.replaceEntry) App.replaceEntry('lookup',{...(params.focus?{focus:1}:{}),...(UI.q.trim()?{q:UI.q}:{})}); };
     let composing = false;
     const run = () => {
       clearTimeout(t);
@@ -578,6 +571,6 @@
     App.loadScript('js/nav.js').then(fn, () => { if (el) el.innerHTML = '<p class="lk-tip">載入失敗，請稍後再試</p>'; });
   }
 
-  App.register('lookup', { title: '工具', icon: '🧰', nav: true, navOrder: 2, render });
+  App.register('lookup', { title: '查詢', icon: '🧰', nav: true, navOrder: 2, render });
   window.Lookup = { search: q => { const n = norm(q), qa = isAscii(n); return { places: findPlace(n, toHira(n), qa, 10), ph: PB() && PB().search ? pbFind(PB(), q) : [], words: findWords(n, toHira(n), qa, 10), gram: findGram(n, qa, 10), loan: findLoan(n, qa, 10), mine: findMine(n, 10), hot: findHot(n, 10) }; }, loadMore: () => loadMore(() => { }) };
 })();

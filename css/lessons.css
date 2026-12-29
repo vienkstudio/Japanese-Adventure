@@ -21,7 +21,7 @@
 #main .ls-kicker{color:var(--study-ink);font-size:.92em;font-weight:700}
 #main .ls-lead .btn,#main .ls-room .btn{min-height:48px;line-height:1.45;white-space:normal;padding:11px 16px;font-weight:700;font-size:1em;border-radius:14px;max-width:100%}
 #main .ls-room .btn.primary,#main .ls-lead .btn.primary{
-  background:var(--study-action);color:var(--study-on);border-color:transparent;min-height:54px;font-size:1.08em
+  background:var(--pri);color:var(--on-pri);border-color:transparent;min-height:54px;font-size:1.08em
 }
 #main .ls-room .btn:not(.primary){background:var(--chip);color:var(--text)}
 #main .ls-room button:focus-visible,#main .ls-lead button:focus-visible,#main .ls-room summary:focus-visible,#main .ls-lead summary:focus-visible{outline:3px solid var(--study-action);outline-offset:2px}

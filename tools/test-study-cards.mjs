@@ -165,7 +165,7 @@ test('articleCards | 文章只批次儲存單字，舊成績、錯題和到期�
   assert.deepEqual(await p.evaluate(()=>Learn.savedCards().map(it=>it.id)),saved);
 });
 test('lookCard | 工具用「水」查字、存卡、翻面，再回查詢不會清除原字',async p=>{
-  await home(p,'zero',['kana']);await p.click('[data-hop=tools]');await visible(p,'#lkQuery');
+  await home(p,'zero',['kana']);await tab(p,'查詢');await visible(p,'#lkQuery');
   await p.click('[data-example="水"]');await visible(p,'.lk-w[data-kw]');
   await p.locator('.lk-w[data-kw]').filter({hasText:'水'}).first().click();await visible(p,'.wh-act [data-card-id]');
   await p.click('.wh-act [data-card-id]');await p.keyboard.press('Escape');

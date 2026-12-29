@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import {test,visible,home,textOf,resize,fits,tab,runCases} from './ui-fixture.mjs';
 
-const hop=async(p,k)=>{await p.click('[data-hop="'+k+'"]');};
+// 使用者實際會按的路：底列分頁，再點一次就到
+const hop=async(p,k)=>{
+  const [bar,sel]={map:['練習','[data-play-now="play"]'],games:['練習','[data-dr]:has-text("接龍、填字")'],tools:['查詢'],kana:['課程','[data-ct="kana"]']}[k];
+  await tab(p,bar);if(k==='games')return p.locator('[data-dr]').filter({hasText:/^遊戲$/}).click();if(sel)await p.click(sel);
+};
 const saved=p=>p.evaluate(()=>Learn.savedCards().map(x=>x.jp));
-test('route | 從首頁進地圖、遊戲、工具、五十音，少走選單，不把每次換頁塞進返回歷史',async p=>{
+test('route | 地圖、遊戲、查詢、五十音都在底列兩下以內，頁面上沒有重複的捷徑列',async p=>{
   await home(p,'zero',['kana']);await resize(p,320,660);
-  await visible(p,'.study-hops');const before=await p.evaluate(()=>history.length);
   for(const [k,sel] of [['map','#jp-mapbox'],['games','#gm-chain'],['tools','#lkQuery'],['kana','#ls-start']]){
     await hop(p,k);await visible(p,sel);await fits(p,k);
-    assert.equal(await p.locator('.study-hops').count(),1);
-    assert.equal(await p.locator('.study-hops button').count(),4);
-    for(const b of await p.locator('.study-hops button').all())assert.ok((await b.boundingBox()).height>=44);
+    assert.equal(await p.locator('.study-hops').count(),0);
+    assert.equal(await p.locator('#nav a:visible').count(),5);
   }
-  assert.ok(await p.evaluate(()=>history.length)<=before+2);
-  await p.goBack();await visible(p,'#hm-main');
-  await tab(p,'練習');await visible(p,'[data-rv]');await hop(p,'map');await visible(p,'#jp-next');
+  await tab(p,'首頁');await visible(p,'#hm-main');
+  await hop(p,'map');await visible(p,'#jp-next');
   await p.click('#jp-chat');await visible(p,'.ct-line');await p.click('#backBtn');await visible(p,'#jp-mapbox');
   await p.click('#jp-teach');await visible(p,'.ls-teach');assert.match(await textOf(p),/便利商店/);
 });
@@ -216,51 +217,36 @@ test('direct | 自選組句仍有答錯提示和重試，答錯不會把問句�
   assert.equal((await saved(p)).length,0);
   await p.click('#wd-clr');assert.ok(await p.locator('.wd-bank button').count()>=3);
 });
-test('switch | 慢下載時四個捷徑仍能按，重新選擇後保留最後一頁，返回一次回到首頁',async p=>{
+test('switch | 慢下載時底列仍能按，重新選擇後保留最後一頁，返回一次回到首頁',async p=>{
   await home(p,'zero',['kana']);await resize(p,320,640);
   let release;
   const gate=new Promise(ok=>{release=ok;});
-  await p.route(/\/(?:world-quest|games|lookup)\.js$/,async r=>{
+  await p.route(/\/(?:world-quest|games|lookup|kb)\.js$/,async r=>{
     await gate;await r.continue().catch(()=>{});
   });
-  const before=await p.evaluate(()=>history.length);
   try{
-    for(const [key,title] of [['map','地圖'],['games','遊戲'],['tools','工具']]){
-      await hop(p,key);
-      await p.locator('[data-hop="'+key+'"][disabled]').waitFor({state:'visible',timeout:1500});
-      assert.equal(await p.locator('[data-hop]').count(),4);
-      assert.match(await p.locator('#main [role="status"]').first().innerText(),new RegExp(title));
-      await fits(p,'等待'+title);
-    }
-    await hop(p,'kana');await visible(p,'#ls-start');
-    const pos=await p.locator('[data-hop="map"]').boundingBox();
-    assert.ok(pos.y<135,'捷徑位置應固定在上方 '+pos.y);
-    assert.equal(await p.locator('[data-hop]').count(),4);
-    await hop(p,'kana');await visible(p,'.kt-c');
-    const top=await p.locator('#top').boundingBox();
-    const title=await p.getByRole('heading',{name:'五十音表',exact:true}).boundingBox();
-    const bottom=await p.locator('#nav').boundingBox();
-    const first=await p.locator('.kt-c').first().boundingBox();
-    assert.ok(title.y>=top.y+top.height-1&&title.y<135,'標題在頁首下方 '+title.y);
-    assert.ok(first.y>title.y&&first.y+first.height<bottom.y,'第一列完全可見 '+first.y);
+    await tab(p,'查詢');await visible(p,'#main [role="status"]');await fits(p,'等待查詢');
+    assert.equal(await p.locator('#nvSos').isVisible(),true,'等待時仍可求助');
+    await tab(p,'練習');await visible(p,'[data-rv]');
+    await p.click('[data-play-now="play"]');await visible(p,'#main [role="status"]');await fits(p,'等待地圖');
+    await tab(p,'課程');await visible(p,'#ls-start');
   }finally{release();}
-  await p.waitForLoadState('networkidle');await visible(p,'.kt');
-  assert.ok(await p.evaluate(()=>history.length)<=before+1);
-  await p.goBack();await visible(p,'#hm-main');
+  await p.waitForLoadState('networkidle');await visible(p,'#ls-start');await visible(p,'.kt');
+  await tab(p,'首頁');await visible(p,'#hm-main');
+  await p.click('#hm-me');await visible(p,'.route-me > *');await p.goBack();await visible(p,'#hm-main');
 });
 test('switchKana | 兩份假名教材和課程程式一起下載，教材慢時能直接切到遊戲',async p=>{
-  await home(p,'zero',['kana']);let release;
+  let release;
   const gate=new Promise(ok=>{release=ok;}),seen=new Set();
   await p.route(/\/(?:kana-data|kana-lesson|lesson-room)\.js$/,async r=>{
     seen.add(new URL(r.request().url()).pathname.split('/').pop());
     await gate;await r.continue().catch(()=>{});
   });
   try{
-    await hop(p,'kana');
-    await p.locator('[data-hop="kana"][disabled]').waitFor({state:'visible',timeout:1800});
+    await home(p,'zero',['kana']);await tab(p,'課程');await visible(p,'#main [role="status"]');
     for(let i=0;i<30&&seen.size!==3;i++) await p.waitForTimeout(50);
     assert.equal(seen.size,3,[...seen].join(','));
-    await hop(p,'games');await visible(p,'#gm-chain');
+    await p.evaluate(()=>App.go('games'));await visible(p,'#gm-chain');
   }finally{release();}
   await p.waitForLoadState('networkidle');await visible(p,'#gm-chain');
   await hop(p,'kana');await visible(p,'.kt-c');
@@ -269,12 +255,12 @@ test('switchError | 載入失敗也可直接選另一頁，稍後再進原頁能
   await home(p,'zero',['kana']);const fail=r=>r.abort();
   await p.route('**/js/world-quest.js',fail);
   await hop(p,'map');await visible(p,'[data-load-retry]');
-  assert.equal(await p.locator('[data-hop]').count(),4);
+  assert.equal(await p.locator('#nav a:visible').count(),5);
   await p.unroute('**/js/world-quest.js',fail);
   await hop(p,'tools');await visible(p,'#lkQuery');
   await hop(p,'map');await visible(p,'#jp-mapbox');await fits(p,'再次開啟');
 });
-test('switchResume | 上了一半的旅遊課，從五十音捷徑也能回到原來那句',async p=>{
+test('switchResume | 上了一半的旅遊課，從五十音頁也能回到原來那句',async p=>{
   await home(p);await p.evaluate(()=>App.go('path',{tab:'travel'}));await p.click('#ls-start');
   await visible(p,'.ls-prompt');await p.click('#ls-next');
   assert.match(await textOf(p),/不用，這樣就好/);
@@ -285,17 +271,13 @@ test('switchResume | 上了一半的旅遊課，從五十音捷徑也能回到�
   assert.match(await back.innerText(),/便利商店/);
   await back.click();await visible(p,'.ls-prompt');assert.match(await textOf(p),/不用，這樣就好/);
 });
-test('switchText | 放大字體後仍可同時看到「五十音表」標題和第一列，不必微調捲軸',async p=>{
+test('switchText | 放大字體後五十音頁先看到上課按鈕，往下就是五十音表',async p=>{
   await home(p,'zero',['kana']);await resize(p,320,640);
   await p.evaluate(()=>document.documentElement.style.fontSize='24px');
   await hop(p,'kana');await visible(p,'.kt-c');
-  await hop(p,'kana');
-    const top=await p.locator('#top').boundingBox();
-  const title=await p.getByRole('heading',{name:'五十音表',exact:true}).boundingBox();
-  const bottom=await p.locator('#nav').boundingBox();
-  const first=await p.locator('.kt-c').first().boundingBox();
-  assert.ok(title.y>=top.y+top.height-1&&title.y<135,'標題在頁首下方 '+title.y);
-  assert.ok(first.y>title.y&&first.y+first.height<bottom.y,'第一列完全可見 '+first.y);
+  const start=await p.locator('#ls-start').boundingBox(),nav=await p.locator('#nav').boundingBox();
+  assert.ok(start.y+start.height<=nav.y,'上課按鈕底部 '+(start.y+start.height)+'，底部導覽 '+nav.y);
+  await p.locator('.kt-c').first().scrollIntoViewIfNeeded();await p.locator('.kt-c').first().click();await fits(p,'五十音大字');
 });
 test('largeJump | 320 寬放大字時，四個常用頁面可看完整回課名稱，假名上課按鈕在首屏',async p=>{
   await home(p,'zero',['kana']);await resize(p,320,640);

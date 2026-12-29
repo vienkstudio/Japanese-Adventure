@@ -253,7 +253,7 @@
     load(el, () => {
       const L = window.Learn && Learn.kanaLearned ? Learn.kanaLearned() : [];
       const nx = (() => { try { return window.Path && Path.nextUnit ? Path.nextUnit('kana') : null; } catch (e) { return null; } })();
-      const startTxt = then === 'today' ? '開始今日練習' : then ? '回到這一行' : nx ? '開始 ' + String(nx.title).split('：')[0] : '開始あ行';
+      const startTxt = then === 'today' ? '開始練習' : then ? '回到這一行' : nx ? '開始 ' + String(nx.title).split('：')[0] : '開始あ行';
       const back = { route: 'kana-drill', params: then ? { then } : {}, label: '回訓練' };
       const draw = () => {
         const n = glyphs().length;

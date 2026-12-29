@@ -70,13 +70,15 @@
           ${state ? `<small class="ct-state">${state}</small>` : App.ico('go')}</button>`;
       };
       root.innerHTML = `<div class="counter-menu">
-        <h1>選擇情境</h1>
+        <h1>選地點</h1>
+        <button type="button" class="btn block" id="counter-map">${App.ico('play')}用地圖選地點</button>
         ${hasBook ? '<button type="button" class="btn block" id="counter-book">我說過的話</button>' : ''}
         ${C.list.slice(0,6).map(entry).join('')}
         <details class="easy-more" ${C.list.slice(6).some(s => runs[s.id]?.length > 0 && runs[s.id].length < 3) ? 'open' : ''}>
           <summary>其他 8 個情境</summary>${C.list.slice(6).map(entry).join('')}
         </details>
       </div>`;
+      $('#counter-map').onclick = () => App.go('play');
       if ($('#counter-book')) $('#counter-book').onclick = () => App.go('counter',{book:true});
       root.querySelectorAll('[data-shop]').forEach(b => b.onclick = () => App.go('counter',{id:b.dataset.shop}));
       return;
@@ -139,6 +141,8 @@
         if (!object(S.counter.last)) S.counter.last = {};
         S.counter.last[id] = {answers:answers.slice(),time:Date.now()};
         App.reward('counter:' + id,1,'完成' + C.at(id).title + '對話');
+        const said = answers.map((a,i) => C.at(id,answers.slice(0,i)).choices[a]);
+        WordCards.study(said,'和店員對話・' + C.at(id).title).catch(e => console.error(e));
       } else App.save();
       paint();
     }

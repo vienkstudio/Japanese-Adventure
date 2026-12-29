@@ -298,4 +298,25 @@ test('context | 從會面例句點「会います」，卡片存「会う」，�
   assert.match(word.ex,/会います/);assert.match(word.exz,/見面/);
   await p.reload();await visible(p,'.ls-example .wc-focus');assert.equal(await extract(),'会います');
 });
+test('oneProgress | 上完旅遊第一課，首頁、課程、店員對話都算完成；句中單字隔天複習，整句不排',async p=>{
+  await home(p,'n4',['travel']);
+  await p.waitForFunction(()=>/便利商店/.test(document.querySelector('#main').innerText));
+  await p.click('#hm-main');await visible(p,'.ls-teach');
+  for(let i=0;i<60&&!await p.locator('.ls-end').count();i++){
+    if(await p.locator('.ls-options button:not(:disabled)').count()&&!await p.locator('#ls-next,#ls-retry').count()){
+      const b=p.locator('.ls-options button:not(:disabled)');await b.nth(i%await b.count()).click();
+    }else await p.locator('#ls-next,#ls-retry').first().click();
+  }
+  await visible(p,'.ls-end');
+  await p.waitForFunction(()=>Object.values(App.state.learn||{}).some(e=>e.src==='lesson'&&e.due>Date.now()));
+  const learned=await p.evaluate(()=>Object.keys(App.state.learn));
+  assert.ok(learned.filter(k=>k.startsWith('v:')).length>=3,learned.join());assert.equal(learned.some(k=>k.startsWith('p:')),false);
+  await p.evaluate(()=>App.go('home'));await visible(p,'#hm-main');
+  await p.waitForFunction(()=>/餐廳[\s\S]*第 2 課 · 已完成 1／14/.test(document.querySelector('#main').innerText));
+  await tab(p,'課程');await visible(p,'.ls-lead');assert.match(await p.locator('.ls-plan').innerText(),/第 2 課[\s\S]*餐廳/);
+  // 反過來：在店員對話完成拉麵店，課程表也打勾
+  await p.evaluate(()=>{App.reward('counter:ramen',1,'對話');App.go('home');App.go('path',{tab:'travel'});});await visible(p,'.ls-lead');
+  assert.equal(await p.evaluate(()=>Learn.lessonDone('tr-ramen')),true);
+  assert.match(await p.locator('.ls-plan').innerText(),/2\s*\/\s*14/);
+});
 await runCases();

@@ -134,12 +134,15 @@
       if(!restored){
         delete progress[u.id];
         if(state.live?.id===u.id)delete state.live;
+        delete state.up;
         state.next=next?ref(next):null;
         state.last={...ref(u),playable,misses:p.misses};
         const key='lesson:'+u.id;
         if(!App.isCleared(key))gained=App.reward(key,1,'完成課程').gained;
         App.replaceEntry('lesson',{...L.params(u),finished:true,misses:p.misses});
         App.save();
+        const said=u.items.filter(it=>it.type==='phrase');
+        if(said.length)WordCards.study(said,from(u)).catch(e=>console.error(e));
       }
       const c=contextual(u,null,true);
       const n=u.items.length, mistakes=[...new Set(p.misses)].map(i=>u.items[i]).filter(Boolean);

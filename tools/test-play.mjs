@@ -54,7 +54,7 @@ test('chain | 遊戲選單有接龍，回來後可接續，窄螢幕大字仍可
 });
 async function counter(p,id='konbini'){
   await home(p);await tab(p,'練習');await visible(p,'[data-rv]');
-  const b=byName(p,/和店員對話/);assert.ok(await b.isVisible(),'練習可以直接和店員對話');await b.click();
+  const b=byName(p,/選地點對話/);assert.ok(await b.isVisible(),'練習可以直接和店員對話');await b.click();
   await visible(p,'.counter-menu');await p.click('[data-shop="'+id+'"]');await visible(p,'.counter-choices');
 }
 const reply=async(p,i)=>p.click('[data-reply="'+i+'"]');
@@ -81,16 +81,15 @@ test('counter | 中途重開、上一句、不要袋子刷卡，尊重選擇沒�
   assert.doesNotMatch(await textOf(p),/答錯|找您|477/);
   await p.click('#counter-other');await visible(p,'.counter-menu');assert.equal(await p.locator('[data-shop]').count(),14);
 });
-test('counter | 課程旅遊和遊戲都有捷徑，地圖和印章可另外開啟',async p=>{
+test('counter | 旅遊課和練習都通到同一個選地點畫面，地圖也是選地點',async p=>{
   await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p);
-  await p.evaluate(()=>App.go('path',{tab:'travel'}));await visible(p,'.pa-spot');
-  assert.equal(await p.locator('[data-go="play"]').isVisible(),false);
-  await p.locator('.pa-spot').first().click();await visible(p,'.counter-choices');await fits(p,'櫃台');
+  await p.evaluate(()=>App.go('path',{tab:'travel'}));await visible(p,'[data-go="counter"]');
+  await p.click('[data-go="counter"]');await visible(p,'.counter-menu');await visible(p,'#counter-map');
+  await p.click('[data-shop="konbini"]');await visible(p,'.counter-choices');await fits(p,'櫃台');
   for(let i=0;i<3;i++)await reply(p,i%2);
   await visible(p,'.counter-result');await fits(p,'會話結束');
-  await p.evaluate(()=>App.go('games'));await visible(p,'#gm-counter');
-  assert.equal(await p.locator('.gm-memory').evaluate(e=>e.open),false);
-  await p.click('#gm-counter');await visible(p,'.counter-menu');
+  await p.evaluate(()=>App.go('counter'));await visible(p,'#counter-map');
+  await p.click('#counter-map');await visible(p,'#jp-mapbox');
 });
 test('growth | 只有真實成果和任務，沒有換裝，舊進度仍可讀取',async p=>{
   assert.equal(await p.locator('[data-partner]').count(),0);
@@ -102,15 +101,14 @@ test('growth | 只有真實成果和任務，沒有換裝，舊進度仍可讀�
   }
   await visible(p,'#tdHome');await visible(p,'[data-partner]');
   assert.match(await p.locator('[data-partner]').innerText(),/答對 3/);
-  await p.click('#tdHome');await visible(p,'#hm-main');await p.click('[data-partner]');await visible(p,'.partner-room');
+  await p.click('#tdHome');await visible(p,'#hm-main');await p.click('#hm-me');await visible(p,'.study-totals');
   const total=await p.evaluate(()=>{App.state.growth.wear=5; App.state.growth.newItem=6;App.save();return Partner.status().total;});
-  await p.reload();await visible(p,'.partner-room');
+  await p.reload();await visible(p,'.study-totals');
   assert.equal(await p.evaluate(()=>Partner.status().total),total);
   assert.equal(await p.locator('[data-wear],.buddy-art,.buddy-looks,.buddy-auto').count(),0);
   assert.doesNotMatch(await textOf(p),/富士爪|造型|換裝|新芽|櫻花|圍巾|皇冠/);
   assert.match(await textOf(p),/今天答對|答對 3/);
-  await p.evaluate(()=>App.go('me'));await visible(p,'.my [data-partner]');
-  assert.match(await textOf(p),/學習成果/);
+  await p.evaluate(()=>App.go('partner'));await visible(p,'.route-me .study-totals');
 });
 test('growth | 同一天重練同一份對話只算一次，答錯、收藏與自評不會長大', async p=>{
   await counter(p,'cafe');for(let i=0;i<3;i++)await reply(p,1);await visible(p,'.counter-result [data-partner]');
@@ -121,7 +119,7 @@ test('growth | 同一天重練同一份對話只算一次，答錯、收藏與�
   assert.equal(await p.evaluate(()=>Partner.status().today),1);
   await p.evaluate(()=>Learn.record('v:水',2));await p.reload();await visible(p,'.counter-result');
   assert.equal(await p.evaluate(()=>Partner.status().today),2);
-  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await p.click('[data-partner]');await visible(p,'.partner-room');await fits(p,'大字學習成果');
+  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await p.click('[data-partner]');await visible(p,'.route-me .study-totals');await fits(p,'大字學習成果');
 });
 test('growth | 接龍作答和完成遊戲都會累積，沒有新增貨幣', async p=>{
   await openChain(p);for(let i=0;i<3;i++){
@@ -133,8 +131,8 @@ test('growth | 接龍作答和完成遊戲都會累積，沒有新增貨幣', as
 });
 test('easyPlay | 大字時圖和字分開，作答時不擋按鍵，上方仍能返回和求助',async p=>{
   await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p,'zero',['kana']);
-  await p.evaluate(()=>App.go('games'));await visible(p,'#gm-counter');
-  for(const slot of ['#gm-chain','#gm-counter']){
+  await p.evaluate(()=>App.go('games'));await visible(p,'#gm-crossword');
+  for(const slot of ['#gm-chain','#gm-crossword']){
     assert.ok(await p.locator(slot).evaluate(b=>{
       const img=b.querySelector('svg').getBoundingClientRect(), t=b.querySelector('b').getBoundingClientRect();
       return img.right<=t.left+1 && b.scrollHeight<=b.clientHeight+1 && b.scrollWidth<=b.clientWidth+1;
@@ -146,8 +144,8 @@ test('easyPlay | 大字時圖和字分開，作答時不擋按鍵，上方仍能
   await p.fill('.chain-input','こ');await p.click('#chain-check');
   assert.equal(await p.evaluate(()=>App.state.chain.round.miss),false,'字數還不夠只提示');
   assert.match(await textOf(p),/還差/);
-  await p.click('#backBtn');await visible(p,'#gm-counter');await visible(p,'#nav');
-  await p.click('#gm-counter');await p.click('[data-shop=konbini]');await visible(p,'.counter-choices');
+  await p.click('#backBtn');await visible(p,'#gm-crossword');await visible(p,'#nav');
+  await p.evaluate(()=>App.go('counter'));await p.click('[data-shop=konbini]');await visible(p,'.counter-choices');
   assert.equal(await p.locator('#nav').isVisible(),false);await visible(p,'#backBtn');await visible(p,'#nvSos');
 });
 test('book | 對話結束後能再看自己選的三句並從中選一個字加入字卡，換答案時保留上一份完整記錄',async p=>{
@@ -178,24 +176,29 @@ test('book | 舊印章可直接複習該店的句子，也能回地圖重訪',as
   await p.click('[data-revisit]');await p.waitForSelector('#main.route-play');
   assert.equal(await p.evaluate(()=>App.state.world.stamps['ueno-konbini'].n),'上野便利商店');
 });
-test('daily | 完成旅遊課可直接接三句，其他練習不能代替，回上一頁顯示已完成',async p=>{
+test('daily | 有到期的字先複習，複習完直接接課程的下一課，不另外教課程外的新字',async p=>{
   await home(p,'n5',['travel']);
-  await p.evaluate(()=>App.go('today',{goal:'travel'}));
+  await p.evaluate(()=>{
+    for(const [jp,kana,zh] of [['駅','えき','車站'],['水','みず','水'],['袋','ふくろ','袋子']]){
+      Learn.record('v:'+jp,2,{src:'test',type:'vocab',item:{id:'v:'+jp,jp,kana,zh,type:'vocab',lv:'N5'}});
+      App.state.learn['v:'+jp].due=Date.now()-1000;
+    }
+    App.save();App.render();
+  });
+  assert.match(await p.innerText('#hm-main'),/開始複習/);assert.match(await textOf(p),/先複習 3 個字/);
+  assert.equal(await p.locator('#hm-review').count(),0,'主按鈕已經是複習，不再列一次');
+  const known=await p.evaluate(()=>Object.keys(App.state.learn).length);
+  await p.click('#hm-main');
   const next=p.locator('.ac-dock .primary:visible,.ac-opts button:not(:disabled):visible,.ac-fb .ac-go:visible,#tdApply:visible').first();
-  for(let i=0;i<80;i++){
+  for(let i=0;i<40;i++){
     await next.waitFor({state:'visible'});
     if(await p.locator('#tdApply').isVisible())break;
     await next.click();
   }
-  await visible(p,'#tdApply');assert.match(await p.innerText('#tdApply'),/3 句/);
-  await p.click('#tdApply');await visible(p,'.counter-choices');
-  assert.equal(await p.evaluate(()=>App.state.today.tracks['n5:travel'].apId),'counter:konbini');
-  await p.evaluate(()=>App.reward('counter:cafe',1,'別的對話'));
-  assert.equal(await p.evaluate(()=>!!App.state.today.tracks['n5:travel'].applied),false);
-  for(let i=0;i<3;i++)await reply(p,0);
-  assert.equal(await p.evaluate(()=>App.state.today.tracks['n5:travel'].applied),1);
-  await p.click('#counter-return');await visible(p,'#tdHome');
-  assert.match(await p.innerText('#tdApply'),/✓/);
+  await visible(p,'#tdApply');assert.match(await textOf(p),/複習完了/);assert.match(await p.innerText('#tdApply'),/接著上課：便利商店/);
+  assert.equal(await p.evaluate(()=>Object.keys(App.state.learn).length),known);
+  await p.click('#tdHome');await visible(p,'#hm-main');assert.match(await p.innerText('#hm-main'),/上課/);
+  await p.click('#hm-main');await visible(p,'.ls-teach');assert.match(await textOf(p),/便利商店/);
 });
 test('voice | 這台裝置沒有日文語音時仍可用文字答題，沒有聽到不算提示',async p=>{
   await openChain(p);
@@ -235,7 +238,7 @@ test('goals | 每日獎勵與達標一起入帳，立刻關掉再開也不會漏
   });
   assert.deepEqual(await grant(),{xp:90,rewards:4});
   await p.reload();await visible(p,'#hm-main');assert.deepEqual(await grant(),{xp:90,rewards:4});
-  await p.click('[data-partner]');await visible(p,'.buddy-today');assert.match(await p.innerText('.buddy-today summary'),/3／3/);
+  await p.click('#hm-me');await visible(p,'.buddy-today');assert.match(await p.innerText('.buddy-today summary'),/3／3/);
   await p.click('.buddy-today summary');assert.match(await p.innerText('.buddy-today'),/全勤|全部達成/);
 });
 test('goals | 看字卡不算答對，小測驗與複習真的作答才記每日進度',async p=>{
@@ -258,7 +261,7 @@ test('trial | 第一次打開就能試玩，不必選級別或先完成課程',a
   await visible(p,'#ob-first');const open=byName(p,/試玩日語遊戲/);assert.ok(await open.isVisible());
   await open.click();await visible(p,'#gm-chain');await p.click('#gm-chain');await visible(p,'.chain-picks');
   assert.equal(await p.evaluate(()=>App.state.chain.round.goal),3);
-  await p.click('#backBtn');await visible(p,'#gm-counter');await p.click('#gm-counter');await visible(p,'.counter-menu');
+  await p.click('#backBtn');await visible(p,'#gm-crossword');await p.evaluate(()=>App.go('counter'));await visible(p,'.counter-menu');
   await p.click('[data-shop=cafe]');await reply(p,0);await reply(p,0);await reply(p,1);await visible(p,'.counter-result');
   await p.evaluate(()=>App.go('home'));await visible(p,'#ob-first');
   assert.equal(await p.evaluate(()=>App.profile().placed),false,'試玩不代選程度');

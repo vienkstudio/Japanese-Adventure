@@ -6,7 +6,7 @@
 (function () {
   const KEY = 'jpQuest.v1';
   // App 版本（V主.次.修）：和 sw.js 的 VERSION（'jpq-v' + 版本）必須一致，tools/check-version.mjs 會檢查；規則見 CONTRACT.md「版本編號」
-  const APP_VERSION = '3.57.0';
+  const APP_VERSION = '3.58.0';
   const SCHEMA = 2;
   const MIGS = [];
   const DEF = { v: SCHEMA, xp: 0, cleared: {}, learn: {}, log: [], streak: { last: null, days: 0, freezeWeek: null }, sceneDone: {} };
@@ -903,17 +903,20 @@
     let cur = '';
     try { const L = window.NAV && NAV.locate(cur0, parseHash().params); if (L && L.sec) cur = L.sec.id; } catch (e) { }   // 底部亮燈＝麵包屑同一來源（NAV.locate）
     // V3.52.0 底列五格：首頁／課程／辭典／練習／影音（NAV.BAR）；我的、搜尋在右上角
-    nav.innerHTML = ((window.NAV && NAV.BAR) || []).map(([n, ic, title, route]) => {
+    const bar = ((window.NAV && NAV.BAR) || []).map(([n, ic, title, route]) => {
       const r = { title };
       return `<a href="#${route}" data-bar="${n}" class="${cur === n ? 'on' : ''}"${cur === n ? ' aria-current="page"' : ''}><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_SVG[ic]}"/></svg></span><span${jzMode() === 'ja' && JA_UI[r.title] ? ` lang="ja" title="${esc(r.title)}"` : ''}>${jzMode() === 'ja' && JA_UI[r.title] ? esc(JA_UI[r.title]) : esc(r.title)}</span></a>`;   // 底部導覽空間小：N2／N1 只顯示日文（中文放 title）
     }).join('');
+    // 背景載入教材時也會走到這裡。內容沒變就不重畫，正要點下去的按鈕才不會消失
+    if (nav._bar !== bar) { nav.innerHTML = nav._bar = bar; }
     nav.querySelectorAll('a[data-bar]').forEach(a => a.onclick = e => { e.preventDefault(); NAV.bar(a.dataset.bar); });
     const logo = document.querySelector('#top .logo'); if (logo) logo.onclick = e => { e.preventDefault(); go('home'); };
     const pc = document.getElementById('playerChip');
     if (pc) {
       // V3.48.0 左上角只有一顆：級數・目的，選一次全站跟著變。Lv.、XP、連續天數只在「我的」
       const mn = window.Home && Home.modeName ? Home.modeName() : '', now = LV_NAMES[(S.profile || {}).lv] + (mn ? '・' + mn : '');
-      pc.innerHTML = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(LV_NAMES[(S.profile || {}).lv])}${mn ? `<span class="pc-mode">${esc(mn)}</span>` : ''}</b><i aria-hidden="true"></i></button>`;
+      const chip = `<button class="pc-lv" id="lvBtn" type="button" aria-haspopup="dialog" aria-label="級數與目的，目前 ${esc(now)}"><b>${esc(LV_NAMES[(S.profile || {}).lv])}${mn ? `<span class="pc-mode">${esc(mn)}</span>` : ''}</b><i aria-hidden="true"></i></button>`;
+      if (pc._chip !== chip) pc.innerHTML = pc._chip = chip;
       document.getElementById('lvBtn').onclick = () => window.Home && Home.pick && Home.pick();
       let bk = document.getElementById('backBtn');
       if (!bk) { bk = document.createElement('button'); bk.id = 'backBtn'; bk.className = 'icon-btn'; bk.title = '回上一頁'; bk.setAttribute('aria-label', '回上一頁'); bk.innerHTML = ico('back') + '<b>返回</b>'; const top = document.querySelector('#top .in'); top.insertBefore(bk, top.firstChild); bk.onclick = back; }
@@ -925,7 +928,7 @@
   function vol(k) { const v = ((S.ui || {}).vol || {})[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
   function setVol(k, v) { const u = S.ui || (S.ui = {}); u.vol = Object.assign({}, u.vol, { [k]: Math.max(0, Math.min(1, +v || 0)) }); save(); }
   /* ---- 介面日中比例：依程度自動（零基礎～N4 中文、N3 中文＋小字日文、N2／N1 日文為主＋小字中文）；設定可改 S.ui.jz ---- */
-  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '課程': 'コース', '辭典': '辞書', '練習': '練習', '影音': '動画・歌', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '旅遊': '旅行', '旅遊手冊': '旅行ガイド', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
+  const JA_UI = { '首頁': 'ホーム', '學習': '学習', '課程': 'コース', '辭典': '辞書', '查詢': '調べる', '練習': '練習', '影音': '動画・歌', '查詞句': '辞書', '工具': 'ツール', '遊戲': 'ゲーム', '我的': 'マイページ', '五十音': 'ひらがな', '旅遊場景': '旅行', '旅遊': '旅行', '旅遊手冊': '旅行ガイド', '日檢': 'JLPT', '商務': 'ビジネス', '閱讀': '読解', '歌曲': '歌', '查單字': '辞書', '複習': '復習', '設定': '設定', '今日練習': '今日の練習', '繼續上次': '続きから', '冒險地圖': '冒険マップ', '單字': '単語', '文法': '文法', '句子': '例文', '延伸詞典': '辞書', '我的備註': 'メモ', '語音': '音声', '常用句': 'よく使う表現', '緊急': '緊急' };
   // V3.42.0（介面對照 P2⑧）雙語副標（JLPT、ビジネス、今日の練習）預設關閉，所有程度都只顯示中文；想要日文到設定開
   const JZ_DEF = { zero: 'zh', n5: 'zh', n4: 'zh', n3: 'zh', n2: 'zh', n1: 'zh' };
   function jzMode() { const m = S.ui && S.ui.jz; return ['zh', 'mix', 'ja'].includes(m) ? m : JZ_DEF[(S.profile || {}).lv] || 'zh'; }

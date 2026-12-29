@@ -233,9 +233,28 @@ function parts(jp,ts,shop=false){
       }
     }));
   }
+  // 學過的整句不進複習，只把句子裡的單字排進去（明天開始考）。助詞、語尾、數字金額不排；已經在學的字不動它的排程
+  const skip=/^(?:です|ます|ください|お願いします|はい|いいえ|する|ある|いる|なる|なさる|いたす|ござる|これ|それ|あれ|この|その|あの|ここ|そこ|こちら|そちら|どう|何|と|お|ご)$/;
+  async function study(lines,source){
+    let n=0;const seen=new Set();
+    for(const l of lines){
+      const ts=await wordsIn(l);
+      for(const w of ts){
+        if(w.plain||!w.zh||!w.jp||skip.test(w.jp)||/^（|助詞/.test(w.zh)||/[0-9０-９一二三四五六七八九十百千万]+(?:円|枚|個|人|名|番|時|分|つ|点|回|階)$/.test(w.jp))continue;
+        if(!/[一-龯々ァ-ヶ]/.test(w.jp)&&w.jp.length<3)continue;
+        const it={jp:w.jp,kana:w.kana||'',zh:w.zh,lv:w.lv||'',type:'vocab',source,from:source,ex:l.jp,exz:l.zh||'',exw:w.s};
+        const id=Learn.cardId(it);
+        if(!id||seen.has(id)||Learn.get(id)?.reps)continue;
+        seen.add(id);
+        if(Learn.record(id,2,{type:'vocab',item:{...it,id},src:'lesson',self:true,nosave:true}))n++;
+      }
+    }
+    if(n)App.save();
+    return n;
+  }
   function choose(item){
     App.modal(`<section class="wc-pick"><h2>點一個單字</h2>${line(item)}<p>${esc(item.zh||'')}</p></section>`);
     bind(document.body.lastElementChild);
   }
-  window.WordCards={line,bind,show,choose,sync,analyse,tokens,parts};
+  window.WordCards={study,line,bind,show,choose,sync,analyse,tokens,parts};
 })();

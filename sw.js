@@ -1,5 +1,5 @@
 // 離線快取：每次發布把 VERSION 改成新版本（'jpq-v' + V主.次.修，和 js/core.js 的 APP_VERSION 一致；tools/check-version.mjs 檢查）。只快取同網域、成功（r.ok）的回應；只清掉本站舊版（jpq-v 開頭）快取。
-const VERSION = 'jpq-v3.57.0';
+const VERSION = 'jpq-v3.58.0';
 // 首頁、第一課、五科課表、遊戲入口與假名遊戲要一起安裝，任何一檔下載失敗都保留舊版和原進度。
 const FILES = [
   './', './index.html', './css/tokens.css', './css/app.css',

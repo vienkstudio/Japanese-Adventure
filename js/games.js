@@ -81,9 +81,6 @@
     { id: 'cash', icon: '💴', ic: 'work', name: '收銀快打', desc: '聽價錢付款，快版加稅 10%' },
     { id: 'dict', icon: '✍️', ic: 'speaker', name: '聽寫快手', desc: '假名或羅馬字' }
   ];
-  const MORE = [
-    ['🗾', '冒險地圖', '逛日本街道、進店實戰、蓋旅程印章', 'play', {}]
-  ];
   let pickD = 'std', pickS = '';
   function renderHub(el) {
     const sc = SCENES();
@@ -97,10 +94,9 @@
     const lessons=App.state.lessons||{};
     const current=lessons.live||lessons.last;
     el.innerHTML = `<section class="gm">
-      ${window.NAV?.hops?.('games')||''}
+      ${window.NAV?.resume?.()||''}
       <button type="button" class="gm-play-card" id="gm-chain">${App.pic('fuji')}<b>日語接龍</b>${App.ico('go')}</button>
       <button type="button" class="gm-play-card" id="gm-crossword"><svg class="pic" aria-hidden="true" viewBox="0 0 80 64" xmlns="http://www.w3.org/2000/svg"><rect width="80" height="64" rx="10" fill="#d7eee5"/><g fill="#fff" stroke="#247065" stroke-width="1.8"><path d="M13 23h54v18H13z"/><path d="M31 5h18v54H31z"/><path fill="#146859" d="M31 23h18v18H31z"/></g><circle cx="40" cy="32" r="3.6" fill="#fff"/></svg><b>日語填字</b>${App.ico('go')}</button>
-      <button type="button" class="gm-play-card" id="gm-counter">${App.pic('shop')}<b>和店員對話</b>${App.ico('go')}</button>
       ${cards.length?`<button type="button" class="study-pick" id="gm-cards" data-play-cards="games">${App.ico('cards')}用我的 ${Math.min(cards.length,10)} 張字卡玩</button>`:''}
       ${current?.playable?`<button type="button" class="study-pick" id="gm-match">${App.ico('games')}本課配對 · ${esc(current.title)}</button>`:''}
       <h2 class="sh">聽力遊戲</h2>
@@ -115,13 +111,8 @@
       </details>
       <div class="rows">${GAMES.map(g => `<button type="button" class="row" data-play="${g.id}" aria-label="開始${esc(g.name)}">${App.ico(g.ic)}<span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span>${best(g.id, pickD) ? `<em>最佳 ${best(g.id, pickD)} 分</em>` : ''}${App.ico('go', 'wr-go')}</button>
         ${g.id === 'order' ? `<label class="gm-sc"><select aria-label="選擇店家" id="gm-scene"><option value="">隨機店家</option>${Object.entries(sc).map(([k, n]) => `<option value="${k}"${pickS === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}`).join('')}
-        <button type="button" class="row" id="gm-song">${App.ico('song')}<span><b>歌曲</b></span>${App.ico('go', 'wr-go')}</button>
       </div>
-      <details class="easy-more gm-memory"><summary>地圖和旅程印章</summary><div class="rows">
-        <button type="button" class="row" data-more="0">${App.ico('play')}<span><b>冒險地圖</b></span>${App.ico('go', 'wr-go')}</button>
-        <button type="button" class="row" id="gm-stamp">${App.ico('exam')}<span><b>旅程印章帳</b></span>${App.ico('go', 'wr-go')}</button></div></details>
     </section>`;
-    el.querySelector('#gm-counter').onclick = () => App.go('counter');
       el.querySelector('#gm-crossword').onclick = () => App.go('crossword');
     el.querySelector('#gm-chain').onclick = () => App.go('chain');
     const match=el.querySelector('#gm-match');
@@ -133,14 +124,11 @@
         el.querySelector('#gm-' + key).focus({ preventScroll: true });
       };
     }
-    const gs = el.querySelector('#gm-song'); if (gs) gs.onclick = () => App.go('songs');
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { App.state.gameDifficulty = { ...App.state.gameDifficulty, [lv]: b.dataset.d };
       App.save(); renderHub(el);
       el.querySelector('.gm-diff .on')?.focus({ preventScroll: true }); });
     const s = el.querySelector('#gm-scene'); if (s) s.onchange = () => { pickS = s.value; };
     el.querySelectorAll('[data-play]').forEach(b => b.onclick = () => App.go('game', Object.assign({ g: b.dataset.play, d: pickD, free, quiet }, b.dataset.play === 'order' && pickS ? { s: pickS } : {})));
-    el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const m = MORE[+b.dataset.more]; App.go(m[3], Object.assign({}, m[4])); });
-    const st = el.querySelector('#gm-stamp'); if (st) st.onclick = () => { const t = window.NAV && NAV.byId('goshuin'); if (t) NAV.go(t); else App.go('play'); };
   }
 
   /* ---------- 一局 ---------- */

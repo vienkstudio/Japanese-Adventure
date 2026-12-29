@@ -332,7 +332,7 @@
     const lvO = [...(mine.length > 1 ? [['me', mine.join('・')]] : []), ...LV.map(l => [l, l]), ['all', '全部']];
     const c = shell(el, (v.f.lv.length === 1 ? v.f.lv[0] : 'all') + '/' + kind, null);
     DB.lvO = lvO;
-    const search = `<button type="button" class="easy-search" data-a="find">${App.ico('lookup')}<span><b>查單字和句子</b></span>${App.ico('go', 'wr-go')}</button>`;
+    const search = window.NAV?.query?.('kb') || '';
     c.innerHTML = `${TOPIC ? '' : search + typeTabs(kind)}
       <div class="kb-top"><button type="button" class="kb-fbtn" data-a="fpanel" aria-expanded="false" aria-controls="kb-filter"></button><span class="kb-cnt"></span></div>
       <div class="kb-fp" id="kb-filter" hidden></div>
@@ -623,7 +623,7 @@
       fp.hidden = !fp.hidden; btn.setAttribute('aria-expanded', String(!fp.hidden));
       if (!fp.hidden) {
         fpanel(fp);
-        if (fp.getBoundingClientRect().top > window.innerHeight / 2) btn.scrollIntoView({ block: 'start' });
+        if (fp.getBoundingClientRect().top > window.innerHeight / 3) btn.scrollIntoView({ block: 'start' });
       } else if (fp.contains(t)) btn.focus();
       return;
     }

@@ -31,9 +31,9 @@ test('home | 既有學員看到具體下一步，瀏覽首頁不改紀錄', asyn
   await p.evaluate(() => { Learn.record('v:駅', 2, { src: 'test', item: { jp: '駅', zh: '車站' } }); App.render(); });
   const before = await p.evaluate(() => JSON.stringify(App.state.learn));
   const action = await p.locator('#hm-main').innerText();
-  assert.match(action, /練習|學習|接著|繼續/);
-  assert.ok(await byName(p, /複習/).isVisible());
-  await byName(p, /查單字/).click(); await visible(p, 'input.lk-q'); await p.click('#backBtn'); await visible(p, '#hm-main');
+  assert.match(action, /上課|複習/);
+  await p.waitForFunction(()=>/第 1 課/.test(document.querySelector('#main').innerText));
+  await tab(p,'查詢'); await visible(p, 'input.lk-q'); await tab(p,'首頁'); await visible(p, '#hm-main');
   assert.equal(await p.evaluate(() => JSON.stringify(App.state.learn)), before);
 });
 test('home | 回到自訂首頁仍可用自己的捷徑與原順序', async p => {
@@ -75,7 +75,7 @@ test('layout | 窄螢幕、桌機、放大模式都讀得到操作與求助', as
     await resize(p,width,760); await fits(p, '首頁 '+width);
     const tabs = p.locator('#nav a:visible');
     if (width <= 768) assert.equal(await tabs.count(), 5);
-    await p.locator('#hm-find').click(); await visible(p, '.lk-q');
+    await p.evaluate(()=>App.go('lookup',{focus:1})); await visible(p, '.lk-q');
     assert.match(await p.locator('#backBtn').innerText(),/返回/);
     await fits(p,'查詢 '+width);
     await p.click('#backBtn'); await visible(p, '#hm-main');
@@ -86,7 +86,7 @@ test('layout | 導覽有文字、當前位置及可操作的字級', async p => 
   assert.match(await p.locator('#nvMe').innerText(), /我的/);
   const nav = p.locator('#nav [aria-current=page]');
   assert.match(await nav.innerText(), /首頁/);
-  assert.ok(await nav.evaluate(b=>parseFloat(getComputedStyle(b).fontSize) >= 15));
+  {const px=await nav.evaluate(b=>parseFloat(getComputedStyle(b).fontSize));assert.ok(px>=15,'底列字級 '+px);}
   await p.click('#nvMe'); await visible(p, '.route-me > *'); assert.match(await p.locator('#nvMe').innerText(),/設定/);
   await p.click('#nvMe'); await visible(p, '.st-index');
 });
@@ -169,31 +169,30 @@ test('pages | 課程說明第一步、五十音可發音，旅遊可開手冊', 
   await visible(p,'[data-go=kana-quiz]');
   assert.match(await textOf(p),/點.*聽.*發音/);
   assert.match(await p.locator('.pa .ls-plan').innerText(),/五個母音[\s\S]*開始上課/);
-  await p.click('[data-ct=travel]'); await visible(p,'.tiles [data-pbc]');
+  await p.click('[data-ct=travel]'); await visible(p,'[data-pbc]');
   assert.match(await textOf(p),/放大.*看/);
-  await p.click('[data-pbc=eat]'); await visible(p,'.route-phrasebook > *');
+  await p.click('[data-pbc=must]'); await visible(p,'.route-phrasebook > *');
 });
 test('pages | 沒有複習資料時，從練習或複習都能開始上課', async p => {
   await home(p,'zero',['kana']); await tab(p,'練習'); await visible(p,'[data-rv]');
-  assert.match(await p.locator('[data-rv]').innerText(),/今天的練習/);
+  assert.match(await p.locator('[data-rv]').innerText(),/接著上課/);
   assert.equal(await p.locator('[data-dr]').count(),9);
-  await p.click('[data-rv]'); await visible(p,'.ac-card .ac-jp');
-  await p.click('#backBtn'); await visible(p,'#hm-main');
-  await p.click('#hm-review'); await visible(p,'#rvLearn');
-  assert.match(await p.locator('#rvLearn').innerText(),/今天的練習/);
-  await p.click('#rvLearn'); await visible(p,'.ac-card .ac-jp');
+  await p.click('[data-rv]'); await visible(p,'.ls-teach'); assert.match(await textOf(p),/あ/);
+  await p.click('#backBtn'); await visible(p,'[data-rv]');
+  await p.click('[data-play-now=review]'); await visible(p,'#rvLearn');
+  assert.match(await p.locator('#rvLearn').innerText(),/接著上課/);
+  await p.click('#rvLearn'); await visible(p,'.ls-teach');
 });
 test('pages | 辭典可直接查中文、使用範例、清除、返回與展開篩選', async p => {
-  await home(p); await tab(p,'辭典'); await visible(p,'.kb-types');
-  const search = p.locator('#main').getByRole('button',{name:/查單字和句子/});
-  assert.ok(await search.isVisible(),'辭典頁內有查字入口');
-  await search.click(); await visible(p,'.lk-q');
+  await home(p); await tab(p,'查詢'); await visible(p,'.lk-q');
+  assert.deepEqual((await p.locator('[data-query]').allTextContents()),['查字','辭典','旅遊手冊']);
   const q=p.getByRole('searchbox',{name:/中文或日文/});
   assert.ok(await q.isVisible()); await byName(p,/^車站$/).click();
   assert.equal(await q.inputValue(),'車站'); await p.waitForFunction(()=>document.getElementById('lk-box').innerText.includes('駅'));
   await p.click('.lk-x'); assert.equal(await q.inputValue(),'');
   await q.fill('ありがとう'); await q.press('Enter'); await p.waitForFunction(()=>document.getElementById('lk-box').innerText.includes('謝謝'));
-  await p.click('#backBtn'); await visible(p,'.kb-types');
+  await p.click('[data-query=phrasebook]'); await visible(p,'.pb-row');
+  await p.click('[data-query=kb]'); await visible(p,'.kb-types');
   assert.ok(!(await p.locator('[data-lk]').first().isVisible()));
   await byName(p,/篩選/).click(); await visible(p,'.kb-fp'); await visible(p,'[data-lk]');
   await p.click('[data-lk=no]'); assert.ok(await p.locator('[data-lk=no][aria-pressed=true]').count());
@@ -263,7 +262,7 @@ test('access | 五十音表保留六欄的可點空間，字和行首都好按',
     assert.ok(a.width>=43&&a.x>=0&&a.x+a.width<=321,'按鈕尺寸 '+JSON.stringify(a));
   }
 });
-test('simple | 首頁只先給下一步、複習和查字，更多功能可打開',async p=>{
+test('simple | 首頁只先給下一步、新聞和進度，更多功能可打開',async p=>{
   await home(p,'zero',['kana']);
   assert.equal(await p.locator('[data-theme-sc]:visible').count(),0,'主題卡預設收起');
   assert.equal(await p.locator('.journey-tools [data-open]:visible').count(),0);
@@ -273,7 +272,7 @@ test('simple | 首頁只先給下一步、複習和查字，更多功能可打�
   await p.click('#hm-edit');await visible(p,'#hm-main');
 });
 test('simple | 辭典放大時只先選單字或文法，其他六類可以展開',async p=>{
-  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p);await tab(p,'辭典');
+  await resize(p,320,568);await p.evaluate(()=>App.setTheme('dark',null,'xl'));await home(p);await tab(p,'查詢');await p.click('[data-query=kb]');
   await visible(p,'.kb-types');
   assert.equal(await p.locator('.kb-types [data-type]:visible').count(),2);
   const more=p.getByRole('button',{name:'更多分類'});
@@ -288,12 +287,10 @@ test('simple | 程度代號有白話說明，課程提供下一個可點的動�
   await visible(p,'.cov');assert.match(await textOf(p), /初級|入門|最基礎/);
   await p.click('[data-ct=grammar]');await visible(p,'.gl-list');
   assert.match(await textOf(p),/初級|入門|最基礎/);
-  await p.click('[data-ct=work]');await visible(p,'[data-bz]');
-  // 不靠一段操作說明，直接驗證主題展開與「開始上課」的結果。
+  await p.click('[data-ct=work]');await visible(p,'.ls-lead[data-subject=work]');
+  // 不靠一段操作說明，直接驗證課程表與「開始上課」的結果。
   assert.match(await p.locator('.ls-plan').innerText(),/自我介紹|名片/);
-  const topic=p.locator('[data-bz]').first();
-  assert.equal(await topic.getAttribute('aria-expanded'),'false');
-  await topic.click();await visible(p,'.rows.in [data-u]');
+  assert.ok(await p.locator('[data-lesson-id]:visible').count()>=24);assert.equal(await p.locator('[data-u]').count(),0,'只有一份課程表');
   await p.click('#ls-start');await visible(p,'.ls-teach');
   assert.match(await textOf(p),/名片|名刺/);
 });

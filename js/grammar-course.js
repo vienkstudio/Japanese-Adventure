@@ -41,22 +41,26 @@
 
   /* ---------------- 清單 ---------------- */
   const S = () => { const s = App.state; if (!s.gcourse || typeof s.gcourse !== 'object') s.gcourse = {}; return s.gcourse; };   // {last:{N5:'n5-3'}, read:{'n5-1':時間}}
-  function nextOf(lv) { const L = COURSE.list.filter(c => c.lv === lv), r = S().read || {}; return L.find(c => c.id === (S().last || {})[lv] && !r[c.id]) || L.find(c => !r[c.id]) || L[0]; }
+  const doneCh = c => window.Learn?.lessonDone ? Learn.lessonDone(c.id) : !!(S().read || {})[c.id];   // 和課程頁同一個完成判斷
+  function nextOf(lv) { const L = COURSE.list.filter(c => c.lv === lv); return L.find(c => c.id === (S().last || {})[lv] && !doneCh(c)) || L.find(c => !doneCh(c)) || L[0]; }
   function listHTML(lv, tabs) {
-    const L = COURSE.list.filter(c => c.lv === lv), r = S().read || {}, nx = nextOf(lv), dn = L.filter(c => r[c.id]).length;
+    const L = COURSE.list.filter(c => c.lv === lv), nx = nextOf(lv), dn = L.filter(doneCh).length;
     return `<div class="gl-list">${tabs ? `<nav class="tabl" aria-label="級數">${LVS.map(x => `<button type="button" data-glv="${x}"${x === lv ? ' class="on" aria-current="true"' : ''}>${x}</button>`).join('')}</nav>` : ''}
-      <p class="ls-sub">${lv} ${App.LV_HINT?.[lv] || ''}講義 · 已讀 ${dn}／${L.length} 章</p>
-      <div class="rows">${L.map(c => `<button type="button" class="wr" data-gc="${c.id}">${Learn.bar(lv, '', { pct: c.ids.length ? known(c) / c.ids.length * 100 : 0 })}<span class="wr-t"><b>${c.no}. ${esc(c.title)}</b></span><small>${r[c.id] ? '看過' : c.ids.length + ' 條'}</small></button>`).join('')}</div>
+      <p class="ls-sub">${lv} ${App.LV_HINT?.[lv] || ''}講義 · 完成 ${dn}／${L.length} 課</p>
+      <div class="rows">${L.map(c => `<button type="button" class="wr" data-gc="${c.id}">${Learn.bar(lv, '', { pct: c.ids.length ? known(c) / c.ids.length * 100 : 0 })}<span class="wr-t"><b>${c.no}. ${esc(c.title)}</b></span><small>${doneCh(c) ? '已完成' : c.ids.length + ' 條'}</small></button>`).join('')}</div>
       <div class="cta"><button type="button" class="btn primary" data-gc="${nx.id}">${dn && dn < L.length ? '繼續' : dn ? '再看一次' : '開始'}：${esc(nx.title)}</button></div>
       <p class="ls-sub">講義由本站自編（AI 協助），還沒經過人工審核。</p></div>`;
   }
   function list(el, lv, tabs, onLv) {
     el.innerHTML = listHTML(lv, tabs);
     if(el.closest?.('.pa-body') && window.Lessons){
-      el.querySelector('.gl-list > .cta')?.remove();
+      // 課程頁只有一份課程表。講義從這一列翻，每一課裡也有「讀這章講義」
+      const box=el.querySelector('.gl-list');
+      box.querySelectorAll(':scope > :not(nav)').forEach(n=>n.remove());
+      box.insertAdjacentHTML('beforeend',`<div class="rows"><button type="button" class="row" data-gl-all>${App.ico('book')}<span><b>${lv} 文法講義</b><small>${App.LV_HINT?.[lv] || ''}，分章看觀念、表格和例句</small></span>${App.ico('go','wr-go')}</button></div><p class="ls-sub">講義由本站自編（AI 協助），還沒經過人工審核。</p>`);
       Lessons.lead(el,'grammar',COURSE.list.filter(c=>c.lv===lv),lv);
     }
-    el.onclick = e => { const b = e.target.closest('[data-glv],[data-gc]'); if (!b) return; e.stopPropagation(); if (b.dataset.glv) { onLv && onLv(b.dataset.glv); return list(el, b.dataset.glv, tabs, onLv); } App.go('glesson', { c: b.dataset.gc }); };
+    el.onclick = e => { const b = e.target.closest('[data-glv],[data-gc],[data-gl-all]'); if (!b) return; e.stopPropagation(); if (b.dataset.glAll != null) return App.go('glesson', { lv }); if (b.dataset.glv) { onLv && onLv(b.dataset.glv); return list(el, b.dataset.glv, tabs, onLv); } App.go('glesson', { c: b.dataset.gc }); };
   }
 
   /* ---------------- 一章 ---------------- */
@@ -85,7 +89,7 @@
     const s = S(); s.last = Object.assign({}, s.last, { [C.lv]: C.id }); App.save();
     const wrong = C.body.filter(b => b[0] === 'x'), body = C.body.filter(b => b[0] !== 'x');
     el.innerHTML = `<article class="ls gl"><div class="kg-prog" role="progressbar" aria-label="${C.lv} 講義進度" aria-valuemin="1" aria-valuemax="${L.length}" aria-valuenow="${at + 1}"><i style="width:${Math.round((at + 1) / L.length * 100)}%"></i></div>
-      <details class="kg-toc"><summary>${C.lv} 第 ${C.no} 章，共 ${L.length} 章</summary><ol>${L.map(x => `<li><button type="button" data-gc="${x.id}"${x === C ? ' class="on" aria-current="true"' : ''}>${esc(x.title)}${(s.read || {})[x.id] ? '<small>看過</small>' : ''}</button></li>`).join('')}</ol></details>
+      <details class="kg-toc"><summary>${C.lv} 第 ${C.no} 章，共 ${L.length} 章</summary><ol>${L.map(x => `<li><button type="button" data-gc="${x.id}"${x === C ? ' class="on" aria-current="true"' : ''}>${esc(x.title)}${doneCh(x) ? '<small>已完成</small>' : ''}</button></li>`).join('')}</ol></details>
       <h1>${esc(C.title)}</h1><p class="gl-sum">${esc(C.sum)}</p>
       ${body.map(block).join('')}
       ${wrong.length ? `<h2>容易說錯的地方</h2>${wrong.map(block).join('')}` : ''}

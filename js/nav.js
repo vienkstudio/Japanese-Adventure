@@ -24,7 +24,7 @@
   // 只差參數的功能合成一個工具；sub＝同一工具的子入口（搜尋說法命中時直接到那一頁），不另算工具。
   // cat：today（首頁）｜kana／travel／exam／work／fun（學習分頁）｜lookup（查）｜me（我的）
   const TOOLS = [
-    T('today', 'today', '▶', '今日練習', '每天排好的新學＋到期複習＋應用（不需先設目標）', ['今日練習', '今日課', '今天', '每日', '上課', '複習', '复习', '忘記了', '忘记', '不會', '錯題', '到期', 'review'], { route: 'today',
+    T('today', 'today', '▶', '今日練習', '先複習到期的字，再接課程的下一課', ['今日練習', '今日課', '今天', '每日', '上課', '複習', '复习', '忘記了', '忘记', '不會', '錯題', '到期', 'review'], { route: 'today',
       sub: [{ name: '複習', route: 'review', kw: ['複習', '复习', '忘記了', '忘记', '不會', '錯題', '到期', 'review'] }] }),
     T('cards', 'today', '🎴', '字卡', '五十音、日檢、場景、還不會的字，翻卡自評', ['字卡', '卡片', 'cards', '閃卡', 'flashcard', '背單字', '假名字卡', '五十音卡', '日檢字卡'], { route: 'cards',
       sub: [{ name: '五十音字卡', route: 'cards', params: { deck: 'hira' }, kw: ['假名字卡', '五十音卡', '五十音字卡'] }, { name: '日檢字卡', route: 'kb', params: { p: 'db', kind: 'word' }, kw: ['日檢字卡', '背單字', 'flashcard'] }] }),
@@ -116,27 +116,32 @@
   }
   /* =========================================================
      樹狀導覽（v48）：側邊樹（☰；寬螢幕常駐左側）＋頂列麵包屑＋「繼續上次」
-     SECTIONS＝底部 5 鈕（首頁／課程／辭典／練習／影音）＋右上角「我的」；課程、影音底下是分頁（GOALS），各含工具（TOOLS）
+     SECTIONS＝底部 5 鈕（首頁／課程／查詢／練習／影音）＋右上角「我的」；課程、影音底下是分頁（GOALS），各含工具（TOOLS）
      ========================================================= */
-  // V3.52.0 一條分類軸＝底部 5 鈕：首頁／課程（五十音、文法、日檢、旅遊、商務）／辭典／練習（含遊戲）／影音（影片、歌曲、文章），「我的」在右上角。
+  // 一條分類軸＝底部 5 鈕：首頁／課程（五十音、文法、日檢、旅遊、商務）／查詢（查字、辭典、旅遊手冊）／練習（複習字卡、店員對話、遊戲）／影音（影片、歌曲、文章），「我的」在右上角。
   // tools 都是 NAV.TOOLS 的 id，每個工具只在一個地方
   const GOALS = [
     { id: 'kana', grp: 'course', tools: ['kana-guide', 'kana-test'] },
     { id: 'grammar', grp: 'course', tools: [] },
     { id: 'exam', grp: 'course', tools: ['chal'] },
-    { id: 'travel', grp: 'course', tools: ['phrasebook'] },
+    { id: 'travel', grp: 'course', tools: [] },
     { id: 'work', grp: 'course', tools: ['dict~2'] },
     { id: 'video', grp: 'media', tools: [] },
     { id: 'song', grp: 'media', tools: [] },
     { id: 'fun', grp: 'media', tools: [] }
   ].map(g => Object.assign({}, PLACES.find(x => x.id === g.id), g));
   // 底列：[id, 圖示, 名稱, 路由, 參數]
-  const BAR = [['home', 'home', '首頁', 'home', {}], ['course', 'path', '課程', 'path', {}], ['dict', 'dict', '辭典', 'kb', { p: 'db', kind: 'word' }], ['drill', 'drill', '練習', 'path', { tab: 'drill' }], ['media', 'video', '影音', 'videos', {}]];
+  const BAR = [['home', 'home', '首頁', 'home', {}], ['course', 'path', '課程', 'path', {}], ['dict', 'lookup', '查詢', 'lookup', {}], ['drill', 'drill', '練習', 'path', { tab: 'drill' }], ['media', 'video', '影音', 'videos', {}]];
   const MEDIA = [['videos', '影片'], ['songs', '歌曲'], ['read', '文章']];
+  // 查詢三頁共用的分頁列：查字｜辭典｜旅遊手冊
+  const QUERY = { lookup: ['查字', {}], kb: ['辭典', { p: 'db', kind: 'word' }], phrasebook: ['旅遊手冊', { cat: 'must', main: 1 }] };
+  const queryHTML = cur => `<div class="mbar"><div class="mseg tabl" role="group" aria-label="查詢">${Object.entries(QUERY).map(([k, [n]]) => `<button type="button" data-query="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</div></div>`;
   // 這一頁屬於哪個學習分頁；不是分頁本身（單元、播放頁、匯入表單…）回空字串
   function learnTab(name, p) {
     p = p || {};
     if (name === 'path') { const t = p.tab || p.goal || ''; return t === 'all' || p.k ? '' : t === 'drill' ? 'drill' : 'course'; }
+    if (name === 'lookup') return p.q || p.view || p.focus ? '' : 'dict';   // 從課文或首頁點過來查字的，左上角要有返回
+    if (name === 'phrasebook') return p.main ? 'dict' : '';
     if (name === 'kb') return !p.page && !p.sc && (!p.p || /^(db|fav|recent)$/.test(p.p)) ? 'dict' : '';
     return name === 'videos' || (name === 'songs' && !p.mode && !p.edit) || (name === 'read' && !p.mode) ? 'media' : '';
   }
@@ -146,13 +151,14 @@
   const mediaHTML = (cur, sel, add) => `<div class="mbar"><div class="mseg tabl" role="group" aria-label="影音">${MEDIA.map(([k, n]) => `<button type="button" data-media="${k}"${k === cur ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</div><div class="msub">${sel || ''}${add || ''}</div></div>`;
   document.addEventListener('click', e => {
     const b = e.target && e.target.closest && e.target.closest('[data-media]'); if (b) App.go(b.dataset.media, {});
+    const q = e.target?.closest?.('[data-query]'); if (q && !q.hasAttribute('aria-current')) App.go(q.dataset.query, { ...QUERY[q.dataset.query][1] });
   });
   function bar(id) { const t = BAR.find(x => x[0] === id) || BAR[0]; App.go(t[0] === 'media' && MEDIA.some(m => m[0] === st().media) ? st().media : t[3], Object.assign({}, t[4])); }
   const SECTIONS = [
     { id: 'home', icon: '🏠', name: '首頁', route: 'home', tools: [] },
     { id: 'course', icon: '🧭', name: '課程', route: 'path', goals: GOALS.filter(g => g.grp === 'course') },
-    { id: 'dict', icon: '📘', name: '辭典', route: 'kb', params: { p: 'db', kind: 'word' }, tools: ['cards'] },
-    { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: ['today~0', 'boot', 'games', 'play'] },
+    { id: 'dict', icon: '🔍', name: '查詢', route: 'lookup', params: {}, tools: ['phrasebook'] },
+    { id: 'drill', icon: '🎯', name: '練習', route: 'path', params: { tab: 'drill' }, tools: ['today~0', 'cards', 'boot', 'games', 'play'] },
     { id: 'media', icon: '🎬', name: '影音', route: 'videos', goals: GOALS.filter(g => g.grp === 'media') },
     { id: 'me', icon: '👤', name: '我的', route: 'me', tools: ['settings', 'backup'] }
   ];
@@ -173,7 +179,7 @@
     if (name === 'today') return { sec: sec('home'), tool: byId('today') };
     if (name === 'review') return G('drill', { tool: Object.assign({}, byId('today~0'), { name: '複習' }) });
     if (name === 'cards' && /^(ul:|notes$)/.test(p.deck || '')) return { sec: sec('me'), tool: Object.assign({}, byId('cards'), { name: '單字本' }) };   // 單字本的家在「我的」
-    if (name === 'cards') return /^(hira|kata|daku|yoon)/.test(p.deck || '') ? G('kana', { tool: byId('cards') }) : G('dict', T('cards'));
+    if (name === 'cards') return /^(hira|kata|daku|yoon)/.test(p.deck || '') ? G('drill', { tool: Object.assign({}, byId('cards'), { name: '五十音字卡' }) }) : G('drill', T('cards'));
     if (name === 'path') { const tab = p.tab || p.goal; if (tab === 'exam' && p.k === 'seq') return G('exam', { sub: '照順序學' }); if (tab === 'drill' && p.k === 'place') return G('drill', { sub: '情境任務' }); return goal(tab) ? G(tab, { sub: '' }) : { sec: sec(tab === 'drill' ? 'drill' : 'course') }; }
     if (name === 'lesson') return G(p.tab || 'kana', {sub: '上課'});
     if (name === 'path-unit') {
@@ -189,9 +195,10 @@
     if (name === 'kana-guide') return G('kana', T('kana-guide'));
     if (name === 'kana-drill') return G('kana', { tool: Object.assign({}, byId('kana-guide'), { name: '五十音訓練', icon: '🎯' }) });   // U22
     if (name === 'kana-quiz') return G('kana', T('kana-test'));
-    if (/^(biz|biz-unit)$/.test(name)) return G('work');
+    if (/^(biz|biz-unit)$/.test(name)) return G('work', { sub: '職場情境對話' });
     if (name === 'biz-read') return G('work', { sub: '商務文章' });
     if (/^(songs|song|song-practice)$/.test(name)) return G('song');   // V3.48.0 歌曲和影片、文章放在「影音」
+    if (name === 'read' && p.sec === 'news') return G('fun', { sub: '每日新聞' });
     if (/^(read|read-article)$/.test(name)) return G('fun');
     if (/^(videos|video)$/.test(name)) return G('video');
     if (/^(challenge|challenge-play)$/.test(name)) return G('exam', T('chal'));
@@ -202,9 +209,12 @@
     if (name === 'boot-play' && p.m === 'shadow') return G('drill', { tool: Object.assign({}, byId('boot'), { name: '跟著念', icon: '🎤' }) });
     if (/^(boot|boot-play)$/.test(name)) return G('drill', T('boot'));
     if (name === 'kb' && p.sc) return G('exam', { sub: p.t || '主題' });
-    if (/^(kb|kb-page|mind|mind3d|tree)$/.test(name) || (name === 'lookup' && /^(gram|keigo)$/.test(p.view || ''))) return G('dict');
-    if (name === 'phrasebook') return G('travel', p.cat === 'emer' ? { tool: Object.assign({}, byId('phrasebook'), { name: '緊急求助' }) } : T('phrasebook'));
-    if (name === 'lookup') return G('dict', { sub: p.tools ? '工具' : '查詞句' });
+    if (name === 'tree') return G('dict', { sub: '關聯圖' });
+    if (name === 'mind3d') return G('dict', { sub: '3D 心智圖' });
+    if (name === 'lookup' && p.view) return G('dict', { sub: p.view === 'keigo' ? '敬語對照' : '文法句型' });
+    if (/^(kb|kb-page|mind)$/.test(name)) return G('dict', { sub: '辭典' });
+    if (name === 'phrasebook') return G('dict', p.cat === 'emer' ? { tool: Object.assign({}, byId('phrasebook'), { name: '緊急求助' }) } : T('phrasebook'));
+    if (name === 'lookup') return G('dict', { sub: '查字' });
     if (name === 'offline') return { sec: sec('me'), sub: '離線下載' };
     if (name === 'settings') return { sec: sec('me'), tool: byId('settings') };
     if (name === 'me') return { sec: sec('me') };
@@ -269,7 +279,7 @@
     const tn = t => nodeBtn({ route: t.route || '', params: t.params, icon: t.icon, name: t.name, tool: t.id }, here && here.tool && (here.tool.id === t.id || here.tool.parent === t.id));
     const tools = list => (list || []).map(byId).filter(Boolean).map(tn).join('');
     // V3.39.0（UI/UX 審查 #1 #2）：名稱本身可點直接前往、右側箭頭才展開；沒有子項的不做成可展開
-    const goalsHTML = gs => gs.map(g => nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id && !(here && here.tool)) + (g.id === 'travel' ? tools(g.tools) : '')).join('');
+    const goalsHTML = gs => gs.map(g => nodeBtn({ route: g.route || 'path', params: g.params || {}, icon: g.icon, name: g.name }, hg === g.id && !(here && here.tool)) ).join('');
     return `<div class="nv-head"><b>全部內容</b><button type="button" class="nv-x" data-x aria-label="關閉選單">✕</button></div>
       <nav class="nv-tree" aria-label="全部內容">${SECTIONS.map(sec => {
         if (sec.id === 'home') return `<div class="nv-sec">${nodeBtn({ route: 'home', icon: '🏠', name: '首頁' }, hs === 'home')}</div>`;
@@ -335,11 +345,10 @@
       mb.onclick = () => document.body.classList.contains('nv-open') && !isWide() ? close() : open();
       top.insertBefore(mb, top.firstChild);
     }
-    // 右上角：放大鏡＝查詞句、人像＝我的（主頁面）；最右邊固定是緊急求助，每一頁都有（使用者 12-23 決定，改版不能拿掉）
+    // 右上角：人像＝我的（主頁面）；查字在底列「查詢」；最右邊固定是緊急求助，每一頁都有（使用者 12-23 決定，改版不能拿掉）
     if (!document.getElementById('nvMe')) {
       const box = document.createElement('span'); box.className = 'nv-fix';
       box.innerHTML = '<button type="button" id="nvSize" class="icon-btn">放大字</button>'
-        + '<button type="button" id="nvFind" class="icon-btn nv-fb" aria-label="查單字和句子">' + App.ico('lookup') + '<b>查字</b></button>'
         + '<button type="button" id="nvMe" class="icon-btn nv-fb" aria-label="我的">' + App.ico('me') + '<b>我的</b></button>'
         + '<button type="button" id="nvSos" class="icon-btn nv-fb" aria-label="緊急求助">' + App.ico('sos') + '<b>求助</b></button>';
       const size = box.querySelector('#nvSize');
@@ -348,11 +357,10 @@
       updateSize();
       document.addEventListener('themechange', updateSize);
       box.querySelector('#nvSos').onclick = () => App.go('phrasebook', { cat: 'emer' });
-      box.querySelector('#nvFind').onclick = () => App.go('lookup', { focus: 1 });
       box.querySelector('#nvMe').onclick = () => App.go(curName === 'me' ? 'settings' : 'me');
       top.appendChild(box);
     }
-    // 子頁頂列只留「返回＋標題＋緊急求助」；放大鏡、人像只在底列五格的主頁面
+    // 子頁頂列只留「返回＋標題＋緊急求助」；人像只在底列五格的主頁面
     const sub = !isMain(curName, curP), md = learnTab(curName, curP) === 'media';
     if (md && st().media !== curName) { st().media = curName; App.save(); }   // 下次按「影音」回到上次看的那一種
     { const b = document.getElementById('nvMe'), on = curName === 'me'; if (b && b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = App.ico(on ? 'settings' : 'me') + (on ? '<b>設定</b>' : '<b>我的</b>'); b.setAttribute('aria-label', on ? '設定' : '我的'); } }
@@ -383,13 +391,7 @@
     const mid = gs.concat(all.filter(g => !gs.includes(g)));
     return p.lv === 'zero' ? ['kana'].concat(mid) : mid.concat(['kana']);
   }
-  // 這四個入口共用同一段歷史。跨工具探索後，返回會回到出發處。
-  const jumps = {
-    kana:['五十音','aiu','path',{tab:'kana'}],
-    map:['地圖','play','play',{}],
-    games:['遊戲','games','games',{}],
-    tools:['工具','lookup','lookup',{tools:true}]
-  };
+  // 上到一半的課：練習、遊戲、地圖和查詢都有一顆按鈕回去
   function resume() {
     const live=App.state.lessons?.live;
     if(!live||!App.state.lessons.progress?.[live.id])return '';
@@ -397,21 +399,6 @@
     return `<button type="button" class="resume-lesson${compact?' has-subject':''}" data-resume-lesson title="${esc(live.title)}">
       ${App.ico('back')}<b>回到這一課</b><span>${esc(live.title)}</span>
       ${compact?`<small>回到 ${esc(live.subject)}</small>`:''}</button>`;
-  }
-  function hops(active, loading=false) {
-    return `<nav class="study-hops" aria-label="常用功能">${Object.entries(jumps).map(([k,[title,icon]])=>{
-      const here=k===active && (loading||k!=='kana');
-      return `<button type="button" data-hop="${k}" ${here?'aria-current="page" disabled':''}>
-        ${App.ico(icon)}<span>${k==='kana'&&active==='kana'&&!loading?'假名表':title}</span></button>`;
-    }).join('')}</nav>${active==='home'||(active==='kana'&&App.state.lessons?.live?.tab==='kana')?'':resume()}`;
-  }
-  // 切換途中也要能改選其他功能。只在四個捷徑打開的主畫面使用。
-  function waiting(name, params, failed=false) {
-    if(!params?.quick)return '';
-    const key=Object.keys(jumps).find(k=>jumps[k][2]===name);
-    if(!key)return '';
-    const bar=hops(key,true);
-    return failed?bar:`<div>${bar}<p class="center muted" role="status">正在開啟${jumps[key][0]}…</p></div>`;
   }
   function playCards(back='games'){
     const items=Learn.savedCards().slice(0,10).map(it=>({
@@ -423,7 +410,7 @@
       back:back==='cards'?{route:'cards',params:{deck:'saved'},label:'回我的字卡'}:{route:'games',params:{},label:'回遊戲'}});
   }
   document.addEventListener('click',e=>{
-    const b=e.target.closest?.('[data-hop],[data-resume-lesson],[data-open-saved],[data-play-cards]');
+    const b=e.target.closest?.('[data-resume-lesson],[data-open-saved],[data-play-cards]');
     if(!b||b.disabled)return;
     if(b.hasAttribute('data-resume-lesson')){
       const live=App.state.lessons?.live;
@@ -432,21 +419,8 @@
     }
     if(b.hasAttribute('data-open-saved'))return App.go('cards',{deck:'saved'});
     if(b.hasAttribute('data-play-cards'))return playCards(b.dataset.playCards);
-    const key=b.dataset.hop;
-    const tableTitle=key==='kana'&&document.getElementById('kana-table-title');
-    if(tableTitle){
-      // 說明在大字時會換行，直接定位標題，避免第一行被頁首遮住。
-      tableTitle.scrollIntoView({block:'start'});tableTitle.focus({preventScroll:true});
-      return;
-    }
-    if(!Object.hasOwn(jumps,key))return;
-    const [,,name,p]=jumps[key];
-    const params={...p,quick:true};
-    if(curP?.quick){
-      App.replaceEntry(name,params);App.go(name,params,true);
-    }else App.go(name,params);
   });
   window.NAV = {
-    hops, waiting, resume, playCards,
+    resume, query: queryHTML, playCards,
     goalOrder, isMain, learnTab, BAR, bar, title, media: mediaHTML, TOOLS, PLACES, GOALS, CATS, byId, search, go, note, packs, SECTIONS, locate, crumb, cont, open, close, refresh };
 })();

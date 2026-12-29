@@ -432,7 +432,7 @@ function stageLine(ids) {
   function row(id, icon, title, sub, ids, extra) {
     const total = ids ? ids.length : null, done = ids ? ids.filter(learned).length : null, st = stored(id);
     const o = Object.assign({ id, icon, title, sub, total, done, stars: st }, extra || {});
-    if (o.complete == null) o.complete = o.hasShop ? st > 0 : !!total && done >= total;
+    if (o.complete == null) o.complete = !!Learn.lessonDone?.(id) || (o.hasShop ? st > 0 : !!total && done >= total);
     return o;
   }
   const kanaDone = () => window.Learn && Learn.kanaLearned ? Learn.kanaLearned().length : 0;
@@ -519,8 +519,8 @@ function stageLine(ids) {
   }
 
   /* ---------------- 路線頁 ---------------- */
-  const UI = { tab: null, course: null, more: {}, bz: null };
-  document.addEventListener('profilechange', () => { UI.tab = null; UI.course = null; UI.bz = null; UI.glv = null; UI.elv = null; });
+  const UI = { tab: null, course: null, more: {} };
+  document.addEventListener('profilechange', () => { UI.tab = null; UI.course = null; UI.glv = null; UI.elv = null; });
   // 課程五個分頁：五十音、文法（V3.56.0）、日檢、旅遊、商務，預設依首頁左上角的目的
   const COURSES = [['kana', '五十音', '平假名、片假名、發音'], ['grammar', '文法', 'N5–N1 分章講義和小考'], ['exam', '日檢', 'N5–N1 單字與文法'], ['travel', '旅遊', '店家、車站、飯店的對話'], ['work', '商務', '敬語、電話、Email、開會']];
   const isCourse = t => COURSES.some(c => c[0] === t);
@@ -563,9 +563,10 @@ function stageLine(ids) {
     UI.tab = tab;
     if (window.NAV && NAV.refresh) NAV.refresh('path', Object.assign({}, params, { tab }));   // 麵包屑、側邊樹跟著畫面上的分頁
     const seqv = tab === 'exam' && params.k === 'seq';
-    const quickKana = tab === 'kana' && params.quick && window.NAV?.hops;
-    el.innerHTML = `<div class="pa">${quickKana ? '<div class="pa-shortcuts">' + NAV.hops('kana', true) + '</div>' : ''}${tab === 'drill' || seqv ? '' : courseTabs(tab)}
-      <div class="pa-body"><p class="center muted pa-load" role="status">${quickKana ? '正在開啟五十音…' : '載入中…'}</p></div></div>`;
+    // 別科有上到一半的課時，課程頁和練習頁都留一顆按鈕回去；同一科的由下面的「繼續上課」接手
+    const live = App.state.lessons?.live, back = tab === 'drill' ? (Learn.dueCount() ? window.NAV?.resume() : '') : live && live.tab !== tab ? window.NAV?.resume() : '';
+    el.innerHTML = `<div class="pa">${tab === 'drill' || seqv ? '' : courseTabs(tab)}${back || ''}
+      <div class="pa-body"><p class="center muted pa-load" role="status">載入中…</p></div></div>`;
     if(lvI(params.lv)>=0){
       if(tab==='exam') UI.elv=String(params.lv).toUpperCase();
       if(tab==='grammar') UI.glv=String(params.lv).toUpperCase();
@@ -581,7 +582,7 @@ function stageLine(ids) {
     load(tab, { lv, list: true }).then(() => tab === 'exam' && !seqv ? App.loadScript('data/mind/taxonomy.js') : 0).then(() => { if (body.isConnected && UI.tab === tab) paint(body, tab, seqv); })
       .catch(() => { if (body.isConnected) body.innerHTML = App.failHTML('', 'pa-load'); });
     body.addEventListener('click', e => {
-      const b = e.target.closest('[data-u],[data-more],[data-go],[data-bz],[data-sc],[data-pbc],[data-elv]'); if (!b) return;
+      const b = e.target.closest('[data-u],[data-more],[data-go],[data-sc],[data-pbc],[data-elv]'); if (!b) return;
       if (b.dataset.sc) return App.go('kb', { p: 'db', kind: 'word', lv, sc: b.dataset.sc, t: b.dataset.t });
       if (b.dataset.pbc) return App.go('phrasebook', { cat: b.dataset.pbc });
       if (b.dataset.elv) {
@@ -591,7 +592,6 @@ function stageLine(ids) {
         return;
       }
       if (b.dataset.more) { UI.more[b.dataset.more] = (UI.more[b.dataset.more] || 0) + 1; paint(body, UI.tab); return; }
-      if (b.dataset.bz) { UI.bz = UI.bz === b.dataset.bz ? '' : b.dataset.bz; paint(body, UI.tab); return; }
       if (b.dataset.go === 'path' && b.dataset.tab) { App.go('path', { tab: b.dataset.tab }); return; }
       if (b.dataset.go) { let p = b.dataset.deck ? { deck: b.dataset.deck } : {}; if (b.dataset.p) try { p = JSON.parse(b.dataset.p); } catch (er) { } App.go(b.dataset.go, p); return; }
       const id = b.dataset.u, u = (body._list || []).find(x => x.id === id);
@@ -607,7 +607,8 @@ function stageLine(ids) {
     el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { UI.course = b.dataset.c; App.go('path', { tab: b.dataset.c }); });
     COURSES.filter(c => c[0] !== 'grammar').forEach(([id]) => Promise.resolve(load(id, { lv, list: true })).then(() => {
       const L = units(id, { lv }), s = el.querySelector(`[data-cp="${id}"]`); if (!s || !L.length) return;
-      s.textContent = `${L.filter(u => u.complete).length}／${L.length}`;
+      const c = L.filter(u => !u.route);
+      s.textContent = `${c.filter(u => u.complete).length}／${c.length}`;
     }).catch(() => { }));
   }
   // 長清單只顯示建議單元附近 SHOW 個，其他按「顯示更多」
@@ -647,22 +648,29 @@ function stageLine(ids) {
     const cards=L.find(x=>x[0]==='cards');
     cards[1]=(zero?'平假名':'場景')+cards[1];
     cards[4]={deck:zero?'hira':'word'};
-    const group = (title, keys) => `<h2 class="sh">${title}</h2><div class="rows">${L.map(([icon,name,hint], i) =>
-      keys.includes(icon) ? navRow(icon,esc(name),'',`data-dr="${i}" aria-description="${esc(hint)}"`) : '').join('')}</div>`;
-    body.innerHTML = `${window.NAV?.hops?.('drill')||''}<section class="pa-rv easy-next"><h2>${due ? '待複習 '+due+' 個' : '今天沒有待複習的字'}</h2>
-      <button type="button" class="btn primary" data-rv>${due ? '查看複習清單' : '開始今天的練習'}</button></section>
-      <div class="rows play-entries">
+    const list = keys => keys.map(k => { const i = L.findIndex(x => x[0] === k), [icon,name,hint] = L[i]; return navRow(icon,esc(name),'',`data-dr="${i}" aria-description="${esc(hint)}"`); }).join('');
+    const live = App.state.lessons?.live, going = live && App.state.lessons.progress?.[live.id];
+    // 三組：複習字卡、和店員對話、遊戲。學新內容在「課程」，這裡只練學過的
+    body.innerHTML = `<section class="pa-rv easy-next"><h2>${due ? '待複習 '+due+' 個' : '今天沒有待複習的字'}</h2>
+      <button type="button" class="btn primary" data-rv>${due ? '開始複習' : going ? '回到這一課' : '接著上課'}</button></section>
+      <div class="rows">
+      ${navRow('review','複習清單','','data-play-now="review"')}
       ${navRow('cards','我的字卡','','data-saved-deck')}
+      ${list(['cards'])}
+      </div>
+      <h2 class="sh">和店員對話</h2><div class="rows">
+      ${navRow('chat','選地點對話','','data-play-now="counter"')}
+      ${navRow('play','用地圖選地點','','data-play-now="play"')}
+      ${list(['shop'])}
+      </div>
+      <h2 class="sh">遊戲和小練習</h2><div class="rows play-entries">
       ${navRow('aiu','日語接龍','','data-play-now="chain"')}
       ${navRow('games','日語填字','','data-play-now="crossword"')}
-      ${navRow('chat','和店員對話','','data-play-now="counter"')}
-      </div>
-      ${group('認字和讀音', ['aiu', 'cards', 'pic'])}
-      ${group('聽和說', ['speaker', 'mic', 'sort'])}
-      ${group('生活應用', ['sign', 'shop', 'games'])}`;
+      ${list(['games', 'aiu', 'pic', 'speaker', 'mic', 'sort', 'sign'])}
+      </div>`;
     body.querySelector('[data-saved-deck]').onclick=()=>App.go('cards',{deck:'saved'});
     body.querySelectorAll('[data-play-now]').forEach(b => b.onclick = () => App.go(b.dataset.playNow));
-    body.querySelector('[data-rv]').onclick = e => { e.stopPropagation(); App.go(due ? 'review' : 'today', {}); };
+    body.querySelector('[data-rv]').onclick = e => { e.stopPropagation(); due ? Home.review() : Home.startNext(); };
     body.querySelectorAll('[data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = L[+b.dataset.dr]; App.go(x[3], Object.assign({}, x[4])); });
   }
   function placePaint(body, lv, params) {
@@ -696,30 +704,18 @@ function stageLine(ids) {
       ${fold(before, 0, '前面')}<ol class="ep">${L.slice(lo, hi).map((u, j) => node(u, lo + j)).join('')}</ol>${fold(after, hi, '後面')}`;
   }
   // 日檢：封面＋照主題學（辭典同一批單字，點進去就能背）＋文法＋照順序＋考題
-  function examHome(lv, lessons, nx) {
+  function examHome(lv) {
     const M = window.MIND, rows = (M.lex && M.lex[lv]) || [], by = {}; let known = 0;
     rows.forEach((r, i) => { const ok = Learn.level('w:' + lv + ':' + i) === 'ok'; if (ok) known++; String(r[6] || 'abs').split(',').forEach(s => { const x = by[s] || (by[s] = [0, 0]); x[1]++; if (ok) x[0]++; }); });
-    const G = M.gram.filter(g => g.lv === lv), gk = G.filter(g => Learn.level(g.id) === 'ok').length, dn = lessons.filter(u => u.complete).length, f = n => n.toLocaleString('en-US');
+    const G = M.gram.filter(g => g.lv === lv), gk = G.filter(g => Learn.level(g.id) === 'ok').length, f = n => n.toLocaleString('en-US');
     const sc = (M.SCENES || []).filter(s => by[s.id]).sort((a, b) => (a.id === 'abs') - (b.id === 'abs')), P = (a, b) => b ? a / b * 100 : 0;
     return `<div class="cov">${App.pic('toriiR')}<div><b>${esc(lv)} ${App.LV_HINT?.[lv] || ''} </b><span>已記住 ${f(known)}／${f(rows.length)} 個單字</span></div></div>
       <h2 class="sh">照主題學</h2><div class="rows">${sc.map(s => wrow({ at: `data-sc="${s.id}" data-t="${esc(s.name)}"`, lv, pct: P(by[s.id][0], by[s.id][1]), t: s.name, n: by[s.id][0] + '／' + by[s.id][1] })).join('')}</div>
-      <h2 class="sh">文法和考題</h2><div class="rows">${wrow({ at: `data-go="glesson" data-p='{"lv":"${lv}"}'`, lv, pct: P(gk, G.length), t: '文法講義', d: '分章講解、常錯、小考' })}${wrow({ at: `data-go="kb" data-p='${JSON.stringify({ p: 'db', kind: 'gram', lv })}'`, lv, pct: P(gk, G.length), t: '查文法', d: '句型和接法', n: gk + '／' + G.length })}
-        ${wrow({ at: `data-go="path" data-p='{"tab":"exam","k":"seq","lv":"${lv}"}'`, lv, pct: P(dn, lessons.length), t: '照順序學', d: '單字和文法排好順序，一次一小組', n: dn + '／' + lessons.length })}
+      <h2 class="sh">文法和考題</h2><div class="rows">${wrow({ at: `data-go="kb" data-p='${JSON.stringify({ p: 'db', kind: 'gram', lv })}'`, lv, pct: P(gk, G.length), t: '查文法', d: '句型和接法', n: gk + '／' + G.length })}
         ${wrow({ at: 'data-go="challenge"', lv, pct: 0, t: '日檢考題', d: '小卷、分科、整套' })}</div>`;
   }
-  // 旅遊：手冊六格（有圖）→ 地點 → 冒險地圖
-  const HB = [['move', 'train', '交通'], ['stay', 'room', '住宿'], ['eat', 'bowl', '餐廳'], ['shop', 'shop', '購物'], ['see', 'torii', '景點'], ['emer', 'city', '緊急求助']];
-  const travelHome = list => `<h2 class="sh">旅行常用句</h2>
-      <p class="easy-hint">點句子放大給對方看</p><div class="tiles">${HB.map(([c, p, n]) => `<button type="button" data-pbc="${c}">${App.pic(p)}<b>${n}</b></button>`).join('')}</div>
-      <div class="rows"><button type="button" class="row" data-pbc="must">${App.ico('show')}<span><b>必備句</b></span>${App.ico('go', 'wr-go')}</button></div>
-      <h2 class="sh">和店員對話</h2>
-      <div class="pa-spots">${[['konbini','便利商店'],['cafe','咖啡店'],['eat','餐廳'],['hotel','飯店'],['station','車站'],['shop','服飾店']].map(([id,title]) =>
-        `<button type="button" class="pa-spot" data-go="counter" data-p='{"id":"${id}"}'>${title}${App.isCleared('counter:' + id) ? '<small aria-label="練過了">✓</small>' : ''}</button>`).join('')}</div>
-      <div class="rows">${navRow('chat','全部對話','','data-go="counter"')}</div>
-      <details class="easy-more"><summary>進階任務和地圖</summary>
-        <div class="pa-spots">${list.map(u => `<button type="button" class="pa-spot" data-u="${esc(u.id)}">${esc(u.title)}${u.stars ? `<small aria-label="已完成">${starTxt(u.stars)}</small>` : ''}</button>`).join('')}</div>
-        <div class="rows"><button type="button" class="row" data-go="play">${App.ico('play')}<span><b>冒險地圖</b></span>${App.ico('go', 'wr-go')}</button></div>
-      </details>`;
+  // 旅遊：這一頁只上課。常用句在「查詢」，對話和地圖在「練習」，這裡各留一條路
+  const travelHome = () => `<div class="rows">${navRow('book', '旅行常用句', '點句子放大給對方看', 'data-pbc="must"')}${navRow('chat', '和店員對話', '選地點，練三句', 'data-go="counter"')}</div>`;
   function paint(body, tab, seqv) {
     const lv = tab==='exam' && UI.elv || lvNow();
     const list = units(tab, { lv });
@@ -729,18 +725,9 @@ function stageLine(ids) {
     let html = '';
     if (tab === 'exam') {
       const lessons = list.slice(0, -1);
-      html = seqv ? examPath(lessons, nx, lv) + '<div class="pa-x"></div>' : examHome(lv, lessons, nx);
+      html = seqv ? examPath(lessons, nx, lv) + '<div class="pa-x"></div>' : examHome(lv);
     } else if (tab === 'work') {
-      const cur = nx ? nx.group : list[0].group, open = UI.bz;
-      html = '<h2 class="sh">主題練習</h2>';
-      // 目前適合的課程直接排在眼前，不改共用課表的順序。
-      [...window.BIZ.META].sort((a, b) => Number(b.id === cur) - Number(a.id === cur)).forEach(m => {
-        const g = list.filter(u => u.group === m.id); if (!g.length) return;
-        const dn = g.filter(u => u.complete).length, isOpen = open === m.id;
-        html += wrow({ at: `data-bz="${esc(m.id)}" aria-expanded="${isOpen}"`, lv: m.lv, pct: dn / g.length * 100, t: m.title, d: lvI(m.lv) >= lvI(lvNow()) && cur === m.id ? '適合你' : '', n: dn + '／' + g.length });
-        if (isOpen) html += `<div class="rows in">${g.map(u => card(u, nx && u.id === nx.id)).join('')}</div>`;
-      });
-
+      html = '<div class="rows">' + navRow('chat', '職場情境對話', '接待、電話、開會', 'data-go="biz"') + navRow('read', '敬語對照', '尊敬、謙讓、丁寧', 'data-go="lookup" data-p=\'{"view":"keigo"}\'') + '</div>';
     } else if (tab === 'fun') {
       // 閱讀（歌曲已獨立成「🎶 歌曲」）：想讀就讀，不排進每日進度
       const reads = list.filter(u => u.sec === 'read'), news = list.filter(u => u.sec === 'news');
@@ -751,20 +738,14 @@ function stageLine(ids) {
       const w = windowed(list, nx, tab);
       html = grid(w.shown, nx, tab === 'exam') + w.more;   // 日檢文法、商務單元標題長，兩欄會擠成五六行，改單欄
       if (tab === 'travel') {   // 紅隊 v4：旅遊不以課呈現——手冊六格、到店練習、冒險地圖；地點清單只有名稱與 ★（不鎖、不排順序）
-        html = travelHome(list);   // V3.43.2 使用者：練習單獨一個按鈕，進「練習」頁
+        html = travelHome();
       }
       if (tab === 'kana') html = '<div class="rows">' + navRow('book', '認識日文字', '', 'data-go="kana-guide"') + navRow('pen', '練聽力和手寫', '', 'data-go="kana-drill"') + navRow('cards', '五十音字卡', '', 'data-go="cards" data-deck="hira"') + '</div><h2 class="sh" id="kana-table-title" tabindex="-1">五十音表</h2><p class="easy-hint">點字聽發音、看筆順</p><div class="pa-kt"></div>' + '<button type="button" class="btn block" data-go="kana-quiz">五十音小測驗</button>';
     }
-    if (tab === 'work') html += '<h2 class="sh">其他</h2><div class="rows">' + navRow('read', '商務閱讀', '公司公告、Email、報告', 'data-go="biz"') + navRow('chat', '敬語', '尊敬、謙讓、丁寧', 'data-go="lookup" data-p=\'{"view":"keigo"}\'') + '</div>';
     body.innerHTML = html;
     if (!seqv && window.Lessons) Lessons.lead(body, tab, list, lv);
     if(tab==='exam' && !seqv) body.insertAdjacentHTML('afterbegin',`<nav class="ls-level" aria-label="日檢級數">${LVS.map(x=>
       `<button type="button" data-elv="${x}"${x===lv?' aria-current="true"':''}>${x}</button>`).join('')}</nav>`);
-    if (tab==='kana' && window.NAV?.hops) {
-      const shortcuts=body.parentElement?.querySelector('.pa-shortcuts');
-      if(shortcuts)shortcuts.innerHTML=NAV.hops('kana');
-      else body.querySelector('.ls-lead')?.insertAdjacentHTML('afterend',NAV.hops('kana'));
-    }
     if (tab === 'kana' && window.KanaPrep) KanaPrep.bind(body, '', () => App.render());
     if (tab === 'exam' && seqv) extras(body, 'exam', lv.toLowerCase());
     if (tab === 'kana') {   // 五十音表：以前這裡沒有呼叫，分頁上只剩講義與測驗
@@ -815,7 +796,7 @@ function stageLine(ids) {
     const pct = Math.round(d / ids.length * 100);
     const list = units(goalOf(u), { lv: u.lv, all: true }), k = list.findIndex(x => x.id === u.id), after = list.slice(k + 1).filter(x => !x.noNext);
     const nxt = u.kind === 'biz' ? after[0] : (after.find(x => !x.route && !x.complete) || after[0]);
-    const complete = u.hasShop ? st > 0 : d >= ids.length;
+    const complete = !!Learn.lessonDone?.(u.id) || (u.hasShop ? st > 0 : d >= ids.length);
     const pr = u.hasShop && !complete && d >= ids.length ? `句子 ${d}／${ids.length}・還差：進店實戰` : `已學 ${d}／${ids.length}`;
     let shops = '', sibs = '';
     if (u.kind === 'travel' && u.pack) {

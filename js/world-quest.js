@@ -319,7 +319,7 @@
   // 畫面上的店名、街區名不放表情符號（原資料留著，印章帳的圖示要用）
   const plain = s => String(s || '').split('・').map(x => x.replace(/^[^\p{L}\p{N}（「]+/u, '')).join('・');
   function mapPage(el,params={}) {
-    const wanted=params.studyShop||(params.quick&&App.state.lessons?.live?.tab==='travel'?App.state.lessons.live.id:'');
+    const wanted=params.studyShop||(App.state.lessons?.live?.tab==='travel'?App.state.lessons.live.id:'');
     const wantedId=wanted&&window.Path?.shopFor(wanted);
     const linked=wantedId&&allShops().find(x=>x.s===wantedId);
     const n=linked?{label:'進店實戰',sub:linked.label,params:linked}:next();
@@ -336,7 +336,7 @@
     const group=window.NAV?.packs?.().find(p=>p[0]===kind);
     const scene=group?.[0]||'konbini', place=group?.[2]?.split('・')[0]||'便利商店';
     el.innerHTML = `<section class="jp-page">
-      ${window.NAV?.hops?.('map')||''}
+      ${window.NAV?.resume?.()||''}
       <div id="jp-mapbox" role="group" aria-label="選擇地區"></div>
       <button type="button" class="jp-cont" id="jp-next">${App.ico('shop')}<b>進店</b><span>${esc(shopName||place)}</span>${App.ico('go')}</button>
       <div class="jp-grid">

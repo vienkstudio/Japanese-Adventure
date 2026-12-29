@@ -76,8 +76,6 @@
     const trained = Object.values(App.state.learn || {}).filter(e => e && e.reps > 0 && e.last && new Date(e.last).toDateString() === today).length;
     const progress = window.Partner?.status().today || 0;
     const ach = achievements(sk, C, kana, p), got = ach.filter(a => a[2]).length;
-    const daily = G && G.DAILY ? G.DAILY : [];
-    const dd = G && G.daily ? G.daily() : { claimed: {} };
     const num = (n, lbl) => `<div><b>${n}</b><span>${esc(lbl)}</span></div>`;
     const row = (ic, t, v, at) => `<button type="button" class="row" ${at}>${App.ico(ic)}<span><b>${t}</b></span>${v ? `<em>${v}</em>` : ''}${App.ico('go', 'wr-go')}</button>`;
     const hist = ((App.state.chal || {}).hist || []), ex = Array.isArray(hist) && hist.length ? Math.round(hist[hist.length - 1].pt / 1.8) + '%' : '—';
@@ -86,9 +84,9 @@
     el.innerHTML = `<section class="my">
       <section class="easy-next">
         <h2>${trained ? '今天練習了 ' + trained + ' 個字詞' : progress ? '今天完成了 ' + progress + ' 項練習' : '今天還沒練習'}</h2>
-        <button type="button" class="btn primary" data-go="${p.placed ? 'today' : 'home'}">${trained || progress ? '繼續學習' : '開始今天的練習'}</button>
+        <button type="button" class="btn primary" data-go="next">${Learn.dueCount() ? '開始複習' : '接著上課'}</button>
       </section>
-      ${window.Partner?.ribbon() || ''}
+      ${window.Partner?.today() || ''}
       <details class="easy-more my-log"${expanded ? ' open' : ''}><summary>學習紀錄和月曆</summary>
       <div class="my-n">${num(sk.days, '連續天數')}${zero ? num(C.kana.known, '記住的假名') : num(C.v.known.toLocaleString('en-US'), '記住的字')}${num(ex, '最近模擬考')}</div>
       <p class="my-note">記住句子 ${C.p.known} 句、文法 ${C.g.known} 個${zero ? `、單字 ${C.v.known} 個` : ''}</p>
@@ -102,7 +100,6 @@
 
       <h2 class="sh">成就與設定</h2>
       <details class="st-group"><summary>${App.ico('trophy')}<b>成就</b><small>${got}／${ach.length}</small></summary>
-        ${daily.length ? `<ul class="my-daily">${daily.map(m => { const v = Math.min(m.goal, G.prog(m.id)); return `<li class="${dd.claimed && dd.claimed[m.id] ? 'ok' : ''}">${esc(m.name)}<i><b style="width:${v / m.goal * 100}%"></b></i><small>${v}/${m.goal}</small></li>`; }).join('')}</ul>` : ''}
         <ul class="my-ach">${ach.map(([i, n, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? App.ico('ok') : '<i></i>'}<span>${esc(n)}</span>${ok ? '<small>達成</small>' : ''}</li>`).join('')}</ul>
         <p class="my-note">冒險 Lv.${lv}・${xp} XP</p>
       </details>
@@ -111,8 +108,9 @@
         ${row('settings', '設定', '', 'data-go="settings"')}
       </div>
     </section>`;
-    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'next' ? Home.startNext() : App.go(b.dataset.go, b.dataset.deck ? { deck: b.dataset.deck } : undefined));
     const rd = el.querySelector('#my-radar'); if (rd) App.loadScript('js/radar.js').then(() => { if (rd.isConnected) rd.innerHTML = Radar.html(JSON.parse(rd.dataset.ax)); }).catch(() => { });
+    window.Partner?.bind(el);
     el.querySelector('#my-wk').onchange = e => { App.state.weekDays = +e.target.value; App.save(); render(el); };
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       if (b.dataset.a === 'wl') { let v = null; App.modal('<h2>新增單字本</h2><input class="rd-in my-wln" maxlength="30" aria-label="單字本名稱" placeholder="例：旅行要用" style="width:100%">', [{ label: '新增', cls: 'primary', onClick: () => { if (v && App.WLists.add(v.value)) render(el); } }, { label: '取消' }]); v = [...document.querySelectorAll('.my-wln')].pop(); if (v) v.focus(); return; }   // 按鈕會先關窗再執行，輸入框要先抓住
